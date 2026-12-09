@@ -6,7 +6,7 @@ from threading import Thread
 
 from PIL import Image
 
-from ...inference import RecognitionOutcome, RecognizerSession
+from ...inference import RecognitionOutcome, RecognizerSession, WeightsAccessError
 from ...media import FrameKey, KeyedPicture, LoadedPicture, PictureLoader
 from ..scheduling.task_scheduler import TaskScheduler
 from .inference import InferenceJob
@@ -25,7 +25,8 @@ class InferenceEngine:
     request until it ends. A background job never makes the engine busy and always yields: it is refused while a
     foreground job is requested, and a foreground job requested while it runs interrupts it after the current
     mini-batch and starts right after. Jobs are processed in mini-batches of the model's batch size; results are
-    reported per mini-batch, so a long video fills in as it is recognized.
+    reported per mini-batch, so a long video fills in as it is recognized. A job whose model needs weights the Hugging
+    Face account may not download yet stops before loading it and is reported apart from failures.
 
     Call ``stop`` and then ``join`` before the application quits.
     """
@@ -229,6 +230,13 @@ class InferenceEngine:
         finally:
             self._after_end(job)
 
+    def _on_access_needed(self, job: InferenceJob, error: WeightsAccessError) -> None:
+        self._end(job)
+        try:
+            self._listener.on_access_needed(job, error)
+        finally:
+            self._after_end(job)
+
     def _end(self, job: InferenceJob) -> None:
         if self._running_job is job:
             self._running_job = None
@@ -306,6 +314,9 @@ class InferenceEngine:
                 for frame_key, image in zip(frame_keys, images, strict=True)
             ]
             outcome: RecognitionOutcome = self._session.recognize(job.model, pictures, job.prompt)
+        except WeightsAccessError as error:
+            self._scheduler.dispatch(partial(self._on_access_needed, job, error))
+            return False
         except Exception as error:
             LOGGER.exception("Recognizing %s failed.", frame_keys[0].label)
             message: str = f"{frame_keys[0].label}: {type(error).__name__}: {error}"

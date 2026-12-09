@@ -1,7 +1,7 @@
 import asyncio
 from pathlib import Path
 
-from ..inference import BenchmarkCatalog
+from ..inference import BenchmarkCatalog, ModelHubAccount
 from ..workspace import Workspace
 from .embedding.object_document_builder import ObjectDocumentBuilder
 from .payloads.class_view_builder import ClassViewBuilder
@@ -42,6 +42,7 @@ class WebContext:
         self.drafts: ReferenceDraftStore = ReferenceDraftStore()
         self.documents: ObjectDocumentBuilder = ObjectDocumentBuilder()
         self.browser: DirectoryBrowser = DirectoryBrowser(working_directory, {})
+        self.model_hub_account: ModelHubAccount = ModelHubAccount()
 
     @property
     def workspace(self) -> Workspace:

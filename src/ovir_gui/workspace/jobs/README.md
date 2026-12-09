@@ -8,6 +8,7 @@ Recognition jobs: `InferenceRunner` starts foreground jobs at the user's request
 
 | Component | Description |
 | --- | --- |
+| [access_wait.py](./access_wait.py) | `WeightsAccessWait` holds back recognition whose model needs a Hugging Face login, keeping the job the user asked for. |
 | [background_planner.py](./background_planner.py) | `BackgroundPlanner` chooses what to recognize next in the background for the inference mode, frames ahead of a playing video first, and remembers what failed. |
 | [control.py](./control.py) | `JobControl` is shared with the worker and tells whether a job should stop and how far it has come. |
 | [engine.py](./engine.py) | `InferenceEngine` runs recognition jobs on one worker thread, foreground jobs first and background jobs in between. |

@@ -75,6 +75,33 @@ export interface StoredWeightsPayload {
 export interface BoxDetectorEntry {
   label: string;
   licenses: string[];
+  weights_path: string;
+}
+
+export type WeightsAccessValue =
+  | "granted"
+  | "login_needed"
+  | "approval_needed"
+  | "unknown";
+
+/** Where the logged-in account's request for access stands; told only while approval is needed. */
+export type AccessRequestValue = "not_sent" | "pending" | "declined" | "unclear";
+
+export interface WeightsAccessPayload {
+  access: WeightsAccessValue;
+  repository: string;
+  user_name: string | null;
+  request: AccessRequestValue | null;
+  is_reviewed_by_hand: boolean | null;
+}
+
+export interface BrowserLoginPayload {
+  user_code: string;
+  verification_url: string;
+}
+
+export interface HubLoginPayload {
+  user_name: string;
 }
 
 export interface LicenseEntry {
@@ -288,6 +315,7 @@ export interface InferenceState {
   modes: { value: InferenceModeValue; label: string }[];
   pause_reason: string | null;
   is_following_playback: boolean;
+  access_repository: string | null;
 }
 
 export interface ExemplarEntry {

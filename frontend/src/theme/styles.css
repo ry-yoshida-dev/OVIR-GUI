@@ -242,6 +242,7 @@ button.icon {
 }
 
 input[type="text"],
+input[type="password"],
 input[type="number"],
 input[type="search"],
 select,
@@ -2579,6 +2580,247 @@ table.grid tr.status td {
   justify-content: center;
 }
 
+a.external::after,
+button.external::after {
+  content: " \2197";
+  font-size: var(--font-size-caption);
+}
+
+.hub-access-lead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0 14px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.hub-access-lock {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.hub-access-lock .icon-glyph {
+  width: 18px;
+  height: 18px;
+}
+
+.hub-access-lead-title {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.hub-access-repository {
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: var(--font-size-small);
+}
+
+.hub-access-repository a {
+  color: inherit;
+}
+
+.hub-access-steps {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hub-access-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  column-gap: 12px;
+  padding-bottom: 18px;
+}
+
+.hub-access-step:last-child {
+  padding-bottom: 2px;
+}
+
+.hub-access-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 26px;
+  bottom: 2px;
+  left: 11.5px;
+  width: 1px;
+  background: var(--border-strong);
+}
+
+.hub-access-step.is-done:not(:last-child)::before {
+  background: var(--success);
+}
+
+.hub-access-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text-faint);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.hub-access-mark .icon-glyph {
+  width: 13px;
+  height: 13px;
+}
+
+.hub-access-step.is-current .hub-access-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.hub-access-step.is-done .hub-access-mark {
+  border-color: var(--success);
+  background: var(--success);
+  color: var(--accent-text);
+}
+
+.hub-access-step-title {
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.hub-access-step.is-waiting .hub-access-step-title {
+  color: var(--text-faint);
+  font-weight: 500;
+}
+
+.hub-access-step-body {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  line-height: 1.55;
+}
+
+.hub-access-methods {
+  grid-template-columns: 1fr 1fr;
+  margin-top: -4px;
+}
+
+.hub-access-methods .export-purpose {
+  gap: 9px;
+  padding: 9px 10px;
+}
+
+.hub-access-methods .export-purpose .icon-glyph {
+  width: 20px;
+  height: 20px;
+  color: var(--text-muted);
+}
+
+.hub-access-methods .export-purpose.active .icon-glyph {
+  color: var(--accent);
+}
+
+.hub-access-method-area {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 62px;
+}
+
+.hub-access-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+input.is-invalid {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+.hub-access-pending,
+.hub-access-request,
+.hub-access-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: var(--radius);
+}
+
+.hub-access-pending {
+  padding: 6px 10px;
+  background: var(--accent-soft);
+  white-space: nowrap;
+}
+
+.hub-access-request {
+  min-height: 34px;
+  padding: 5px 10px;
+}
+
+.hub-access-request.is-open {
+  padding-right: 6px;
+  background: var(--warning-soft);
+}
+
+.hub-access-request.is-pending {
+  background: var(--accent-soft);
+}
+
+.hub-access-request.is-declined {
+  background: var(--danger-soft);
+}
+
+.hub-access-request.is-declined .hub-access-dot {
+  background: var(--danger);
+}
+
+.hub-access-step.is-blocked .hub-access-mark {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--accent-text);
+}
+
+.hub-access-account {
+  padding: 6px 8px 6px 10px;
+  border: 1px solid var(--border);
+  background: var(--panel-alt);
+}
+
+.hub-access-avatar {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.hub-access-spinner {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.hub-access-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
 .export-form {
   display: grid;
   grid-template-columns: 120px minmax(0, 1fr);
@@ -3279,7 +3521,8 @@ td.ellipsis {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spinner {
+  .spinner,
+  .hub-access-spinner {
     animation-duration: 2.4s;
   }
 }

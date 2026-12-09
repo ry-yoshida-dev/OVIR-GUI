@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, Fragment, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
 import { Dialog } from "./Dialog";
 
 interface ConfirmOptions {
@@ -19,11 +19,18 @@ interface PromptOptions {
 interface Dialogs {
   confirm: (options: ConfirmOptions) => Promise<boolean>;
   prompt: (options: PromptOptions) => Promise<string | null>;
+  /** Shows a dialog of its own, which calls `done` once with its answer. */
+  show: <T>(render: (done: (value: T) => void) => ReactNode) => Promise<T>;
 }
 
-type PendingDialog =
+/** A dialog waiting to be shown; `id` remounts it, so two dialogs of one kind in a row do not share state. */
+type PendingDialog = { readonly id: number } & (
   | { kind: "confirm"; options: ConfirmOptions; resolve: (value: boolean) => void }
-  | { kind: "prompt"; options: PromptOptions; resolve: (value: string | null) => void };
+  | { kind: "prompt"; options: PromptOptions; resolve: (value: string | null) => void }
+  | { kind: "custom"; element: ReactNode }
+);
+
+let nextDialogId = 0;
 
 const DialogContext = createContext<Dialogs | null>(null);
 
@@ -73,24 +80,46 @@ function PromptDialog({
 }
 
 export function DialogHost({ children }: { children: ReactNode }) {
-  const [pending, setPending] = useState<PendingDialog | null>(null);
+  // Dialogs asked for while another one is open wait their turn, so no caller is left without an answer.
+  const [queue, setQueue] = useState<readonly PendingDialog[]>([]);
 
+  const enqueue = useCallback((dialog: PendingDialog) => setQueue((current) => [...current, dialog]), []);
+  const dismiss = useCallback(
+    (dialog: PendingDialog) => setQueue((current) => current.filter((entry) => entry !== dialog)),
+    [],
+  );
   const confirm = useCallback(
     (options: ConfirmOptions) =>
-      new Promise<boolean>((resolve) => setPending({ kind: "confirm", options, resolve })),
-    [],
+      new Promise<boolean>((resolve) => enqueue({ id: nextDialogId++, kind: "confirm", options, resolve })),
+    [enqueue],
   );
   const prompt = useCallback(
     (options: PromptOptions) =>
-      new Promise<string | null>((resolve) => setPending({ kind: "prompt", options, resolve })),
-    [],
+      new Promise<string | null>((resolve) => enqueue({ id: nextDialogId++, kind: "prompt", options, resolve })),
+    [enqueue],
   );
-  const dialogs = useMemo(() => ({ confirm, prompt }), [confirm, prompt]);
+  const show = useCallback(
+    <T,>(render: (done: (value: T) => void) => ReactNode) =>
+      new Promise<T>((resolve) => {
+        const dialog: PendingDialog = {
+          id: nextDialogId++,
+          kind: "custom",
+          element: render((value: T) => {
+            dismiss(dialog);
+            resolve(value);
+          }),
+        };
+        enqueue(dialog);
+      }),
+    [enqueue, dismiss],
+  );
+  const dialogs = useMemo(() => ({ confirm, prompt, show }), [confirm, prompt, show]);
 
+  const pending = queue[0];
   let element: ReactNode = null;
   if (pending?.kind === "confirm") {
     const done = (value: boolean) => {
-      setPending(null);
+      dismiss(pending);
       pending.resolve(value);
     };
     element = (
@@ -114,12 +143,14 @@ export function DialogHost({ children }: { children: ReactNode }) {
         <div style={{ whiteSpace: "pre-wrap" }}>{pending.options.message}</div>
       </Dialog>
     );
+  } else if (pending?.kind === "custom") {
+    element = pending.element;
   } else if (pending?.kind === "prompt") {
     element = (
       <PromptDialog
         options={pending.options}
         onDone={(value) => {
-          setPending(null);
+          dismiss(pending);
           pending.resolve(value);
         }}
       />
@@ -129,7 +160,7 @@ export function DialogHost({ children }: { children: ReactNode }) {
   return (
     <DialogContext.Provider value={dialogs}>
       {children}
-      {element}
+      {pending !== undefined && <Fragment key={pending.id}>{element}</Fragment>}
     </DialogContext.Provider>
   );
 }

@@ -154,6 +154,13 @@ class SegmentationModel(RecognitionModel):
         return self._mark_model
 
     @property
+    def downloaded_weights_paths(self) -> tuple[str, ...]:
+        box_detector: DetectorSettings | None = self._settings.box_detector
+        mark_paths: tuple[str, ...] = () if self._mark_model is None else self._mark_model.downloaded_weights_paths
+        box_paths: tuple[str, ...] = () if box_detector is None else (box_detector.weights_path,)
+        return tuple(dict.fromkeys((self._settings.weights_path, *box_paths, *mark_paths)))
+
+    @property
     def is_point_supported(self) -> bool:
         return self._mark_model is None or self._mark_model.is_point_supported
 

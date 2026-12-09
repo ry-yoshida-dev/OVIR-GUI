@@ -67,6 +67,7 @@
     "width": 64
   },
   "inference": {
+    "access_repository": null,
     "is_auto": true,
     "is_following_playback": false,
     "mode": "all",

@@ -1,6 +1,7 @@
 import type {
   ActionReply,
   Box,
+  BrowserLoginPayload,
   ClassSetListEntry,
   ClassSetPreview,
   DirectoryListing,
@@ -9,6 +10,7 @@ import type {
   ExportPreviewRequest,
   ExportRequest,
   FramePayload,
+  HubLoginPayload,
   InferenceModeValue,
   LabelModeValue,
   LabelPreview,
@@ -28,6 +30,7 @@ import type {
   Thresholds,
   TimelinePayload,
   VideoFramesPayload,
+  WeightsAccessPayload,
   WorkspaceState,
 } from "./types";
 
@@ -156,6 +159,23 @@ export const api = {
     post("/api/model/weights/delete", { weights_path: weightsPath }),
   acceptLicense: (dependency: string) =>
     post("/api/licenses/accept", { dependency }),
+  weightsAccess: (weightsPath: string) =>
+    get<WeightsAccessPayload>(
+      `/api/model-hub/access?${query({ weights_path: weightsPath })}`,
+    ),
+  logInWithToken: (token: string) =>
+    post<HubLoginPayload>("/api/model-hub/login/token", { token }),
+  startBrowserLogin: () =>
+    post<BrowserLoginPayload>("/api/model-hub/login/browser"),
+  finishBrowserLogin: (userCode: string) =>
+    post<HubLoginPayload>("/api/model-hub/login/browser/wait", {
+      user_code: userCode,
+    }),
+  cancelBrowserLogin: (userCode: string) =>
+    post("/api/model-hub/login/browser/cancel", { user_code: userCode }),
+  logOutOfHub: () => post("/api/model-hub/logout"),
+  resumeAfterAccess: () => post("/api/model-hub/recognition/resume"),
+  declineAccess: () => post("/api/model-hub/recognition/decline"),
   run: (isSkippingApproved = false) =>
     post<ActionReply>("/api/run", { is_skipping_approved: isSkippingApproved }),
   runAll: (isSkippingApproved = false, startFrame: number | null = null) =>

@@ -13,7 +13,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-11-01T06:02:37.450844Z"
+exclude-newer = "2026-12-02T01:02:47.425723Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -365,7 +365,7 @@ name = "cuda-bindings"
 version = "13.4.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cuda-pathfinder", marker = "sys_platform == 'linux'" },
+    { name = "cuda-pathfinder", marker = "python_full_version < '3.15' and sys_platform == 'linux'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a7/97/7d75105a92ee18b7764f5cf60672d6a966842348a2a049e663fe690902ff/cuda_bindings-13.4.4-cp313-cp313-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:0c3f4cc887eac0d5edb5d7396cc78b336bee151a97e2ba7acf59e8b9380132d0", size = 6316532, upload-time = "2026-10-14T12:35:30.291Z" },
@@ -1664,6 +1664,8 @@ dependencies = [
     { name = "dataclass-initializer" },
     { name = "fastapi" },
     { name = "geometry" },
+    { name = "httpx2" },
+    { name = "huggingface-hub" },
     { name = "numpy" },
     { name = "object-detection-format" },
     { name = "omegaconf" },
@@ -1704,6 +1706,8 @@ requires-dist = [
     { name = "fastapi" },
     { name = "geometry", git = "https://github.com/ry-yoshida-dev/Geometry.git" },
     { name = "httpx", marker = "extra == 'dev'" },
+    { name = "httpx2" },
+    { name = "huggingface-hub", specifier = ">=2.4,<2.5" },
     { name = "mypy", marker = "extra == 'dev'" },
     { name = "numpy" },
     { name = "object-detection-format", git = "https://github.com/ry-yoshida-dev/ObjectDetectionFormat.git" },

@@ -122,7 +122,7 @@ class ModelPanelBuilder:
                 for precision in ComputePrecision
             ],
             "box_detectors": [
-                {"label": label, "licenses": self._licenses_of(selector.box_detector_model(label))}
+                self._box_detector_entry(label, selector.box_detector_model(label))
                 for label in selector.box_detector_labels_of(task)
             ],
             "licenses": self._license_entries(workspace.models.license_consent),
@@ -175,6 +175,9 @@ class ModelPanelBuilder:
             "is_nms_shown": controls.is_nms_shown,
             "is_minimum_confidence_shown": controls.is_minimum_confidence_shown,
         }
+
+    def _box_detector_entry(self, label: str, model: RecognitionModel) -> JsonObject:
+        return {"label": label, "licenses": self._licenses_of(model), "weights_path": model.weights_path}
 
     @staticmethod
     def _licenses_of(model: RecognitionModel) -> list[JsonValue]:

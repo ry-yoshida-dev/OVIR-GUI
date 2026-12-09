@@ -12,5 +12,6 @@ Request handlers of the JSON API, grouped by what the user does: editing classes
 | [embedding.py](./embedding.py) | `EmbeddingRoutes` tells the frontend its parent origins and serves polygon documents of the results. |
 | [export.py](./export.py) | `ExportRoutes` handles requests exporting the stored results and downloading the files the last export wrote. |
 | [media.py](./media.py) | `MediaRoutes` handles opening, showing and uploading media, previews, video playback and playable copies, sampling, background recognition and folder listings. |
+| [model_hub.py](./model_hub.py) | `ModelHubRoutes` tells whether the weights of a model can be downloaded, handles logging in to and out of Hugging Face, cancelling a browser login, and goes on with or leaves the recognition waiting for a login. |
 | [picture_prompts.py](./picture_prompts.py) | `PicturePromptRoutes` handles drawing exemplar boxes and object marks on the open pictures. |
 | [recognition.py](./recognition.py) | `RecognitionRoutes` handles reading the state, choosing task and model, accepting licenses of optional modules, listing and deleting downloaded weights, running recognitions, and reviewing and comparing results. |

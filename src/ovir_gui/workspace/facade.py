@@ -22,6 +22,7 @@ from .classes.picture_prompt_editor import PicturePromptEditor
 from .classes.prompt_assembler import PromptAssembler
 from .classes.workbench import ClassWorkbench
 from .exporting.coordinator import ExportCoordinator
+from .jobs.access_wait import WeightsAccessWait
 from .jobs.background_planner import BackgroundPlanner
 from .jobs.engine import InferenceEngine
 from .jobs.outcome_handler import InferenceOutcomeHandler
@@ -180,12 +181,14 @@ class Workspace:
             lambda: self._jobs.interrupt_background(),
             lambda: self._jobs.resume_background(),
         )
+        access_wait: WeightsAccessWait = WeightsAccessWait()
         engine: InferenceEngine = InferenceEngine(
             scheduler,
             InferenceOutcomeHandler(
                 self._working,
                 self._library,
                 self._planner,
+                access_wait,
                 self._notifier,
                 self._results_save,
                 lambda: self._jobs.is_worker_idle,
@@ -196,6 +199,7 @@ class Workspace:
         self._jobs: InferenceRunner = InferenceRunner(
             engine,
             self._planner,
+            access_wait,
             self._working,
             self._settings,
             self._read_model,

@@ -2,14 +2,17 @@
 
 ## Overview
 
-Model selection, model library and license consent.
+Model selection, model library, license consent and access to weights shared on request on Hugging Face.
 
 ## Components
 
 | Component | Responsibility |
 |---|---|
+| [HubAccessDialog.tsx](HubAccessDialog.tsx) | Dialog leading through the Hugging Face login and the owner's approval of weights shared on request. |
 | [ModelBenchmarkChart.tsx](ModelBenchmarkChart.tsx) | Chart comparing model benchmarks. |
 | [ModelLibraryDialog.tsx](ModelLibraryDialog.tsx) | Dialog browsing and choosing models. |
 | [ModelPanel.tsx](ModelPanel.tsx) | Model settings of the setup pane. |
+| [useHubAccessGate.tsx](useHubAccessGate.tsx) | Checks that the weights of a model can be downloaded before using it, asking to log in when needed. |
 | [useLicenseGate.tsx](useLicenseGate.tsx) | Asks for license consent before using a licensed model. |
-| [useModelSelection.ts](useModelSelection.ts) | Switches the model or its preset once every license it needs is accepted. |
+| [useModelSelection.ts](useModelSelection.ts) | Switches the model or its preset once every license it needs is accepted and its weights can be downloaded. |
+| [useWeightsAccessRequest.tsx](useWeightsAccessRequest.tsx) | Asks to log in to Hugging Face when recognition waits for the weights of the chosen model, then resumes it. |

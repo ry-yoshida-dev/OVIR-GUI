@@ -95,6 +95,18 @@ class RecognitionModel(ABC):
         """
 
     @property
+    def downloaded_weights_paths(self) -> tuple[str, ...]:
+        """
+        Every checkpoint loading the model may download.
+
+        Returns
+        -------
+        tuple[str, ...]
+            ``weights_path`` unless a subclass loads other models with it.
+        """
+        return (self.weights_path,)
+
+    @property
     @abstractmethod
     def device(self) -> ComputeDevice:
         """

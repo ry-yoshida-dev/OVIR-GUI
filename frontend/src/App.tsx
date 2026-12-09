@@ -24,6 +24,7 @@ import { useLayoutState } from "@/state/useLayoutState";
 import { useMediaNavigation } from "@/features/media/useMediaNavigation";
 import { useMediaUpload } from "@/features/media/useMediaUpload";
 import { useModelSelection } from "@/features/models/useModelSelection";
+import { useWeightsAccessRequest } from "@/features/models/useWeightsAccessRequest";
 import { usePicturePromptEditor } from "@/features/picture-prompts/usePicturePromptEditor";
 import { usePlaybackSync } from "@/features/playback/usePlaybackSync";
 import { useResultRows } from "@/state/useResultRows";
@@ -67,6 +68,7 @@ export function App() {
   const upload = useMediaUpload(report, state?.accepted_suffixes ?? NO_SUFFIXES);
   const promptEditor = usePicturePromptEditor({ state, call, report });
   const modelSelector = useModelSelection(state, call, report);
+  useWeightsAccessRequest(state?.inference.access_repository ?? null, report);
   const review = useReviewDraft(state, call);
 
   const frameStep = state?.sampling.frame_step ?? 1;

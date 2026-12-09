@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from ...inference import ModelProfile, RecognitionOutcome
+from ...inference import ModelProfile, RecognitionOutcome, WeightsAccessError
 from ...media import FrameKey
 from ...results import FrameResult
 from ...results.in_memory import ResultLibrary
@@ -9,6 +9,7 @@ from ..messages.status_notifier import StatusNotifier
 from ..messages.topic import WorkspaceTopic
 from ..scheduling.deferred_save import DeferredSave
 from ..working_state import WorkingState
+from .access_wait import WeightsAccessWait
 from .background_planner import BackgroundPlanner
 from .inference import InferenceJob
 from .progress import RunProgress
@@ -27,6 +28,7 @@ class InferenceOutcomeHandler:
         working: WorkingState,
         library: ResultLibrary,
         planner: BackgroundPlanner,
+        access_wait: WeightsAccessWait,
         notifier: StatusNotifier,
         results_save: DeferredSave[ResultsSnapshot],
         is_worker_idle: Callable[[], bool],
@@ -41,6 +43,8 @@ class InferenceOutcomeHandler:
             Results receiving every recognized picture.
         planner : BackgroundPlanner
             Background state, remembering failures and pauses.
+        access_wait : WeightsAccessWait
+            Recognition waiting for the user to log in to Hugging Face.
         notifier : StatusNotifier
             Views told about the jobs.
         results_save : DeferredSave[ResultsSnapshot]
@@ -53,6 +57,7 @@ class InferenceOutcomeHandler:
         self._working: WorkingState = working
         self._library: ResultLibrary = library
         self._planner: BackgroundPlanner = planner
+        self._access_wait: WeightsAccessWait = access_wait
         self._notifier: StatusNotifier = notifier
         self._results_save: DeferredSave[ResultsSnapshot] = results_save
         self._is_worker_idle: Callable[[], bool] = is_worker_idle
@@ -177,6 +182,22 @@ class InferenceOutcomeHandler:
             self._notifier.inform(f"Background inference paused: {message}")
         self._notifier.changed(WorkspaceTopic.STATE)
         self._continue_background()
+
+    def on_access_needed(self, job: InferenceJob, error: WeightsAccessError) -> None:
+        """
+        Pause the background and ask the user to log in to Hugging Face, keeping a job they asked for to run again.
+
+        Parameters
+        ----------
+        job : InferenceJob
+            Job stopped before loading its model.
+        error : WeightsAccessError
+            Repository whose weights need a login or the owner's approval, and what they need.
+        """
+        self._clear_activity_when_idle()
+        self._planner.pause(str(error))
+        self._access_wait.hold(error.repository, job if job.purpose.is_foreground else None)
+        self._notifier.changed(WorkspaceTopic.STATE)
 
     def _clear_activity_when_idle(self) -> None:
         if self._is_worker_idle():

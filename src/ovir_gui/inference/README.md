@@ -12,6 +12,7 @@ Bridge between the GUI and the model libraries `open_vocabulary_classification`,
 | [compute/](./compute/README.md) | Compute device, precision and the GPU backends available on this machine. |
 | [execution/](./execution/README.md) | The session keeping one model loaded, the outcome of each mini-batch and the position of a tracker's stream. |
 | [licensing/](./licensing/README.md) | Licensed optional modules and the consent required before a model uses them. |
+| [model_hub/](./model_hub/README.md) | The Hugging Face account weights are downloaded with, access to repositories shared on request, and logging in. |
 | [models/](./models/README.md) | `RecognitionModel` and `Recognizer` with one directory per kind of model: classification, detection and the five segmentation interfaces. |
 | [presets/](./presets/README.md) | Preset discovery, the chosen preset with its overrides, and the selector building a model from it. |
 | [profiles/](./profiles/README.md) | Identity of the model and options a result was recognized with. |

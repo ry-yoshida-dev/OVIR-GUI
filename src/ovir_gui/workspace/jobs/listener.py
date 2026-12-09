@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from ...inference import RecognitionOutcome
+from ...inference import RecognitionOutcome, WeightsAccessError
 from ...media import FrameKey
 from .inference import InferenceJob
 from .summary import JobSummary
@@ -82,5 +82,19 @@ class InferenceListener(Protocol):
             Failed job.
         message : str
             Error with the picture it happened on.
+        """
+        ...
+
+    def on_access_needed(self, job: InferenceJob, error: WeightsAccessError) -> None:
+        """
+        The model was not loaded because the Hugging Face account may not download its weights yet; the job stopped
+        before recognizing anything.
+
+        Parameters
+        ----------
+        job : InferenceJob
+            Stopped job.
+        error : WeightsAccessError
+            Repository whose weights need a login or the owner's approval, and what they need.
         """
         ...

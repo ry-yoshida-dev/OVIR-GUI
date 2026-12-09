@@ -16,6 +16,7 @@ from ..result_read_model import ResultReadModel
 from ..review.profiles import ResultProfiles
 from ..session_mapper import SessionMapper
 from ..working_state import WorkingState
+from .access_wait import WeightsAccessWait
 from .background_planner import BackgroundPlanner
 from .engine import InferenceEngine
 from .inference import InferenceJob
@@ -30,13 +31,16 @@ class InferenceRunner:
 
     A foreground job runs one at a time and refuses to start while another one or an export runs. Background jobs
     follow the ``BackgroundPlanner``: a picture redrawn by the user first, then the pictures of the mode with the shown
-    media first, frames ahead of a playing video before the others.
+    media first, frames ahead of a playing video before the others. A model needing weights the Hugging Face account
+    may not download yet pauses the background until the user logs in, switches models or retries, and the job the
+    user asked for runs again once they log in.
     """
 
     def __init__(
         self,
         engine: InferenceEngine,
         planner: BackgroundPlanner,
+        access_wait: WeightsAccessWait,
         working: WorkingState,
         settings: RecognitionSettings,
         read_model: ResultReadModel,
@@ -55,6 +59,8 @@ class InferenceRunner:
             Worker running the jobs.
         planner : BackgroundPlanner
             What the background recognizes next.
+        access_wait : WeightsAccessWait
+            Recognition waiting for the user to log in to Hugging Face.
         working : WorkingState
             Open media, shown picture and progress.
         settings : RecognitionSettings
@@ -78,6 +84,7 @@ class InferenceRunner:
         """
         self._engine: InferenceEngine = engine
         self._planner: BackgroundPlanner = planner
+        self._access_wait: WeightsAccessWait = access_wait
         self._working: WorkingState = working
         self._settings: RecognitionSettings = settings
         self._read_model: ResultReadModel = read_model
@@ -159,6 +166,18 @@ class InferenceRunner:
             Message of the model error until the user acts; None while not paused.
         """
         return self._planner.pause_reason
+
+    @property
+    def access_repository(self) -> str | None:
+        """
+        Repository the user is asked to log in to Hugging Face for, so recognition can go on.
+
+        Returns
+        -------
+        str | None
+            ``None`` while nothing waits for a login or the user declined.
+        """
+        return self._access_wait.asked_repository
 
     @property
     def is_following_playback(self) -> bool:
@@ -272,10 +291,37 @@ class InferenceRunner:
         self._engine.cancel()
         self._notifier.changed(WorkspaceTopic.STATE)
 
+    def resume_after_access(self) -> None:
+        """
+        Go on once the user logged in to Hugging Face: run the job they asked for again and resume the background.
+        """
+        job: InferenceJob | None = self._access_wait.release()
+        self._planner.resume()
+        if job is not None and not self.is_busy:
+            again: InferenceJob = InferenceJob(
+                purpose=job.purpose, model=job.model, prompt=job.prompt, frame_keys=job.frame_keys, media=job.media
+            )
+            self._profiles.switch_to(again.profile)
+            self._working.progress = RunProgress(
+                title=again.purpose.title, processed_count=0, total_count=len(again.frame_keys)
+            )
+            self._engine.submit(again)
+        else:
+            self.continue_background()
+        self._notifier.changed(WorkspaceTopic.STATE)
+
+    def decline_access(self) -> None:
+        """
+        Leave the background paused without asking to log in again, until the user retries or switches models.
+        """
+        self._access_wait.decline()
+        self._notifier.changed(WorkspaceTopic.STATE)
+
     def retry_background(self) -> None:
         """
         Resume automatic inference paused by a model error, retrying failed pictures.
         """
+        _ = self._access_wait.release()
         self._planner.forget_failures()
         self.resume_background()
         self._notifier.changed(WorkspaceTopic.STATE)
@@ -324,6 +370,7 @@ class InferenceRunner:
             frame_keys=frame_keys,
             media=dict(self._working.media),
         )
+        _ = self._access_wait.release()
         self._planner.unpin()
         self._planner.resume()
         self._profiles.switch_to(job.profile)
@@ -346,8 +393,13 @@ class InferenceRunner:
 
     def resume_background(self) -> None:
         """
-        Resume the background and start its next job, if any.
+        Resume the background and start its next job, if any; a pause waiting for a Hugging Face login lasts while
+        the chosen model still needs those weights.
         """
+        repository: str | None = self._access_wait.repository
+        if repository is not None and repository in self._current_model().downloaded_weights_paths:
+            return
+        _ = self._access_wait.release()
         self._planner.resume()
         self.continue_background()
 

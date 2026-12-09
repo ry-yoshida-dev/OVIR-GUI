@@ -189,12 +189,34 @@ export function GearGlyph() {
   );
 }
 
+export function GlobeGlyph() {
+  return (
+    <Glyph>
+      <g fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="8" cy="8" r="6.25" />
+        <path d="M1.75 8h12.5M8 1.75c1.75 1.7 2.6 3.8 2.6 6.25S9.75 12.55 8 14.25C6.25 12.55 5.4 10.45 5.4 8S6.25 3.45 8 1.75" />
+      </g>
+    </Glyph>
+  );
+}
+
 export function InfoGlyph() {
   return (
     <Glyph>
       <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.3" />
       <path d="M8 7.25v3.75" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
       <circle cx="8" cy="5.1" r="0.85" fill="currentColor" />
+    </Glyph>
+  );
+}
+
+export function KeyGlyph() {
+  return (
+    <Glyph>
+      <g fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="5.25" cy="10.75" r="3" />
+        <path d="M7.4 8.6l6.35-6.35M11.5 4.5l1.75 1.75M9.75 6.25l1.25 1.25" />
+      </g>
     </Glyph>
   );
 }
@@ -209,6 +231,17 @@ export function ListGlyph() {
         strokeWidth="1.5"
         strokeLinecap="round"
       />
+    </Glyph>
+  );
+}
+
+export function LockGlyph() {
+  return (
+    <Glyph>
+      <g fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="7" width="10" height="7.25" rx="1.5" />
+        <path d="M5.25 7V5a2.75 2.75 0 0 1 5.5 0v2" />
+      </g>
     </Glyph>
   );
 }

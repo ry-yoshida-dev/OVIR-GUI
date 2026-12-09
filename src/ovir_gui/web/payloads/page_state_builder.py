@@ -97,6 +97,7 @@ class PageStateBuilder:
                 "modes": [{"value": mode.value, "label": mode.label} for mode in InferenceMode],
                 "pause_reason": workspace.jobs.background_pause_reason if workspace.is_auto_inference else None,
                 "is_following_playback": workspace.jobs.is_following_playback,
+                "access_repository": workspace.jobs.access_repository,
             },
             "sampling": {"frame_step": workspace.sampling.frame_step},
             "last_export": self._export_report(workspace.exports.last_export),

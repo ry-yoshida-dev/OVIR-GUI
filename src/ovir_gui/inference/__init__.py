@@ -9,6 +9,11 @@ from .execution.session import RecognizerSession
 from .execution.stream_position import StreamPosition
 from .licensing.consent import LicenseConsent
 from .licensing.dependency import LicensedDependency
+from .model_hub.access import WeightsAccess
+from .model_hub.access_error import WeightsAccessError
+from .model_hub.access_request import AccessRequest
+from .model_hub.account import ModelHubAccount
+from .model_hub.browser_login import BrowserLogin
 from .models.classification.recognition_model import ClassificationModel
 from .models.classification.scorer import ClassificationScorer
 from .models.concept_tracking.recognition_model import ConceptTrackingModel
@@ -33,8 +38,10 @@ from .weights.storage import WeightsStorage
 from .weights.stored import StoredWeights
 
 __all__ = [
+    "AccessRequest",
     "BackendTraits",
     "BenchmarkCatalog",
+    "BrowserLogin",
     "ClassificationModel",
     "ClassificationScorer",
     "ComputeDevice",
@@ -47,6 +54,7 @@ __all__ = [
     "LvisSplit",
     "MaskGenerationModel",
     "ModelBenchmark",
+    "ModelHubAccount",
     "ModelPreset",
     "ModelProfile",
     "ModelSelection",
@@ -65,5 +73,7 @@ __all__ = [
     "StoredWeights",
     "StreamPosition",
     "ThresholdControls",
+    "WeightsAccess",
+    "WeightsAccessError",
     "WeightsStorage",
 ]

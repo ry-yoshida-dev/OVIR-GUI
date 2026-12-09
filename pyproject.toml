@@ -27,6 +27,9 @@ dependencies = [
     "fastapi",
     "uvicorn[standard]",
     "python-multipart",
+    # Logging in with the browser reaches private modules of huggingface_hub, so its minor version is pinned.
+    "huggingface-hub>=2.4,<2.5",
+    "httpx2",
     "dataclass-initializer @ git+https://github.com/ry-yoshida-dev/DataclassInitializer.git",
     "geometry @ git+https://github.com/ry-yoshida-dev/Geometry.git",
     "classification-format @ git+https://github.com/ry-yoshida-dev/ClassificationFormat.git",

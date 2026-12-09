@@ -19,6 +19,7 @@ from .routes.classes import ClassRoutes
 from .routes.embedding import EmbeddingRoutes
 from .routes.export import ExportRoutes
 from .routes.media import MediaRoutes
+from .routes.model_hub import ModelHubRoutes
 from .routes.picture_prompts import PicturePromptRoutes
 from .routes.recognition import RecognitionRoutes
 from .workspace_adapters.asyncio_task_scheduler import AsyncioTaskScheduler
@@ -76,7 +77,7 @@ class WebApplication:
         embedding_policy : EmbeddingPolicy
             Pages of other applications allowed to show the interface in a frame.
         session : RecognizerSession | None, optional
-            Session keeping the loaded model; a new one by default.
+            Session keeping the loaded model; by default a new one checking the Hugging Face account first.
         """
         self._model_selector: ModelSelector = model_selector
         self._embedding_policy: EmbeddingPolicy = embedding_policy
@@ -116,6 +117,7 @@ class WebApplication:
         for routes in (
             MediaRoutes(self._context),
             RecognitionRoutes(self._context),
+            ModelHubRoutes(self._context),
             ClassRoutes(self._context),
             PicturePromptRoutes(self._context),
             ExportRoutes(self._context),
@@ -141,7 +143,10 @@ class WebApplication:
     @asynccontextmanager
     async def _lifespan(self, application: FastAPI) -> AsyncGenerator[None]:
         scheduler: AsyncioTaskScheduler = AsyncioTaskScheduler(asyncio.get_running_loop())
-        workspace: Workspace = Workspace(self._model_selector, self._stores, scheduler, self._session)
+        session: RecognizerSession = (
+            self._session if self._session is not None else RecognizerSession(self._context.model_hub_account)
+        )
+        workspace: Workspace = Workspace(self._model_selector, self._stores, scheduler, session)
         self._context.attach(workspace)
         if self._initial_paths:
             workspace.media_list.open_paths(self._initial_paths)
