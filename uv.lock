@@ -13,7 +13,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-06T22:57:47.111039Z"
+exclude-newer = "2026-12-06T23:15:34.737111Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -2562,7 +2562,7 @@ wheels = [
 [[package]]
 name = "time-series-iterator"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/TimeSeriesIterator.git#fb97fe9a4f0378d0af2730294ef0ed921b053104" }
+source = { git = "https://github.com/ry-yoshida-dev/TimeSeriesIterator.git#b73865bf58352532a71e1f9d38640e080c204231" }
 dependencies = [
     { name = "id-manager" },
     { name = "numpy" },
