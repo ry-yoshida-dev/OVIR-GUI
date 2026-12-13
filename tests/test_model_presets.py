@@ -1,9 +1,11 @@
 from dataclasses import replace
 
 import pytest
+from open_vocabulary_detector import DetectorSettings
 
 from ovir_gui.inference import (
     ComputePrecision,
+    DetectionModel,
     DeviceAvailability,
     ModelPreset,
     ModelSelection,
@@ -74,6 +76,46 @@ class TestModelPresets:
         )
         assert customized.precision is precision
         assert customized.settings.precision.value == precision.value
+
+    @pytest.mark.parametrize(
+        "preset",
+        [preset for preset in CATALOG.presets if preset.task is RecognitionTask.DETECTION],
+        ids=lambda preset: preset.label,
+    )
+    def test_detection_precision_is_applied(self, preset: ModelPreset) -> None:
+        model: DetectionModel = DetectionModel.from_preset(preset)
+        selector: ModelSelector = ModelSelector(CATALOG, DeviceAvailability.detect())
+        for precision in model.supported_precisions:
+            customized: DetectionModel = model.customized(
+                replace(model.as_selection(), precision=precision), selector.box_detector_model
+            )
+            assert customized.precision is precision
+            assert customized.settings.precision.value == precision.value
+
+    @pytest.mark.parametrize("backend", ["yolo_world", "yoloe"])
+    def test_ultralytics_detectors_offer_no_bfloat16(self, backend: str) -> None:
+        for preset in CATALOG.presets_of(RecognitionTask.DETECTION, backend):
+            assert ComputePrecision.BFLOAT16 not in DetectionModel.from_preset(preset).supported_precisions
+
+    @pytest.mark.parametrize(
+        ("box_backend", "expected"),
+        [("grounding_dino", ComputePrecision.BFLOAT16), ("yoloe", ComputePrecision.FLOAT32)],
+    )
+    def test_box_detector_falls_back_to_a_precision_of_its_family(
+        self, box_backend: str, expected: ComputePrecision
+    ) -> None:
+        selector: ModelSelector = ModelSelector(CATALOG, DeviceAvailability.detect())
+        model: SegmentationModel = SegmentationModel.from_preset(
+            CATALOG.presets_of(RecognitionTask.SEGMENTATION, "sam")[0]
+        )
+        box_preset: ModelPreset = CATALOG.presets_of(RecognitionTask.DETECTION, box_backend)[0]
+        customized: SegmentationModel = model.customized(
+            replace(model.as_selection(), precision=ComputePrecision.BFLOAT16, box_detector_label=box_preset.label),
+            selector.box_detector_model,
+        )
+        box_detector: DetectorSettings | None = customized.settings.box_detector
+        assert box_detector is not None
+        assert box_detector.precision.value == expected.value
 
     @pytest.mark.parametrize("preset", CATALOG.presets, ids=lambda preset: preset.label)
     def test_batch_size_is_applied_without_changing_profile(self, preset: ModelPreset) -> None:

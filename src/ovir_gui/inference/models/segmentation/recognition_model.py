@@ -303,7 +303,7 @@ class SegmentationModel(RecognitionModel):
                     box_detector.backend.value,
                     box_detector.weights_path,
                     box_detector.device.value,
-                    str(box_detector.is_half_precision_enabled),
+                    box_detector.precision.value,
                 )
             )
         return tuple(signature)
@@ -362,7 +362,8 @@ class SegmentationModel(RecognitionModel):
         Returns
         -------
         SegmentationModel
-            Model with the overrides applied; the box detector runs on the same device, precision and batch size.
+            Model with the overrides applied; the box detector runs on the same device and batch size, and in the same
+            precision, or in float32 when its family lacks that precision.
         """
         box_model: DetectionModel | None = (
             None if selection.box_detector_label is None else box_detector_of(selection.box_detector_label)
@@ -378,7 +379,11 @@ class SegmentationModel(RecognitionModel):
             box_detector = replace(
                 box_detector,
                 device=device,
-                is_half_precision_enabled=selection.precision is ComputePrecision.FLOAT16,
+                precision=Precision(
+                    selection.precision.value
+                    if selection.precision in DetectionModel.precisions_of(box_detector.backend)
+                    else ComputePrecision.FLOAT32.value
+                ),
                 thresholds=DetectionThresholds(
                     confidence_threshold=min(
                         box_detector.thresholds.confidence_threshold, DetectionModel.CONFIDENCE_FLOOR

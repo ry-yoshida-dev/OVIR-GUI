@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 from dataclass_initializer import DataclassInitializer
 from omegaconf import DictConfig
-from open_vocabulary_detector import DetectionThresholds, DetectorBackend, DetectorSettings, Device
+from open_vocabulary_detector import DetectionThresholds, DetectorBackend, DetectorSettings, Device, Precision
 
 from ....prompting import QueryKind
 from ....results import RecognitionTask
@@ -91,6 +91,27 @@ class DetectionModel(RecognitionModel):
         """
         return frozenset(QueryKind(kind.value) for kind in backend.supported_prompt_kinds)
 
+    @staticmethod
+    def precisions_of(backend: DetectorBackend) -> tuple[ComputePrecision, ...]:
+        """
+        Precisions a detector family runs in.
+
+        Parameters
+        ----------
+        backend : DetectorBackend
+            Detector family.
+
+        Returns
+        -------
+        tuple[ComputePrecision, ...]
+            Precisions in display order; YOLO-World and YOLOE run on Ultralytics, which offers no bfloat16.
+        """
+        match backend:
+            case DetectorBackend.YOLO_WORLD | DetectorBackend.YOLOE:
+                return (ComputePrecision.FLOAT32, ComputePrecision.FLOAT16)
+            case _:
+                return tuple(ComputePrecision(precision.value) for precision in Precision)
+
     @property
     def settings(self) -> DetectorSettings:
         """
@@ -113,11 +134,11 @@ class DetectionModel(RecognitionModel):
 
     @property
     def precision(self) -> ComputePrecision:
-        return ComputePrecision.FLOAT16 if self._settings.is_half_precision_enabled else ComputePrecision.FLOAT32
+        return ComputePrecision(self._settings.precision.value)
 
     @property
     def supported_precisions(self) -> tuple[ComputePrecision, ...]:
-        return (ComputePrecision.FLOAT32, ComputePrecision.FLOAT16)
+        return self.precisions_of(self._settings.backend)
 
     @property
     def batch_size(self) -> int:
@@ -142,7 +163,7 @@ class DetectionModel(RecognitionModel):
             self._settings.backend.value,
             self._settings.weights_path,
             self._settings.device.value,
-            str(self._settings.is_half_precision_enabled),
+            self._settings.precision.value,
         )
 
     def as_selection(self) -> ModelSelection:
@@ -190,7 +211,7 @@ class DetectionModel(RecognitionModel):
             replace(
                 self._settings,
                 device=Device(selection.device.value),
-                is_half_precision_enabled=selection.precision is ComputePrecision.FLOAT16,
+                precision=Precision(selection.precision.value),
                 thresholds=thresholds,
                 batch_size=self._settings.batch_size if selection.batch_size is None else selection.batch_size,
             ),

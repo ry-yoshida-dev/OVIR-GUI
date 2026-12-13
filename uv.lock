@@ -13,7 +13,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-02T01:02:47.425723Z"
+exclude-newer = "2026-12-06T22:31:08.120581Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -843,6 +843,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "inference-engine"
+version = "0.0.1"
+source = { git = "https://github.com/ry-yoshida-dev/InferenceEngine.git#5a1d81e2644889caa369d024c1a4508bad4d9ede" }
+dependencies = [
+    { name = "numpy" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
+    { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "sys_platform == 'linux'" },
+]
+
+[[package]]
 name = "iniconfig"
 version = "2.3.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1556,8 +1566,9 @@ wheels = [
 [[package]]
 name = "open-vocabulary-classification"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyClassification.git#c4d0ab443de13dcb2e287f65807e1bc978aff51f" }
+source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyClassification.git#767b642694f6daa7aa92fa3c8ade0eb5930a8832" }
 dependencies = [
+    { name = "inference-engine" },
     { name = "numpy" },
     { name = "pillow" },
     { name = "protobuf" },
@@ -1571,9 +1582,10 @@ dependencies = [
 [[package]]
 name = "open-vocabulary-detector"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git#4539a6bcd1a0de55a2315902d69f2c83f27a1703" }
+source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git#75ccf08a1bd740aabca9d6f1359723adc092eb1e" }
 dependencies = [
     { name = "geometry" },
+    { name = "inference-engine" },
     { name = "numpy" },
     { name = "pillow" },
     { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
@@ -1591,10 +1603,11 @@ ultralytics = [
 [[package]]
 name = "open-vocabulary-segmentation"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation.git#c6a20f435883102436b647b264f1c4875daa87f2" }
+source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation.git#606094ab5da38d352116afaf175c2e594c2e2558" }
 dependencies = [
     { name = "geometry" },
     { name = "image-container" },
+    { name = "inference-engine" },
     { name = "numpy" },
     { name = "open-vocabulary-detector" },
     { name = "opencv-contrib-python" },
