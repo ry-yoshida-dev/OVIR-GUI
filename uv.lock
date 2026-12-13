@@ -13,7 +13,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-06T22:31:08.120581Z"
+exclude-newer = "2026-12-06T22:57:47.111039Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -258,7 +258,7 @@ wheels = [
 [[package]]
 name = "classification-format"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/ClassificationFormat.git#52cbd1a0852a93bafbda921c2e027446dec9ffa5" }
+source = { git = "https://github.com/ry-yoshida-dev/ClassificationFormat.git#78b616829dc51f7455fccdc0c7d0e18e99463f42" }
 
 [[package]]
 name = "click"
@@ -623,7 +623,7 @@ wheels = [
 [[package]]
 name = "handedness-rotation"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/HandednessRotation.git#84fe30a779b42e581e776b9ea2bb2d52ca905d9b" }
+source = { git = "https://github.com/ry-yoshida-dev/HandednessRotation.git#bd5e4c97cb676cf14fe64a70b5cf1d6ea9a4dfc8" }
 dependencies = [
     { name = "cartesian-axis-3d" },
     { name = "numpy" },
@@ -817,8 +817,8 @@ wheels = [
 
 [[package]]
 name = "id-manager"
-version = "0.1.0"
-source = { git = "https://github.com/ry-yoshida-dev/IDManager.git#1913a6fcc28d78382917e00baa707236d8ee63be" }
+version = "0.2.0"
+source = { git = "https://github.com/ry-yoshida-dev/IDManager.git#8b660bdcceb4ac2a274e54e628a0b43e6977b18a" }
 
 [[package]]
 name = "idna"
@@ -832,7 +832,7 @@ wheels = [
 [[package]]
 name = "image-container"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/ImageContainer.git#82bb7b58a188c4d76ae10ebd323718a51e5a9055" }
+source = { git = "https://github.com/ry-yoshida-dev/ImageContainer.git#13c99297da5da187301ccecc1d8037bc3aa882bc" }
 dependencies = [
     { name = "numpy" },
     { name = "opencv-contrib-python" },
@@ -1544,7 +1544,7 @@ wheels = [
 [[package]]
 name = "object-detection-format"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/ObjectDetectionFormat.git#f5edaa53c41c5b9b3db1ed9bbee49af8d14853ce" }
+source = { git = "https://github.com/ry-yoshida-dev/ObjectDetectionFormat.git#62b57dd6f07b27b77d1a086290c7098f545ea246" }
 dependencies = [
     { name = "file-handler" },
     { name = "geometry" },
@@ -1603,7 +1603,7 @@ ultralytics = [
 [[package]]
 name = "open-vocabulary-segmentation"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation.git#606094ab5da38d352116afaf175c2e594c2e2558" }
+source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation.git#be2ee4d5a670ca94c2307e441fe0f850af3b1fd3" }
 dependencies = [
     { name = "geometry" },
     { name = "image-container" },
@@ -2289,11 +2289,10 @@ wheels = [
 [[package]]
 name = "rotation"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/Rotation.git#512bf2a3e8c8b9f6ee16da437de38d060266c2af" }
+source = { git = "https://github.com/ry-yoshida-dev/Rotation.git#c0251a4e0f3d72ec03e5ad361120d7e8a2884ce9" }
 dependencies = [
     { name = "numpy" },
     { name = "scipy" },
-    { name = "units" },
 ]
 
 [[package]]
@@ -2409,7 +2408,7 @@ wheels = [
 [[package]]
 name = "segmentation-format"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/SegmentationFormat.git#88c49790be0caba27ff49f466bb813ffec0e5bcf" }
+source = { git = "https://github.com/ry-yoshida-dev/SegmentationFormat.git#05bbed2ba40ff87dbcab8a6f04a9d73a4e1d522e" }
 dependencies = [
     { name = "file-handler" },
     { name = "geometry" },
@@ -2563,7 +2562,7 @@ wheels = [
 [[package]]
 name = "time-series-iterator"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/TimeSeriesIterator.git#cd1f4bdfc96af20df81b4d157a30e6b0ad37fc5a" }
+source = { git = "https://github.com/ry-yoshida-dev/TimeSeriesIterator.git#fb97fe9a4f0378d0af2730294ef0ed921b053104" }
 dependencies = [
     { name = "id-manager" },
     { name = "numpy" },
@@ -2982,7 +2981,7 @@ wheels = [
 [[package]]
 name = "video-handler"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/VideoHandler.git#c1e4eec34a99684737ecc8359c1d685721206d83" }
+source = { git = "https://github.com/ry-yoshida-dev/VideoHandler.git#32b2cbc7de0e04bf6d97c7e975fc0fe1e33c3139" }
 dependencies = [
     { name = "numpy" },
     { name = "opencv-contrib-python" },
