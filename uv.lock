@@ -13,7 +13,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-06T23:15:34.737111Z"
+exclude-newer = "2026-12-06T23:26:25.843466Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -1603,7 +1603,7 @@ ultralytics = [
 [[package]]
 name = "open-vocabulary-segmentation"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation.git#be2ee4d5a670ca94c2307e441fe0f850af3b1fd3" }
+source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation.git#8f3e12f376dbf4e98e3a7c46842fcd5c33c425a9" }
 dependencies = [
     { name = "geometry" },
     { name = "image-container" },
