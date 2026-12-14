@@ -1,21 +1,22 @@
 import { useState } from "react";
 import { api } from "@/api/client";
-import type { ModelSelection, ModelState } from "@/api/types";
+import type { ModelSelection, ModelState, SegmentationTargetValue } from "@/api/types";
 import type { Call } from "@/behaviors/useActionRunner";
-import { familyOf } from "@/domain/modelFamily";
 import { ModelLibraryDialog } from "./ModelLibraryDialog";
+import { SegmentationUsageFields } from "./SegmentationUsageFields";
 import { AggregationField } from "@/features/aggregation/AggregationField";
 import { TemplateField } from "@/features/prompt-templates/TemplateField";
 import type { TemplateChoice } from "@/features/prompt-templates/TemplatePanel";
 
 interface ModelPanelProps {
-  model: ModelState;
-  isDisabled: boolean;
-  examplePrompt: string;
-  call: Call;
-  onReport: (text: string) => void;
-  onSelectPreset: (backend: string, presetName: string) => void;
-  onSelectionChange: (selection: ModelSelection) => void;
+  readonly model: ModelState;
+  readonly isDisabled: boolean;
+  readonly examplePrompt: string;
+  readonly call: Call;
+  readonly onReport: (text: string) => void;
+  readonly onSelectPreset: (family: string, presetName: string) => void;
+  readonly onSelectUsage: (target: SegmentationTargetValue, isTracking: boolean | null) => void;
+  readonly onSelectionChange: (selection: ModelSelection) => void;
 }
 
 export function ModelPanel({
@@ -25,6 +26,7 @@ export function ModelPanel({
   call,
   onReport,
   onSelectPreset,
+  onSelectUsage,
   onSelectionChange,
 }: ModelPanelProps) {
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
@@ -47,13 +49,16 @@ export function ModelPanel({
           onClick={() => setIsLibraryOpen(true)}
         >
           <span className="model-picker-name">
-            <span className="small muted">{familyOf(selection.backend)}</span>
+            <span className="small muted">{model.family}</span>
             <span>{selection.preset_name}</span>
           </span>
           <span className="model-picker-chevron" aria-hidden>
             ›
           </span>
         </button>
+        {model.usage !== null && (
+          <SegmentationUsageFields usage={model.usage} isDisabled={isDisabled} onChange={onSelectUsage} />
+        )}
         {model.text_templates !== null && (
           <>
             <span>Templates</span>
@@ -84,7 +89,6 @@ export function ModelPanel({
       {isLibraryOpen && (
         <ModelLibraryDialog
           model={model}
-          backends={model.backends}
           call={call}
           onSelectPreset={onSelectPreset}
           onClose={() => setIsLibraryOpen(false)}

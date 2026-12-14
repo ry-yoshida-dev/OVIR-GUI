@@ -160,11 +160,14 @@
         "value": "logsumexp"
       }
     ],
-    "backends": [
+    "benchmark_phrase_count": 2,
+    "box_detectors": [],
+    "default_aggregation": null,
+    "description": "",
+    "devices": "<volatile>",
+    "drawing_kinds": [],
+    "families": [
       {
-        "image_poolings": [],
-        "is_box_prompted": false,
-        "mode": null,
         "presets": [
           {
             "benchmark": {
@@ -173,11 +176,11 @@
               "lvis_ap": 48.3,
               "lvis_split": "minival"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "grounding_dino/llmdet_base",
             "licenses": [],
             "name": "llmdet_base",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -190,11 +193,11 @@
               "lvis_ap": 51.1,
               "lvis_split": "minival"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "grounding_dino/llmdet_large",
             "licenses": [],
             "name": "llmdet_large",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -207,11 +210,11 @@
               "lvis_ap": 44.7,
               "lvis_split": "minival"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "grounding_dino/llmdet_tiny",
             "licenses": [],
             "name": "llmdet_tiny",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -224,11 +227,11 @@
               "lvis_ap": null,
               "lvis_split": null
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "grounding_dino/mm_base_all",
             "licenses": [],
             "name": "mm_base_all",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -241,11 +244,11 @@
               "lvis_ap": null,
               "lvis_split": null
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "grounding_dino/mm_base_o365v1_goldg_v3det",
             "licenses": [],
             "name": "mm_base_o365v1_goldg_v3det",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -258,11 +261,11 @@
               "lvis_ap": null,
               "lvis_split": null
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "grounding_dino/mm_large_all",
             "licenses": [],
             "name": "mm_large_all",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -275,11 +278,11 @@
               "lvis_ap": null,
               "lvis_split": null
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "grounding_dino/mm_large_o365v2_oiv6_goldg",
             "licenses": [],
             "name": "mm_large_o365v2_oiv6_goldg",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -292,11 +295,11 @@
               "lvis_ap": 35.7,
               "lvis_split": "minival"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "grounding_dino/mm_tiny_o365v1_goldg",
             "licenses": [],
             "name": "mm_tiny_o365v1_goldg",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -309,11 +312,11 @@
               "lvis_ap": 36.5,
               "lvis_split": "minival"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "grounding_dino/mm_tiny_o365v1_goldg_grit",
             "licenses": [],
             "name": "mm_tiny_o365v1_goldg_grit",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -326,11 +329,11 @@
               "lvis_ap": 41.4,
               "lvis_split": "minival"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "grounding_dino/mm_tiny_o365v1_goldg_grit_v3det",
             "licenses": [],
             "name": "mm_tiny_o365v1_goldg_grit_v3det",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -343,11 +346,11 @@
               "lvis_ap": 40.5,
               "lvis_split": "minival"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "grounding_dino/mm_tiny_o365v1_goldg_v3det",
             "licenses": [],
             "name": "mm_tiny_o365v1_goldg_v3det",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -360,11 +363,11 @@
               "lvis_ap": null,
               "lvis_split": null
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "grounding_dino/original_base",
             "licenses": [],
             "name": "original_base",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -377,11 +380,11 @@
               "lvis_ap": 27.4,
               "lvis_split": "minival"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "grounding_dino/original_tiny",
             "licenses": [],
             "name": "original_tiny",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -391,9 +394,6 @@
         "value": "grounding_dino"
       },
       {
-        "image_poolings": [],
-        "is_box_prompted": false,
-        "mode": null,
         "presets": [
           {
             "benchmark": {
@@ -402,11 +402,11 @@
               "lvis_ap": 20.8,
               "lvis_split": "val"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "owl_vit/v1_base_patch16",
             "licenses": [],
             "name": "v1_base_patch16",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -420,11 +420,11 @@
               "lvis_ap": 19.3,
               "lvis_split": "val"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "owl_vit/v1_base_patch32",
             "licenses": [],
             "name": "v1_base_patch32",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -438,11 +438,11 @@
               "lvis_ap": 34.6,
               "lvis_split": "val"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "owl_vit/v1_large_patch14",
             "licenses": [],
             "name": "v1_large_patch14",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -456,11 +456,11 @@
               "lvis_ap": 31.8,
               "lvis_split": "minival"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "owl_vit/v2_base_patch16",
             "licenses": [],
             "name": "v2_base_patch16",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -474,11 +474,11 @@
               "lvis_ap": 43.9,
               "lvis_split": "val"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "owl_vit/v2_base_patch16_ensemble",
             "licenses": [],
             "name": "v2_base_patch16_ensemble",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -492,11 +492,11 @@
               "lvis_ap": 38.1,
               "lvis_split": "minival"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "owl_vit/v2_large_patch14",
             "licenses": [],
             "name": "v2_large_patch14",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -510,11 +510,11 @@
               "lvis_ap": 44.6,
               "lvis_split": "val"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "owl_vit/v2_large_patch14_ensemble",
             "licenses": [],
             "name": "v2_large_patch14_ensemble",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -525,9 +525,6 @@
         "value": "owl_vit"
       },
       {
-        "image_poolings": [],
-        "is_box_prompted": false,
-        "mode": null,
         "presets": [
           {
             "benchmark": {
@@ -536,11 +533,11 @@
               "lvis_ap": 30.3,
               "lvis_split": "minival"
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "omdet_turbo/swin_tiny",
             "licenses": [],
             "name": "swin_tiny",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -550,9 +547,6 @@
         "value": "omdet_turbo"
       },
       {
-        "image_poolings": [],
-        "is_box_prompted": false,
-        "mode": null,
         "presets": [
           {
             "benchmark": {
@@ -561,11 +555,11 @@
               "lvis_ap": null,
               "lvis_split": null
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "florence2/base",
             "licenses": [],
             "name": "base",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -578,11 +572,11 @@
               "lvis_ap": null,
               "lvis_split": null
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "florence2/base_ft",
             "licenses": [],
             "name": "base_ft",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -595,11 +589,11 @@
               "lvis_ap": null,
               "lvis_split": null
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "florence2/large",
             "licenses": [],
             "name": "large",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -612,11 +606,11 @@
               "lvis_ap": null,
               "lvis_split": null
             },
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "florence2/large_ft",
             "licenses": [],
             "name": "large_ft",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -626,19 +620,16 @@
         "value": "florence2"
       },
       {
-        "image_poolings": [],
-        "is_box_prompted": false,
-        "mode": null,
         "presets": [
           {
             "benchmark": null,
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "yolo_world/l",
             "licenses": [
               "ultralytics"
             ],
             "name": "l",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -646,13 +637,13 @@
           },
           {
             "benchmark": null,
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "yolo_world/m",
             "licenses": [
               "ultralytics"
             ],
             "name": "m",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -660,13 +651,13 @@
           },
           {
             "benchmark": null,
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "yolo_world/s",
             "licenses": [
               "ultralytics"
             ],
             "name": "s",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -674,13 +665,13 @@
           },
           {
             "benchmark": null,
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "yolo_world/x",
             "licenses": [
               "ultralytics"
             ],
             "name": "x",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text"
             ],
@@ -690,19 +681,16 @@
         "value": "yolo_world"
       },
       {
-        "image_poolings": [],
-        "is_box_prompted": false,
-        "mode": null,
         "presets": [
           {
             "benchmark": null,
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "yoloe/11l",
             "licenses": [
               "ultralytics"
             ],
             "name": "11l",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -711,13 +699,13 @@
           },
           {
             "benchmark": null,
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "yoloe/11m",
             "licenses": [
               "ultralytics"
             ],
             "name": "11m",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -726,13 +714,13 @@
           },
           {
             "benchmark": null,
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "yoloe/11s",
             "licenses": [
               "ultralytics"
             ],
             "name": "11s",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -741,13 +729,13 @@
           },
           {
             "benchmark": null,
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "yoloe/26l",
             "licenses": [
               "ultralytics"
             ],
             "name": "26l",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -756,13 +744,13 @@
           },
           {
             "benchmark": null,
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "yoloe/26m",
             "licenses": [
               "ultralytics"
             ],
             "name": "26m",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -771,13 +759,13 @@
           },
           {
             "benchmark": null,
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "yoloe/26n",
             "licenses": [
               "ultralytics"
             ],
             "name": "26n",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -786,13 +774,13 @@
           },
           {
             "benchmark": null,
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "yoloe/26s",
             "licenses": [
               "ultralytics"
             ],
             "name": "26s",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -801,13 +789,13 @@
           },
           {
             "benchmark": null,
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "yoloe/26x",
             "licenses": [
               "ultralytics"
             ],
             "name": "26x",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -816,13 +804,13 @@
           },
           {
             "benchmark": null,
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "yoloe/v8l",
             "licenses": [
               "ultralytics"
             ],
             "name": "v8l",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -831,13 +819,13 @@
           },
           {
             "benchmark": null,
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "yoloe/v8m",
             "licenses": [
               "ultralytics"
             ],
             "name": "v8m",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -846,13 +834,13 @@
           },
           {
             "benchmark": null,
-            "is_sequential": false,
+            "is_everything_supported": false,
+            "is_tracking_supported": false,
             "label": "yoloe/v8s",
             "licenses": [
               "ultralytics"
             ],
             "name": "v8s",
-            "prompt_mode": "classes",
             "query_kinds": [
               "text",
               "visual"
@@ -863,12 +851,9 @@
         "value": "yoloe"
       }
     ],
-    "benchmark_phrase_count": 2,
-    "box_detectors": [],
-    "default_aggregation": null,
-    "description": "",
-    "devices": "<volatile>",
-    "drawing_kinds": [],
+    "family": "grounding_dino",
+    "image_poolings": [],
+    "is_box_prompted": false,
     "is_image_prompt_supported": false,
     "is_point_supported": true,
     "is_sequential": false,
@@ -884,8 +869,8 @@
         "value": "ultralytics"
       }
     ],
-    "modes": [],
     "precisions": "<volatile>",
+    "prompt_mode": "classes",
     "saved_templates": [
       "a photo of a {}."
     ],
@@ -910,6 +895,7 @@
       "is_minimum_confidence_shown": true,
       "is_nms_shown": true
     },
+    "usage": null,
     "weights_path": "IDEA-Research/grounding-dino-tiny"
   },
   "palette": [

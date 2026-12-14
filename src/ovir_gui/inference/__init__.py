@@ -30,6 +30,8 @@ from .presets.catalog import PresetCatalog
 from .presets.model import ModelPreset
 from .presets.reference import PresetReference
 from .presets.segmentation_mode import SegmentationMode
+from .presets.segmentation_target import SegmentationTarget
+from .presets.segmentation_usage import SegmentationUsage
 from .presets.selection import ModelSelection
 from .presets.selector import ModelSelector
 from .profiles.model import ModelProfile
@@ -70,6 +72,8 @@ __all__ = [
     "RecognizerSession",
     "SegmentationMode",
     "SegmentationModel",
+    "SegmentationTarget",
+    "SegmentationUsage",
     "StoredWeights",
     "StreamPosition",
     "ThresholdControls",

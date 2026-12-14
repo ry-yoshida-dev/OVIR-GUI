@@ -19,6 +19,8 @@ from .catalog import PresetCatalog
 from .model import ModelPreset
 from .reference import PresetReference
 from .segmentation_mode import SegmentationMode
+from .segmentation_target import SegmentationTarget
+from .segmentation_usage import SegmentationUsage
 from .selection import ModelSelection
 
 
@@ -30,8 +32,10 @@ class ModelSelector:
     ``ComputeDevice.AUTO``, and a precision the device or library cannot run falls back to float32. Preset files are
     read once and remembered.
 
-    A promptable segmentation preset with a concept preset of the same family and name is not offered on its own: the
-    concept model segments the objects marked on each picture with it, and a selection of it is moved to that model.
+    Segmentation presets loading the same weights are offered as one model of a family, whose ``SegmentationUsage``
+    decides the preset that runs. A model reading the class queries also segments, or follows, the objects marked on
+    the pictures with the preset of its family reading marks, so that preset is never chosen next to it, and a
+    selection of it is moved to the model reading both.
     """
 
     PREFERRED_PRESETS: ClassVar[Mapping[RecognitionTask, PresetReference]] = {
@@ -89,9 +93,9 @@ class ModelSelector:
         """
         return self._catalog.tasks
 
-    def backends_of(self, task: RecognitionTask) -> tuple[str, ...]:
+    def families_of(self, task: RecognitionTask) -> tuple[str, ...]:
         """
-        Backends of a task.
+        Model families of a task.
 
         Parameters
         ----------
@@ -101,46 +105,156 @@ class ModelSelector:
         Returns
         -------
         tuple[str, ...]
-            Backends in catalog order, without the promptable backends whose presets concept models take over.
+            Families in catalog order; the backends themselves for classification and detection.
         """
-        return tuple(
-            backend
-            for backend in self._catalog.backends_of(task)
-            if self._concept_backend_taking_over(task, backend) is None
-        )
+        return tuple(dict.fromkeys(self.family_of(task, backend) for backend in self._catalog.backends_of(task)))
 
-    def _concept_backend_taking_over(self, task: RecognitionTask, backend: str) -> str | None:
-        if (
-            task is not RecognitionTask.SEGMENTATION
-            or SegmentationMode.of_backend(backend) is not SegmentationMode.PROMPTABLE
-        ):
-            return None
-        concept_backend: str = backend.removeprefix(SegmentationMode.PROMPTABLE.backend_prefix)
-        concept_names: frozenset[str] = frozenset(
-            preset.name for preset in self._catalog.presets_of(task, concept_backend)
-        )
-        presets: tuple[ModelPreset, ...] = self._catalog.presets_of(task, backend)
-        if not presets or any(preset.name not in concept_names for preset in presets):
-            return None
-        return concept_backend
-
-    def presets_of(self, task: RecognitionTask, backend: str) -> tuple[ModelPreset, ...]:
+    @staticmethod
+    def family_of(task: RecognitionTask, backend: str) -> str:
         """
-        Presets of one backend.
+        Model family of a backend.
 
         Parameters
         ----------
         task : RecognitionTask
             Task of the backend.
         backend : str
+            Backend of a preset.
+
+        Returns
+        -------
+        str
+            Family shared by the segmentation backends running the same weights; the backend itself for the other
+            tasks.
+        """
+        match task:
+            case RecognitionTask.SEGMENTATION:
+                return SegmentationUsage.family_of(backend)
+            case RecognitionTask.CLASSIFICATION | RecognitionTask.DETECTION:
+                return backend
+
+    def usages_of(self, family: str, preset_name: str) -> dict[SegmentationUsage, str]:
+        """
+        Ways a segmentation model can be used.
+
+        Parameters
+        ----------
+        family : str
+            Model family.
+        preset_name : str
+            Preset name within the family.
+
+        Returns
+        -------
+        dict[SegmentationUsage, str]
+            Backend running each usage the library ships a preset for, the plain usage first.
+        """
+        usages: dict[SegmentationUsage, str] = {}
+        for target in SegmentationTarget:
+            for is_tracking in (False, True):
+                usage: SegmentationUsage = SegmentationUsage(target, is_tracking)
+                backend: str | None = next(
+                    (
+                        candidate
+                        for candidate in usage.backends_of(family)
+                        if self._has_preset(RecognitionTask.SEGMENTATION, candidate, preset_name)
+                    ),
+                    None,
+                )
+                if backend is not None:
+                    usages[usage] = backend
+        return usages
+
+    def backends_running(self, task: RecognitionTask, family: str, preset_name: str) -> tuple[str, ...]:
+        """
+        Backends running a model in each way it can be used.
+
+        Parameters
+        ----------
+        task : RecognitionTask
+            Task of the model.
+        family : str
+            Model family.
+        preset_name : str
+            Preset name within the family.
+
+        Returns
+        -------
+        tuple[str, ...]
+            One backend per usage for segmentation, the family itself for the other tasks.
+        """
+        match task:
+            case RecognitionTask.SEGMENTATION:
+                return tuple(self.usages_of(family, preset_name).values())
+            case RecognitionTask.CLASSIFICATION | RecognitionTask.DETECTION:
+                return (family,)
+
+    def closest_backend(
+        self, task: RecognitionTask, family: str, preset_name: str, usage: SegmentationUsage | None
+    ) -> str:
+        """
+        Backend running a model as close as possible to a usage.
+
+        Parameters
+        ----------
+        task : RecognitionTask
+            Task of the model.
+        family : str
+            Model family.
+        preset_name : str
+            Preset name within the family.
+        usage : SegmentationUsage | None
+            Wanted usage of a segmentation model; ``None`` for the plain one.
+
+        Returns
+        -------
+        str
+            Backend of the usage, of its target without tracking when the model cannot track it, or else of the first
+            usage of the model.
+
+        Raises
+        ------
+        KeyError
+            If no such model exists.
+        """
+        if task is not RecognitionTask.SEGMENTATION:
+            return family
+        usages: dict[SegmentationUsage, str] = self.usages_of(family, preset_name)
+        if not usages:
+            raise KeyError(f"no segmentation preset {family}/{preset_name}.")
+        if usage is not None:
+            for candidate in (usage, SegmentationUsage(usage.target, is_tracking=False)):
+                if candidate in usages:
+                    return usages[candidate]
+        return next(iter(usages.values()))
+
+    def _has_preset(self, task: RecognitionTask, backend: str, preset_name: str) -> bool:
+        return any(preset.name == preset_name for preset in self._catalog.presets_of(task, backend))
+
+    def preset_names_of(self, task: RecognitionTask, family: str) -> tuple[str, ...]:
+        """
+        Models of a family.
+
+        Parameters
+        ----------
+        task : RecognitionTask
+            Task of the family.
+        family : str
             Model family.
 
         Returns
         -------
-        tuple[ModelPreset, ...]
-            Presets in catalog order.
+        tuple[str, ...]
+            Preset names in catalog order, each once however many backends run it.
         """
-        return self._catalog.presets_of(task, backend)
+        return tuple(
+            dict.fromkeys(
+                preset.name
+                for backend in self._catalog.backends_of(task)
+                if self.family_of(task, backend) == family
+                for preset in self._catalog.presets_of(task, backend)
+            )
+        )
 
     @property
     def box_detector_labels(self) -> tuple[str, ...]:
@@ -193,7 +307,7 @@ class ModelSelector:
         Returns
         -------
         BackendTraits
-            Image poolings of a classifier, and whether a segmenter masks detector boxes and its segmentation mode.
+            Image poolings of a classifier, and whether a segmenter masks detector boxes.
 
         Raises
         ------
@@ -205,15 +319,13 @@ class ModelSelector:
                 return BackendTraits(
                     image_poolings=ClassificationModel.image_poolings_of(backend),
                     is_box_prompted=False,
-                    segmentation_mode=None,
                 )
             case RecognitionTask.DETECTION:
-                return BackendTraits(image_poolings=(), is_box_prompted=False, segmentation_mode=None)
+                return BackendTraits(image_poolings=(), is_box_prompted=False)
             case RecognitionTask.SEGMENTATION:
                 return BackendTraits(
                     image_poolings=(),
                     is_box_prompted=SegmentationModel.is_box_prompted_backend(backend),
-                    segmentation_mode=SegmentationMode.of_backend(backend),
                 )
 
     def default_selection(self, task: RecognitionTask) -> ModelSelection:
@@ -236,14 +348,13 @@ class ModelSelector:
             If the task has no preset.
         """
         preferred: PresetReference | None = self.PREFERRED_PRESETS.get(task)
-        if preferred is not None and any(
-            preset.name == preferred.preset_name for preset in self.presets_of(task, preferred.backend)
-        ):
+        if preferred is not None and self._has_preset(task, preferred.backend, preferred.preset_name):
             return self.selection_of(task, preferred.backend, preferred.preset_name)
-        backends: tuple[str, ...] = self.backends_of(task)
-        if not backends:
+        families: tuple[str, ...] = self.families_of(task)
+        if not families:
             raise KeyError(f"no {task.value} presets are available.")
-        return self.selection_of(task, backends[0], self.presets_of(task, backends[0])[0].name)
+        preset_name: str = self.preset_names_of(task, families[0])[0]
+        return self.selection_of(task, self.closest_backend(task, families[0], preset_name, None), preset_name)
 
     def selection_of(self, task: RecognitionTask, backend: str, preset_name: str) -> ModelSelection:
         """
@@ -293,8 +404,8 @@ class ModelSelector:
         ModelSelection
             ``selection`` with a precision the device or library cannot run replaced by float32, and the thresholds the
             class minimums take over and the batch size of models running one picture at a time cleared; a missing
-            batch size is filled in with the preset's. A promptable preset a concept model takes over is replaced by
-            that model.
+            batch size is filled in with the preset's. A preset reading object marks only is replaced by the preset
+            of its family also reading the class queries in the same usage.
 
         Raises
         ------
@@ -303,12 +414,15 @@ class ModelSelector:
         ValueError
             If the device is not available or the pooling is not offered by the backend.
         """
-        concept_backend: str | None = self._concept_backend_taking_over(selection.task, selection.backend)
-        if concept_backend is not None:
-            taken_over: ModelSelection = self.selection_of(selection.task, concept_backend, selection.preset_name)
+        running_backend: str = self._backend_reading_classes(selection)
+        if running_backend != selection.backend:
+            moved: ModelSelection = self.selection_of(selection.task, running_backend, selection.preset_name)
             return self.validated(
                 replace(
-                    taken_over, device=selection.device, precision=selection.precision, batch_size=selection.batch_size
+                    moved,
+                    device=selection.device,
+                    precision=selection.precision,
+                    batch_size=moved.batch_size if selection.batch_size is None else selection.batch_size,
                 )
             )
         base: RecognitionModel = self.base_model(selection.task, selection.backend, selection.preset_name)
@@ -322,6 +436,14 @@ class ModelSelector:
         ):
             validated = replace(validated, precision=ComputePrecision.FLOAT32)
         return base.fitted(validated)
+
+    def _backend_reading_classes(self, selection: ModelSelection) -> str:
+        if selection.task is not RecognitionTask.SEGMENTATION:
+            return selection.backend
+        usages: dict[SegmentationUsage, str] = self.usages_of(
+            SegmentationUsage.family_of(selection.backend), selection.preset_name
+        )
+        return usages.get(SegmentationUsage.of_backend(selection.backend), selection.backend)
 
     def model_of(self, selection: ModelSelection) -> RecognitionModel:
         """
@@ -363,8 +485,8 @@ class ModelSelector:
         Returns
         -------
         RecognitionModel
-            Model read from the preset, remembered for later calls; a concept segmentation model also takes object
-            marks through the promptable preset it takes over.
+            Model read from the preset, remembered for later calls; a segmentation model reading class queries also
+            takes object marks through the preset of its family reading marks.
 
         Raises
         ------
@@ -376,22 +498,26 @@ class ModelSelector:
         if cached is not None:
             return cached
         model: RecognitionModel = self.read_preset(self._catalog.preset(task, backend, preset_name))
-        if isinstance(model, SegmentationModel):
-            mark_model: PromptableSegmentationModel | None = self._mark_model_of(backend, preset_name)
-            if mark_model is not None:
-                model = model.with_mark_model(mark_model)
+        match model:
+            case SegmentationModel():
+                segmenter: RecognitionModel | None = self._mark_model_of(backend, preset_name)
+                if isinstance(segmenter, PromptableSegmentationModel):
+                    model = model.with_mark_model(segmenter)
+            case ConceptTrackingModel():
+                tracker: RecognitionModel | None = self._mark_model_of(backend, preset_name)
+                if isinstance(tracker, ObjectTrackingModel):
+                    model = model.with_mark_model(tracker)
+            case _:
+                pass
         self._base_models[key] = model
         return model
 
-    def _mark_model_of(self, concept_backend: str, preset_name: str) -> PromptableSegmentationModel | None:
+    def _mark_model_of(self, backend: str, preset_name: str) -> RecognitionModel | None:
         task: RecognitionTask = RecognitionTask.SEGMENTATION
-        backend: str = f"{SegmentationMode.PROMPTABLE.backend_prefix}{concept_backend}"
-        if self._concept_backend_taking_over(task, backend) is None or not any(
-            preset.name == preset_name for preset in self._catalog.presets_of(task, backend)
-        ):
+        mark_backend: str = SegmentationUsage.of_backend(backend).mark_backend_of(SegmentationUsage.family_of(backend))
+        if not self._has_preset(task, mark_backend, preset_name):
             return None
-        model: RecognitionModel = self.base_model(task, backend, preset_name)
-        return model if isinstance(model, PromptableSegmentationModel) else None
+        return self.base_model(task, mark_backend, preset_name)
 
     @classmethod
     def read_preset(cls, preset: ModelPreset) -> RecognitionModel:

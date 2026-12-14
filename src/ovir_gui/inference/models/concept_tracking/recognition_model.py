@@ -14,6 +14,7 @@ from ...presets.model import ModelPreset
 from ...presets.segmentation_mode import SegmentationMode
 from ...presets.selection import ModelSelection
 from ...profiles.option import ProfileOption
+from ..object_tracking.recognition_model import ObjectTrackingModel
 from ..recognition_model import RecognitionModel
 from ..threshold_controls import ThresholdControls
 
@@ -28,14 +29,17 @@ class ConceptTrackingModel(RecognitionModel):
 
     Every instance of the phrases and reference images of the classes is detected on each frame of a video, read in
     order, and matched with the tracks of earlier frames; results name the track of each instance. An image is a video
-    of one frame.
+    of one frame. With the object tracker of the same weights, the objects marked on some frames are followed as well,
+    so one model reads both class queries and object marks.
     """
 
     TASK: ClassVar[RecognitionTask] = RecognitionTask.SEGMENTATION
     MODE: ClassVar[SegmentationMode] = SegmentationMode.CONCEPT_TRACKING
     FAMILY_NAME: ClassVar[str] = "sam3"
 
-    def __init__(self, preset: ModelPreset, settings: ConceptTrackerSettings) -> None:
+    def __init__(
+        self, preset: ModelPreset, settings: ConceptTrackerSettings, mark_model: ObjectTrackingModel | None = None
+    ) -> None:
         """
         Parameters
         ----------
@@ -43,9 +47,12 @@ class ConceptTrackingModel(RecognitionModel):
             Preset the settings were read from.
         settings : ConceptTrackerSettings
             Library settings, possibly overridden.
+        mark_model : ObjectTrackingModel | None
+            Object tracker following the objects marked on the frames; ``None`` when the model takes no object marks.
         """
         super().__init__(preset)
         self._settings: ConceptTrackerSettings = settings
+        self._mark_model: ObjectTrackingModel | None = mark_model
 
     @classmethod
     def from_preset(cls, preset: ModelPreset) -> "ConceptTrackingModel":
@@ -74,6 +81,34 @@ class ConceptTrackingModel(RecognitionModel):
         if f"{cls.MODE.backend_prefix}{cls.FAMILY_NAME}" != preset.backend:
             raise ValueError(f"{preset.label}: concept tracking runs SAM 3 only")
         return cls(preset, settings)
+
+    def with_mark_model(self, mark_model: ObjectTrackingModel) -> "ConceptTrackingModel":
+        """
+        Same model also following the objects marked on the frames.
+
+        Parameters
+        ----------
+        mark_model : ObjectTrackingModel
+            Object tracker of the same family.
+
+        Returns
+        -------
+        ConceptTrackingModel
+            Copy taking object marks besides its class queries.
+        """
+        return ConceptTrackingModel(self.preset, self._settings, mark_model)
+
+    @property
+    def mark_model(self) -> ObjectTrackingModel | None:
+        """
+        Object tracker following the objects marked on the frames.
+
+        Returns
+        -------
+        ObjectTrackingModel | None
+            ``None`` when the model takes no object marks.
+        """
+        return self._mark_model
 
     @property
     def settings(self) -> ConceptTrackerSettings:
@@ -109,7 +144,8 @@ class ConceptTrackingModel(RecognitionModel):
 
     @property
     def supported_query_kinds(self) -> frozenset[QueryKind]:
-        return frozenset({QueryKind.TEXT, QueryKind.VISUAL})
+        mark_kinds: frozenset[QueryKind] = frozenset() if self._mark_model is None else frozenset({QueryKind.MARK})
+        return frozenset({QueryKind.TEXT, QueryKind.VISUAL}) | mark_kinds
 
     @property
     def is_sequential(self) -> bool:
@@ -143,7 +179,10 @@ class ConceptTrackingModel(RecognitionModel):
 
     @property
     def usage_description(self) -> str:
-        return "Detects every instance of the prompts and follows it through the video."
+        description: str = "Detects every instance of the prompts and follows it through the video."
+        if self._mark_model is None:
+            return description
+        return f"{description} Objects marked on any frame are followed too."
 
     @property
     def threshold_controls(self) -> ThresholdControls:
@@ -180,7 +219,12 @@ class ConceptTrackingModel(RecognitionModel):
                 else selection.confidence_threshold
             ),
         )
-        return ConceptTrackingModel(self.preset, settings)
+        mark_model: ObjectTrackingModel | None = (
+            None
+            if self._mark_model is None
+            else self._mark_model.customized(replace(selection, confidence_threshold=None), box_detector_of)
+        )
+        return ConceptTrackingModel(self.preset, settings, mark_model)
 
     def build_recognizer(self) -> "Recognizer[ConceptTrackingModel]":
         from .recognizer import ConceptTrackingRecognizer

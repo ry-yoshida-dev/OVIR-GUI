@@ -8,6 +8,7 @@ Pytest suite of `ovir_gui`. It runs without model weights: `FakeRecognizerSessio
 
 | Component | Description |
 | --- | --- |
+| [fake_object_tracking_recognizer.py](./fake_object_tracking_recognizer.py) | `FakeObjectTrackingRecognizer`: one marked object on every frame without loading weights. |
 | [fake_recognizer_session.py](./fake_recognizer_session.py) | `FakeRecognizerSession`: deterministic detection and classification results without loading weights. |
 | [golden_snapshot.py](./golden_snapshot.py) | `GoldenSnapshot`: compares API documents with the files recorded under `golden/` (`OVIR_GUI_UPDATE_GOLDEN=1` records them again). |
 | [golden/](./golden) | API documents recorded for `GoldenSnapshot`. |
@@ -17,11 +18,12 @@ Pytest suite of `ovir_gui`. It runs without model weights: `FakeRecognizerSessio
 | [test_benchmark_catalog.py](./test_benchmark_catalog.py) | `TestBenchmarkCatalog`: the bundled LVIS AP and GFLOPs are read with their split and zero-shot markers, and every listed checkpoint is the weights of a shipped detection preset. |
 | [test_background_planner.py](./test_background_planner.py) | `TestBackgroundPlanner`: background recognition covers the shown picture or every picture, the shown media first and pending images gathered into one job, frames ahead of a playing video first, and leaves videos to sequential models' users. |
 | [test_classification_scorer.py](./test_classification_scorer.py) | `TestClassificationScorer`: prompts equal but for case are one query, template and prompt aggregation picks the best sentence, scores match the classifier, merged prompts report no matched prompt, and a stored result is rescored without its logits. |
+| [test_concept_tracking.py](./test_concept_tracking.py) | `TestConceptTracking`: SAM 3 reports prompted and marked objects of a video together and loads the object tracker only for videos holding marks, and one stream follows the frames of a job. |
 | [test_deferred_save.py](./test_deferred_save.py) | `TestDeferredSave`: coalesced writes, writes during writes, failures, and a write at quit waiting for a running write without being replaced by an older one. |
 | [test_embedding.py](./test_embedding.py) | `TestEmbeddingPolicy`, `TestCommandLineEmbedding`: embedding origins and the fixed access token. |
+| [test_export_activity.py](./test_export_activity.py) | `TestExportActivity`: what an export writes is told apart from what the inference worker does meanwhile. |
 | [test_ffmpeg.py](./test_ffmpeg.py) | `TestFFmpegStartupCheck`, `TestFFmpegDownloader`, `TestStartupImports`: a downloaded build is used without probing, the download is offered only on Windows in a terminal and not again after a decline, archives are checked and only their `bin` folder and license installed, and torchcodec is not imported before the check. |
 | [test_embedding_routes.py](./test_embedding_routes.py) | `TestEmbeddingRoutes`: parent origins, result documents and framing headers of every response. |
-| [test_export_activity.py](./test_export_activity.py) | `TestExportActivity`: what an export writes is told apart from what the inference worker does meanwhile. |
 | [test_license_routes.py](./test_license_routes.py) | `TestLicenseRoutes`: YOLO-World and YOLOE presets are marked as needing Ultralytics, refused until its license is accepted, accepted only when installed, remembered once accepted, and chosen without importing it. |
 | [test_media_list.py](./test_media_list.py) | `TestMediaList`: files are added after they are read off the owning thread, waiters run once every opening finished, files opened for a task no longer shown are dropped, and closing the shown file shows the next remaining one. |
 | [test_media_routes.py](./test_media_routes.py) | `TestMediaRoutes`: open videos are served with range requests, other files are refused, `/api/video-frames` answers for an unrecognized video, a playable copy replaces the served video, and a playing video is followed by automatic inference. |
@@ -32,6 +34,7 @@ Pytest suite of `ovir_gui`. It runs without model weights: `FakeRecognizerSessio
 | [test_picture_prompts.py](./test_picture_prompts.py) | `TestPicturePromptBoard`, `TestDrawnSignature`, `TestStreamPosition`, `TestDrawingPersistence`: drawings follow their class, outdate exactly the pictures depending on them and survive a restart. |
 | [test_playback_store.py](./test_playback_store.py) | `TestPlaybackStore`: playable copies are keyed by the source path, size and modification time. |
 | [test_recognizer_session.py](./test_recognizer_session.py) | `TestRecognizerSession`: a model loaded ahead of its first pictures reports the load with them. |
+| [test_result_library.py](./test_result_library.py) | `TestResultLibrary`: a profile stored before its model read object marks is described anew once it receives results. |
 | [test_result_statistics.py](./test_result_statistics.py) | `TestThresholdCurve`, `TestConfidenceSummary`, `TestSizeBand`, `TestResultStatistics`, `TestProfileComparison`: threshold curves, quantiles, size bands, class relations, picture rankings and the comparison of kept findings. |
 | [test_label_annotation_export.py](./test_label_annotation_export.py) | `TestLabelAnnotationExport`: classifications are written as class-column and label-list CSV, Hugging Face imagefolder, Pascal VOC image sets and Open Images labels, with or without scores. |
 | [test_label_modes.py](./test_label_modes.py) | `TestLabelModes`: single-label keeps the best class, multi-label every class reaching its minimum, an unchosen mode follows the model, and version 1 rejections move to the best class. |

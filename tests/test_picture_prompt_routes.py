@@ -22,7 +22,7 @@ JsonDict = dict[str, object]
 class TestPicturePromptRoutes:
     """
     Exemplar boxes and object marks are drawn on open pictures, shown in the state and remembered, and every
-    segmentation mode can be chosen; no model is loaded.
+    segmentation model can be used in every way it offers; no model is loaded.
     """
 
     @pytest.fixture
@@ -140,44 +140,128 @@ class TestPicturePromptRoutes:
             assert response.status_code == 400
         assert self.picture_prompt(client)["marks"] == []
 
-    def test_every_segmentation_mode_is_offered(self, client: TestClient) -> None:
+    @staticmethod
+    def segmentation_model(client: TestClient) -> JsonDict:
+        return cast(JsonDict, client.get("/api/state").json()["model"])
+
+    def choose_segmenter(self, client: TestClient, family: str, preset: str) -> None:
         assert client.put("/api/task", json={"task": "segmentation"}).status_code == 200
-        model: JsonDict = client.get("/api/state").json()["model"]
-        modes: object = model["modes"]
-        assert isinstance(modes, list)
-        assert [mode["value"] for mode in modes if isinstance(mode, dict)] == [
-            "concept",
-            "generation",
-            "tracker",
-            "concept_tracker",
+        response: Response = client.put("/api/model/preset", json={"family": family, "preset_name": preset})
+        assert response.status_code == 200
+
+    @staticmethod
+    def use(client: TestClient, target: str, is_tracking: bool | None) -> Response:
+        return client.put("/api/model/usage", json={"target": target, "is_tracking": is_tracking})
+
+    def test_segmentation_weights_are_offered_once(self, client: TestClient) -> None:
+        assert client.put("/api/task", json={"task": "segmentation"}).status_code == 200
+        families: list[JsonDict] = cast(list[JsonDict], self.segmentation_model(client)["families"])
+        weights_paths: list[object] = [
+            preset["weights_path"] for family in families for preset in cast(list[JsonDict], family["presets"])
         ]
+        assert len(weights_paths) == len(set(weights_paths))
 
     @pytest.mark.parametrize(
-        ("backend", "preset", "drawing_kinds", "is_sequential"),
+        ("family", "preset", "targets", "is_tracking_available"),
         [
-            ("sam3", "original", {"exemplar": True, "mark": True}, False),
-            ("sam3", "litetext_s0", {"exemplar": True, "mark": False}, False),
-            ("sam2", "hiera_tiny", {"exemplar": False, "mark": True}, False),
-            ("generation/sam2", "hiera_tiny", {"exemplar": False, "mark": False}, False),
-            ("tracker/sam2", "hiera_tiny", {"exemplar": False, "mark": True}, True),
-            ("concept_tracker/sam3", "original", {"exemplar": False, "mark": False}, True),
+            ("sam3", "original", ["all_matches", "everything"], True),
+            ("sam3", "litetext_s0", ["all_matches"], False),
+            ("sam2", "hiera_tiny", ["all_matches", "everything"], True),
+            ("sam", "vit_base", ["all_matches", "everything"], False),
+            ("florence2", "base", ["all_matches", "single_match"], False),
         ],
     )
-    def test_segmentation_modes_describe_their_prompting(
+    def test_models_offer_the_usages_they_run(
+        self, client: TestClient, family: str, preset: str, targets: list[str], is_tracking_available: bool
+    ) -> None:
+        self.choose_segmenter(client, family, preset)
+        usage: JsonDict = cast(JsonDict, self.segmentation_model(client)["usage"])
+        offered: list[JsonDict] = cast(list[JsonDict], usage["targets"])
+        assert [entry["value"] for entry in offered if entry["is_available"]] == targets
+        assert usage["is_tracking_available"] is is_tracking_available
+        assert (usage["target"], usage["is_tracking"]) == ("all_matches", False)
+
+    @pytest.mark.parametrize(
+        ("family", "preset", "target", "is_tracking", "backend", "drawing_kinds"),
+        [
+            ("sam3", "original", "all_matches", False, "sam3", {"exemplar": True, "mark": True}),
+            ("sam3", "original", "all_matches", True, "concept_tracker/sam3", {"exemplar": False, "mark": True}),
+            ("sam3", "original", "everything", False, "generation/sam3", {"exemplar": False, "mark": False}),
+            ("sam3", "litetext_s0", "all_matches", False, "sam3", {"exemplar": True, "mark": False}),
+            ("sam2", "hiera_tiny", "all_matches", True, "tracker/sam2", {"exemplar": False, "mark": True}),
+            ("florence2", "base", "single_match", False, "florence2_referring", {"exemplar": False, "mark": True}),
+        ],
+    )
+    def test_usage_decides_the_model_that_runs(
         self,
         client: TestClient,
-        backend: str,
+        family: str,
         preset: str,
+        target: str,
+        is_tracking: bool,
+        backend: str,
         drawing_kinds: dict[str, bool],
-        is_sequential: bool,
     ) -> None:
-        assert client.put("/api/task", json={"task": "segmentation"}).status_code == 200
-        assert client.put("/api/model/preset", json={"backend": backend, "preset_name": preset}).status_code == 200
-        model: JsonDict = client.get("/api/state").json()["model"]
+        self.choose_segmenter(client, family, preset)
+        assert self.use(client, target, is_tracking).status_code == 200
+        model: JsonDict = self.segmentation_model(client)
+        assert model["family"] == family
+        assert cast(JsonDict, model["selection"])["backend"] == backend
         assert model["drawing_kinds"] == [
             {"value": kind, "is_used": is_used} for kind, is_used in drawing_kinds.items()
         ]
-        assert model["is_sequential"] is is_sequential
+        assert model["is_sequential"] is is_tracking
+
+    def test_unavailable_usages_are_refused_or_not_tracked(self, client: TestClient) -> None:
+        self.choose_segmenter(client, "sam3", "original")
+        assert self.use(client, "single_match", False).status_code == 400
+        assert self.use(client, "everything", True).status_code == 200
+        usage: JsonDict = cast(JsonDict, self.segmentation_model(client)["usage"])
+        assert (usage["target"], usage["is_tracking"]) == ("everything", False)
+
+    def test_detection_has_no_usage(self, client: TestClient) -> None:
+        assert self.segmentation_model(client)["usage"] is None
+        assert self.use(client, "everything", False).status_code == 400
+
+    def test_another_model_keeps_the_usage_it_offers(self, client: TestClient) -> None:
+        self.choose_segmenter(client, "sam3", "original")
+        assert self.use(client, "everything", False).status_code == 200
+        self.choose_segmenter(client, "sam2", "hiera_tiny")
+        assert cast(JsonDict, self.segmentation_model(client)["usage"])["target"] == "everything"
+        self.choose_segmenter(client, "florence2", "base")
+        assert cast(JsonDict, self.segmentation_model(client)["usage"])["target"] == "all_matches"
+
+    def test_returning_to_a_usage_restores_its_thresholds(self, client: TestClient) -> None:
+        self.choose_segmenter(client, "sam2", "hiera_tiny")
+        selection: JsonDict = cast(JsonDict, self.segmentation_model(client)["selection"])
+        assert client.put("/api/model", json={**selection, "nms_iou_threshold": 0.3}).status_code == 200
+        assert self.use(client, "all_matches", True).status_code == 200
+        assert self.use(client, "all_matches", False).status_code == 200
+        assert cast(JsonDict, self.segmentation_model(client)["selection"])["nms_iou_threshold"] == 0.3
+
+    def test_tracking_is_kept_while_everything_is_segmented(self, client: TestClient) -> None:
+        self.choose_segmenter(client, "sam2", "hiera_tiny")
+        for is_tracking in (True, False):
+            assert self.use(client, "all_matches", is_tracking).status_code == 200
+            assert self.use(client, "everything", None).status_code == 200
+            assert cast(JsonDict, self.segmentation_model(client)["usage"])["is_tracking"] is False
+            assert self.use(client, "all_matches", None).status_code == 200
+            assert cast(JsonDict, self.segmentation_model(client)["usage"])["is_tracking"] is is_tracking
+
+    def batch_size(self, client: TestClient) -> object:
+        return cast(JsonDict, self.segmentation_model(client)["selection"])["batch_size"]
+
+    def test_usages_run_with_their_own_batch_size_until_it_is_changed(self, client: TestClient) -> None:
+        self.choose_segmenter(client, "sam2", "hiera_tiny")
+        assert self.batch_size(client) == 4
+        assert self.use(client, "everything", None).status_code == 200
+        assert self.batch_size(client) == 1
+        assert self.use(client, "all_matches", None).status_code == 200
+        assert self.batch_size(client) == 4
+        selection: JsonDict = cast(JsonDict, self.segmentation_model(client)["selection"])
+        assert client.put("/api/model", json={**selection, "batch_size": 8}).status_code == 200
+        assert self.use(client, "everything", None).status_code == 200
+        assert self.batch_size(client) == 8
 
     def test_detection_offers_no_drawing(self, client: TestClient) -> None:
         assert client.get("/api/state").json()["model"]["drawing_kinds"] == []
@@ -221,17 +305,26 @@ class TestPicturePromptRoutes:
         assert drawings[1]["box"] == [1, 1, 9, 9]
         assert drawings[2]["positive_points"] == [[4, 5]]
 
-    def test_promptable_presets_are_taken_over_by_concept_models(self, client: TestClient) -> None:
+    @pytest.mark.parametrize(
+        ("stored", "running", "preset"),
+        [("promptable/sam2", "sam2", "hiera_tiny"), ("tracker/sam3", "concept_tracker/sam3", "original")],
+    )
+    def test_presets_reading_marks_only_move_to_the_model_reading_both(
+        self, client: TestClient, stored: str, running: str, preset: str
+    ) -> None:
+        self.choose_segmenter(client, "sam3", "original")
+        selection: JsonDict = cast(JsonDict, self.segmentation_model(client)["selection"])
+        response: Response = client.put("/api/model", json={**selection, "backend": stored, "preset_name": preset})
+        assert response.status_code == 200
+        moved: JsonDict = cast(JsonDict, self.segmentation_model(client)["selection"])
+        assert (moved["backend"], moved["preset_name"]) == (running, preset)
+
+    def test_backends_are_not_model_families(self, client: TestClient) -> None:
         assert client.put("/api/task", json={"task": "segmentation"}).status_code == 200
         response: Response = client.put(
-            "/api/model/preset", json={"backend": "promptable/sam2", "preset_name": "hiera_tiny"}
+            "/api/model/preset", json={"family": "generation/sam3", "preset_name": "original"}
         )
-        assert response.status_code == 200
-        model: JsonDict = client.get("/api/state").json()["model"]
-        selection: JsonDict = cast(JsonDict, model["selection"])
-        assert (selection["backend"], selection["preset_name"]) == ("sam2", "hiera_tiny")
-        backends: list[JsonDict] = cast(list[JsonDict], model["backends"])
-        assert not any(str(entry["value"]).startswith("promptable/") for entry in backends)
+        assert response.status_code == 400
 
     def test_drawings_survive_a_restart(self, tmp_path: Path, client: TestClient, media_directory: Path) -> None:
         picture: JsonDict = {"path": str(media_directory / "second.png"), "frame": None}

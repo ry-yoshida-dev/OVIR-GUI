@@ -6,7 +6,7 @@ import {
 } from "@/domain/promptInputs";
 
 function model(overrides: Partial<PromptCapabilities>): PromptCapabilities {
-  return { prompt_mode: "classes", query_kinds: [], is_sequential: false, ...overrides };
+  return { query_kinds: [], is_everything_supported: false, is_tracking_supported: false, ...overrides };
 }
 
 describe("promptInputKindsOf", () => {
@@ -16,22 +16,15 @@ describe("promptInputKindsOf", () => {
     );
   });
 
-  it("accepts only everything for an automatic model, whatever its query kinds", () => {
+  it("adds everything and video tracking to the query kinds of a model offering them", () => {
     expect(
-      promptInputKindsOf(model({ prompt_mode: "automatic", query_kinds: ["text", "mark"] })),
-    ).toEqual(new Set(["everything"]));
+      promptInputKindsOf(
+        model({ query_kinds: ["text", "mark"], is_everything_supported: true, is_tracking_supported: true }),
+      ),
+    ).toEqual(new Set(["text", "mark", "everything", "video"]));
   });
 
-  it("adds video tracking for a sequential model", () => {
-    expect(promptInputKindsOf(model({ prompt_mode: "marks", query_kinds: ["mark"], is_sequential: true }))).toEqual(
-      new Set(["mark", "video"]),
-    );
-    expect(promptInputKindsOf(model({ prompt_mode: "automatic", is_sequential: true }))).toEqual(
-      new Set(["everything", "video"]),
-    );
-  });
-
-  it("accepts nothing for a class model without query kinds", () => {
+  it("accepts nothing for a model without query kinds", () => {
     expect(promptInputKindsOf(model({}))).toEqual(new Set());
   });
 });
@@ -39,8 +32,8 @@ describe("promptInputKindsOf", () => {
 describe("promptInputsAcross", () => {
   it("lists the inputs of all models once each, in the fixed order", () => {
     const inputs = promptInputsAcross([
-      model({ query_kinds: ["mark", "text"], is_sequential: true }),
-      model({ prompt_mode: "automatic" }),
+      model({ query_kinds: ["mark", "text"], is_tracking_supported: true }),
+      model({ is_everything_supported: true }),
       model({ query_kinds: ["exemplar", "text"] }),
     ]);
     expect(inputs.map((input) => input.kind)).toEqual(["everything", "text", "exemplar", "mark", "video"]);
@@ -48,8 +41,8 @@ describe("promptInputsAcross", () => {
 
   it("gives every input a label and a hint", () => {
     const inputs = promptInputsAcross([
-      model({ query_kinds: ["text", "visual", "exemplar", "mark"], is_sequential: true }),
-      model({ prompt_mode: "automatic" }),
+      model({ query_kinds: ["text", "visual", "exemplar", "mark"], is_tracking_supported: true }),
+      model({ is_everything_supported: true }),
     ]);
     expect(inputs).toHaveLength(6);
     for (const input of inputs) {

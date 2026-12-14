@@ -1571,6 +1571,23 @@ tr.unused .template-words input {
   font-variant-numeric: tabular-nums;
 }
 
+.section-note {
+  color: var(--section-heading-text-muted);
+  font-size: var(--font-size-small);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.section-note::before {
+  content: "· ";
+}
+
+.class-tree.is-unused,
+.form-grid > label.is-unavailable {
+  opacity: 0.45;
+}
+
 .section-actions {
   display: inline-flex;
   align-items: center;
@@ -2155,6 +2172,13 @@ table.grid tr.status td {
   gap: 6px;
 }
 
+.progress-activity {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .progress-bar {
   width: 140px;
   height: 6px;
@@ -2172,13 +2196,6 @@ table.grid tr.status td {
 .progress-bar.indeterminate > div {
   width: 35% !important;
   animation: slide 1.1s infinite ease-in-out;
-.progress-activity {
-  max-width: 320px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 }
 
 @keyframes slide {
@@ -2801,6 +2818,13 @@ input.is-invalid {
   white-space: nowrap;
 }
 
+.hub-access-code {
+  margin-left: 4px;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  user-select: all;
+}
+
 .hub-access-request {
   min-height: 34px;
   padding: 5px 10px;
@@ -2862,13 +2886,6 @@ input.is-invalid {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-.hub-access-code {
-  margin-left: 4px;
-  font-size: 14px;
-  letter-spacing: 0.06em;
-  user-select: all;
-}
-
   background: var(--warning);
 }
 
@@ -4841,21 +4858,6 @@ table.grid td.spacer-cell {
   height: 40px;
   padding-top: 3px;
   padding-bottom: 3px;
-}
-
-.model-library-table table.grid tbody tr.model-group-row {
-  cursor: default;
-}
-
-.model-library-table table.grid tr.model-group-row td,
-.model-library-table table.grid tr.model-group-row:hover td {
-  height: auto;
-  padding-top: 8px;
-  padding-bottom: 4px;
-  background: var(--panel-alt);
-  color: var(--text-muted);
-  font-size: var(--font-size-small);
-  font-weight: 600;
 }
 
 .model-library-name > div {

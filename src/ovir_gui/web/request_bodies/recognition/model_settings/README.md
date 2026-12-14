@@ -2,7 +2,7 @@
 
 ## Overview
 
-Request bodies of the model settings: the task, the preset and its overrides, accepted licenses, downloaded weights, the label mode of classifications and the text templates of classifiers.
+Request bodies of the model settings: the task, the preset and its overrides, how a segmentation model is used, accepted licenses, downloaded weights, the label mode of classifications and the text templates of classifiers.
 
 ## Components
 
@@ -15,4 +15,5 @@ Request bodies of the model settings: the task, the preset and its overrides, ac
 | [selection.py](./selection.py) | `ModelSelectionBody` carries the preset and overrides chosen in the model settings. |
 | [task.py](./task.py) | `TaskBody` names the task to switch to. |
 | [text_templates.py](./text_templates.py) | `TextTemplatesBody` carries the text templates saved for reuse by classifiers. |
+| [usage.py](./usage.py) | `UsageBody` chooses what a segmentation model segments and whether it tracks objects. |
 | [weights.py](./weights.py) | `WeightsBody` names the downloaded weights of a preset to delete. |

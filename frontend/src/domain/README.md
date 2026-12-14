@@ -12,6 +12,7 @@ Pure TypeScript logic without React: computations, formatting and data models us
 | [aggregationRows.ts](aggregationRows.ts) | Conversion between aggregation steps and the two-row editor model. |
 | [annotatedSnapshot.ts](annotatedSnapshot.ts) | Renders the shown picture with its annotations to an image for copying. |
 | [classPairs.ts](classPairs.ts) | Ranks class pairs from a class matrix. |
+| [classUse.ts](classUse.ts) | Says which class prompts the chosen model leaves out. |
 | [columnFacets.ts](columnFacets.ts) | Value and range facets of result table columns, used by filters. |
 | [columnWidths.ts](columnWidths.ts) | Fits result table column widths to their content. |
 | [confidenceOverview.ts](confidenceOverview.ts) | Score distributions per class and prompt for the review panel. |
@@ -24,12 +25,11 @@ Pure TypeScript logic without React: computations, formatting and data models us
 | [frameView.ts](frameView.ts) | View model of a frame's findings and class colors. |
 | [galleryGroups.ts](galleryGroups.ts) | Grouping and sorting of classification gallery pictures. |
 | [galleryNavigation.ts](galleryNavigation.ts) | Keyboard navigation over tiled gallery groups. |
-| [livePace.ts](livePace.ts) | Estimates recognition speed and the playback rate that stays just behind it. |
 | [inferenceProgress.ts](inferenceProgress.ts) | What the progress of the running inference says. |
+| [livePace.ts](livePace.ts) | Estimates recognition speed and the playback rate that stays just behind it. |
 | [maskOutlineCache.ts](maskOutlineCache.ts) | Cache of mask outlines decoded from the server. |
 | [mediaGroups.ts](mediaGroups.ts) | Grouping and ordering of media in the media list. |
 | [mediaSelection.ts](mediaSelection.ts) | Media a run applies to, from the checked and current media. |
-| [modelFamily.ts](modelFamily.ts) | Model family of a model name. |
 | [numbers.ts](numbers.ts) | Clamping and byte size formatting. |
 | [overlapOverview.ts](overlapOverview.ts) | Overlap statistics between findings for the review panel. |
 | [pictureGallery.ts](pictureGallery.ts) | Tiles and sorting of the picture gallery. |
@@ -46,6 +46,7 @@ Pure TypeScript logic without React: computations, formatting and data models us
 | [statisticsFormat.ts](statisticsFormat.ts) | Number formatting for statistics. |
 | [taskViews.ts](taskViews.ts) | Per-task view definitions (tabs, display toggles, columns). |
 | [textTemplate.ts](textTemplate.ts) | Prompt template text and its words. |
+| [unusedPrompt.ts](unusedPrompt.ts) | Says why a kind of prompt is left out: a setting of the model, or the model itself. |
 | [videoEvents.ts](videoEvents.ts) | Class appearance events along a video. |
 | [videoTime.ts](videoTime.ts) | Video time formatting and timeline ticks. |
 | [viewportPlacement.ts](viewportPlacement.ts) | Places popups inside the viewport. |

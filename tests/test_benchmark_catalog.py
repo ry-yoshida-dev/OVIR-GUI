@@ -34,8 +34,8 @@ class TestBenchmarkCatalog:
         catalog: PresetCatalog = PresetCatalog.from_packages()
         selector: ModelSelector = ModelSelector(catalog, DeviceAvailability.detect())
         weights_paths: set[str] = set()
-        for backend in selector.backends_of(RecognitionTask.DETECTION):
-            for preset in selector.presets_of(RecognitionTask.DETECTION, backend):
+        for backend in selector.catalog.backends_of(RecognitionTask.DETECTION):
+            for preset in selector.catalog.presets_of(RecognitionTask.DETECTION, backend):
                 model: RecognitionModel = selector.base_model(RecognitionTask.DETECTION, backend, preset.name)
                 weights_paths.add(model.weights_path)
         assert set(BenchmarkCatalog.bundled().models) <= weights_paths

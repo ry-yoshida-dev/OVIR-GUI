@@ -98,6 +98,9 @@ class ResultLibrary:
         """
         Make room for the results of a profile.
 
+        Equal profiles may differ in what their model reads, e.g. when the results were stored by an earlier version of
+        the application; the profile added last describes the catalog from then on, in its place in the order.
+
         Parameters
         ----------
         profile : ModelProfile
@@ -108,7 +111,13 @@ class ResultLibrary:
         ResultCatalog
             Catalog of the profile, existing or new.
         """
-        return self._catalogs.setdefault(profile, ResultCatalog())
+        if profile not in self._catalogs:
+            self._catalogs[profile] = ResultCatalog()
+        elif not any(stored.is_reading_same_queries(profile) for stored in self._catalogs if stored == profile):
+            self._catalogs = {
+                profile if stored == profile else stored: catalog for stored, catalog in self._catalogs.items()
+            }
+        return self._catalogs[profile]
 
     def catalog_of(self, profile: ModelProfile) -> ResultCatalog:
         """

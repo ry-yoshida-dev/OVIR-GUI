@@ -56,9 +56,9 @@ export interface PresetEntry {
   label: string;
   licenses: string[];
   weights_path: string;
-  prompt_mode: PromptModeValue;
+  is_everything_supported: boolean;
   query_kinds: QueryKindValue[];
-  is_sequential: boolean;
+  is_tracking_supported: boolean;
   benchmark: ModelBenchmark | null;
 }
 
@@ -115,16 +115,19 @@ export interface LicenseEntry {
   is_accepted: boolean;
 }
 
-export interface BackendEntry {
+export interface FamilyEntry {
   value: string;
   presets: PresetEntry[];
-  image_poolings: string[];
-  is_box_prompted: boolean;
-  mode: SegmentationModeValue | null;
 }
 
-export type SegmentationModeValue =
-  "concept" | "promptable" | "generation" | "tracker" | "concept_tracker";
+export type SegmentationTargetValue = "all_matches" | "single_match" | "everything";
+
+export interface SegmentationUsage {
+  target: SegmentationTargetValue;
+  is_tracking: boolean;
+  targets: { value: SegmentationTargetValue; title: string; is_available: boolean }[];
+  is_tracking_available: boolean;
+}
 
 export type PromptModeValue = "classes" | "marks" | "automatic";
 
@@ -186,8 +189,12 @@ export interface TaskState {
 }
 
 export interface ModelState {
-  backends: BackendEntry[];
-  modes: { value: SegmentationModeValue; title: string }[];
+  families: FamilyEntry[];
+  family: string;
+  usage: SegmentationUsage | null;
+  prompt_mode: PromptModeValue;
+  image_poolings: string[];
+  is_box_prompted: boolean;
   drawing_kinds: DrawingKindEntry[];
   is_sequential: boolean;
   is_point_supported: boolean;
@@ -369,6 +376,7 @@ export interface WorkspaceState {
   standard_overlap_threshold: number;
   status: { message: string; serial: number };
   activity: string;
+  export_activity: string;
   summary: string;
   progress: Progress | null;
   background_progress: Progress | null;
@@ -376,7 +384,6 @@ export interface WorkspaceState {
   inference: InferenceState;
   sampling: { frame_step: number };
   last_export: ExportSummary | null;
-  export_activity: string;
   palette: string[];
   upload_directory: string;
   accepted_suffixes: string[];

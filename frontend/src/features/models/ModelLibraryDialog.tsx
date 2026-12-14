@@ -1,14 +1,12 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import type {
-  BackendEntry,
   ModelBenchmark,
   ModelState,
   PresetEntry,
   StoredWeights,
 } from "@/api/types";
 import type { Call } from "@/behaviors/useActionRunner";
-import { familyOf } from "@/domain/modelFamily";
 import { formattedByteSize } from "@/domain/numbers";
 import { promptInputKindsOf, promptInputsAcross } from "@/domain/promptInputs";
 import { Dialog } from "@/components/Dialog";
@@ -20,10 +18,8 @@ type SortKey = "catalog" | "lvis_ap" | "gflops";
 
 interface ModelRow {
   key: string;
-  backend: string;
   family: string;
   preset: PresetEntry;
-  groupIndex: number;
   catalogIndex: number;
 }
 
@@ -34,9 +30,8 @@ interface SortOrder {
 
 interface ModelLibraryDialogProps {
   model: ModelState;
-  backends: BackendEntry[];
   call: Call;
-  onSelectPreset: (backend: string, presetName: string) => void;
+  onSelectPreset: (family: string, presetName: string) => void;
   onClose: () => void;
 }
 
@@ -56,8 +51,6 @@ function sortValueOf(row: ModelRow, key: SortKey): number | null {
 
 function sortedRows(rows: ModelRow[], order: SortOrder): ModelRow[] {
   return rows.toSorted((left, right) => {
-    if (left.groupIndex !== right.groupIndex)
-      return left.groupIndex - right.groupIndex;
     const leftValue = sortValueOf(left, order.key);
     const rightValue = sortValueOf(right, order.key);
     if (leftValue !== null && rightValue !== null && leftValue !== rightValue)
@@ -80,13 +73,12 @@ function formattedAccuracy(benchmark: ModelBenchmark | null): string {
 }
 
 /**
- * Every preset of the current task in one table, grouped by segmentation mode when the task has several, sortable by
- * accuracy and compute within each group; clicking a row selects it. Downloaded weights show their size and can be
+ * Every model of the current task in one table, each once with everything it can be used for, sortable by accuracy and
+ * compute; clicking a row selects it. Downloaded weights show their size and can be
  * deleted from this computer, except those the chosen model loads.
  */
 export function ModelLibraryDialog({
   model,
-  backends,
   call,
   onSelectPreset,
   onClose,
@@ -113,28 +105,19 @@ export function ModelLibraryDialog({
     key: "catalog",
     isAscending: true,
   });
-  const isGrouped = model.modes.length > 1;
-  const groupIndexOf = (backend: BackendEntry) =>
-    isGrouped
-      ? model.modes.findIndex((mode) => mode.value === backend.mode)
-      : 0;
-  const rows: ModelRow[] = backends
-    .flatMap((backend) =>
-      backend.presets.map((preset) => ({
-        key: `${backend.value}/${preset.name}`,
-        backend: backend.value,
-        family: familyOf(backend.value),
+  const rows: ModelRow[] = model.families
+    .flatMap((family) =>
+      family.presets.map((preset) => ({
+        key: `${family.value}/${preset.name}`,
+        family: family.value,
         preset,
-        groupIndex: groupIndexOf(backend),
       })),
     )
     .map((row, catalogIndex) => ({ ...row, catalogIndex }));
   const inputs = promptInputsAcross(rows.map((row) => row.preset));
   const isBenchmarked = rows.some((row) => row.preset.benchmark !== null);
   const headerRowSpan = inputs.length > 0 ? 2 : 1;
-  const columnCount = 3 + inputs.length + (isBenchmarked ? 2 : 0);
-  const selection = model.selection;
-  const currentKey = `${selection.backend}/${selection.preset_name}`;
+  const currentKey = `${model.family}/${model.selection.preset_name}`;
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const tableWrap = useRef<HTMLDivElement>(null);
   const plottedRows = rows.filter(
@@ -154,7 +137,7 @@ export function ModelLibraryDialog({
 
   const choose = (row: ModelRow) => {
     onClose();
-    if (row.key !== currentKey) onSelectPreset(row.backend, row.preset.name);
+    if (row.key !== currentKey) onSelectPreset(row.family, row.preset.name);
   };
   const hoverFromChart = (key: string | null) => {
     setHoveredKey(key);
@@ -323,81 +306,69 @@ export function ModelLibraryDialog({
             )}
           </thead>
           <tbody>
-            {sortedRows(rows, order).map((row, rowIndex, shownRows) => {
+            {sortedRows(rows, order).map((row) => {
               const isCurrent = row.key === currentKey;
-              const isGroupStart =
-                isGrouped &&
-                (rowIndex === 0 ||
-                  shownRows[rowIndex - 1]?.groupIndex !== row.groupIndex);
               const classNames = [
                 isCurrent ? "current" : "",
                 row.key === hoveredKey ? "is-hovered" : "",
               ].filter((name) => name !== "");
               return (
-                <Fragment key={row.key}>
-                  {isGroupStart && (
-                    <tr className="model-group-row">
-                      <td colSpan={columnCount}>
-                        {model.modes[row.groupIndex]?.title}
-                      </td>
-                    </tr>
-                  )}
-                  <tr
-                    data-key={row.key}
-                    className={classNames.join(" ") || undefined}
-                    aria-selected={isCurrent}
-                    onMouseEnter={() => setHoveredKey(row.key)}
-                    onMouseLeave={() => setHoveredKey(null)}
-                    onClick={() => choose(row)}
-                  >
-                    <td className="model-library-name">
-                      <div className="small muted">{row.family}</div>
-                      <div className={isCurrent ? "is-current-preset" : undefined}>
-                        {row.preset.name}
-                        {row.preset.licenses.length > 0 && (
-                          <span
-                            className="badge warning"
-                            title={`Needs ${row.preset.licenses.join(", ")}`}
-                          >
-                            {row.preset.licenses.join(", ")}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    {inputs.map((input, inputIndex) => {
-                      const isAccepted = promptInputKindsOf(row.preset).has(
-                        input.kind,
-                      );
-                      return (
-                        <td
-                          key={input.kind}
-                          className={
-                            inputIndex === inputs.length - 1
-                              ? "input-check is-group-end"
-                              : "input-check"
-                          }
-                          aria-label={isAccepted ? input.label : undefined}
+                <tr
+                  key={row.key}
+                  data-key={row.key}
+                  className={classNames.join(" ") || undefined}
+                  aria-selected={isCurrent}
+                  onMouseEnter={() => setHoveredKey(row.key)}
+                  onMouseLeave={() => setHoveredKey(null)}
+                  onClick={() => choose(row)}
+                >
+                  <td className="model-library-name">
+                    <div className="small muted">{row.family}</div>
+                    <div className={isCurrent ? "is-current-preset" : undefined}>
+                      {row.preset.name}
+                      {row.preset.licenses.length > 0 && (
+                        <span
+                          className="badge warning"
+                          title={`Needs ${row.preset.licenses.join(", ")}`}
                         >
-                          {isAccepted ? "✓" : ""}
-                        </td>
-                      );
-                    })}
-                    {isBenchmarked && (
-                      <td className="number">
-                        {formattedAccuracy(row.preset.benchmark)}
+                          {row.preset.licenses.join(", ")}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  {inputs.map((input, inputIndex) => {
+                    const isAccepted = promptInputKindsOf(row.preset).has(
+                      input.kind,
+                    );
+                    return (
+                      <td
+                        key={input.kind}
+                        className={
+                          inputIndex === inputs.length - 1
+                            ? "input-check is-group-end"
+                            : "input-check"
+                        }
+                        aria-label={isAccepted ? input.label : undefined}
+                      >
+                        {isAccepted ? "✓" : ""}
                       </td>
-                    )}
-                    {isBenchmarked && (
-                      <td className="number">
-                        {row.preset.benchmark?.gflops?.toFixed(0) ?? "—"}
-                      </td>
-                    )}
-                    <td className="mono small muted" title={row.preset.weights_path}>
-                      {row.preset.weights_path}
+                    );
+                  })}
+                  {isBenchmarked && (
+                    <td className="number">
+                      {formattedAccuracy(row.preset.benchmark)}
                     </td>
-                    {diskCell(row)}
-                  </tr>
-                </Fragment>
+                  )}
+                  {isBenchmarked && (
+                    <td className="number">
+                      {row.preset.benchmark?.gflops?.toFixed(0) ?? "—"}
+                    </td>
+                  )}
+                  <td className="mono small muted" title={row.preset.weights_path}>
+                    {row.preset.weights_path}
+                  </td>
+                  {diskCell(row)}
+                </tr>
               );
             })}
           </tbody>

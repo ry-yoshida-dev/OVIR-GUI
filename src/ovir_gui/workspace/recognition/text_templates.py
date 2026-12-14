@@ -78,9 +78,9 @@ class TextTemplateLibrary:
             return ()
         return tuple(
             template
-            for backend in model_selector.backends_of(task)
-            for preset in model_selector.presets_of(task, backend)
-            for template in model_selector.base_model(task, backend, preset.name).text_templates or ()
+            for family in model_selector.families_of(task)
+            for preset_name in model_selector.preset_names_of(task, family)
+            for template in model_selector.base_model(task, family, preset_name).text_templates or ()
         )
 
     @classmethod

@@ -77,7 +77,7 @@ class TestWorkspaceFlow:
 
     def test_comparison(self, client: TestClient, golden: GoldenSnapshot) -> None:
         first_key: object = self._state(client)["shown_profile_key"]
-        assert client.put("/api/model/preset", json={"backend": "owl_vit", "preset_name": "v2_base_patch16"}).is_success
+        assert client.put("/api/model/preset", json={"family": "owl_vit", "preset_name": "v2_base_patch16"}).is_success
         assert client.put("/api/classes/text", json={"text": "person\ncar"}).is_success
         self._wait_idle(client)
         assert client.put("/api/comparison", json={"key": first_key}).is_success
@@ -261,7 +261,7 @@ class TestWorkspaceFlow:
 
     def test_comparison_is_kept_per_task(self, client: TestClient) -> None:
         first_key: object = self._state(client)["shown_profile_key"]
-        assert client.put("/api/model/preset", json={"backend": "owl_vit", "preset_name": "v2_base_patch16"}).is_success
+        assert client.put("/api/model/preset", json={"family": "owl_vit", "preset_name": "v2_base_patch16"}).is_success
         self._wait_idle(client)
         assert client.put("/api/comparison", json={"key": first_key}).is_success
         assert client.put("/api/task", json={"task": "classification"}).is_success

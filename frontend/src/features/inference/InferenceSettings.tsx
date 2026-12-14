@@ -18,7 +18,6 @@ export function InferenceSettings({
   onChange,
 }: InferenceSettingsProps) {
   const selection = model.selection;
-  const backend = model.backends.find((entry) => entry.value === selection.backend);
   const change = (update: Partial<ModelSelection>) => onChange({ ...selection, ...update });
   const taskView = taskViewOf(task);
   const confidenceLabel = model.tuning.confidence_label;
@@ -81,7 +80,7 @@ export function InferenceSettings({
             onChange={(event) => change({ image_pooling: event.target.value })}
             title="How the image tokens are pooled into the embedding"
           >
-            {(backend?.image_poolings ?? []).map((pooling) => (
+            {model.image_poolings.map((pooling) => (
               <option key={pooling} value={pooling}>
                 {pooling}
               </option>
@@ -138,7 +137,7 @@ export function InferenceSettings({
           </div>
         </>
       )}
-      {(backend?.is_box_prompted ?? false) && (
+      {model.is_box_prompted && (
         <>
           <span>Boxes from</span>
           <select

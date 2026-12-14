@@ -23,6 +23,7 @@ import type {
   PictureKey,
   ReferenceDraft,
   ResultsPayload,
+  SegmentationTargetValue,
   ShowReply,
   StatisticsPayload,
   StoredWeightsPayload,
@@ -152,8 +153,10 @@ export const api = {
 
   selectTask: (task: TaskValue) => put("/api/task", { task }),
   selectModel: (selection: ModelSelection) => put("/api/model", selection),
-  selectPreset: (backend: string, presetName: string) =>
-    put("/api/model/preset", { backend, preset_name: presetName }),
+  selectPreset: (family: string, presetName: string) =>
+    put("/api/model/preset", { family, preset_name: presetName }),
+  selectUsage: (target: SegmentationTargetValue, isTracking: boolean | null) =>
+    put("/api/model/usage", { target, is_tracking: isTracking }),
   storedWeights: () => get<StoredWeightsPayload>("/api/model/weights"),
   deleteWeights: (weightsPath: string) =>
     post("/api/model/weights/delete", { weights_path: weightsPath }),

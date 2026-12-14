@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from dataclasses import replace
 
 from open_vocabulary_segmentation import ConceptFrame, ConceptTracker, ConceptTrackingSession, Prompt
 
@@ -7,6 +8,7 @@ from ....prompting import LabeledPrompt
 from ....results import FrameResult, ImageSize, InstanceMask, RecognitionTask, RecognizedInstance
 from ...execution.stream_position import StreamPosition
 from ..detection.prompt_builder import DetectorPromptBuilder
+from ..object_tracking.recognizer import ObjectTrackingRecognizer
 from ..recognizer import Recognizer
 from .recognition_model import ConceptTrackingModel
 
@@ -15,6 +17,10 @@ class ConceptTrackingRecognizer(Recognizer[ConceptTrackingModel]):
     """
     Loaded SAM 3 concept tracker detecting and following the instances of the phrases and reference images through
     the frames it is handed in order; the query label of each instance names its track.
+
+    A model taking object marks also follows the objects marked on the video with its object tracker and reports them
+    with the detected instances. The object tracker is loaded the first time a video holding a mark is tracked, as it
+    takes about as much memory again.
     """
 
     def __init__(self, model: ConceptTrackingModel) -> None:
@@ -31,14 +37,32 @@ class ConceptTrackingRecognizer(Recognizer[ConceptTrackingModel]):
         self._prompts: DetectorPromptBuilder = DetectorPromptBuilder()
         self._stream: ConceptTrackingSession | None = None
         self._position: StreamPosition = StreamPosition()
+        self._mark_recognizer: ObjectTrackingRecognizer | None = None
 
     def _apply_model(self) -> None:
-        self._tracker.settings = self._model.settings
-        self._stream = None
-        self._position.reset()
+        # The settings are adopted before every mini-batch; the tracks of a running stream last while they stay equal.
+        if self._tracker.settings != self._model.settings:
+            self._tracker.settings = self._model.settings
+            self._stream = None
+            self._position.reset()
+        if self._model.mark_model is None:
+            self._mark_recognizer = None
+        elif self._mark_recognizer is not None:
+            self._mark_recognizer.adopt(self._model.mark_model)
 
     def recognize(self, pictures: Sequence[KeyedPicture], prompt: LabeledPrompt) -> list[FrameResult]:
-        return [self._track(picture, prompt) for picture in pictures]
+        return [self._with_marked_objects(picture, self._track(picture, prompt), prompt) for picture in pictures]
+
+    def _with_marked_objects(self, picture: KeyedPicture, result: FrameResult, prompt: LabeledPrompt) -> FrameResult:
+        if self._model.mark_model is None or not prompt.picture_prompts.of_media(picture.frame_key.path).marks:
+            return result
+        if self._mark_recognizer is None:
+            self._mark_recognizer = ObjectTrackingRecognizer(self._model.mark_model)
+        marked: FrameResult = self._mark_recognizer.recognize([picture], prompt)[0]
+        instances: list[RecognizedInstance] = sorted(
+            (*result.instances, *marked.instances), key=lambda instance: -instance.confidence
+        )
+        return replace(result, instances=tuple(instances))
 
     def _track(self, picture: KeyedPicture, prompt: LabeledPrompt) -> FrameResult:
         image_size: ImageSize = ImageSize(width=picture.image.width, height=picture.image.height)

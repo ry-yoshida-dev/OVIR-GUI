@@ -53,12 +53,12 @@ class TestLicenseRoutes:
         monkeypatch.setattr("ovir_gui.inference.licensing.dependency.find_spec", no_spec)
 
     def _select_licensed_preset(self, client: TestClient) -> Response:
-        return client.put("/api/model/preset", json={"backend": LICENSED_BACKEND, "preset_name": LICENSED_PRESET})
+        return client.put("/api/model/preset", json={"family": LICENSED_BACKEND, "preset_name": LICENSED_PRESET})
 
     def test_licensed_presets_are_marked(self, client: TestClient) -> None:
         state: Response = client.get("/api/state")
         licenses_by_backend: dict[str, list[str]] = {
-            entry["value"]: entry["presets"][0]["licenses"] for entry in state.json()["model"]["backends"]
+            entry["value"]: entry["presets"][0]["licenses"] for entry in state.json()["model"]["families"]
         }
         assert licenses_by_backend[LICENSED_BACKEND] == [LicensedDependency.ULTRALYTICS.value]
         assert licenses_by_backend["grounding_dino"] == []

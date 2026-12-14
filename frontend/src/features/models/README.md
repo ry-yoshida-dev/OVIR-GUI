@@ -12,7 +12,8 @@ Model selection, model library, license consent and access to weights shared on 
 | [ModelBenchmarkChart.tsx](ModelBenchmarkChart.tsx) | Chart comparing model benchmarks. |
 | [ModelLibraryDialog.tsx](ModelLibraryDialog.tsx) | Dialog browsing and choosing models. |
 | [ModelPanel.tsx](ModelPanel.tsx) | Model settings of the setup pane. |
+| [SegmentationUsageFields.tsx](SegmentationUsageFields.tsx) | What a segmentation model segments and whether it tracks objects through videos. |
 | [useHubAccessGate.tsx](useHubAccessGate.tsx) | Checks that the weights of a model can be downloaded before using it, asking to log in when needed. |
 | [useLicenseGate.tsx](useLicenseGate.tsx) | Asks for license consent before using a licensed model. |
-| [useModelSelection.ts](useModelSelection.ts) | Switches the model or its preset once every license it needs is accepted and its weights can be downloaded. |
+| [useModelSelection.ts](useModelSelection.ts) | Switches the model, its preset or its usage, once every license it needs is accepted and its weights can be downloaded. |
 | [useWeightsAccessRequest.tsx](useWeightsAccessRequest.tsx) | Asks to log in to Hugging Face when recognition waits for the weights of the chosen model, then resumes it. |

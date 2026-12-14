@@ -29,6 +29,7 @@ from ..request_bodies.recognition.model_settings.preset import PresetBody
 from ..request_bodies.recognition.model_settings.selection import ModelSelectionBody
 from ..request_bodies.recognition.model_settings.task import TaskBody
 from ..request_bodies.recognition.model_settings.text_templates import TextTemplatesBody
+from ..request_bodies.recognition.model_settings.usage import UsageBody
 from ..request_bodies.recognition.model_settings.weights import WeightsBody
 from ..request_bodies.recognition.profile import ProfileBody
 from ..request_bodies.recognition.profiles import ProfilesBody
@@ -127,7 +128,12 @@ class RecognitionRoutes:
 
         @router.put("/model/preset")
         async def select_preset(body: PresetBody) -> JsonObject:
-            context.workspace.models.select_preset(body.backend, body.preset_name)
+            context.workspace.models.select_preset(body.family, body.preset_name)
+            return {}
+
+        @router.put("/model/usage")
+        async def select_usage(body: UsageBody) -> JsonObject:
+            context.workspace.models.select_usage(body.target, body.is_tracking)
             return {}
 
         @router.get("/model/weights")

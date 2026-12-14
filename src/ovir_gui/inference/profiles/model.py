@@ -93,6 +93,22 @@ class ModelProfile:
         parts: list[str] = [self.device, self.precision, *(f"{option.name} {option.value}" for option in self.options)]
         return " · ".join(parts)
 
+    def is_reading_same_queries(self, other: "ModelProfile") -> bool:
+        """
+        Whether the same edits of the classes and drawings make the results of both profiles outdated.
+
+        Parameters
+        ----------
+        other : ModelProfile
+            Profile to compare with; equality of profiles leaves out what is compared here.
+
+        Returns
+        -------
+        bool
+            True when both accept the same query kinds and follow objects through a video alike.
+        """
+        return self.query_kinds == other.query_kinds and self.is_sequential == other.is_sequential
+
     def option_value(self, name: str) -> str:
         """
         Value of one option.

@@ -2,7 +2,7 @@
 
 ## Overview
 
-SAM 3 video concept tracking: `ConceptTrackingModel` holds the settings and `ConceptTrackingRecognizer` follows every instance of the phrases and reference images through the frames.
+SAM 3 video concept tracking: `ConceptTrackingModel` holds the settings and `ConceptTrackingRecognizer` follows every instance of the phrases and reference images through the frames, together with the objects marked on them.
 
 ## Components
 

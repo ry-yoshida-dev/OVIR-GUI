@@ -71,28 +71,6 @@ class SegmentationMode(Enum):
         return tuple(mode.value for mode in cls if mode is not cls.CONCEPT)
 
     @property
-    def title(self) -> str:
-        """
-        Heading of the models of the mode, saying what they segment.
-
-        Returns
-        -------
-        str
-            E.g. ``"Track marked objects"``.
-        """
-        match self:
-            case SegmentationMode.CONCEPT:
-                return "Find by prompts"
-            case SegmentationMode.PROMPTABLE:
-                return "Segment marked objects"
-            case SegmentationMode.GENERATION:
-                return "Segment everything"
-            case SegmentationMode.OBJECT_TRACKING:
-                return "Track marked objects"
-            case SegmentationMode.CONCEPT_TRACKING:
-                return "Track by prompts or examples"
-
-    @property
     def backend_prefix(self) -> str:
         """
         Prefix of the backends of the mode.

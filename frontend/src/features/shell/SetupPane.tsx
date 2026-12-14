@@ -14,8 +14,10 @@ import type { ModelSelector } from "@/features/models/useModelSelection";
 import { AddMediaMenu } from "@/features/media/AddMediaMenu";
 import type { AppDialog } from "./AppDialogs";
 import { ClassEditor } from "@/features/classes/ClassEditor";
+import { classUseNoteOf } from "@/domain/classUse";
 import { effectiveMediaSelection } from "@/domain/mediaSelection";
 import { inferenceProgressOf } from "@/domain/inferenceProgress";
+import { unusedPromptReasonOf } from "@/domain/unusedPrompt";
 import { ClassesGlyph, GearGlyph, MediaGlyph, ModelGlyph, TrashGlyph } from "@/components/Glyphs";
 import { InferControl } from "@/features/inference/InferControl";
 import { InferProgress } from "@/features/inference/InferProgress";
@@ -29,25 +31,25 @@ import { PopoverButton } from "@/components/PopoverButton";
 import { Section } from "@/components/Section";
 
 interface SetupPaneProps {
-  state: WorkspaceState;
-  task: TaskValue;
-  width: number;
-  orderedMedia: MediaEntry[];
-  currentPath: string | null;
-  modelSelector: ModelSelector;
-  call: Call;
-  isCollapsed: (section: SectionName) => boolean;
-  onToggleSection: (section: SectionName) => void;
-  onReport: (text: string) => void;
-  onOpenDialog: (dialog: AppDialog) => void;
-  onOpenMenu: (target: HTMLElement, entries: MenuEntry[]) => void;
-  onUploadFiles: () => void;
-  onUploadFolder: () => void;
-  onShowMedia: (path: string) => void;
-  onStartDrawing: (kind: DrawingKindValue, className: string) => void;
-  onShowDrawing: (drawing: ClassDrawing, className: string) => void;
-  onInfer: () => void;
-  onCancel: () => void;
+  readonly state: WorkspaceState;
+  readonly task: TaskValue;
+  readonly width: number;
+  readonly orderedMedia: MediaEntry[];
+  readonly currentPath: string | null;
+  readonly modelSelector: ModelSelector;
+  readonly call: Call;
+  readonly isCollapsed: (section: SectionName) => boolean;
+  readonly onToggleSection: (section: SectionName) => void;
+  readonly onReport: (text: string) => void;
+  readonly onOpenDialog: (dialog: AppDialog) => void;
+  readonly onOpenMenu: (target: HTMLElement, entries: MenuEntry[]) => void;
+  readonly onUploadFiles: () => void;
+  readonly onUploadFolder: () => void;
+  readonly onShowMedia: (path: string) => void;
+  readonly onStartDrawing: (kind: DrawingKindValue, className: string) => void;
+  readonly onShowDrawing: (drawing: ClassDrawing, className: string) => void;
+  readonly onInfer: () => void;
+  readonly onCancel: () => void;
 }
 
 /**
@@ -122,8 +124,11 @@ export function SetupPane({
             examplePrompt={state.classes[0]?.phrases[0] ?? state.classes[0]?.name ?? "dog"}
             call={call}
             onReport={onReport}
-            onSelectPreset={(backend, preset) =>
-              void modelSelector.selectPreset(backend, preset)
+            onSelectPreset={(family, preset) =>
+              void modelSelector.selectPreset(family, preset)
+            }
+            onSelectUsage={(target, isTracking) =>
+              void modelSelector.selectUsage(target, isTracking)
             }
             onSelectionChange={(selection) =>
               void modelSelector.selectModel(selection)
@@ -141,17 +146,20 @@ export function SetupPane({
             </InfoTip>
           }
           count={state.classes.length}
+          note={classUseNoteOf(state.model.prompt_mode)}
           isCollapsed={isCollapsed("classes")}
           onToggle={() => onToggleSection("classes")}
           isStretched
         >
           <ClassEditor
             key={task}
+            isUsed={state.model.prompt_mode !== "automatic"}
             classes={state.classes}
             classSet={state.class_set}
             isImagePromptSupported={state.model.is_image_prompt_supported}
             drawingKinds={state.model.drawing_kinds}
             isPointSupported={state.model.is_point_supported}
+            unusedReasonOf={(kind) => unusedPromptReasonOf(kind, state.model)}
             labelMode={task === "classification" ? state.label_mode : null}
             onLabelModeChange={(labelMode) =>
               void call(() => api.setLabelMode(labelMode))

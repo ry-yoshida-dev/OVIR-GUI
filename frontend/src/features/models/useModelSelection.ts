@@ -3,6 +3,7 @@ import { api } from "@/api/client";
 import type {
   LicenseEntry,
   ModelSelection,
+  SegmentationTargetValue,
   WorkspaceState,
 } from "@/api/types";
 import type { Call } from "@/behaviors/useActionRunner";
@@ -10,7 +11,8 @@ import { useHubAccessGate } from "./useHubAccessGate";
 import { useLicenseGate } from "./useLicenseGate";
 
 export interface ModelSelector {
-  selectPreset: (backend: string, presetName: string) => Promise<void>;
+  selectPreset: (family: string, presetName: string) => Promise<void>;
+  selectUsage: (target: SegmentationTargetValue, isTracking: boolean | null) => Promise<void>;
   selectModel: (selection: ModelSelection) => Promise<void>;
 }
 
@@ -30,15 +32,15 @@ export function useModelSelection(
   );
   const ensureHubAccess = useHubAccessGate(report);
   const selectPreset = useCallback(
-    async (backend: string, presetName: string) => {
-      const preset = state?.model.backends
-        .find((entry) => entry.value === backend)
+    async (family: string, presetName: string) => {
+      const preset = state?.model.families
+        .find((entry) => entry.value === family)
         ?.presets.find((entry) => entry.name === presetName);
       if (
         (await ensureLicenses(preset?.licenses ?? [])) &&
         (await ensureHubAccess(preset === undefined ? [] : [preset.weights_path]))
       )
-        await call(() => api.selectPreset(backend, presetName));
+        await call(() => api.selectPreset(family, presetName));
     },
     [state, ensureLicenses, ensureHubAccess, call],
   );
@@ -55,5 +57,11 @@ export function useModelSelection(
     },
     [state, ensureLicenses, ensureHubAccess, call],
   );
-  return { selectPreset, selectModel };
+  const selectUsage = useCallback(
+    async (target: SegmentationTargetValue, isTracking: boolean | null) => {
+      await call(() => api.selectUsage(target, isTracking));
+    },
+    [call],
+  );
+  return { selectPreset, selectUsage, selectModel };
 }

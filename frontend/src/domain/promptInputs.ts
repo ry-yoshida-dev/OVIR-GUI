@@ -1,4 +1,4 @@
-import type { PromptModeValue, QueryKindValue } from "@/api/types";
+import type { QueryKindValue } from "@/api/types";
 
 export type PromptInputKind = "everything" | QueryKindValue | "video";
 
@@ -9,9 +9,9 @@ export interface PromptInput {
 }
 
 export interface PromptCapabilities {
-  prompt_mode: PromptModeValue;
   query_kinds: QueryKindValue[];
-  is_sequential: boolean;
+  is_everything_supported: boolean;
+  is_tracking_supported: boolean;
 }
 
 const PROMPT_INPUTS: PromptInput[] = [
@@ -50,10 +50,9 @@ const PROMPT_INPUTS: PromptInput[] = [
 export function promptInputKindsOf(
   model: PromptCapabilities,
 ): Set<PromptInputKind> {
-  const kinds = new Set<PromptInputKind>(
-    model.prompt_mode === "automatic" ? ["everything"] : model.query_kinds,
-  );
-  if (model.is_sequential) kinds.add("video");
+  const kinds = new Set<PromptInputKind>(model.query_kinds);
+  if (model.is_everything_supported) kinds.add("everything");
+  if (model.is_tracking_supported) kinds.add("video");
   return kinds;
 }
 

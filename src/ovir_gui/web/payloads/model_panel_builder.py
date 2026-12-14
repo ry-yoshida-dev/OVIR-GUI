@@ -13,10 +13,11 @@ from ...inference import (
     ModelSelection,
     ModelSelector,
     RecognitionModel,
-    SegmentationMode,
+    SegmentationTarget,
+    SegmentationUsage,
     ThresholdControls,
 )
-from ...prompting import QueryKind
+from ...prompting import PromptMode, QueryKind
 from ...results import RecognitionTask
 from ...storage import JsonValue
 from ...workspace import Workspace
@@ -25,9 +26,9 @@ from ..json_object import JsonObject
 
 class ModelPanelBuilder:
     """
-    JSON document of the model settings: the presets of every backend of the current task, the chosen model with its
-    overrides, the devices and precisions this machine runs, and the licenses of optional modules. Each preset carries
-    what it takes and, for listed detection checkpoints, its accuracy and compute.
+    JSON document of the model settings: the presets of every model family of the current task, the chosen model with
+    its overrides, the devices and precisions this machine runs, and the licenses of optional modules. Each preset
+    carries what it takes and, for listed detection checkpoints, its accuracy and compute.
 
     Drawings are offered whenever some preset of the task reads them, whatever the chosen model, so the user draws
     the queries of a class once and every model reads those it takes.
@@ -54,53 +55,46 @@ class ModelPanelBuilder:
         Returns
         -------
         JsonObject
-            Backends with their presets, the segmentation modes grouping them, the drawings of the task and whether
-            the chosen model reads each, what the chosen model takes, the text templates in use and saved, devices,
+            Families with their presets, how a segmentation model is used, the drawings of the task and whether the
+            chosen model reads each, what the chosen model takes, the text templates in use and saved, devices,
             precisions, box detectors, licenses and the current selection.
         """
         selector: ModelSelector = workspace.models.model_selector
         selection: ModelSelection = workspace.models.selection
         model: RecognitionModel = workspace.models.current_model()
         task: RecognitionTask = workspace.task
-        traits_by_backend: dict[str, BackendTraits] = {
-            backend: selector.traits_of(task, backend) for backend in selector.backends_of(task)
-        }
-        models_by_backend: dict[str, tuple[RecognitionModel, ...]] = {
-            backend: tuple(
-                selector.base_model(task, backend, preset.name) for preset in selector.presets_of(task, backend)
+        models_by_family: dict[str, tuple[tuple[RecognitionModel, ...], ...]] = {
+            family: tuple(
+                tuple(
+                    selector.base_model(task, backend, preset_name)
+                    for backend in selector.backends_running(task, family, preset_name)
+                )
+                for preset_name in selector.preset_names_of(task, family)
             )
-            for backend in traits_by_backend
+            for family in selector.families_of(task)
         }
         offered_kinds: frozenset[QueryKind] = frozenset(
             kind
-            for backend_models in models_by_backend.values()
-            for preset_model in backend_models
-            for kind in preset_model.supported_query_kinds
+            for family_models in models_by_family.values()
+            for usage_models in family_models
+            for usage_model in usage_models
+            for kind in usage_model.supported_query_kinds
         )
-        backends: list[JsonValue] = [
-            {
-                "value": backend,
-                "presets": [self._preset_entry(preset_model) for preset_model in models_by_backend[backend]],
-                "image_poolings": list[JsonValue](traits.image_poolings),
-                "is_box_prompted": traits.is_box_prompted,
-                "mode": self._mode_value(traits.segmentation_mode),
-            }
-            for backend, traits in traits_by_backend.items()
+        families: list[JsonValue] = [
+            {"value": family, "presets": [self._preset_entry(usage_models) for usage_models in family_models]}
+            for family, family_models in models_by_family.items()
         ]
-        modes: list[JsonValue] = [
-            {"value": mode.value, "title": mode.title}
-            for mode in dict.fromkeys(
-                traits.segmentation_mode
-                for traits in traits_by_backend.values()
-                if traits.segmentation_mode is not None
-            )
-        ]
+        traits: BackendTraits = selector.traits_of(task, selection.backend)
         availability: DeviceAvailability = selector.device_availability
         text_templates: tuple[str, ...] | None = model.text_templates
         aggregation: PromptAggregation | None = model.aggregation
         return {
-            "backends": backends,
-            "modes": modes,
+            "families": families,
+            "family": selector.family_of(task, selection.backend),
+            "usage": self._usage(workspace),
+            "prompt_mode": model.prompt_mode.value,
+            "image_poolings": list[JsonValue](traits.image_poolings),
+            "is_box_prompted": traits.is_box_prompted,
             "drawing_kinds": [
                 {"value": kind.value, "is_used": kind in model.supported_query_kinds}
                 for kind in QueryKind
@@ -142,16 +136,45 @@ class ModelPanelBuilder:
             "benchmark_phrase_count": self._benchmarks.phrase_count,
         }
 
-    def _preset_entry(self, model: RecognitionModel) -> JsonObject:
+    @staticmethod
+    def _usage(workspace: Workspace) -> JsonValue:
+        usage: SegmentationUsage | None = workspace.models.usage
+        if usage is None:
+            return None
+        selector: ModelSelector = workspace.models.model_selector
+        selection: ModelSelection = workspace.models.selection
+        available: dict[SegmentationUsage, str] = selector.usages_of(
+            selector.family_of(selection.task, selection.backend), selection.preset_name
+        )
+        return {
+            "target": usage.target.value,
+            "is_tracking": usage.is_tracking,
+            "targets": [
+                {
+                    "value": target.value,
+                    "title": target.title,
+                    "is_available": SegmentationUsage(target, is_tracking=False) in available,
+                }
+                for target in SegmentationTarget
+            ],
+            "is_tracking_available": workspace.models.is_tracking_available,
+        }
+
+    def _preset_entry(self, usage_models: tuple[RecognitionModel, ...]) -> JsonObject:
+        model: RecognitionModel = usage_models[0]
         benchmark: ModelBenchmark | None = self._benchmarks.benchmark_of(model.weights_path)
         return {
             "name": model.preset.name,
             "label": model.preset.label,
             "licenses": self._licenses_of(model),
             "weights_path": model.weights_path,
-            "prompt_mode": model.prompt_mode.value,
-            "query_kinds": list[JsonValue](sorted(kind.value for kind in model.supported_query_kinds)),
-            "is_sequential": model.is_sequential,
+            "query_kinds": list[JsonValue](
+                sorted({kind.value for usage_model in usage_models for kind in usage_model.supported_query_kinds})
+            ),
+            "is_everything_supported": any(
+                usage_model.prompt_mode is PromptMode.AUTOMATIC for usage_model in usage_models
+            ),
+            "is_tracking_supported": any(usage_model.is_sequential for usage_model in usage_models),
             "benchmark": None if benchmark is None else self._benchmark_entry(benchmark),
         }
 
@@ -163,10 +186,6 @@ class ModelPanelBuilder:
             "is_lvis_zero_shot": benchmark.is_lvis_zero_shot,
             "gflops": benchmark.gflops,
         }
-
-    @staticmethod
-    def _mode_value(mode: SegmentationMode | None) -> JsonValue:
-        return None if mode is None else mode.value
 
     @staticmethod
     def _tuning(controls: ThresholdControls) -> JsonObject:

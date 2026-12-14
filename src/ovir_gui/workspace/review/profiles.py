@@ -206,7 +206,9 @@ class ResultProfiles:
             Profile of a starting job.
         """
         self._library.add(profile)
-        if profile != self._working.shown_profile:
+        if profile == self._working.shown_profile:
+            self._working.shown_profile = profile
+        else:
             self.display(profile)
 
     def display(self, profile: ModelProfile | None) -> None:

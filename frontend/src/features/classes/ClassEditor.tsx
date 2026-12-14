@@ -29,34 +29,38 @@ import { PromptKindTile } from "@/features/classes/class-tree/PromptKindTile";
 import { ReferenceRow } from "@/features/classes/class-tree/ReferenceRow";
 import { useDialogs } from "@/components/DialogHost";
 import { SaveGlyph, TrashGlyph } from "@/components/Glyphs";
+import type { UnusedPromptKind } from "@/domain/unusedPrompt";
 import { LabelModeSwitch } from "./LabelModeSwitch";
 import { type MenuEntry, useMenu } from "@/components/Menu";
 
 interface ClassEditorProps {
-  classes: ClassEntry[];
-  classSet: ClassSetState;
-  isImagePromptSupported: boolean;
-  drawingKinds: DrawingKindEntry[];
-  isPointSupported: boolean;
-  labelMode: LabelModeState | null;
-  onLabelModeChange: (labelMode: LabelModeValue) => void;
-  onReport: (message: string) => void;
-  onAddImagePrompt: (classIndex: number) => void;
-  onStartDrawing: (kind: DrawingKindValue, className: string) => void;
-  onShowDrawing: (drawing: ClassDrawing, className: string) => void;
-  onOpenLibrary: () => void;
-  onEditAsText: () => void;
+  readonly isUsed: boolean;
+  readonly classes: ClassEntry[];
+  readonly classSet: ClassSetState;
+  readonly isImagePromptSupported: boolean;
+  readonly drawingKinds: DrawingKindEntry[];
+  readonly isPointSupported: boolean;
+  readonly unusedReasonOf: (kind: UnusedPromptKind) => string;
+  readonly labelMode: LabelModeState | null;
+  readonly onLabelModeChange: (labelMode: LabelModeValue) => void;
+  readonly onReport: (message: string) => void;
+  readonly onAddImagePrompt: (classIndex: number) => void;
+  readonly onStartDrawing: (kind: DrawingKindValue, className: string) => void;
+  readonly onShowDrawing: (drawing: ClassDrawing, className: string) => void;
+  readonly onOpenLibrary: () => void;
+  readonly onEditAsText: () => void;
 }
 
 const DRAG_TYPE = "application/x-ovir-query";
-const MARK_MODELS_REASON = " (needs SAM, SAM 2, EdgeTAM or SAM 3 original)";
 
 export function ClassEditor({
+  isUsed,
   classes,
   classSet,
   isImagePromptSupported,
   drawingKinds,
   isPointSupported,
+  unusedReasonOf,
   labelMode,
   onLabelModeChange,
   onReport,
@@ -269,8 +273,9 @@ export function ClassEditor({
     };
     const entries: MenuEntry[] = [];
     if (markKind !== undefined) {
+      const markReason = markKind.is_used ? "" : ` (${unusedReasonOf("mark")})`;
       const pointReason = !markKind.is_used
-        ? MARK_MODELS_REASON
+        ? markReason
         : isPointSupported
           ? ""
           : " (this model takes boxes only)";
@@ -282,7 +287,7 @@ export function ClassEditor({
           onSelect: start("mark"),
         },
         {
-          label: markKind.is_used ? "Box Prompt" : `Box Prompt${MARK_MODELS_REASON}`,
+          label: `Box Prompt${markReason}`,
           icon: <PromptKindTile kind="box" />,
           isDisabled: !markKind.is_used,
           onSelect: start("mark"),
@@ -291,7 +296,7 @@ export function ClassEditor({
     }
     if (exemplarKind !== undefined) {
       entries.push({
-        label: exemplarKind.is_used ? "Exemplar Prompt" : "Exemplar Prompt (needs SAM 3)",
+        label: exemplarKind.is_used ? "Exemplar Prompt" : `Exemplar Prompt (${unusedReasonOf("exemplar")})`,
         icon: <PromptKindTile kind="exemplar" />,
         isDisabled: !exemplarKind.is_used,
         onSelect: start("exemplar"),
@@ -311,7 +316,7 @@ export function ClassEditor({
       },
     },
     {
-      label: isImagePromptSupported ? "Image Prompt…" : "Image Prompt… (needs OWL-ViT or YOLOE)",
+      label: isImagePromptSupported ? "Image Prompt…" : `Image Prompt… (${unusedReasonOf("visual")})`,
       icon: <PromptKindTile kind="image" />,
       isDisabled: !isImagePromptSupported,
       onSelect: () => {
@@ -405,7 +410,7 @@ export function ClassEditor({
       )}
       <div
         ref={treeElement}
-        className="list class-tree"
+        className={`list class-tree${isUsed ? "" : " is-unused"}`}
         tabIndex={0}
         onKeyDown={(event) => {
           if (editing !== null) return;

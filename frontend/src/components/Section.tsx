@@ -2,18 +2,19 @@ import type { ReactNode } from "react";
 import { ChevronGlyph } from "./Glyphs";
 
 interface SectionProps {
-  title: string;
-  icon: ReactNode;
-  count?: number;
-  isCollapsed: boolean;
-  onToggle: () => void;
-  isStretched?: boolean;
-  isFlush?: boolean;
-  actions?: ReactNode;
-  children: ReactNode;
+  readonly title: string;
+  readonly icon: ReactNode;
+  readonly count?: number;
+  readonly note?: string | undefined;
+  readonly isCollapsed: boolean;
+  readonly onToggle: () => void;
+  readonly isStretched?: boolean;
+  readonly isFlush?: boolean;
+  readonly actions?: ReactNode;
+  readonly children: ReactNode;
 }
 
-export function Section({ title, icon, count, isCollapsed, onToggle, isStretched = false, isFlush = false, actions, children }: SectionProps) {
+export function Section({ title, icon, count, note, isCollapsed, onToggle, isStretched = false, isFlush = false, actions, children }: SectionProps) {
   return (
     <section className={`section${isStretched && !isCollapsed ? " stretched" : ""}${isCollapsed ? " collapsed" : ""}`}>
       <div
@@ -31,6 +32,7 @@ export function Section({ title, icon, count, isCollapsed, onToggle, isStretched
         <span className="section-icon">{icon}</span>
         <span className="section-title">{title}</span>
         {count !== undefined && <span className="section-count">{count}</span>}
+        {note !== undefined && <span className="section-note">{note}</span>}
         <span className="grow" />
         {actions !== undefined && (
           <span className="section-actions" onClick={(event) => event.stopPropagation()}>

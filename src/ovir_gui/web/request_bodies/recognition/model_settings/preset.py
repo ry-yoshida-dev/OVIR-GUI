@@ -7,11 +7,11 @@ class PresetBody(BaseModel):
 
     Attributes
     ----------
-    backend : str
+    family : str
         Model family.
     preset_name : str
-        Preset name within the backend.
+        Preset name within the family.
     """
 
-    backend: str
+    family: str
     preset_name: str
