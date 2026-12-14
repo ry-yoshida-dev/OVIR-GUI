@@ -212,15 +212,18 @@ export function HubAccessDialog({ initial, onDone }: HubAccessDialogProps) {
                 </div>
                 <div className="hub-access-method-area">
                   {stage.kind === "waiting" ? (
-                    <div className="hub-access-pending">
-                      <span className="hub-access-spinner" />
-                      <span className="grow">
-                        Approve <b className="mono">{stage.userCode}</b> in the new tab
-                      </span>
-                      <a className="external" href={stage.verificationUrl} target="_blank" rel="noreferrer">
-                        Reopen
-                      </a>
-                    </div>
+                    <>
+                      <div className="hub-access-pending">
+                        <span className="hub-access-spinner" />
+                        <span className="grow">
+                          Login code: <b className="mono hub-access-code">{stage.userCode}</b>
+                        </span>
+                        <a className="external" href={stage.verificationUrl} target="_blank" rel="noreferrer">
+                          Reopen
+                        </a>
+                      </div>
+                      <span className="hint">Approve this code in the new tab. Enter it if asked.</span>
+                    </>
                   ) : method === "browser" ? (
                     error === null ? (
                       <span className="muted">
