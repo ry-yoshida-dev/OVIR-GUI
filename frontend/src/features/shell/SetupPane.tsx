@@ -15,8 +15,10 @@ import { AddMediaMenu } from "@/features/media/AddMediaMenu";
 import type { AppDialog } from "./AppDialogs";
 import { ClassEditor } from "@/features/classes/ClassEditor";
 import { effectiveMediaSelection } from "@/domain/mediaSelection";
+import { inferenceProgressOf } from "@/domain/inferenceProgress";
 import { ClassesGlyph, GearGlyph, MediaGlyph, ModelGlyph, TrashGlyph } from "@/components/Glyphs";
 import { InferControl } from "@/features/inference/InferControl";
+import { InferProgress } from "@/features/inference/InferProgress";
 import { InferenceSettings } from "@/features/inference/InferenceSettings";
 import { InfoTip } from "@/components/InfoTip";
 import { MediaList } from "@/features/media/MediaList";
@@ -45,6 +47,7 @@ interface SetupPaneProps {
   onStartDrawing: (kind: DrawingKindValue, className: string) => void;
   onShowDrawing: (drawing: ClassDrawing, className: string) => void;
   onInfer: () => void;
+  onCancel: () => void;
 }
 
 /**
@@ -69,6 +72,7 @@ export function SetupPane({
   onStartDrawing,
   onShowDrawing,
   onInfer,
+  onCancel,
 }: SetupPaneProps) {
   const [checkedMediaPaths, setCheckedMediaPaths] = useState<Set<string>>(new Set());
   const openPaths = useMemo(() => new Set(orderedMedia.map((entry) => entry.path)), [orderedMedia]);
@@ -215,6 +219,10 @@ export function SetupPane({
           onFrameStepChange={(frameStep) =>
             void call(() => api.setSampling(frameStep))
           }
+        />
+        <InferProgress
+          progress={inferenceProgressOf(state)}
+          onCancel={onCancel}
         />
       </div>
     </div>

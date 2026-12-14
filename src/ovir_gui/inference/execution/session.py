@@ -29,6 +29,7 @@ class RecognizerSession:
         """
         self._model_hub_account: ModelHubAccount | None = model_hub_account
         self._recognizer: Recognizer[RecognitionModel] | None = None
+        self._is_newly_loaded: bool = False
 
     @property
     def loaded_model(self) -> RecognitionModel | None:
@@ -59,6 +60,22 @@ class RecognizerSession:
         loaded_model: RecognitionModel | None = self.loaded_model
         return loaded_model is not None and loaded_model.loading_signature() == model.loading_signature()
 
+    def load(self, model: RecognitionModel) -> None:
+        """
+        Load a model ahead of its first pictures; does nothing more than adopt the settings when it is loaded already.
+
+        Parameters
+        ----------
+        model : RecognitionModel
+            Settings to run with.
+
+        Raises
+        ------
+        WeightsAccessError
+            If loading the model needs a Hugging Face login or the owner's approval; the loaded model is kept.
+        """
+        _ = self._prepare(model)
+
     def recognize(
         self, model: RecognitionModel, pictures: Sequence[KeyedPicture], prompt: LabeledPrompt
     ) -> RecognitionOutcome:
@@ -77,15 +94,16 @@ class RecognizerSession:
         Returns
         -------
         RecognitionOutcome
-            One result per image with the inference time.
+            One result per image with the inference time, and whether these are the first pictures of a loaded model.
 
         Raises
         ------
         WeightsAccessError
             If loading the model needs a Hugging Face login or the owner's approval; the loaded model is kept.
         """
-        is_model_reloaded: bool = not self.is_loaded_for(model)
         recognizer: Recognizer[RecognitionModel] = self._prepare(model)
+        is_model_reloaded: bool = self._is_newly_loaded
+        self._is_newly_loaded = False
         started_at: float = perf_counter()
         results: tuple[FrameResult, ...] = tuple(recognizer.recognize(pictures, prompt))
         return RecognitionOutcome(
@@ -109,4 +127,5 @@ class RecognizerSession:
             self._model_hub_account.require_access(model.downloaded_weights_paths)
         self.unload()
         self._recognizer = model.build_recognizer()
+        self._is_newly_loaded = True
         return self._recognizer

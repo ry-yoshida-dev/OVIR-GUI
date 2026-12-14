@@ -164,7 +164,6 @@ class Workspace:
             self._read_model,
             self._review,
             self._workbench,
-            lambda: self._jobs.is_worker_idle,
             lambda: self._models.current_model().profile(),
             lambda: self._jobs.is_busy,
             lambda: self._jobs.resume_background(),

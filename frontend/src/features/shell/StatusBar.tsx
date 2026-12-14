@@ -2,15 +2,15 @@ import { api } from "@/api/client";
 import type { WorkspaceState } from "@/api/types";
 
 interface StatusBarProps {
-  state: WorkspaceState;
-  localMessage: string | null;
-  upload: { done: number; total: number } | null;
-  onCancel: () => void;
+  readonly state: WorkspaceState;
+  readonly localMessage: string | null;
+  readonly upload: { done: number; total: number } | null;
 }
 
-export function StatusBar({ state, localMessage, upload, onCancel }: StatusBarProps) {
-  const progress = state.progress ?? state.background_progress;
-  const isWorking = progress !== null || state.activity !== "";
+export function StatusBar({ state, localMessage, upload }: StatusBarProps) {
+  // The progress of inference is shown under the Infer button; what remains here is the writing of an export.
+  const isInferring = state.progress !== null || state.background_progress !== null;
+  const isExporting = state.export_activity !== "";
   return (
     <div className="statusbar">
       <span className="message" title={localMessage ?? state.status.message}>
@@ -29,37 +29,17 @@ export function StatusBar({ state, localMessage, upload, onCancel }: StatusBarPr
           </span>
         </span>
       )}
-      {isWorking && (
+      {isExporting && (
         <span className="progress">
-          <span
-            className="muted"
-            style={{ maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-            title={
-              state.progress === null && state.background_progress !== null
-                ? `${state.activity}\nAuto inference fills in results while you work; choose its scope in the runtime settings.`
-                : state.activity
-            }
-          >
-            {progress === null
-              ? state.activity
-              : `${progress.title} ${progress.processed_count}/${progress.total_count}`}
+          <span className="muted progress-activity" title={state.export_activity}>
+            {state.export_activity}
           </span>
-          <span className={`progress-bar${progress === null ? " indeterminate" : ""}`}>
-            <div
-              style={{
-                width:
-                  progress === null ? undefined : `${(100 * progress.processed_count) / Math.max(1, progress.total_count)}%`,
-              }}
-            />
+          <span className="progress-bar indeterminate">
+            <div />
           </span>
-          {progress !== null && (
-            <button className="small" onClick={onCancel}>
-              Cancel
-            </button>
-          )}
         </span>
       )}
-      {state.last_export !== null && !isWorking && (
+      {state.last_export !== null && !isInferring && !isExporting && (
         <a href={api.exportDownloadUrl} title={`Download ${state.last_export.output_directory} as a ZIP file`}>
           Download last export
         </a>

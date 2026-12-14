@@ -257,8 +257,6 @@ class InferenceEngine:
             self._run(job)
 
     def _run(self, job: InferenceJob) -> None:
-        if not self._session.is_loaded_for(job.model):
-            self._dispatch_activity(f"Loading {job.model.weights_path} ...")
         total_count: int = len(job.frame_keys)
         recognized_count: int = 0
         unreadable_keys: list[FrameKey] = []
@@ -307,8 +305,11 @@ class InferenceEngine:
         first_number: int = job.control.processed_count + 1
         last_number: int = job.control.processed_count + len(frame_keys)
         span: str = frame_keys[0].label if len(frame_keys) == 1 else f"{frame_keys[0].label} … {frame_keys[-1].label}"
-        self._dispatch_activity(f"Inferring {span} ({first_number}-{last_number}/{total_count}) ...")
         try:
+            if not self._session.is_loaded_for(job.model):
+                self._dispatch_activity(f"Loading {job.model.weights_path} ...")
+                self._session.load(job.model)
+            self._dispatch_activity(f"Inferring {span} ({first_number}-{last_number}/{total_count}) ...")
             pictures: list[KeyedPicture] = [
                 KeyedPicture(frame_key=frame_key, image=image)
                 for frame_key, image in zip(frame_keys, images, strict=True)

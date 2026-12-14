@@ -25,6 +25,7 @@ Pure TypeScript logic without React: computations, formatting and data models us
 | [galleryGroups.ts](galleryGroups.ts) | Grouping and sorting of classification gallery pictures. |
 | [galleryNavigation.ts](galleryNavigation.ts) | Keyboard navigation over tiled gallery groups. |
 | [livePace.ts](livePace.ts) | Estimates recognition speed and the playback rate that stays just behind it. |
+| [inferenceProgress.ts](inferenceProgress.ts) | What the progress of the running inference says. |
 | [maskOutlineCache.ts](maskOutlineCache.ts) | Cache of mask outlines decoded from the server. |
 | [mediaGroups.ts](mediaGroups.ts) | Grouping and ordering of media in the media list. |
 | [mediaSelection.ts](mediaSelection.ts) | Media a run applies to, from the checked and current media. |

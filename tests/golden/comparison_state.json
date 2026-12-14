@@ -66,6 +66,7 @@
     "version": "<volatile>",
     "width": 64
   },
+  "export_activity": "",
   "inference": {
     "access_repository": null,
     "is_auto": true,

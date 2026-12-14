@@ -36,7 +36,6 @@ class ExportCoordinator:
         read_model: ResultReadModel,
         review: ReviewSettings,
         workbench: ClassWorkbench,
-        is_worker_idle: Callable[[], bool],
         current_profile: Callable[[], ModelProfile],
         is_busy: Callable[[], bool],
         resume_background: Callable[[], None],
@@ -58,8 +57,6 @@ class ExportCoordinator:
             Review filter of each task.
         workbench : ClassWorkbench
             Classes naming and coloring the findings.
-        is_worker_idle : Callable[[], bool]
-            Whether the inference worker has nothing to do, so the activity message can be cleared.
         current_profile : Callable[[], ModelProfile]
             Profile of the chosen model, the only one able to recognize pending pictures.
         is_busy : Callable[[], bool]
@@ -74,11 +71,10 @@ class ExportCoordinator:
         self._read_model: ResultReadModel = read_model
         self._review: ReviewSettings = review
         self._workbench: ClassWorkbench = workbench
-        self._is_worker_idle: Callable[[], bool] = is_worker_idle
         self._current_profile: Callable[[], ModelProfile] = current_profile
         self._is_busy: Callable[[], bool] = is_busy
         self._resume_background: Callable[[], None] = resume_background
-        self._is_exporting: bool = False
+        self._activity_message: str = ""
         self._last_export: ExportReport | None = None
 
     @property
@@ -91,7 +87,19 @@ class ExportCoordinator:
         bool
             True from the start of writing until it ends.
         """
-        return self._is_exporting
+        return self._activity_message != ""
+
+    @property
+    def activity_message(self) -> str:
+        """
+        What is being written, apart from what the inference worker is doing meanwhile.
+
+        Returns
+        -------
+        str
+            Names the format; empty while nothing is written.
+        """
+        return self._activity_message
 
     @property
     def last_export(self) -> ExportReport | None:
@@ -235,8 +243,7 @@ class ExportCoordinator:
             self._working.media, self._workbench.class_colors(), request.is_label_confidence_shown
         )
         class_names: tuple[str, ...] = self._workbench.class_names
-        self._is_exporting = True
-        self._notifier.show_activity(f"Writing {request.options.export_format.label} ...")
+        self._activity_message = f"Writing {request.options.export_format.label} ..."
         self._notifier.changed(WorkspaceTopic.STATE)
         self._scheduler.run_blocking(
             lambda: exporter.write(items, profile.task, request.options, class_names),
@@ -266,9 +273,8 @@ class ExportCoordinator:
         return items
 
     def _on_written(self, report: ExportReport, on_ended: Callable[[], None]) -> None:
-        self._is_exporting = False
+        self._activity_message = ""
         self._last_export = report
-        self._clear_activity_when_idle()
         annotated_note: str = "" if report.annotated_count is None else f", {report.annotated_count} annotated"
         self._notifier.inform(
             f"Exported {report.format_name}: {report.picture_count} pictures, {report.finding_count} findings, "
@@ -277,11 +283,6 @@ class ExportCoordinator:
         on_ended()
 
     def _on_failed(self, error: Exception, on_ended: Callable[[], None]) -> None:
-        self._is_exporting = False
-        self._clear_activity_when_idle()
+        self._activity_message = ""
         self._notifier.alert("Export failed", str(error))
         on_ended()
-
-    def _clear_activity_when_idle(self) -> None:
-        if self._is_worker_idle():
-            self._notifier.clear_activity()

@@ -376,6 +376,7 @@ export interface WorkspaceState {
   inference: InferenceState;
   sampling: { frame_step: number };
   last_export: ExportSummary | null;
+  export_activity: string;
   palette: string[];
   upload_directory: string;
   accepted_suffixes: string[];

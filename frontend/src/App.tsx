@@ -244,6 +244,7 @@ export function App() {
               onStartDrawing={startDrawing}
               onShowDrawing={showDrawing}
               onInfer={infer}
+              onCancel={() => void call(api.cancel)}
             />
             <Splitter onResize={(delta) => resize("sidebarWidth", delta)} />
             <CanvasPane
@@ -332,7 +333,6 @@ export function App() {
         state={state}
         localMessage={statusMessage.text}
         upload={upload.progress}
-        onCancel={() => void call(api.cancel)}
       />
 
       <Notices

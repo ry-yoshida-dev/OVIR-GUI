@@ -519,6 +519,43 @@ label {
   padding: 0;
 }
 
+.infer-progress {
+  height: 32px;
+  padding-top: 6px;
+}
+
+.infer-progress .progress-bar {
+  width: 100%;
+}
+
+.infer-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 20px;
+  margin-top: 3px;
+  font-size: var(--font-size-small);
+}
+
+.infer-progress-label {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.infer-progress-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.infer-progress-row button {
+  flex: none;
+  padding: 0 6px;
+}
+
 .sheet-main {
   flex: 1;
   display: flex;
@@ -739,7 +776,7 @@ label {
 
 .pane-footer {
   flex: none;
-  padding: 10px 16px 16px;
+  padding: 10px 16px 8px;
 }
 
 .pane-region {
@@ -2135,6 +2172,13 @@ table.grid tr.status td {
 .progress-bar.indeterminate > div {
   width: 35% !important;
   animation: slide 1.1s infinite ease-in-out;
+.progress-activity {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 }
 
 @keyframes slide {
