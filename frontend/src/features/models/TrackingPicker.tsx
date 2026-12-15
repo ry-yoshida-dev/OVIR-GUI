@@ -16,14 +16,18 @@ const FRAME_HEIGHT = 44;
 const FRAME_GAP = 4;
 const CAR_SCALE = 0.62;
 const CAR_TOP = 13;
-/** Centers the car, whose body spans 13 to 51 before scaling, in its frame. */
-const CAR_LEFT = FRAME_WIDTH / 2 - 32 * CAR_SCALE;
+const CAR_MARGIN = 4;
+/** Left edge of the car body, which spans 13 to 51 before scaling, so that it drives evenly from the left of the first
+ * frame through the middle to the right of the last. */
+const BODY_LEFT = 13 * CAR_SCALE;
+const BODY_WIDTH = 38 * CAR_SCALE;
+const CAR_STEP = (FRAME_WIDTH - BODY_WIDTH - 2 * CAR_MARGIN) / (FRAME_COUNT - 1);
 const ARROW_Y = 50;
 const ARROW_HEAD = 6;
 const STRIP_WIDTH = FRAME_COUNT * FRAME_WIDTH + (FRAME_COUNT - 1) * FRAME_GAP;
 const FRAMES = Array.from({ length: FRAME_COUNT }, (_, index) => index);
 
-/** Three frames of a video with a car, each frame tagged with the car's number, above an arrow of time. */
+/** Three frames of a video with a car driving right, each frame tagged with the car's number, above an arrow of time. */
 function FrameStrip({ tags }: { readonly tags: readonly string[] }) {
   return (
     <Picture width={STRIP_WIDTH} height={ARROW_Y + 4} isBare>
@@ -32,7 +36,7 @@ function FrameStrip({ tags }: { readonly tags: readonly string[] }) {
         return (
           <g key={index}>
             <rect className="car-picture-frame" x={frameX + 0.5} y={0.5} width={FRAME_WIDTH - 1} height={FRAME_HEIGHT - 1} />
-            <Placed x={frameX + CAR_LEFT} y={CAR_TOP} scale={CAR_SCALE}>
+            <Placed x={frameX + CAR_MARGIN + index * CAR_STEP - BODY_LEFT} y={CAR_TOP} scale={CAR_SCALE}>
               <Car />
               <CarMask />
             </Placed>
