@@ -7,15 +7,15 @@ import { ProfilesGlyph, TrashGlyph } from "@/components/Glyphs";
 import { Section } from "@/components/Section";
 
 interface ProfileTableProps {
-  profiles: Profile[];
-  shownKey: string | null;
-  comparedKey: string | null;
-  isBusy: boolean;
-  isCollapsed: boolean;
-  onToggleCollapsed: () => void;
-  onSelect: (key: string) => void;
-  onRemove: (keys: string[]) => void;
-  onUpdateOutdated: () => void;
+  readonly profiles: readonly Profile[];
+  readonly shownKey: string | null;
+  readonly comparedKey: string | null;
+  readonly isBusy: boolean;
+  readonly isCollapsed: boolean;
+  readonly onToggleCollapsed: () => void;
+  readonly onSelect: (key: string) => void;
+  readonly onRemove: (keys: readonly string[]) => void;
+  readonly onUpdateOutdated: () => void;
 }
 
 interface ProfileDetail {
@@ -23,7 +23,7 @@ interface ProfileDetail {
   valueOf: (profile: Profile) => string;
 }
 
-function detailsOf(profiles: Profile[]): ProfileDetail[] {
+function detailsOf(profiles: readonly Profile[]): ProfileDetail[] {
   const optionNames = [...new Set(profiles.flatMap((profile) => profile.options.map((option) => option.name)))];
   return [
     { name: "Device", valueOf: (profile: Profile) => profile.device },

@@ -2,9 +2,9 @@ import type { ConfidenceSummaryPayload } from "@/api/types";
 import { formatScore } from "@/domain/statisticsFormat";
 
 interface ConfidenceStripProps {
-  summary: ConfidenceSummaryPayload | null;
-  minimum: number;
-  color: string;
+  readonly summary: ConfidenceSummaryPayload | null;
+  readonly minimum: number;
+  readonly color: string;
 }
 
 const HEIGHT = 18;

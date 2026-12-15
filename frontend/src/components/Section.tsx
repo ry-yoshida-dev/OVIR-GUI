@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { onPressKeys } from "@/behaviors/pressKeys";
 import { ChevronGlyph } from "./Glyphs";
 
 interface SectionProps {
@@ -20,14 +21,10 @@ export function Section({ title, icon, count, note, isCollapsed, onToggle, isStr
       <div
         className="section-header is-toggle"
         role="button"
-        tabIndex={0}
         aria-expanded={!isCollapsed}
         onClick={onToggle}
-        onKeyDown={(event) => {
-          if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
-          event.preventDefault();
-          onToggle();
-        }}
+        tabIndex={0}
+        onKeyDown={onPressKeys(onToggle)}
       >
         <span className="section-icon">{icon}</span>
         <span className="section-title">{title}</span>

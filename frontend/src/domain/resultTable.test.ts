@@ -52,15 +52,15 @@ function picture(overrides: Partial<ResultPicture> & Pick<ResultPicture, "path">
   };
 }
 
-function payload(pictures: ResultPicture[], task: TaskValue = "detection"): ResultsPayload {
+function payload(pictures: readonly ResultPicture[], task: TaskValue = "detection"): ResultsPayload {
   return { profile_key: null, task, pictures };
 }
 
-function findingRowsOf(rows: TableRow[]): FindingRow[] {
+function findingRowsOf(rows: readonly TableRow[]): FindingRow[] {
   return rows.filter((row): row is FindingRow => row.kind === "finding");
 }
 
-function onlyRow(rows: TableRow[]): TableRow {
+function onlyRow(rows: readonly TableRow[]): TableRow {
   const [row] = rows;
   if (row === undefined) throw new Error("no row");
   return row;
@@ -413,14 +413,14 @@ describe("valuesOf", () => {
       ]),
       "hide",
     );
-    expect(valuesOf(rows, "class")).toEqual(["cat2", "cat10"]);
-    expect(valuesOf(rows, "keep")).toEqual([KEPT_TEXT]);
-    expect(valuesOf([], "class")).toEqual([]);
+    expect(valuesOf(rows, "class")).toEqual(new Set(["cat10", "cat2"]));
+    expect(valuesOf(rows, "keep")).toEqual(new Set([KEPT_TEXT]));
+    expect(valuesOf([], "class")).toEqual(new Set());
   });
 
   it("writes numbers as text", () => {
     const rows = buildRows(payload([picture({ path: "a.jpg", findings: [finding({ index: 0, confidence: 0.25 })] })]), "hide");
-    expect(valuesOf(rows, "confidence")).toEqual(["0.25"]);
+    expect(valuesOf(rows, "confidence")).toEqual(new Set(["0.25"]));
   });
 });
 

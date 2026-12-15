@@ -1,8 +1,8 @@
 import { Component, type ReactNode } from "react";
 
 interface PlayerErrorBoundaryProps {
-  onError: (error: Error) => void;
-  children: ReactNode;
+  readonly onError: (error: Error) => void;
+  readonly children: ReactNode;
 }
 
 interface PlayerErrorBoundaryState {

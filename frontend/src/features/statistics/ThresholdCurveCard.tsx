@@ -5,15 +5,15 @@ import { clamp } from "@/domain/numbers";
 import { formatCount, formatScore } from "@/domain/statisticsFormat";
 
 interface ThresholdCurveCardProps {
-  entry: ClassStatisticsPayload;
-  stepCount: number;
-  color: string;
-  minimum: number;
-  isOwnMinimum: boolean;
-  isFocused: boolean;
-  isClassification: boolean;
-  onMinimumChange: (minimum: number) => void;
-  onReset: () => void;
+  readonly entry: ClassStatisticsPayload;
+  readonly stepCount: number;
+  readonly color: string;
+  readonly minimum: number;
+  readonly isOwnMinimum: boolean;
+  readonly isFocused: boolean;
+  readonly isClassification: boolean;
+  readonly onMinimumChange: (minimum: number) => void;
+  readonly onReset: () => void;
 }
 
 const WIDTH = 300;
@@ -49,7 +49,7 @@ export function ThresholdCurveCard({
   const largest = Math.max(1, findingCounts[0] ?? 0);
   const xOf = (step: number) => (step / stepCount) * WIDTH;
   const yOf = (count: number) => PAD_TOP + (1 - count / largest) * (HEIGHT - PAD_TOP);
-  const pathOf = (counts: number[]) =>
+  const pathOf = (counts: readonly number[]) =>
     counts
       .map((count, step) => `${step === 0 ? "M" : "L"}${xOf(step).toFixed(1)} ${yOf(count).toFixed(1)}`)
       .join(" ");
@@ -64,7 +64,7 @@ export function ThresholdCurveCard({
     return Math.round(clamp((clientX - bounds.left) / bounds.width, 0, 1) * stepCount);
   };
   const drag = usePointerDrag<HTMLDivElement>({
-    canStart: (event) => event.button === 0 && event.detail <= 1,
+    canStart: (event) => event.detail <= 1,
     onDrag: (event) => {
       const value = roundedMinimum(stepAt(event.clientX) / stepCount);
       if (value !== minimum) onMinimumChange(value);
@@ -105,7 +105,7 @@ export function ThresholdCurveCard({
           {isOwnMinimum ? "Own" : "Default"} {formatScore(minimum)}
         </span>
         {isOwnMinimum && (
-          <button className="ghost icon threshold-card-reset" title="Use the default minimum" onClick={onReset}>
+          <button className="ghost icon threshold-card-reset" title="Use the default minimum" aria-label={`Use the default minimum for ${entry.class_name}`} onClick={onReset}>
             ↺
           </button>
         )}

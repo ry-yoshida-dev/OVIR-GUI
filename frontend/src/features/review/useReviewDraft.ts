@@ -14,7 +14,11 @@ export interface ReviewDraft {
   suppression: DraftValue<DuplicateSuppression>;
   reviewFilter: ReviewFilter | null;
   draftFilter: ReviewFilter | null;
+  /** Sends the changes still waiting, so that they reach the task they were made for before it is switched. */
+  flush: () => Promise<void>;
 }
+
+const COMMIT_DELAY_MILLISECONDS = 120;
 
 /**
  * Holds the review thresholds being dragged before the server confirms them, with the filter that previews them.
@@ -32,11 +36,22 @@ export function useReviewDraft(
       call(() => api.setSuppression(suppression)),
     [call],
   );
-  const thresholds = useDraftValue(state?.thresholds ?? null, commitThresholds);
-  const suppression = useDraftValue(
-    state?.suppression ?? null,
-    commitSuppression,
-  );
+  const scope = state?.task.value ?? "";
+  const thresholds = useDraftValue(state?.thresholds ?? null, {
+    scope,
+    delayMilliseconds: COMMIT_DELAY_MILLISECONDS,
+    onCommit: commitThresholds,
+  });
+  const suppression = useDraftValue(state?.suppression ?? null, {
+    scope,
+    delayMilliseconds: COMMIT_DELAY_MILLISECONDS,
+    onCommit: commitSuppression,
+  });
+  const flushThresholds = thresholds.flush;
+  const flushSuppression = suppression.flush;
+  const flush = useCallback(async () => {
+    await Promise.all([flushThresholds(), flushSuppression()]);
+  }, [flushThresholds, flushSuppression]);
   const reviewFilter = useMemo(
     () =>
       thresholds.value === null || suppression.value === null
@@ -46,5 +61,5 @@ export function useReviewDraft(
   );
   const draftFilter =
     thresholds.isDraft || suppression.isDraft ? reviewFilter : null;
-  return { thresholds, suppression, reviewFilter, draftFilter };
+  return { thresholds, suppression, reviewFilter, draftFilter, flush };
 }

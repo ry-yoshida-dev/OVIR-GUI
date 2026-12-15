@@ -2,11 +2,11 @@ import { useState } from "react";
 import { clamp } from "@/domain/numbers";
 
 interface StepperFieldProps {
-  initialValue: number;
-  minimum: number;
-  maximum: number;
-  unit: string;
-  onChange: (value: number) => void;
+  readonly initialValue: number;
+  readonly minimum: number;
+  readonly maximum: number;
+  readonly unit: string;
+  readonly onChange: (value: number) => void;
 }
 
 export function StepperField({ initialValue, minimum, maximum, unit, onChange }: StepperFieldProps) {
@@ -23,10 +23,10 @@ export function StepperField({ initialValue, minimum, maximum, unit, onChange }:
         {value} {unit}
       </span>
       <span className="stepper-buttons">
-        <button type="button" disabled={value >= maximum} onClick={() => stepBy(1)} title="Increase">
+        <button type="button" disabled={value >= maximum} onClick={() => stepBy(1)} title="Increase" aria-label={`Increase the ${unit}`}>
           ▲
         </button>
-        <button type="button" disabled={value <= minimum} onClick={() => stepBy(-1)} title="Decrease">
+        <button type="button" disabled={value <= minimum} onClick={() => stepBy(-1)} title="Decrease" aria-label={`Decrease the ${unit}`}>
           ▼
         </button>
       </span>

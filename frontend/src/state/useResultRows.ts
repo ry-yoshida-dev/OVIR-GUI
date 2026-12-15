@@ -22,18 +22,16 @@ interface ResultRowsOptions {
 }
 
 export interface ScopedRows {
-  inScope: TableRow[];
-  listed: TableRow[];
+  inScope: readonly TableRow[];
+  listed: readonly TableRow[];
 }
 
 export interface ResultRows {
-  allRows: TableRow[];
-  filteredRows: TableRow[];
-  rows: TableRow[];
+  rows: readonly TableRow[];
   images: ScopedRows;
   videos: ScopedRows;
-  imageExportRows: TableRow[];
-  videoExportRows: TableRow[];
+  imageExportRows: readonly TableRow[];
+  videoExportRows: readonly TableRow[];
   listed: Map<string, Set<number>>;
   isFiltered: boolean;
   filter: TableFilter;
@@ -46,7 +44,7 @@ export interface ResultRows {
 }
 
 function useScopedRows(
-  allRows: TableRow[],
+  allRows: readonly TableRow[],
   scope: ResultScope,
   filter: TableFilter,
   order: SortOrder | null,
@@ -132,8 +130,6 @@ export function useResultRows({
     setSelectedRowKey(null);
 
   return {
-    allRows,
-    filteredRows,
     rows,
     images,
     videos,

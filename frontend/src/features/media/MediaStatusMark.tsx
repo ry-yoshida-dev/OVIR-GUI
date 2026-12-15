@@ -1,8 +1,8 @@
 import type { MediaEntry } from "@/api/types";
 
 interface MediaStatusMarkProps {
-  entry: MediaEntry;
-  isInferring: boolean;
+  readonly entry: MediaEntry;
+  readonly isInferring: boolean;
 }
 
 /**

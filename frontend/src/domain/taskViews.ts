@@ -23,13 +23,13 @@ export interface TaskView {
   label: string;
   resultTitle: string;
   findingNoun: string;
-  displayToggles: DisplayToggle[];
+  displayToggles: readonly DisplayToggle[];
   isLineWidthShown: boolean;
   isMaskOpacityShown: boolean;
   isGalleryAvailable: boolean;
   isScoreBased: boolean;
   isEmbeddingTuningShown: boolean;
-  columns: ColumnDefinition[];
+  columns: readonly ColumnDefinition[];
   emptyPictureText: string;
   drawnShapeNoun: string;
 }

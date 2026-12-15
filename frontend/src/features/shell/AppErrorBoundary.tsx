@@ -1,7 +1,7 @@
 import { Component, type ReactNode } from "react";
 
 interface AppErrorBoundaryProps {
-  children: ReactNode;
+  readonly children: ReactNode;
 }
 
 interface AppErrorBoundaryState {

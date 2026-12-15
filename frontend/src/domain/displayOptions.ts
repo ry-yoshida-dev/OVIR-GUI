@@ -32,12 +32,6 @@ export const DEFAULT_DISPLAY_OPTIONS: DisplayOptions = {
   belowMinimum: "hide",
 };
 
-export function colorOf(palette: string[], classId: number): string {
-  return palette.length === 0
-    ? "#e6194b"
-    : (palette[classId % palette.length] ?? "#e6194b");
-}
-
 export function textColorOn(background: string): string {
   const value = Number.parseInt(background.slice(1), 16);
   const red = (value >> 16) & 255;

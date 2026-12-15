@@ -1,28 +1,35 @@
 import { useState } from "react";
+import { useVisibleRows } from "@/behaviors/useVisibleRows";
 import { percentText, type ValueShare } from "@/domain/columnFacets";
 import type { ColumnCondition, ColumnDefinition } from "@/domain/resultTable";
 import { withMembership } from "@/domain/sets";
 
 interface ValueFacetProps {
-  column: ColumnDefinition;
-  shares: ValueShare[];
-  condition: ColumnCondition | undefined;
-  colorOf: ((value: string) => string) | null;
-  onChange: (condition: ColumnCondition | undefined) => void;
+  readonly column: ColumnDefinition;
+  readonly shares: readonly ValueShare[];
+  readonly condition: ColumnCondition | undefined;
+  readonly colorOf: ((value: string) => string) | null;
+  readonly onChange: (condition: ColumnCondition | undefined) => void;
+  // Element scrolling the list, so that only the values in view are drawn.
+  readonly scroller: HTMLElement | null;
 }
 
 const SEARCHED_VALUE_COUNT = 8;
+const ROW_HEIGHT = 26;
+const OVERSCAN = 10;
 const BAR_COLOR = "var(--action-fill)";
 
 /**
  * Checklist of a column's values, each with its share of the findings, whose changes apply at once.
  */
-export function ValueFacet({ column, shares, condition, colorOf, onChange }: ValueFacetProps) {
+export function ValueFacet({ column, shares, condition, colorOf, onChange, scroller }: ValueFacetProps) {
   const [search, setSearch] = useState("");
+  const [list, setList] = useState<HTMLElement | null>(null);
   const checked = new Set(
     condition?.kind === "values" ? condition.values : shares.map((share) => share.value),
   );
   const shownShares = shares.filter((share) => share.value.toLowerCase().includes(search.toLowerCase()));
+  const { first, last } = useVisibleRows(scroller, list, ROW_HEIGHT, shownShares.length, OVERSCAN);
 
   const setChecked = (value: string, isChecked: boolean) => {
     const next = withMembership(checked, value, isChecked);
@@ -42,13 +49,17 @@ export function ValueFacet({ column, shares, condition, colorOf, onChange }: Val
       {shares.length > SEARCHED_VALUE_COUNT && (
         <input type="search" placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} />
       )}
-      <div className="filter-value-list">
+      <div
+        ref={setList}
+        className="filter-value-list"
+        style={{ paddingTop: first * ROW_HEIGHT, paddingBottom: (shownShares.length - last) * ROW_HEIGHT }}
+      >
         {shownShares.length === 0 && <div className="faint small">No values</div>}
-        {shownShares.map((share) => {
+        {shownShares.slice(first, last).map((share) => {
           const isChecked = checked.has(share.value);
           const color = colorOf?.(share.value) ?? BAR_COLOR;
           return (
-            <label key={share.value} className={`filter-value-row${isChecked ? "" : " off"}`}>
+            <label key={share.value} className={`filter-value-row${isChecked ? "" : " off"}`} style={{ height: ROW_HEIGHT }}>
               <input
                 type="checkbox"
                 checked={isChecked}

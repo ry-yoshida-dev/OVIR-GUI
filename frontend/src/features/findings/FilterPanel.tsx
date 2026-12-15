@@ -3,6 +3,7 @@ import { useDismiss } from "@/behaviors/useDismiss";
 import {
   conditionText,
   facetFindingsOf,
+  facetValueCountOf,
   facetValuesOf,
   numbersOf,
   rangeDomainOf,
@@ -23,17 +24,17 @@ import { RangeFacet } from "./RangeFacet";
 import { ValueFacet } from "./ValueFacet";
 
 interface FilterPanelProps {
-  columns: ColumnDefinition[];
-  rows: TableRow[];
-  filter: TableFilter;
-  initialKey: ColumnKey;
-  anchor: RefObject<HTMLElement | null>;
-  listedCount: number;
-  totalCount: number;
-  classColors: ClassColors;
-  onConditionChange: (key: ColumnKey, condition: ColumnCondition | undefined) => void;
-  onClear: () => void;
-  onClose: () => void;
+  readonly columns: readonly ColumnDefinition[];
+  readonly rows: readonly TableRow[];
+  readonly filter: TableFilter;
+  readonly initialKey: ColumnKey;
+  readonly anchor: RefObject<HTMLElement | null>;
+  readonly listedCount: number;
+  readonly totalCount: number;
+  readonly classColors: ClassColors;
+  readonly onConditionChange: (key: ColumnKey, condition: ColumnCondition | undefined) => void;
+  readonly onClear: () => void;
+  readonly onClose: () => void;
 }
 
 const PANE_GAP = 12;
@@ -75,7 +76,7 @@ export function FilterPanel({
 }: FilterPanelProps) {
   const panel = useRef<HTMLDivElement>(null);
   const classNames = useMemo(() => Object.keys(classColors), [classColors]);
-  const knownValuesOf = (key: ColumnKey): string[] => (key === "class" ? classNames : []);
+  const [detail, setDetail] = useState<HTMLElement | null>(null);
   const [selectedKey, setSelectedKey] = useState(initialKey);
   const [position, setPosition] = useState<ViewportPosition | null>(null);
   useDismiss([panel, anchor], onClose);
@@ -95,6 +96,18 @@ export function FilterPanel({
         ? valueSharesOf(facetValuesOf(rows, column.key, column.key === "class" ? classNames : []), findings, column.key)
         : []),
     [rows, findings, column, classNames],
+  );
+  const valueCounts = useMemo(
+    () =>
+      new Map(
+        columns
+          .filter((candidate) => candidate.kind === "values")
+          .map((candidate) => [
+            candidate.key,
+            facetValueCountOf(rows, candidate.key, candidate.key === "class" ? classNames : []),
+          ]),
+      ),
+    [rows, columns, classNames],
   );
   const numbers = useMemo(
     () => (column?.kind === "range" ? numbersOf(findings, column.key) : []),
@@ -129,7 +142,7 @@ export function FilterPanel({
               <span className="filter-panel-item-state">
                 {conditionText(
                   candidateCondition,
-                  facetValuesOf(rows, candidate.key, knownValuesOf(candidate.key)).length,
+                  valueCounts.get(candidate.key) ?? 0,
                   candidate.key,
                 )}
               </span>
@@ -141,7 +154,7 @@ export function FilterPanel({
           Clear all
         </button>
       </div>
-      <div className="filter-panel-detail">
+      <div ref={setDetail} className="filter-panel-detail">
         {column.kind === "values" ? (
           <ValueFacet
             key={column.key}
@@ -154,6 +167,7 @@ export function FilterPanel({
                 : null
             }
             onChange={(next) => onConditionChange(column.key, next)}
+            scroller={detail}
           />
         ) : (
           <RangeFacet

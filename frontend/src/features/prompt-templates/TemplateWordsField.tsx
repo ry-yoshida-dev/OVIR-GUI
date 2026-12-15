@@ -2,11 +2,12 @@ import { useRef, useState } from "react";
 import { filledWith, templateOf, type TemplateWords, wordsOf } from "@/domain/textTemplate";
 
 interface TemplateWordsFieldProps {
-  template: string | null;
-  examplePrompt: string;
-  isDisabled: boolean;
-  isFocusedAtStart?: boolean;
-  onCommit: (template: string | null) => void;
+  readonly template: string | null;
+  readonly examplePrompt: string;
+  readonly isDisabled: boolean;
+  readonly isFocusedAtStart?: boolean;
+  /** Takes the edited template, null when both fields are empty, and tells whether it is used. */
+  readonly onCommit: (template: string | null) => boolean;
 }
 
 const NO_WORDS: TemplateWords = { before: "", after: "" };
@@ -22,7 +23,7 @@ function fittedWidth(text: string, placeholder: string | undefined, isFocused: b
 
 /**
  * Edits the words a template puts before and after the fixed prompt; commits when the focus leaves both fields or
- * Enter is pressed, with null when both are empty, and Escape restores the saved words.
+ * Enter is pressed, with null when both are empty. Words that are not taken, and Escape, restore the saved ones.
  */
 export function TemplateWordsField({
   template,
@@ -39,7 +40,7 @@ export function TemplateWordsField({
   const placeholders = template === null ? { before: "Before", after: "After" } : { before: undefined, after: undefined };
 
   const commit = () => {
-    if (template === null || edited !== template) onCommit(edited);
+    if ((template === null || edited !== template) && !onCommit(edited)) setWords(committed);
   };
 
   return (
@@ -64,6 +65,7 @@ export function TemplateWordsField({
         <input
           className="template-before"
           type="text"
+          aria-label="Words before the prompt"
           value={words.before}
           placeholder={placeholders.before}
           style={{ width: fittedWidth(words.before, placeholders.before, isFocused) }}
@@ -76,6 +78,7 @@ export function TemplateWordsField({
         <input
           className="template-after"
           type="text"
+          aria-label="Words after the prompt"
           value={words.after}
           placeholder={placeholders.after}
           style={{ width: fittedWidth(words.after, placeholders.after, isFocused) }}

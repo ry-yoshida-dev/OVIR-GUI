@@ -3,10 +3,10 @@ import { api } from "@/api/client";
 import { EmbedBridge, type EmbedHandlers, type EmbedNotice } from "@/domain/embedBridge";
 
 export function useEmbedBridge(handlers: EmbedHandlers) {
-  const open = useEffectEvent((paths: string[], shownPath: string | null) => handlers.open(paths, shownPath));
+  const open = useEffectEvent((paths: readonly string[], shownPath: string | null) => handlers.open(paths, shownPath));
   const show = useEffectEvent((path: string, frame: number | null) => handlers.show(path, frame));
-  const close = useEffectEvent((paths: string[]) => handlers.close(paths));
-  const results = useEffectEvent((paths: string[] | null) => handlers.results(paths));
+  const close = useEffectEvent((paths: readonly string[]) => handlers.close(paths));
+  const results = useEffectEvent((paths: readonly string[] | null) => handlers.results(paths));
   const bridge = useRef<EmbedBridge | null>(null);
   const [isEmbedded, setIsEmbedded] = useState(false);
 

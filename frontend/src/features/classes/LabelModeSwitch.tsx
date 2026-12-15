@@ -1,8 +1,8 @@
 import type { LabelModeState, LabelModeValue } from "@/api/types";
 
 interface LabelModeSwitchProps {
-  labelMode: LabelModeState;
-  onChange: (labelMode: LabelModeValue) => void;
+  readonly labelMode: LabelModeState;
+  readonly onChange: (labelMode: LabelModeValue) => void;
 }
 
 const LABEL_MODE_HINT =

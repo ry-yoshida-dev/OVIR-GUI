@@ -1,19 +1,20 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useState } from "react";
 import { api, errorMessage } from "@/api/client";
 import type { DirectoryListing } from "@/api/types";
 import { isImagePath, isMediaPath } from "@/domain/droppedFiles";
 import { toggledMembership } from "@/domain/sets";
+import { useAsyncResource } from "@/behaviors/useAsyncResource";
+import { onPressKeys } from "@/behaviors/pressKeys";
 import { Dialog } from "@/components/Dialog";
 
-export type BrowseMode = "media" | "images" | "directory" | "image";
+export type BrowseMode = "media" | "images" | "directory";
 
 interface ServerBrowserDialogProps {
-  mode: BrowseMode;
-  title: string;
-  initialPath?: string;
-  isFolderChoosable?: boolean;
-  onChoose: (paths: string[]) => void;
-  onClose: () => void;
+  readonly mode: BrowseMode;
+  readonly title: string;
+  readonly isFolderChoosable?: boolean;
+  readonly onChoose: (paths: readonly string[]) => void;
+  readonly onClose: () => void;
 }
 
 const LAST_DIRECTORY_KEY = "ovir-gui.last-directory";
@@ -23,21 +24,35 @@ function joinPath(directory: string, name: string): string {
   return directory.endsWith(separator) ? `${directory}${name}` : `${directory}${separator}${name}`;
 }
 
+interface FolderRequest {
+  /** Null asks for the folder the server starts in. */
+  readonly path: string | null;
+  readonly serial: number;
+}
+
+function rememberedDirectory(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_DIRECTORY_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Chooses files or a folder on the server, starting in the folder shown last.
+ */
 export function ServerBrowserDialog({
   mode,
   title,
-  initialPath,
   isFolderChoosable = true,
   onChoose,
   onClose,
 }: ServerBrowserDialogProps) {
-  const [listing, setListing] = useState<DirectoryListing | null>(null);
   const [pathText, setPathText] = useState("");
   const [error, setError] = useState("");
-  const [selectedImages, setSelectedImages] = useState<Set<string>>(new Set());
+  const [selectedImages, setSelectedImages] = useState<ReadonlySet<string>>(new Set());
 
-  const showListing = (next: DirectoryListing) => {
-    setListing(next);
+  const rememberListing = (next: DirectoryListing) => {
     setPathText(next.path);
     setSelectedImages(new Set());
     setError("");
@@ -47,23 +62,18 @@ export function ServerBrowserDialog({
       return;
     }
   };
-  const showError = (caught: unknown) => setError(errorMessage(caught));
-  const load = (path?: string) => api.files(path).then(showListing, showError);
-  const showInitialListing = useEffectEvent(showListing);
-  const showInitialError = useEffectEvent(showError);
-
-  useEffect(() => {
-    let remembered: string | undefined;
-    try {
-      remembered = window.localStorage.getItem(LAST_DIRECTORY_KEY) ?? undefined;
-    } catch {
-      remembered = undefined;
-    }
-    api.files(initialPath ?? remembered).then(
-      (next) => showInitialListing(next),
-      (caught: unknown) => showInitialError(caught),
-    );
-  }, [initialPath]);
+  const [request, setRequest] = useState<FolderRequest>(() => ({ path: rememberedDirectory(), serial: 0 }));
+  const listing = useAsyncResource(
+    String(request.serial),
+    () => {
+      const { path, serial } = request;
+      if (path === null) return api.files();
+      // The remembered folder may be gone, or its disk unmounted.
+      return serial === 0 ? api.files(path).catch(() => api.files()) : api.files(path);
+    },
+    { onLoaded: rememberListing, onError: (caught) => setError(errorMessage(caught)) },
+  );
+  const load = (path: string | null) => setRequest(({ serial }) => ({ path, serial: serial + 1 }));
 
   const chooseTypedPath = () => {
     const typed = pathText.trim();
@@ -72,11 +82,11 @@ export function ServerBrowserDialog({
       onChoose([typed]);
       return;
     }
-    void load(typed);
+    load(typed);
   };
 
   const selectedPaths = listing === null ? [] : [...selectedImages].map((name) => joinPath(listing.path, name));
-  const isMultiple = mode === "media" || mode === "images";
+  const isMultiple = mode !== "directory";
   const listedFiles = (listing?.files ?? []).filter((file) => mode === "media" || file.kind === "image");
 
   return (
@@ -100,22 +110,18 @@ export function ServerBrowserDialog({
               {isMultiple ? "Open This Folder" : "Choose This Folder"}
             </button>
           )}
-          {mode === "image" && (
-            <button className="primary" disabled={selectedPaths.length !== 1} onClick={() => onChoose(selectedPaths)}>
-              Open
-            </button>
-          )}
         </>
       }
     >
       <div className="file-browser">
         <div className="row">
-          <button className="icon" disabled={listing?.parent == null} onClick={() => void load(listing?.parent ?? undefined)} title="Parent folder">
+          <button className="icon" disabled={listing?.parent == null} onClick={() => load(listing?.parent ?? null)} title="Parent folder" aria-label="Parent folder">
             ↑
           </button>
           <input
             type="text"
             className="grow mono"
+            aria-label="Path on the server"
             value={pathText}
             onChange={(event) => setPathText(event.target.value)}
             onKeyDown={(event) => event.key === "Enter" && chooseTypedPath()}
@@ -126,7 +132,7 @@ export function ServerBrowserDialog({
         {listing !== null && listing.shortcuts.length > 0 && (
           <div className="row wrap small">
             {listing.shortcuts.map((shortcut) => (
-              <button key={shortcut.name} className="ghost" onClick={() => void load(shortcut.path)} title={shortcut.path}>
+              <button key={shortcut.name} className="ghost" onClick={() => load(shortcut.path)} title={shortcut.path}>
                 {shortcut.name}
               </button>
             ))}
@@ -134,9 +140,17 @@ export function ServerBrowserDialog({
         )}
         {error !== "" && <div className="error-text">{error}</div>}
         <div className="list">
+          {listing === null && error === "" && <div className="list-item faint">Loading…</div>}
           {listing?.directories.map((name) => (
-            <div key={`d-${name}`} className="list-item" onDoubleClick={() => void load(joinPath(listing.path, name))} onClick={() => void load(joinPath(listing.path, name))}>
-              <span>📁</span>
+            <div
+              key={`d-${name}`}
+              className="list-item"
+              role="button"
+              tabIndex={0}
+              onClick={() => load(joinPath(listing.path, name))}
+              onKeyDown={onPressKeys(() => load(joinPath(listing.path, name)))}
+            >
+              <span aria-hidden="true">📁</span>
               <span className="name">{name}</span>
             </div>
           ))}
@@ -145,9 +159,12 @@ export function ServerBrowserDialog({
               <div
                 key={`i-${name}`}
                 className={`list-item${selectedImages.has(name) ? " selected" : ""}`}
+                role="button"
+                aria-pressed={selectedImages.has(name)}
+                tabIndex={0}
+                onKeyDown={onPressKeys(() => setSelectedImages((current) => toggledMembership(current, name)))}
                 onClick={(event) => {
                   setSelectedImages((current) => {
-                    if (mode === "image") return new Set([name]);
                     const base: ReadonlySet<string> =
                       event.metaKey || event.ctrlKey || event.shiftKey ? current : new Set();
                     return toggledMembership(base, name);
@@ -155,7 +172,7 @@ export function ServerBrowserDialog({
                 }}
                 onDoubleClick={() => listing !== null && onChoose([joinPath(listing.path, name)])}
               >
-                <span>{kind === "video" ? "🎞" : "🖼"}</span>
+                <span aria-hidden="true">{kind === "video" ? "🎞" : "🖼"}</span>
                 <span className="name">{name}</span>
               </div>
             ))}
@@ -166,9 +183,7 @@ export function ServerBrowserDialog({
         <div className="hint">
           {isMultiple
             ? `Browse the server's file system. Open a whole folder, or select ${mode === "media" ? "images and videos" : "images"} (Ctrl/⌘-click for several).`
-            : mode === "directory"
-              ? "Choose the folder on the server that receives the files."
-              : "Choose an image on the server."}
+            : "Choose the folder on the server that receives the files."}
         </div>
       </div>
     </Dialog>

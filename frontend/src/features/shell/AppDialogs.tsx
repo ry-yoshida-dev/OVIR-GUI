@@ -1,5 +1,6 @@
 import { api, errorMessage } from "@/api/client";
 import type { ExportChoice, MediaKindValue, PictureFindings, WorkspaceState } from "@/api/types";
+import { downloadBlob } from "@/behaviors/download";
 import type { Call, RunAction } from "@/behaviors/useActionRunner";
 import { listedPictures, type TableRow } from "@/domain/resultTable";
 import { ClassSetDialog } from "@/features/classes/ClassSetDialog";
@@ -16,26 +17,17 @@ export type AppDialog =
   | { kind: "reference"; classIndex: number };
 
 interface AppDialogsProps {
-  dialog: AppDialog | null;
-  state: WorkspaceState;
-  classSetsVersion: number;
-  imageExportRows: TableRow[];
-  imageListedRows: TableRow[];
-  videoExportRows: TableRow[];
-  isLabelConfidenceShown: boolean;
-  call: Call;
-  runAction: RunAction;
-  onReport: (text: string) => void;
-  onClose: () => void;
-}
-
-function downloadBlob(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = fileName;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  readonly dialog: AppDialog | null;
+  readonly state: WorkspaceState;
+  readonly classSetsVersion: number;
+  readonly imageExportRows: readonly TableRow[];
+  readonly imageListedRows: readonly TableRow[];
+  readonly videoExportRows: readonly TableRow[];
+  readonly isLabelConfidenceShown: boolean;
+  readonly call: Call;
+  readonly runAction: RunAction;
+  readonly onReport: (text: string) => void;
+  readonly onClose: () => void;
 }
 
 /**
@@ -68,7 +60,7 @@ export function AppDialogs({
     );
   };
 
-  const saveCsv = async (rows: TableRow[]) => {
+  const saveCsv = async (rows: readonly TableRow[]) => {
     try {
       const blob = await api.tableCsv(
         rows.flatMap((row) =>

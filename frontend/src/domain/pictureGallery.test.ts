@@ -23,6 +23,7 @@ function base({ path, frame = null, pictureOrder = 0 }: PictureOptions) {
     pictureOrder,
     pictureWidth: 640,
     pictureHeight: 480,
+    pictureFindings: [],
     outdated: null,
     scores: [],
   };
@@ -63,7 +64,7 @@ function statusRow(picture: PictureOptions, text: string): StatusRow {
   };
 }
 
-function tileKeysOf(groups: PictureGroup[]): string[][] {
+function tileKeysOf(groups: readonly PictureGroup[]): string[][] {
   return groups.map((group) => group.tiles.map((tile) => tile.key));
 }
 

@@ -32,7 +32,7 @@ function suppression(overrides: Partial<DuplicateSuppression> = {}): DuplicateSu
   return { is_enabled: true, overlap_threshold: 0.5, class_overlap_thresholds: {}, ...overrides };
 }
 
-function frame(frameIndex: number, findings: Finding[]): FramePayload {
+function frame(frameIndex: number, findings: readonly Finding[]): FramePayload {
   return {
     path: "clip.mp4",
     frame: frameIndex,
@@ -47,7 +47,7 @@ function frame(frameIndex: number, findings: Finding[]): FramePayload {
   };
 }
 
-function picture(findings: Finding[]): ResultPicture {
+function picture(findings: readonly Finding[]): ResultPicture {
   return {
     path: "a.jpg",
     name: "a.jpg",

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { api } from "@/api/client";
 import type { ModelSelection, ModelState, SegmentationTargetValue } from "@/api/types";
 import type { Call } from "@/behaviors/useActionRunner";
+import { useDraftValue } from "@/behaviors/useDraftValue";
 import { ModelLibraryDialog } from "./ModelLibraryDialog";
 import { SegmentationUsageFields } from "./SegmentationUsageFields";
 import { AggregationField } from "@/features/aggregation/AggregationField";
@@ -16,7 +17,7 @@ interface ModelPanelProps {
   readonly onReport: (text: string) => void;
   readonly onSelectPreset: (family: string, presetName: string) => void;
   readonly onSelectUsage: (target: SegmentationTargetValue, isTracking: boolean | null) => void;
-  readonly onSelectionChange: (selection: ModelSelection) => void;
+  readonly onSettingsChange: (update: Partial<ModelSelection>) => void;
 }
 
 export function ModelPanel({
@@ -27,17 +28,26 @@ export function ModelPanel({
   onReport,
   onSelectPreset,
   onSelectUsage,
-  onSelectionChange,
+  onSettingsChange,
 }: ModelPanelProps) {
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const selection = model.selection;
-  const changeTemplates = async ({ saved, inUse }: TemplateChoice) => {
-    if (saved.join("\n") !== model.saved_templates.join("\n")) {
-      if (!(await call(() => api.setTextTemplates(saved)))) return;
-    }
-    if (inUse.join("\n") !== (model.text_templates ?? []).join("\n"))
-      onSelectionChange({ ...selection, text_templates: inUse });
-  };
+  const { saved_templates: savedTemplates, text_templates: usedTemplates } = model;
+  const committedTemplates = useMemo<TemplateChoice | null>(
+    () => (usedTemplates === null ? null : { saved: savedTemplates, inUse: usedTemplates }),
+    [savedTemplates, usedTemplates],
+  );
+  const { value: templates, change: changeTemplates } = useDraftValue(committedTemplates, {
+    scope: `${model.family}/${selection.preset_name}`,
+    onCommit: async ({ saved, inUse }, known) => {
+      if (known === null || saved.join("\n") !== known.saved.join("\n")) {
+        if (!(await call(() => api.setTextTemplates(saved)))) return false;
+      }
+      if (known === null || inUse.join("\n") !== known.inUse.join("\n"))
+        onSettingsChange({ text_templates: inUse });
+      return true;
+    },
+  });
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <div className="form-grid">
@@ -59,15 +69,15 @@ export function ModelPanel({
         {model.usage !== null && (
           <SegmentationUsageFields usage={model.usage} isDisabled={isDisabled} onChange={onSelectUsage} />
         )}
-        {model.text_templates !== null && (
+        {templates !== null && (
           <>
             <span>Templates</span>
             <TemplateField
-              templates={model.text_templates}
-              savedTemplates={model.saved_templates}
+              templates={templates.inUse}
+              savedTemplates={templates.saved}
               examplePrompt={examplePrompt}
               isDisabled={isDisabled}
-              onChange={(choice) => void changeTemplates(choice)}
+              onChange={changeTemplates}
               onReport={onReport}
             />
           </>
@@ -81,7 +91,7 @@ export function ModelPanel({
               methods={model.aggregation_methods}
               activation={model.score_activation}
               isDisabled={isDisabled}
-              onChange={(steps) => onSelectionChange({ ...selection, aggregation: steps })}
+              onChange={(steps) => onSettingsChange({ aggregation: steps })}
             />
           </>
         )}

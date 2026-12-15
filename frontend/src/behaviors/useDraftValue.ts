@@ -1,68 +1,60 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DraftCommitter } from "@/domain/draftCommitter";
 
-const COMMIT_DELAY_MILLISECONDS = 120;
-
-export interface DraftValue<T> {
-  value: T | null;
-  isDraft: boolean;
-  change: (value: T) => void;
+export interface DraftValue<Value> {
+  readonly value: Value | null;
+  readonly isDraft: boolean;
+  readonly change: (value: Value) => void;
+  /** Sends a change still waiting, resolving once the server has answered. */
+  readonly flush: () => Promise<void>;
 }
 
-function isSameValue(left: unknown, right: unknown): boolean {
-  if (left === right) return true;
-  if (
-    typeof left !== "object" ||
-    typeof right !== "object" ||
-    left === null ||
-    right === null
-  )
-    return false;
-  const leftEntries = Object.entries(left);
-  const rightRecord = right as Record<string, unknown>;
-  return (
-    leftEntries.length === Object.keys(rightRecord).length &&
-    leftEntries.every(
-      ([key, value]) =>
-        key in rightRecord && isSameValue(value, rightRecord[key]),
-    )
-  );
+interface DraftValueOptions<Value> {
+  /** What the value belongs to; a draft does not outlive it. */
+  readonly scope: string;
+  /** Time without a further change after which a change is sent. */
+  readonly delayMilliseconds?: number;
+  /** Sends a change, given what the server last took, and tells whether the server took it. */
+  readonly onCommit: (value: Value, known: Value | null) => Promise<boolean>;
 }
 
-export function useDraftValue<T extends object>(
-  committed: T | null,
-  onCommit: (value: T) => Promise<boolean>,
-): DraftValue<T> {
-  const [draft, setDraft] = useState<T | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  const sent = useRef<T | null>(null);
-
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+/**
+ * Shows a value as the user changes it, until the server shows the change as its own.
+ */
+export function useDraftValue<Value>(
+  committed: Value | null,
+  { scope, delayMilliseconds = 0, onCommit }: DraftValueOptions<Value>,
+): DraftValue<Value> {
+  const [draft, setDraft] = useState<Value | null>(null);
+  const [draftScope, setDraftScope] = useState(scope);
+  const latestCommit = useRef(onCommit);
+  const committer = useRef<DraftCommitter<Value> | null>(null);
 
   useEffect(() => {
-    setDraft((current) =>
-      current !== null &&
-      timer.current === undefined &&
-      committed !== null &&
-      isSameValue(current, committed)
-        ? null
-        : current,
-    );
-  }, [committed]);
+    latestCommit.current = onCommit;
+  }, [onCommit]);
+
+  const committerOf = useCallback(() => {
+    committer.current ??= new DraftCommitter<Value>({
+      delayMilliseconds,
+      commit: (value, known) => latestCommit.current(value, known),
+      onDraftChanged: (next) => setDraft(() => next),
+    });
+    return committer.current;
+  }, [delayMilliseconds]);
+
+  if (draftScope !== scope) {
+    setDraftScope(scope);
+    setDraft(null);
+  }
+  useEffect(() => () => committerOf().discard(), [committerOf, scope]);
+  useEffect(() => committerOf().observe(committed), [committerOf, committed]);
 
   const change = useCallback(
-    (value: T) => {
-      setDraft(value);
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => {
-        timer.current = undefined;
-        sent.current = value;
-        void onCommit(value).then((isCommitted) => {
-          if (!isCommitted && sent.current === value) setDraft(null);
-        });
-      }, COMMIT_DELAY_MILLISECONDS);
-    },
-    [onCommit],
+    (value: Value) => committerOf().change(value),
+    [committerOf],
   );
-
-  return { value: draft ?? committed, isDraft: draft !== null, change };
+  const flush = useCallback(() => committerOf().flush(), [committerOf]);
+  const shown = draftScope === scope ? draft : null;
+  return { value: shown ?? committed, isDraft: shown !== null, change, flush };
 }

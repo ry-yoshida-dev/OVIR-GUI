@@ -2,8 +2,8 @@ import type { RankedScore } from "@/api/types";
 import { clamp } from "@/domain/numbers";
 
 interface ScoreSpectrumProps {
-  scores: RankedScore[];
-  colorOf: (className: string) => string;
+  readonly scores: readonly RankedScore[];
+  readonly colorOf: (className: string) => string;
 }
 
 export function ScoreSpectrum({ scores, colorOf }: ScoreSpectrumProps) {

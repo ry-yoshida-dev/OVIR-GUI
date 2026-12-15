@@ -25,8 +25,8 @@ export interface PictureTile {
   key: string;
   pictureKey: string;
   leadRow: TableRow;
-  pictureRows: FindingRow[];
-  groupRows: FindingRow[];
+  pictureRows: readonly FindingRow[];
+  groupRows: readonly FindingRow[];
   lowestConfidence: number | null;
   isUncertain: boolean;
   isRejected: boolean;
@@ -38,7 +38,7 @@ export interface PictureGroup {
   className: string | null;
   color: string | null;
   isStatus: boolean;
-  tiles: PictureTile[];
+  tiles: readonly PictureTile[];
 }
 
 interface PictureEntry {
@@ -85,7 +85,7 @@ function compareTiles(
   }
 }
 
-function picturesOf(rows: TableRow[]): PictureEntry[] {
+function picturesOf(rows: readonly TableRow[]): PictureEntry[] {
   const entries = new Map<string, PictureEntry>();
   for (const row of rows) {
     const pictureKey = pictureKeyOf(row.path, row.frame);
@@ -99,8 +99,8 @@ function picturesOf(rows: TableRow[]): PictureEntry[] {
 function classTileOf(
   pictureKey: string,
   className: string,
-  pictureRows: FindingRow[],
-  groupRows: FindingRow[],
+  pictureRows: readonly FindingRow[],
+  groupRows: readonly FindingRow[],
 ): PictureTile {
   const ordered = [...groupRows].sort(
     (left, right) => left.finding.confidence - right.finding.confidence,
@@ -124,7 +124,7 @@ function statusTileOf(
   pictureKey: string,
   text: string,
   leadRow: TableRow,
-  pictureRows: FindingRow[],
+  pictureRows: readonly FindingRow[],
 ): PictureTile {
   return {
     key: `${pictureKey}|status:${text}`,
@@ -143,7 +143,7 @@ function statusTileOf(
  * puts pictures where nothing reaches the minimum confidence under their status.
  */
 export function buildPictureGroups(
-  rows: TableRow[],
+  rows: readonly TableRow[],
   classColors: ClassColors,
   emptyText: string,
   sort: PictureGallerySortValue,
@@ -211,7 +211,7 @@ export function buildPictureGroups(
 }
 
 function findTile(
-  groups: PictureGroup[],
+  groups: readonly PictureGroup[],
   isMatch: (tile: PictureTile) => boolean,
 ): GalleryPosition | null {
   for (const [groupIndex, group] of groups.entries()) {
@@ -225,7 +225,7 @@ function findTile(
  * Tile holding the selected row: the one of its class, or the first tile of its picture.
  */
 export function pictureTilePositionOf(
-  groups: PictureGroup[],
+  groups: readonly PictureGroup[],
   rowKey: string | null,
 ): GalleryPosition | null {
   if (rowKey === null) return null;

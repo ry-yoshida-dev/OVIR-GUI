@@ -2,8 +2,8 @@ import type { RankedScore } from "@/api/types";
 import { scoreBarHeightOf, scoreBarTitleOf } from "@/domain/scoreBars";
 
 interface ScoreBarsProps {
-  scores: RankedScore[];
-  colorOf: (className: string) => string;
+  readonly scores: readonly RankedScore[];
+  readonly colorOf: (className: string) => string;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { onPressKeys } from "@/behaviors/pressKeys";
 import { useMaskOutlines } from "./useMaskOutlines";
 import type { DisplayOptions } from "@/domain/displayOptions";
 import { type ClassColors, classColorOf } from "@/domain/frameView";
@@ -8,17 +9,17 @@ import type { TaskView } from "@/domain/taskViews";
 import { FindingOverlay } from "./FindingOverlay";
 
 interface PictureGalleryInspectorProps {
-  taskView: TaskView;
-  tile: PictureTile | null;
-  selectedFinding: FindingRow | null;
-  imageSource: string | null;
-  isMaskTask: boolean;
-  options: DisplayOptions;
-  classColors: ClassColors;
-  outlineCache: MaskOutlineCache;
-  onSelectRow: (row: TableRow) => void;
-  onOpen: (path: string, frame: number | null) => void;
-  onSetAccepted: (row: FindingRow, isAccepted: boolean) => void;
+  readonly taskView: TaskView;
+  readonly tile: PictureTile | null;
+  readonly selectedFinding: FindingRow | null;
+  readonly imageSource: string | null;
+  readonly isMaskTask: boolean;
+  readonly options: DisplayOptions;
+  readonly classColors: ClassColors;
+  readonly outlineCache: MaskOutlineCache;
+  readonly onSelectRow: (row: TableRow) => void;
+  readonly onOpen: (path: string, frame: number | null) => void;
+  readonly onSetAccepted: (row: FindingRow, isAccepted: boolean) => void;
 }
 
 const NO_ROWS: FindingRow[] = [];
@@ -51,7 +52,7 @@ export function PictureGalleryInspector({
   onSetAccepted,
 }: PictureGalleryInspectorProps) {
   const pictureRows = tile?.pictureRows ?? NO_ROWS;
-  const outlines = useMaskOutlines(outlineCache, pictureRows, isMaskTask && options.isMaskShown);
+  const outlines = useMaskOutlines(outlineCache, tile?.leadRow ?? null, isMaskTask && options.isMaskShown);
   if (tile === null || imageSource === null) {
     return (
       <aside className="gallery-inspector empty">
@@ -102,7 +103,9 @@ export function PictureGalleryInspector({
                 key={row.key}
                 className={lineClassOf(row, row.key === selectedFinding?.key)}
                 title={`${row.finding.class_name}: ${row.finding.confidence.toFixed(4)}`}
+                tabIndex={0}
                 onClick={() => onSelectRow(row)}
+                onKeyDown={onPressKeys(() => onSelectRow(row))}
               >
                 <span className="gallery-dot small" style={{ background: classColorOf(classColors, row.finding.class_name) }} />
                 <span className="picture-finding-name">{row.finding.class_name}</span>

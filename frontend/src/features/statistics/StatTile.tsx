@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
 interface StatTileProps {
-  label: string;
-  value: string;
-  detail?: ReactNode;
-  hint?: string;
-  children?: ReactNode;
+  readonly label: string;
+  readonly value: string;
+  readonly detail?: ReactNode;
+  readonly hint?: string;
+  readonly children?: ReactNode;
 }
 
 /**

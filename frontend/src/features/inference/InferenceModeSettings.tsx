@@ -2,11 +2,11 @@ import type { InferenceModeValue, InferenceState } from "@/api/types";
 import { NumberField } from "@/components/NumberField";
 
 interface InferenceModeSettingsProps {
-  inference: InferenceState;
-  frameStep: number;
-  onChange: (mode: InferenceModeValue, isAuto: boolean) => void;
-  onRetry: () => void;
-  onFrameStepChange: (frameStep: number) => void;
+  readonly inference: InferenceState;
+  readonly frameStep: number;
+  readonly onChange: (mode: InferenceModeValue, isAuto: boolean) => void;
+  readonly onRetry: () => void;
+  readonly onFrameStepChange: (frameStep: number) => void;
 }
 
 export function InferenceModeSettings({ inference, frameStep, onChange, onRetry, onFrameStepChange }: InferenceModeSettingsProps) {
@@ -25,7 +25,10 @@ export function InferenceModeSettings({ inference, frameStep, onChange, onRetry,
       <select
         value={inference.mode}
         title="Current view: the image or video frame on screen. All files: every open image, and every video throughout at the frequency below."
-        onChange={(event) => onChange(event.target.value as InferenceModeValue, inference.is_auto)}
+        onChange={(event) => {
+          const chosen = inference.modes.find((mode) => mode.value === event.target.value);
+          if (chosen !== undefined) onChange(chosen.value, inference.is_auto);
+        }}
       >
         {inference.modes.map((mode) => (
           <option key={mode.value} value={mode.value}>

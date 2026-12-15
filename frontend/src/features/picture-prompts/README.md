@@ -10,6 +10,7 @@ Prompts drawn on a picture (boxes and points): drawing, choosing and removing th
 |---|---|
 | [DrawingHint.tsx](DrawingHint.tsx) | Line over the picture saying what the next click or drag does. |
 | [ExemplarBar.tsx](ExemplarBar.tsx) | Bar next to the chosen exemplar box, to let it go or remove it. |
+| [markText.ts](markText.ts) | Writes what a mark is made of. |
 | [ObjectBar.tsx](ObjectBar.tsx) | Bar next to the object being marked, to finish or remove it. |
 | [PromptList.tsx](PromptList.tsx) | List of the prompts on the picture, to choose or remove one even where drawings overlap. |
 | [PromptOverlay.tsx](PromptOverlay.tsx) | Prompts drawn over the picture, with the targets that choose one by its pin or edge. |

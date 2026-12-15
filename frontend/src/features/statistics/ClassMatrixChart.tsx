@@ -6,13 +6,13 @@ import { formatCount } from "@/domain/statisticsFormat";
 export type MatrixDiagonal = "hidden" | "neutral" | "agreement";
 
 interface ClassMatrixChartProps {
-  matrix: ClassMatrixPayload;
-  classColors: ClassColors;
-  diagonal: MatrixDiagonal;
-  isLowerTriangle: boolean;
-  rowTitle?: string;
-  columnTitle?: string;
-  cellTitleOf: (rowName: string, columnName: string, count: number) => string;
+  readonly matrix: ClassMatrixPayload;
+  readonly classColors: ClassColors;
+  readonly diagonal: MatrixDiagonal;
+  readonly isLowerTriangle: boolean;
+  readonly rowTitle?: string;
+  readonly columnTitle?: string;
+  readonly cellTitleOf: (rowName: string, columnName: string, count: number) => string;
 }
 
 const INK_SWITCH_SHARE = 0.55;

@@ -11,10 +11,10 @@ export interface LiveRun {
 }
 
 interface LivePlaybackGateProps {
-  live: LiveRun | null;
-  results: FrameResultIndex | null;
-  framesPerSecond: number;
-  frameCount: number;
+  readonly live: LiveRun | null;
+  readonly results: FrameResultIndex | null;
+  readonly framesPerSecond: number;
+  readonly frameCount: number;
 }
 
 interface LiveStatus {

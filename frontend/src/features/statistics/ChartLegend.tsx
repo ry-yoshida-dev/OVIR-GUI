@@ -6,7 +6,7 @@ export interface LegendEntry {
 }
 
 interface ChartLegendProps {
-  entries: LegendEntry[];
+  readonly entries: readonly LegendEntry[];
 }
 
 /**

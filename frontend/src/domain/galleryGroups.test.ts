@@ -13,7 +13,7 @@ interface PictureOptions {
   path: string;
   frame?: number | null;
   pictureOrder?: number;
-  scores?: RankedScore[];
+  scores?: readonly RankedScore[];
 }
 
 function base({ path, frame = null, pictureOrder = 0, scores = [] }: PictureOptions) {
@@ -25,6 +25,7 @@ function base({ path, frame = null, pictureOrder = 0, scores = [] }: PictureOpti
     pictureOrder,
     pictureWidth: 640,
     pictureHeight: 480,
+    pictureFindings: [],
     outdated: null,
     scores,
   };
@@ -69,7 +70,7 @@ function score(className: string, value: number): RankedScore {
   return { class_name: className, score: value, is_reaching_minimum: value >= LOW_SCORE };
 }
 
-function tileKeysOf(groups: GalleryGroup[]): string[][] {
+function tileKeysOf(groups: readonly GalleryGroup[]): string[][] {
   return groups.map((group) => group.tiles.map((tile) => tile.row.key));
 }
 
@@ -160,6 +161,15 @@ describe("buildGalleryGroups", () => {
     expect(lowTile?.isUncertain).toBe(true);
     expect(aloneTile?.runnerUp).toBeNull();
     expect(aloneTile?.isUncertain).toBe(false);
+  });
+
+  it("compares every class a picture is kept under with the best other class", () => {
+    const picture = { path: "/a.png", scores: [score("dog", 0.97), score("cat", 0.9), score("car", 0.6)] };
+    const rows = [findingRow(picture, "dog", 0.97), findingRow(picture, "cat", 0.9), findingRow(picture, "car", 0.6)];
+    const groups = buildGalleryGroups(rows, { dog: "#f00", cat: "#0f0", car: "#00f" }, "name");
+    const tiles = groups.flatMap((group) => group.tiles);
+    expect(tiles.map((tile) => tile.runnerUp?.class_name)).toEqual(["cat", "dog", "dog"]);
+    expect(tiles.map((tile) => tile.margin?.toFixed(2))).toEqual(["0.07", "-0.07", "-0.37"]);
   });
 
   it("treats a confidence at the low score and a margin above the small margin as certain", () => {

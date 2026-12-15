@@ -20,32 +20,42 @@ import { ExportPurposeCards } from "./ExportPurposeCards";
 import { InfoTip } from "@/components/InfoTip";
 import { LabelSnippet } from "./LabelSnippet";
 import { NumberField } from "@/components/NumberField";
+import { isCropImageFormat, isExportPurpose } from "@/api/payloadGuards";
+import {
+  type FieldGuards,
+  isBoolean,
+  isNumber,
+  isString,
+  objectOf,
+  optional,
+  recordOf,
+} from "@/domain/guards";
 import { ServerBrowserDialog } from "@/features/file-browser/ServerBrowserDialog";
 
 interface ExportDialogProps {
-  media: MediaKindValue;
-  exportRows: TableRow[];
-  listedPictureCount: number | null;
-  onExport: (choice: ExportChoice) => Promise<boolean>;
-  onLoadPreview: (choice: ExportPreviewChoice) => Promise<LabelPreview>;
-  onInferAll: () => void;
-  onDownloadCsv: () => void;
-  onClose: () => void;
+  readonly media: MediaKindValue;
+  readonly exportRows: readonly TableRow[];
+  readonly listedPictureCount: number | null;
+  readonly onExport: (choice: ExportChoice) => Promise<boolean>;
+  readonly onLoadPreview: (choice: ExportPreviewChoice) => Promise<LabelPreview>;
+  readonly onInferAll: () => void;
+  readonly onDownloadCsv: () => void;
+  readonly onClose: () => void;
 }
 
 interface TaskExportOptions {
-  is_confidence_included: boolean;
-  is_annotated_image_saved: boolean;
-  is_annotated_video_saved: boolean;
-  crop_image_format: CropImageFormatValue;
-  crop_margin_percent: number;
+  readonly is_confidence_included: boolean;
+  readonly is_annotated_image_saved: boolean;
+  readonly is_annotated_video_saved: boolean;
+  readonly crop_image_format: CropImageFormatValue;
+  readonly crop_margin_percent: number;
 }
 
 interface StoredExportOptions {
-  purposes: Record<string, ExportPurposeValue>;
-  formats: Record<string, string>;
-  tasks: Partial<Record<TaskValue, Partial<TaskExportOptions>>>;
-  output_directory: string;
+  readonly purposes: Record<string, ExportPurposeValue>;
+  readonly formats: Record<string, string>;
+  readonly tasks: Partial<Record<TaskValue, Partial<TaskExportOptions>>>;
+  readonly output_directory: string;
 }
 
 interface FormatGroup {
@@ -61,10 +71,32 @@ const DEFAULT_TASK_EXPORT_OPTIONS: TaskExportOptions = {
   crop_margin_percent: 0,
 };
 
+const NO_STORED_OPTIONS: StoredExportOptions = { purposes: {}, formats: {}, tasks: {}, output_directory: "" };
+
+const areTaskOptions = optional(
+  objectOf<Partial<TaskExportOptions>>({
+    is_confidence_included: optional(isBoolean),
+    is_annotated_image_saved: optional(isBoolean),
+    is_annotated_video_saved: optional(isBoolean),
+    crop_image_format: optional(isCropImageFormat),
+    crop_margin_percent: optional(isNumber),
+  }),
+);
+const STORED_OPTION_FIELDS: FieldGuards<StoredExportOptions> = {
+  purposes: recordOf(isExportPurpose),
+  formats: recordOf(isString),
+  tasks: objectOf<StoredExportOptions["tasks"]>({
+    classification: areTaskOptions,
+    detection: areTaskOptions,
+    segmentation: areTaskOptions,
+  }),
+  output_directory: isString,
+};
+
 const EXPORT_PLAN_KEY = "export-plan";
 const EXPORT_PREVIEW_KEY = "export-preview";
 
-function groupFormats(formats: ExportFormat[]): FormatGroup[] {
+function groupFormats(formats: readonly ExportFormat[]): FormatGroup[] {
   const groups: FormatGroup[] = [];
   for (const format of formats) {
     const group = groups.find((entry) => entry.label === format.group_label);
@@ -88,19 +120,23 @@ export function ExportDialog({
   onClose,
 }: ExportDialogProps) {
   const dialogs = useDialogs();
-  const [error, setError] = useState("");
+  const [planError, setPlanError] = useState("");
+  const [previewError, setPreviewError] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const [isBrowsing, setIsBrowsing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [stored, setStored] = useStoredState<StoredExportOptions>("ovir-gui.export", {
-    purposes: {},
-    formats: {},
-    tasks: {},
-    output_directory: "",
-  });
+  const [stored, setStored] = useStoredState<StoredExportOptions>(
+    "ovir-gui.export",
+    NO_STORED_OPTIONS,
+    STORED_OPTION_FIELDS,
+  );
   const [outputDirectory, setOutputDirectory] = useState("");
   const plan = useAsyncResource(`${EXPORT_PLAN_KEY}/${media}`, () => api.exportPlan(media), {
-    onLoaded: (loaded) => setOutputDirectory(loaded.default_directory),
-    onError: (caught) => setError(errorMessage(caught)),
+    onLoaded: (loaded) => {
+      setPlanError("");
+      setOutputDirectory(loaded.default_directory);
+    },
+    onError: (caught) => setPlanError(errorMessage(caught)),
   });
 
   const taskOptions: TaskExportOptions = {
@@ -127,7 +163,11 @@ export function ExportDialog({
       ? null
       : `${EXPORT_PREVIEW_KEY}/${media}/${JSON.stringify(previewChoice)}/${exportRows.length}`,
     () => (previewChoice === undefined ? Promise.reject(new Error("No format chosen.")) : onLoadPreview(previewChoice)),
-    { isStaleShown: false, onError: (caught) => setError(errorMessage(caught)) },
+    {
+      isStaleShown: false,
+      onLoaded: () => setPreviewError(""),
+      onError: (caught) => setPreviewError(errorMessage(caught)),
+    },
   );
   const change = (update: Partial<StoredExportOptions>) => setStored((current) => ({ ...current, ...update }));
   const changeTaskOptions = (update: Partial<TaskExportOptions>) => {
@@ -142,6 +182,7 @@ export function ExportDialog({
   const submit = async () => {
     if (previewChoice === undefined) return;
     setIsSubmitting(true);
+    setSubmitError("");
     const isFolderAccepted = await confirmFolder();
     if (!isFolderAccepted) {
       setIsSubmitting(false);
@@ -165,7 +206,7 @@ export function ExportDialog({
     try {
       entryCount = (await api.exportFolderEntryCount(outputDirectory)).entry_count;
     } catch (caught) {
-      setError(errorMessage(caught));
+      setSubmitError(errorMessage(caught));
       return false;
     }
     if (entryCount === 0) return true;
@@ -210,7 +251,14 @@ export function ExportDialog({
           </>
         }
       >
-        {error !== "" && <div className="error-text">{error}</div>}
+        {[planError, previewError, submitError]
+          .filter((message) => message !== "")
+          .map((message) => (
+            <div key={message} className="error-text">
+              {message}
+            </div>
+          ))}
+        {plan === null && planError === "" && <div className="hint">Preparing the export…</div>}
         {plan !== null && purpose !== undefined && (
           <>
             <div className="hint" title={plan.options_text}>
@@ -380,7 +428,7 @@ export function ExportDialog({
                 )}
               </div>
             </div>
-            <LabelSnippet preview={preview} />
+            <LabelSnippet preview={preview} isFailed={previewError !== ""} />
           </>
         )}
       </Dialog>

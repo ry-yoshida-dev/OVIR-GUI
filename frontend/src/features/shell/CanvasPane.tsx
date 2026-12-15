@@ -29,37 +29,37 @@ import type {
 import { ViewSettings } from "@/features/canvas/ViewSettings";
 
 interface CanvasPaneProps {
-  state: WorkspaceState;
-  taskView: TaskView;
-  centerMode: CenterMode;
-  display: DisplayOptions;
-  current: CurrentPicture | null;
-  currentMediaIndex: number;
-  mediaCount: number;
-  rows: TableRow[];
-  selectedRowKey: string | null;
-  highlighted: HighlightedFinding | null;
-  listed: Map<string, Set<number>> | null;
-  resultPictureKey: string | null;
-  classColors: ClassColors;
-  promptEditor: PicturePromptEditor;
-  frame: FramePayload | null;
-  videoResults: FrameResultIndex | null;
-  timeline: TimelinePayload | null;
-  playback: VideoPlayback;
-  isVideoPlayerUsed: boolean;
-  onCenterModeChange: (mode: CenterMode) => void;
-  onDisplayChange: (display: DisplayOptions) => void;
-  onNavigate: (step: number) => void;
-  onSelectRow: (row: TableRow) => void;
-  onSetAccepted: (rows: TableRow[], isAccepted: boolean) => void;
-  onOpenPicture: (path: string, frame: number | null) => void;
-  onSelectFinding: (resultFrame: number | null, index: number) => void;
-  onClearSelection: () => void;
-  onStepFrame: (step: number) => void;
-  onVideoPlayerFailed: (error: Error) => void;
-  onUploadRequested: () => void;
-  onBrowseRequested: () => void;
+  readonly state: WorkspaceState;
+  readonly taskView: TaskView;
+  readonly centerMode: CenterMode;
+  readonly display: DisplayOptions;
+  readonly current: CurrentPicture | null;
+  readonly currentMediaIndex: number;
+  readonly mediaCount: number;
+  readonly rows: readonly TableRow[];
+  readonly selectedRowKey: string | null;
+  readonly highlighted: HighlightedFinding | null;
+  readonly listed: Map<string, Set<number>> | null;
+  readonly resultPictureKey: string | null;
+  readonly classColors: ClassColors;
+  readonly promptEditor: PicturePromptEditor;
+  readonly frame: FramePayload | null;
+  readonly videoResults: FrameResultIndex | null;
+  readonly timeline: TimelinePayload | null;
+  readonly playback: VideoPlayback;
+  readonly isVideoPlayerUsed: boolean;
+  readonly onCenterModeChange: (mode: CenterMode) => void;
+  readonly onDisplayChange: (display: DisplayOptions) => void;
+  readonly onNavigate: (step: number) => void;
+  readonly onSelectRow: (row: TableRow) => void;
+  readonly onSetAccepted: (rows: readonly TableRow[], isAccepted: boolean) => void;
+  readonly onOpenPicture: (path: string, frame: number | null) => void;
+  readonly onSelectFinding: (resultFrame: number | null, index: number) => void;
+  readonly onClearSelection: () => void;
+  readonly onStepFrame: (step: number) => void;
+  readonly onVideoPlayerFailed: (error: Error) => void;
+  readonly onUploadRequested: () => void;
+  readonly onBrowseRequested: () => void;
 }
 
 /**

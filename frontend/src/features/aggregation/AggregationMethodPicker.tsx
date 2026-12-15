@@ -4,14 +4,14 @@ import { useDismiss } from "@/behaviors/useDismiss";
 import { useViewportPosition } from "@/behaviors/useViewportPosition";
 
 interface AggregationMethodPickerProps {
-  label: string;
-  value: AggregationMethodValue | null;
-  methods: { value: AggregationMethodValue; title: string }[];
-  activation: ScoreActivationValue;
-  isDisabled: boolean;
-  disabledTitle: string;
-  onChoose: (method: AggregationMethodValue) => void;
-  onPreview: (method: AggregationMethodValue | null) => void;
+  readonly label: string;
+  readonly value: AggregationMethodValue | null;
+  readonly methods: { value: AggregationMethodValue; title: string }[];
+  readonly activation: ScoreActivationValue;
+  readonly isDisabled: boolean;
+  readonly disabledTitle: string;
+  readonly onChoose: (method: AggregationMethodValue) => void;
+  readonly onPreview: (method: AggregationMethodValue | null) => void;
 }
 
 const TeX = lazy(() => import("@/components/TeX").then((module) => ({ default: module.TeX })));

@@ -25,7 +25,7 @@ export interface GalleryTile {
   row: TableRow;
   pictureKey: string;
   finding: Finding | null;
-  scores: RankedScore[];
+  scores: readonly RankedScore[];
   runnerUp: RankedScore | null;
   margin: number | null;
   isUncertain: boolean;
@@ -36,7 +36,7 @@ export interface GalleryGroup {
   title: string;
   color: string | null;
   isStatus: boolean;
-  tiles: GalleryTile[];
+  tiles: readonly GalleryTile[];
 }
 
 const collator = new Intl.Collator(undefined, {
@@ -45,7 +45,9 @@ const collator = new Intl.Collator(undefined, {
 });
 
 function findingTileOf(row: FindingRow): GalleryTile {
-  const runnerUp = row.scores[1] ?? null;
+  const runnerUp =
+    row.scores.find((score) => score.class_name !== row.finding.class_name) ??
+    null;
   const margin =
     runnerUp === null ? null : row.finding.confidence - runnerUp.score;
   return {
@@ -108,7 +110,7 @@ function compareTiles(
 }
 
 export function buildGalleryGroups(
-  rows: TableRow[],
+  rows: readonly TableRow[],
   classColors: ClassColors,
   sort: GallerySortValue,
 ): GalleryGroup[] {

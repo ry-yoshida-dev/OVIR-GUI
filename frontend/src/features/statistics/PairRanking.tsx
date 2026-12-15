@@ -4,12 +4,12 @@ import { type ClassColors, classColorOf, SWATCH_FALLBACK_COLOR } from "@/domain/
 import { formatCount } from "@/domain/statisticsFormat";
 
 interface PairRankingProps {
-  pairs: ClassPair[];
-  classColors: ClassColors;
-  joiner: string;
-  emptyText: string;
-  detailOf?: (pair: ClassPair) => ReactNode;
-  titleOf: (pair: ClassPair) => string;
+  readonly pairs: readonly ClassPair[];
+  readonly classColors: ClassColors;
+  readonly joiner: string;
+  readonly emptyText: string;
+  readonly detailOf?: (pair: ClassPair) => ReactNode;
+  readonly titleOf: (pair: ClassPair) => string;
 }
 
 /**

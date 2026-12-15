@@ -247,7 +247,7 @@ export class FindingPainter {
     });
   }
 
-  private pointsOf(transform: ViewportTransform, polygon: number[]): Point[] {
+  private pointsOf(transform: ViewportTransform, polygon: readonly number[]): Point[] {
     const points: Point[] = [];
     for (let index = 0; index + 1 < polygon.length; index += 2) {
       points.push(
@@ -269,7 +269,7 @@ export class FindingPainter {
     );
   }
 
-  private static isInPolygon(point: Point, polygon: number[]): boolean {
+  private static isInPolygon(point: Point, polygon: readonly number[]): boolean {
     let isInside = false;
     const count = Math.floor(polygon.length / 2);
     for (

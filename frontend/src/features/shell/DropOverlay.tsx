@@ -1,7 +1,7 @@
 import { MediaKindBadges } from "@/features/media/MediaKindBadges";
 
 interface DropOverlayProps {
-  uploadDirectory: string;
+  readonly uploadDirectory: string;
 }
 
 /**

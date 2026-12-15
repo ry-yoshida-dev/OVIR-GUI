@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { TaskValue } from "@/api/types";
+import { onPressKeys } from "@/behaviors/pressKeys";
+import { useVisibleRows } from "@/behaviors/useVisibleRows";
 import { type ClassColors, classColorOf, SWATCH_FALLBACK_COLOR } from "@/domain/frameView";
 import { type ColumnFonts, fittedColumnWidthsOf } from "@/domain/columnWidths";
 import { clamp } from "@/domain/numbers";
@@ -18,6 +20,7 @@ import {
   type TableRow,
 } from "@/domain/resultTable";
 import { PLAIN_TEMPLATE } from "@/domain/textTemplate";
+import { scrollTopShowing } from "@/domain/visibleRows";
 import { FilterPanel } from "./FilterPanel";
 import { ExportGlyph, FilterGlyph } from "@/components/Glyphs";
 import { MediaKindGlyph } from "@/features/media/MediaKindGlyph";
@@ -27,26 +30,26 @@ import { ScoreBars } from "./ScoreBars";
 import { TemplateText } from "@/features/prompt-templates/TemplateText";
 
 interface ResultTableProps {
-  task: TaskValue;
-  scope: ResultScope;
-  title: string;
-  emptyText: string;
-  isCollapsed: boolean;
-  onToggleCollapsed: () => void;
-  rows: TableRow[];
-  allRows: TableRow[];
-  filter: TableFilter;
-  onFilterChange: (filter: TableFilter) => void;
-  order: SortOrder | null;
-  onOrderChange: (order: SortOrder | null) => void;
-  currentPictureKey: string | null;
-  selectedKey: string | null;
-  onSelectRow: (row: TableRow) => void;
-  onSetAccepted: (rows: TableRow[], isAccepted: boolean) => void;
-  classColors: ClassColors;
-  exportCount: number;
-  isExportDisabled: boolean;
-  onExport: () => void;
+  readonly task: TaskValue;
+  readonly scope: ResultScope;
+  readonly title: string;
+  readonly emptyText: string;
+  readonly isCollapsed: boolean;
+  readonly onToggleCollapsed: () => void;
+  readonly rows: readonly TableRow[];
+  readonly allRows: readonly TableRow[];
+  readonly filter: TableFilter;
+  readonly onFilterChange: (filter: TableFilter) => void;
+  readonly order: SortOrder | null;
+  readonly onOrderChange: (order: SortOrder | null) => void;
+  readonly currentPictureKey: string | null;
+  readonly selectedKey: string | null;
+  readonly onSelectRow: (row: TableRow) => void;
+  readonly onSetAccepted: (rows: readonly TableRow[], isAccepted: boolean) => void;
+  readonly classColors: ClassColors;
+  readonly exportCount: number;
+  readonly isExportDisabled: boolean;
+  readonly onExport: () => void;
 }
 
 const ROW_HEIGHT = 25;
@@ -83,9 +86,8 @@ export function ResultTable({
   isExportDisabled,
   onExport,
 }: ResultTableProps) {
-  const scroller = useRef<HTMLDivElement>(null);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [viewportHeight, setViewportHeight] = useState(400);
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  const [table, setTable] = useState<HTMLTableElement | null>(null);
   const [panelKey, setPanelKey] = useState<ColumnKey | null>(null);
   const filterButton = useRef<HTMLButtonElement>(null);
   const headerRow = useRef<HTMLTableRowElement>(null);
@@ -96,25 +98,20 @@ export function ResultTable({
   const scopedFilter = useMemo(() => filterOfScope(filter, scope), [filter, scope]);
   const statusLeadCount = columns.findIndex((column) => column.key === "class");
 
-  useLayoutEffect(() => {
-    const element = scroller.current;
-    if (element === null) return;
-    const observer = new ResizeObserver(() => setViewportHeight(element.clientHeight));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [isCollapsed]);
+  const selectedIndex = useMemo(
+    () => (selectedKey === null ? -1 : rows.findIndex((row) => row.key === selectedKey)),
+    [rows, selectedKey],
+  );
+  const isSelectionListed = selectedIndex >= 0;
+  const revealSelection = useEffectEvent((element: HTMLDivElement) => {
+    const row = { top: HEADER_HEIGHT + selectedIndex * ROW_HEIGHT, height: ROW_HEIGHT };
+    element.scrollTo({ top: scrollTopShowing(row, HEADER_HEIGHT, element) });
+  });
 
+  // Rows changing under an unchanged selection must not scroll the table back to it.
   useEffect(() => {
-    if (selectedKey === null) return;
-    const index = rows.findIndex((row) => row.key === selectedKey);
-    const element = scroller.current;
-    if (index < 0 || element === null) return;
-    const top = index * ROW_HEIGHT;
-    if (top < element.scrollTop) element.scrollTop = top;
-    else if (top + ROW_HEIGHT > element.scrollTop + element.clientHeight - HEADER_HEIGHT) {
-      element.scrollTop = top + ROW_HEIGHT - element.clientHeight + HEADER_HEIGHT;
-    }
-  }, [selectedKey, rows]);
+    if (isSelectionListed && scroller !== null) revealSelection(scroller);
+  }, [selectedKey, isSelectionListed, scroller]);
 
   useLayoutEffect(() => {
     const row = headerRow.current;
@@ -143,8 +140,7 @@ export function ResultTable({
     [columns, allRows, fonts, paddings, order, filter],
   );
 
-  const first = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
-  const last = Math.min(rows.length, Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + OVERSCAN);
+  const { first, last } = useVisibleRows(scroller, table, ROW_HEIGHT, rows.length, OVERSCAN);
   const visibleRows = rows.slice(first, last);
   const filteredCount = Object.keys(scopedFilter).length;
   const findingRows = useMemo(() => rows.filter((row) => row.kind === "finding"), [rows]);
@@ -171,8 +167,7 @@ export function ResultTable({
   };
 
   const moveSelection = (delta: number) => {
-    const index = rows.findIndex((row) => row.key === selectedKey);
-    const next = rows[clamp(index + delta, 0, rows.length - 1)];
+    const next = rows[clamp(selectedIndex + delta, 0, rows.length - 1)];
     if (next !== undefined) onSelectRow(next);
   };
 
@@ -281,10 +276,9 @@ export function ResultTable({
       </ResultsHeading>
       {!isCollapsed && (
         <div
-          ref={scroller}
+          ref={setScroller}
           className="table-wrap"
           tabIndex={0}
-          onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
           onKeyDown={(event) => {
             if (event.key === "ArrowDown") {
               event.preventDefault();
@@ -294,12 +288,12 @@ export function ResultTable({
               moveSelection(-1);
             } else if (event.key === " ") {
               event.preventDefault();
-              const row = rows.find((candidate) => candidate.key === selectedKey);
+              const row = rows[selectedIndex];
               if (row?.kind === "finding") onSetAccepted([row], !row.finding.is_accepted);
             }
           }}
         >
-          <table className="grid">
+          <table ref={setTable} className="grid">
             <colgroup>
               {columns.map((column, index) => (
                 <col key={column.key} style={{ width: widths[index] }} />
@@ -309,7 +303,14 @@ export function ResultTable({
             <thead>
               <tr ref={headerRow}>
                 {columns.map((column) => (
-                  <th key={column.key} title="Click to sort" onClick={() => cycleOrder(column.key)}>
+                  <th
+                    key={column.key}
+                    title="Click to sort"
+                    tabIndex={0}
+                    aria-sort={order?.key !== column.key ? "none" : order.isDescending ? "descending" : "ascending"}
+                    onClick={() => cycleOrder(column.key)}
+                    onKeyDown={onPressKeys(() => cycleOrder(column.key))}
+                  >
                     {column.key === "keep" ? (
                       <MixedCheckbox
                         checkedCount={keptCount}
@@ -324,6 +325,10 @@ export function ResultTable({
                     {filter[column.key] !== undefined && (
                       <span
                         className="funnel"
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Filter by ${column.label}`}
+                        onKeyDown={onPressKeys(() => setPanelKey(column.key))}
                         onClick={(event) => {
                           event.stopPropagation();
                           setPanelKey(column.key);

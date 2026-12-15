@@ -6,6 +6,7 @@ import type {
   PresetEntry,
   StoredWeights,
 } from "@/api/types";
+import { onPressKeys } from "@/behaviors/pressKeys";
 import type { Call } from "@/behaviors/useActionRunner";
 import { formattedByteSize } from "@/domain/numbers";
 import { promptInputKindsOf, promptInputsAcross } from "@/domain/promptInputs";
@@ -29,10 +30,10 @@ interface SortOrder {
 }
 
 interface ModelLibraryDialogProps {
-  model: ModelState;
-  call: Call;
-  onSelectPreset: (family: string, presetName: string) => void;
-  onClose: () => void;
+  readonly model: ModelState;
+  readonly call: Call;
+  readonly onSelectPreset: (family: string, presetName: string) => void;
+  readonly onClose: () => void;
 }
 
 const VALIDATION_MARK = "*";
@@ -49,7 +50,7 @@ function sortValueOf(row: ModelRow, key: SortKey): number | null {
   }
 }
 
-function sortedRows(rows: ModelRow[], order: SortOrder): ModelRow[] {
+function sortedRows(rows: readonly ModelRow[], order: SortOrder): ModelRow[] {
   return rows.toSorted((left, right) => {
     const leftValue = sortValueOf(left, order.key);
     const rightValue = sortValueOf(right, order.key);
@@ -226,7 +227,9 @@ export function ModelLibraryDialog({
             ? "ascending"
             : "descending"
       }
+      tabIndex={0}
       onClick={() => sortBy(key)}
+      onKeyDown={onPressKeys(() => sortBy(key))}
     >
       {label}
       {order.key === key &&
@@ -317,7 +320,11 @@ export function ModelLibraryDialog({
                   key={row.key}
                   data-key={row.key}
                   className={classNames.join(" ") || undefined}
-                  aria-selected={isCurrent}
+                  aria-current={isCurrent}
+                  tabIndex={0}
+                  onFocus={() => setHoveredKey(row.key)}
+                  onBlur={() => setHoveredKey(null)}
+                  onKeyDown={onPressKeys(() => choose(row))}
                   onMouseEnter={() => setHoveredKey(row.key)}
                   onMouseLeave={() => setHoveredKey(null)}
                   onClick={() => choose(row)}
@@ -384,7 +391,7 @@ export function ModelLibraryDialog({
           </div>
           <div>
             <b>GFLOPs</b> Theoretical compute of one detection of{" "}
-            {model.benchmark_phrase_count} phrases on the Hugging Face model;
+            {model.benchmark_phrase_count} prompts on the Hugging Face model;
             fewer is faster. Florence-2 writes its boxes as text, so each further
             box adds decoding.
           </div>

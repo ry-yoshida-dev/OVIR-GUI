@@ -8,18 +8,19 @@ import type { ScoreHistogram } from "@/domain/scoreHistogram";
 import { HistogramBars } from "@/components/HistogramBars";
 
 interface ScoreHistogramChartProps {
-  mode: ReviewMode;
-  histogram: ScoreHistogram;
-  threshold: number;
-  parentThreshold: number | null;
-  color: string;
-  isOwn: boolean;
-  isEditing: boolean;
-  isDisabled: boolean;
-  height: number;
-  onChange: (value: number) => void;
-  onReset: (() => void) | null;
-  onEditingChange: (isEditing: boolean) => void;
+  readonly title: string;
+  readonly mode: ReviewMode;
+  readonly histogram: ScoreHistogram;
+  readonly threshold: number;
+  readonly parentThreshold: number | null;
+  readonly color: string;
+  readonly isOwn: boolean;
+  readonly isEditing: boolean;
+  readonly isDisabled: boolean;
+  readonly height: number;
+  readonly onChange: (value: number) => void;
+  readonly onReset: (() => void) | null;
+  readonly onEditingChange: (isEditing: boolean) => void;
 }
 
 const COARSE_STEP_FACTOR = 5;
@@ -28,7 +29,11 @@ function percentOf(value: number): string {
   return `${clamp(value, 0, 1) * 100}%`;
 }
 
+/**
+ * Histogram of scores with the threshold over it, moved by dragging, by the arrow keys or by typing a value.
+ */
 export function ScoreHistogramChart({
+  title,
   mode,
   histogram,
   threshold,
@@ -55,7 +60,7 @@ export function ScoreHistogramChart({
 
   const drag = usePointerDrag<HTMLDivElement>({
     canStart: (event: PointerEvent<HTMLDivElement>) =>
-      !isDisabled && event.button === 0 && event.detail <= 1,
+      !isDisabled && event.detail <= 1,
     onDrag: (event) => {
       const value = valueAt(event.clientX);
       if (value !== threshold) onChange(value);
@@ -94,7 +99,9 @@ export function ScoreHistogramChart({
 
   const commitText = () => {
     const parsed = Number.parseFloat(text);
-    if (!Number.isNaN(parsed)) onChange(snappedValue(mode, parsed));
+    // Text left as it was must not give a value that follows another threshold one of its own.
+    const isEdited = text !== threshold.toFixed(2);
+    if (isEdited && !Number.isNaN(parsed)) onChange(snappedValue(mode, parsed));
     onEditingChange(false);
   };
 
@@ -104,6 +111,8 @@ export function ScoreHistogramChart({
       style={{ height: height + 16 }}
       tabIndex={isDisabled ? -1 : 0}
       role="slider"
+      aria-label={`${mode.title}: ${title}`}
+      aria-disabled={isDisabled}
       aria-valuemin={mode.minimum}
       aria-valuemax={mode.maximum}
       aria-valuenow={threshold}

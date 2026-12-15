@@ -1,47 +1,53 @@
+import { checked, type Guard, isRecord } from "@/domain/guards";
+import {
+  isActionReply,
+  isBrowserLogin,
+  isClassSetList,
+  isClassSetPreview,
+  isDirectoryListing,
+  isEmbeddingPolicy,
+  isExportPlan,
+  isFolderEntryCount,
+  isFramePayload,
+  isHubLogin,
+  isLabelPreview,
+  isObjectDocument,
+  isReferenceDraft,
+  isResults,
+  isSetMarkReply,
+  isShowReply,
+  isStatistics,
+  isStoredWeights,
+  isTimeline,
+  isVideoFrames,
+  isWeightsAccess,
+  isWorkspaceState,
+} from "./payloadGuards";
 import type {
-  ActionReply,
   Box,
-  BrowserLoginPayload,
-  ClassSetListEntry,
-  ClassSetPreview,
-  DirectoryListing,
   DuplicateSuppression,
-  ExportPlan,
   ExportPreviewRequest,
   ExportRequest,
-  FramePayload,
-  HubLoginPayload,
   InferenceModeValue,
   LabelModeValue,
-  LabelPreview,
   MarkEntry,
   MediaKindValue,
   ModelSelection,
-  ObjectDocument,
   PlaybackValue,
   PictureFindings,
   PictureKey,
-  ReferenceDraft,
-  ResultsPayload,
   SegmentationTargetValue,
-  ShowReply,
-  StatisticsPayload,
-  StoredWeightsPayload,
   TaskValue,
   Thresholds,
-  TimelinePayload,
-  VideoFramesPayload,
-  WeightsAccessPayload,
-  WorkspaceState,
 } from "./types";
+
+export const SHOW_URL = "/api/media/show";
 
 export class ApiError extends Error {}
 
 async function detailOf(response: Response): Promise<string> {
-  const payload = (await response.json().catch(() => null)) as {
-    detail?: unknown;
-  } | null;
-  const detail = payload?.detail;
+  const payload: unknown = await response.json().catch(() => null);
+  const detail = isRecord(payload) ? payload.detail : undefined;
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) return JSON.stringify(detail);
   return `${response.status} ${response.statusText}`;
@@ -61,16 +67,36 @@ async function send(
   }
   const response = await fetch(url, init);
   if (!response.ok) throw new ApiError(await detailOf(response));
+  if (method !== "GET") {
+    for (const listener of editListeners) listener(url);
+  }
   return response;
+}
+
+type EditListener = (url: string) => void;
+
+const editListeners = new Set<EditListener>();
+
+/**
+ * Calls the listener with the address of every request the server has carried out that can change its state, returning
+ * what stops it.
+ */
+export function onEdited(listener: EditListener): () => void {
+  editListeners.add(listener);
+  return () => {
+    editListeners.delete(listener);
+  };
 }
 
 async function request<T>(
   method: string,
   url: string,
+  guard: Guard<T>,
   body?: unknown,
 ): Promise<T> {
   const response = await send(method, url, body);
-  return (await response.json()) as T;
+  const payload: unknown = await response.json();
+  return checked(guard, payload, `${method} ${url.split("?", 1)[0] ?? url}`);
 }
 
 async function requestBlob(
@@ -88,42 +114,52 @@ function singleFileForm(file: File): FormData {
   return form;
 }
 
-const get = <T>(url: string) => request<T>("GET", url);
-const post = <T = unknown>(url: string, body?: unknown) =>
-  request<T>("POST", url, body ?? {});
-const put = <T = unknown>(url: string, body: unknown) =>
-  request<T>("PUT", url, body);
-const remove = <T = unknown>(url: string) => request<T>("DELETE", url);
+const get = <T>(url: string, guard: Guard<T>): Promise<T> =>
+  request("GET", url, guard);
+const ask = <T>(url: string, guard: Guard<T>, body: unknown = {}): Promise<T> =>
+  request("POST", url, guard, body);
+const post = async (url: string, body: unknown = {}): Promise<void> => {
+  await send("POST", url, body);
+};
+const put = async (url: string, body: unknown): Promise<void> => {
+  await send("PUT", url, body);
+};
+const remove = async (url: string): Promise<void> => {
+  await send("DELETE", url);
+};
 
 const query = (parameters: Record<string, string>) =>
   new URLSearchParams(parameters).toString();
-const pathQuery = (paths: string[] | null) =>
-  paths === null
-    ? ""
-    : `?${new URLSearchParams(paths.map((path) => ["path", path])).toString()}`;
+// Without a version the server answers so that the browser asks again whether the picture changed.
+const versionQuery = (version: string | null): Record<string, string> =>
+  version === null ? {} : { v: version };
+const maxSideQuery = (maxSide: number | undefined): Record<string, string> =>
+  maxSide === undefined ? {} : { max_side: String(maxSide) };
 
 export const api = {
-  state: () => get<WorkspaceState>("/api/state"),
-  results: () => get<ResultsPayload>("/api/results"),
+  state: () => get("/api/state", isWorkspaceState),
+  results: () => get("/api/results", isResults),
   frame: (path: string, frame: number | null) =>
-    get<FramePayload>(
+    get(
       `/api/frame?${query(frame === null ? { path } : { path, frame: String(frame) })}`,
+      isFramePayload,
     ),
   timeline: (path: string) =>
-    get<TimelinePayload>(`/api/timeline?${query({ path })}`),
+    get(`/api/timeline?${query({ path })}`, isTimeline),
   videoFrames: (
     path: string,
     range: { afterFrame: number; untilFrame: number } | null = null,
   ) =>
-    get<VideoFramesPayload>(
+    get(
       `/api/video-frames?${query(range === null ? { path } : { path, after: String(range.afterFrame), until: String(range.untilFrame) })}`,
+      isVideoFrames,
     ),
-  statistics: () => get<StatisticsPayload>("/api/statistics"),
+  statistics: () => get("/api/statistics", isStatistics),
 
-  openPaths: (paths: string[]) => post("/api/media/open", { paths }),
-  closeMedia: (paths: string[]) => post("/api/media/close", { paths }),
+  openPaths: (paths: readonly string[]) => post("/api/media/open", { paths }),
+  closeMedia: (paths: readonly string[]) => post("/api/media/close", { paths }),
   show: (path: string, frame: number | null, isPlaying = false) =>
-    post<ShowReply>("/api/media/show", { path, frame, is_playing: isPlaying }),
+    ask(SHOW_URL, isShowReply, { path, frame, is_playing: isPlaying }),
   setSampling: (frameStep: number) =>
     put("/api/sampling", { frame_step: frameStep }),
   setInference: (mode: InferenceModeValue, isAuto: boolean) =>
@@ -141,15 +177,21 @@ export const api = {
     );
   },
   files: (path?: string) =>
-    get<DirectoryListing>(
+    get(
       `/api/files${path === undefined ? "" : `?${query({ path })}`}`,
+      isDirectoryListing,
     ),
-  imageUrl: (path: string, version: string | null) =>
-    `/api/media/image?${query({ path, v: version ?? "" })}`,
+  imageUrl: (path: string, version: string | null, maxSide?: number) =>
+    `/api/media/image?${query({ path, ...versionQuery(version), ...maxSideQuery(maxSide) })}`,
   videoUrl: (path: string, version: string | null, playback: PlaybackValue) =>
-    `/api/media/video?${query({ path, v: version ?? "", playback })}`,
-  frameUrl: (path: string, frame: number, version: string | null) =>
-    `/api/media/frame?${query({ path, frame: String(frame), v: version ?? "" })}`,
+    `/api/media/video?${query({ path, ...versionQuery(version), playback })}`,
+  frameUrl: (
+    path: string,
+    frame: number,
+    version: string | null,
+    maxSide?: number,
+  ) =>
+    `/api/media/frame?${query({ path, frame: String(frame), ...versionQuery(version), ...maxSideQuery(maxSide) })}`,
 
   selectTask: (task: TaskValue) => put("/api/task", { task }),
   selectModel: (selection: ModelSelection) => put("/api/model", selection),
@@ -157,21 +199,22 @@ export const api = {
     put("/api/model/preset", { family, preset_name: presetName }),
   selectUsage: (target: SegmentationTargetValue, isTracking: boolean | null) =>
     put("/api/model/usage", { target, is_tracking: isTracking }),
-  storedWeights: () => get<StoredWeightsPayload>("/api/model/weights"),
+  storedWeights: () => get("/api/model/weights", isStoredWeights),
   deleteWeights: (weightsPath: string) =>
     post("/api/model/weights/delete", { weights_path: weightsPath }),
   acceptLicense: (dependency: string) =>
     post("/api/licenses/accept", { dependency }),
   weightsAccess: (weightsPath: string) =>
-    get<WeightsAccessPayload>(
+    get(
       `/api/model-hub/access?${query({ weights_path: weightsPath })}`,
+      isWeightsAccess,
     ),
   logInWithToken: (token: string) =>
-    post<HubLoginPayload>("/api/model-hub/login/token", { token }),
+    ask("/api/model-hub/login/token", isHubLogin, { token }),
   startBrowserLogin: () =>
-    post<BrowserLoginPayload>("/api/model-hub/login/browser"),
+    ask("/api/model-hub/login/browser", isBrowserLogin),
   finishBrowserLogin: (userCode: string) =>
-    post<HubLoginPayload>("/api/model-hub/login/browser/wait", {
+    ask("/api/model-hub/login/browser/wait", isHubLogin, {
       user_code: userCode,
     }),
   cancelBrowserLogin: (userCode: string) =>
@@ -180,27 +223,27 @@ export const api = {
   resumeAfterAccess: () => post("/api/model-hub/recognition/resume"),
   declineAccess: () => post("/api/model-hub/recognition/decline"),
   run: (isSkippingApproved = false) =>
-    post<ActionReply>("/api/run", { is_skipping_approved: isSkippingApproved }),
+    ask("/api/run", isActionReply, { is_skipping_approved: isSkippingApproved }),
   runAll: (isSkippingApproved = false, startFrame: number | null = null) =>
-    post<ActionReply>("/api/run-all", {
+    ask("/api/run-all", isActionReply, {
       is_skipping_approved: isSkippingApproved,
       start_frame: startFrame,
     }),
   updateOutdated: (isSkippingApproved = false) =>
-    post<ActionReply>("/api/update-outdated", {
+    ask("/api/update-outdated", isActionReply, {
       is_skipping_approved: isSkippingApproved,
     }),
   cancel: () => post("/api/cancel"),
 
   selectProfile: (key: string) => post("/api/profiles/select", { key }),
-  removeProfiles: (keys: string[]) => post("/api/profiles/remove", { keys }),
+  removeProfiles: (keys: readonly string[]) => post("/api/profiles/remove", { keys }),
   compare: (key: string | null) => put("/api/comparison", { key }),
-  setAccepted: (findings: PictureFindings[], isAccepted: boolean) =>
+  setAccepted: (findings: readonly PictureFindings[], isAccepted: boolean) =>
     post("/api/findings/acceptance", { findings, is_accepted: isAccepted }),
   setThresholds: (thresholds: Thresholds) => put("/api/thresholds", thresholds),
   setSuppression: (suppression: DuplicateSuppression) =>
     put("/api/suppression", suppression),
-  setTextTemplates: (templates: string[]) =>
+  setTextTemplates: (templates: readonly string[]) =>
     put("/api/text-templates", { templates }),
   setLabelMode: (labelMode: LabelModeValue) =>
     put("/api/label-mode", { label_mode: labelMode }),
@@ -214,7 +257,7 @@ export const api = {
   renamePhrase: (classIndex: number, phraseIndex: number, text: string) =>
     put(`/api/classes/${classIndex}/phrases/${phraseIndex}`, { text }),
   removeClassRows: (body: {
-    class_indices: number[];
+    class_indices: readonly number[];
     phrases: { class_index: number; phrase_index: number }[];
     references: { class_index: number; name: string; digest: string }[];
   }) => post("/api/classes/remove", body),
@@ -249,25 +292,25 @@ export const api = {
   referenceImageUrl: (name: string, digest: string) =>
     `/api/references/image?${query({ name, digest })}`,
   uploadReference: (file: File) =>
-    post<ReferenceDraft>("/api/references/drafts", singleFileForm(file)),
+    ask("/api/references/drafts", isReferenceDraft, singleFileForm(file)),
   openReference: (path: string) =>
-    post<ReferenceDraft>("/api/references/drafts/path", { path }),
+    ask("/api/references/drafts/path", isReferenceDraft, { path }),
   currentReference: () =>
-    post<ReferenceDraft>("/api/references/drafts/current"),
+    ask("/api/references/drafts/current", isReferenceDraft),
   draftImageUrl: (draftId: string) =>
     `/api/references/drafts/${encodeURIComponent(draftId)}/image`,
-  addReference: (draftId: string, classIndex: number, boxes: number[][]) =>
+  addReference: (draftId: string, classIndex: number, boxes: readonly (readonly number[])[]) =>
     post("/api/references", {
       draft_id: draftId,
       class_index: classIndex,
       boxes,
     }),
 
-  classSets: () => get<{ entries: ClassSetListEntry[] }>("/api/class-sets"),
+  classSets: () => get("/api/class-sets", isClassSetList),
   classSetPreview: (name: string) =>
-    get<ClassSetPreview>(`/api/class-sets/${encodeURIComponent(name)}`),
-  classSetImageUrl: (name: string, imageName: string, digest: string) =>
-    `/api/class-sets/${encodeURIComponent(name)}/image?${query({ image_name: imageName, digest })}`,
+    get(`/api/class-sets/${encodeURIComponent(name)}`, isClassSetPreview),
+  classSetImageUrl: (name: string, digest: string) =>
+    `/api/class-sets/${encodeURIComponent(name)}/image?${query({ digest })}`,
   saveClassSet: (name: string) => post("/api/class-sets/save", { name }),
   loadClassSet: (name: string) => post("/api/class-sets/load", { name }),
   renameClassSet: (name: string, newName: string) =>
@@ -297,7 +340,7 @@ export const api = {
     picture: PictureKey,
     mark: Omit<MarkEntry, "object_id"> & { object_id: number | null },
   ) =>
-    put<{ object_id: number }>("/api/prompts/marks", { ...picture, ...mark }),
+    request("PUT", "/api/prompts/marks", isSetMarkReply, { ...picture, ...mark }),
   removeMark: (picture: PictureKey, objectId: number) =>
     post("/api/prompts/marks/remove", { ...picture, object_id: objectId }),
   removeObject: (path: string, objectId: number) =>
@@ -308,23 +351,23 @@ export const api = {
     }),
   clearPicturePrompts: (picture: PictureKey) =>
     post("/api/prompts/clear", picture),
-  removeDrawings: (picture: PictureKey, exemplarIndices: number[], objectIds: number[]) =>
+  removeDrawings: (picture: PictureKey, exemplarIndices: readonly number[], objectIds: readonly number[]) =>
     post("/api/prompts/remove", { ...picture, exemplar_indices: exemplarIndices, object_ids: objectIds }),
   undoPicturePrompts: (path: string) => post("/api/prompts/undo", { path }),
   redoPicturePrompts: (path: string) => post("/api/prompts/redo", { path }),
 
-  embedding: () => get<{ parent_origins: string[] }>("/api/embedding"),
-  resultDocument: (paths: string[] | null) =>
-    get<ObjectDocument>(`/api/results/document${pathQuery(paths)}`),
+  embedding: () => get("/api/embedding", isEmbeddingPolicy),
+  resultDocument: (paths: readonly string[] | null) =>
+    ask("/api/results/document", isObjectDocument, { paths }),
 
   exportPlan: (media: MediaKindValue) =>
-    get<ExportPlan>(`/api/export/plan?media=${media}`),
+    get(`/api/export/plan?media=${media}`, isExportPlan),
   exportPreview: (body: ExportPreviewRequest) =>
-    post<LabelPreview>("/api/export/preview", body),
+    ask("/api/export/preview", isLabelPreview, body),
   exportFolderEntryCount: (path: string) =>
-    get<{ entry_count: number }>(`/api/export/folder?path=${encodeURIComponent(path)}`),
+    get(`/api/export/folder?path=${encodeURIComponent(path)}`, isFolderEntryCount),
   exportResults: (body: ExportRequest) =>
-    post<ActionReply>("/api/export", body),
+    ask("/api/export", isActionReply, body),
   exportDownloadUrl: "/api/export/download",
 };
 

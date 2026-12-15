@@ -2,7 +2,7 @@ import type { MediaKindValue } from "@/api/types";
 import { Glyph } from "@/components/Glyphs";
 
 interface MediaKindGlyphProps {
-  kind: MediaKindValue;
+  readonly kind: MediaKindValue;
 }
 
 export function MediaKindGlyph({ kind }: MediaKindGlyphProps) {

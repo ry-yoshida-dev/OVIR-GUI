@@ -26,29 +26,29 @@ import { Splitter } from "@/components/Splitter";
 import { VideoFindingsPanel } from "@/features/playback/VideoFindingsPanel";
 
 interface ResultsPaneProps {
-  state: WorkspaceState;
-  task: TaskValue;
-  taskView: TaskView;
-  layoutState: LayoutState;
-  review: ReviewDraft;
-  markedResults: ResultsPayload | null;
-  resultRows: ResultRows;
-  isImageResultsShown: boolean;
-  hasVideos: boolean;
-  resultPictureKey: string | null;
-  classColors: ClassColors;
-  chartedVideo: MediaEntry | null;
-  chartedCurrent: CurrentPicture | null;
-  chartedVideoResults: FrameResultIndex | null;
-  position: PlaybackPosition;
-  isVideoPlayerUsed: boolean;
-  call: Call;
-  runAction: RunAction;
-  onToggleStatistics: () => void;
-  onOpenExport: (media: MediaKindValue) => void;
-  onSelectRow: (row: TableRow) => void;
-  onSetAccepted: (rows: TableRow[], isAccepted: boolean) => void;
-  onSeekChartedVideo: (frame: number, isFinal: boolean) => void;
+  readonly state: WorkspaceState;
+  readonly task: TaskValue;
+  readonly taskView: TaskView;
+  readonly layoutState: LayoutState;
+  readonly review: ReviewDraft;
+  readonly markedResults: ResultsPayload | null;
+  readonly resultRows: ResultRows;
+  readonly isImageResultsShown: boolean;
+  readonly hasVideos: boolean;
+  readonly resultPictureKey: string | null;
+  readonly classColors: ClassColors;
+  readonly chartedVideo: MediaEntry | null;
+  readonly chartedCurrent: CurrentPicture | null;
+  readonly chartedVideoResults: FrameResultIndex | null;
+  readonly position: PlaybackPosition;
+  readonly isVideoPlayerUsed: boolean;
+  readonly call: Call;
+  readonly runAction: RunAction;
+  readonly onToggleStatistics: () => void;
+  readonly onOpenExport: (media: MediaKindValue) => void;
+  readonly onSelectRow: (row: TableRow) => void;
+  readonly onSetAccepted: (rows: readonly TableRow[], isAccepted: boolean) => void;
+  readonly onSeekChartedVideo: (frame: number, isFinal: boolean) => void;
 }
 
 /**
@@ -79,7 +79,7 @@ export function ResultsPane({
   onSetAccepted,
   onSeekChartedVideo,
 }: ResultsPaneProps) {
-  const { layout, isCollapsed, toggleSection, resize } = layoutState;
+  const { layout, isCollapsed, toggleSection, splitterOf } = layoutState;
   const { reviewFilter } = review;
   return (
     <div className="pane" style={{ width: layout.rightWidth, flex: "none" }}>
@@ -118,7 +118,8 @@ export function ResultsPane({
       {!isCollapsed("models") && !isCollapsed("results") && (
         <Splitter
           isHorizontal
-          onResize={(delta) => resize("profileHeight", delta)}
+          label="Height of the model list"
+          {...splitterOf("profileHeight")}
         />
       )}
       <div
@@ -164,7 +165,8 @@ export function ResultsPane({
                 {!isCollapsed("review") && (
                   <Splitter
                     isHorizontal
-                    onResize={(delta) => resize("reviewHeight", delta)}
+                    label="Height of the review"
+                    {...splitterOf("reviewHeight")}
                   />
                 )}
               </>
@@ -203,7 +205,8 @@ export function ResultsPane({
             !isCollapsed("video-results") && (
               <Splitter
                 isHorizontal
-                onResize={(delta) => resize("videoResultsHeight", delta)}
+                label="Height of the video results"
+                {...splitterOf("videoResultsHeight")}
               />
             )}
           {hasVideos && (
@@ -224,6 +227,7 @@ export function ResultsPane({
                   results={chartedVideoResults}
                   position={position}
                   isFollowingPlayer={isVideoPlayerUsed}
+                  frameStep={state.sampling.frame_step}
                   classColors={classColors}
                   isCollapsed={isCollapsed("video-results")}
                   onToggleCollapsed={() => toggleSection("video-results")}

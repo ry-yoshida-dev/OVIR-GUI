@@ -9,7 +9,7 @@ export interface PromptInput {
 }
 
 export interface PromptCapabilities {
-  query_kinds: QueryKindValue[];
+  query_kinds: readonly QueryKindValue[];
   is_everything_supported: boolean;
   is_tracking_supported: boolean;
 }
@@ -60,7 +60,7 @@ export function promptInputKindsOf(
  * The inputs accepted by any of the models, in a fixed order so they can head table columns.
  */
 export function promptInputsAcross(
-  models: PromptCapabilities[],
+  models: readonly PromptCapabilities[],
 ): PromptInput[] {
   const kinds = new Set(
     models.flatMap((model) => [...promptInputKindsOf(model)]),

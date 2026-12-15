@@ -1,15 +1,16 @@
 import type { DragEvent } from "react";
 import { api } from "@/api/client";
 import type { ReferenceEntry } from "@/api/types";
+import { treeItemAttributes } from "./classTreeModel";
 
 interface ReferenceRowProps {
-  reference: ReferenceEntry;
-  isSelected: boolean;
-  isImagePromptSupported: boolean;
-  onSelect: () => void;
-  onDragStart: (event: DragEvent) => void;
-  onDragEnd: () => void;
-  onDragOver: (event: DragEvent) => void;
+  readonly reference: ReferenceEntry;
+  readonly isSelected: boolean;
+  readonly isImagePromptSupported: boolean;
+  readonly onSelect: () => void;
+  readonly onDragStart: (event: DragEvent) => void;
+  readonly onDragEnd: () => void;
+  readonly onDragOver: (event: DragEvent) => void;
 }
 
 export function ReferenceRow({
@@ -23,6 +24,7 @@ export function ReferenceRow({
 }: ReferenceRowProps) {
   return (
     <div
+      {...treeItemAttributes(2, isSelected)}
       className={["tree-row child", isSelected ? "selected" : "", isImagePromptSupported ? "" : "disabled"].join(" ")}
       title={
         isImagePromptSupported

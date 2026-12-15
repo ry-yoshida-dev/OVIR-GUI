@@ -4,16 +4,16 @@ import { textColorOn } from "@/domain/displayOptions";
 export type BoxRole = "kept" | "rejected" | "compared" | "reference";
 
 interface BoxShapeProps {
-  box: Box;
-  color: string;
-  role: BoxRole;
-  scale: number;
-  lineWidth: number;
-  isFilled: boolean;
-  isHighlighted?: boolean;
-  isBoxHidden?: boolean;
-  label?: string;
-  onClick?: () => void;
+  readonly box: Box;
+  readonly color: string;
+  readonly role: BoxRole;
+  readonly scale: number;
+  readonly lineWidth: number;
+  readonly isFilled: boolean;
+  readonly isHighlighted?: boolean;
+  readonly isBoxHidden?: boolean;
+  readonly label?: string;
+  readonly onClick?: () => void;
 }
 
 const LABEL_FONT_SIZE = 12;

@@ -113,6 +113,11 @@ export function HubAccessDialog({ initial, onDone }: HubAccessDialogProps) {
     const tab = window.open("", "_blank");
     try {
       const login = await api.startBrowserLogin();
+      if (isClosed.current) {
+        await api.cancelBrowserLogin(login.user_code);
+        tab?.close();
+        return;
+      }
       if (tab !== null) {
         tab.opener = null;
         tab.location.href = login.verification_url;

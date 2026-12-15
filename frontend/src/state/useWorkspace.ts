@@ -1,127 +1,154 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "@/api/client";
-import type { ResultsPayload, ServerEvent, WorkspaceState } from "@/api/types";
+import { api, errorMessage, onEdited, SHOW_URL } from "@/api/client";
+import { isServerEvent } from "@/api/payloadGuards";
+import type { ResultsPayload, WorkspaceState } from "@/api/types";
+import { FollowingValue } from "@/domain/followingValue";
+import { parsedOrNull } from "@/domain/guards";
+import { RateLimitedLoader } from "@/domain/rateLimitedLoader";
 
 export type ConnectionState = "connecting" | "open" | "closed";
 
 export interface Notice {
-  id: number;
-  title: string;
-  message: string;
+  readonly id: number;
+  readonly title: string;
+  readonly message: string;
 }
 
-function createRefresher<T>(load: () => Promise<T>, apply: (value: T) => void, onError: (error: unknown) => void) {
-  let isRunning = false;
-  let isDirty = false;
-  const run = async () => {
-    if (isRunning) {
-      isDirty = true;
-      return;
-    }
-    isRunning = true;
-    try {
-      do {
-        isDirty = false;
-        apply(await load());
-      } while (isDirty);
-    } catch (error) {
-      onError(error);
-    } finally {
-      isRunning = false;
-    }
-  };
-  return run;
+export interface Workspace {
+  readonly state: WorkspaceState | null;
+  readonly results: ResultsPayload | null;
+  readonly resultsVersion: number;
+  readonly connection: ConnectionState;
+  /** Why the last state or results could not be loaded, until a retry succeeds. */
+  readonly loadError: string | null;
+  readonly classSetsVersion: number;
+  readonly notices: readonly Notice[];
+  readonly dismissNotice: (id: number) => void;
 }
 
-export function useWorkspace() {
+const RECONNECT_MILLISECONDS = 1500;
+
+/**
+ * Keeps the state and the results of the server, loaded again whenever the server says that they changed.
+ */
+export function useWorkspace(): Workspace {
   const [state, setState] = useState<WorkspaceState | null>(null);
   const [results, setResults] = useState<ResultsPayload | null>(null);
   const [resultsVersion, setResultsVersion] = useState(0);
   const [connection, setConnection] = useState<ConnectionState>("connecting");
+  const [stateError, setStateError] = useState<string | null>(null);
+  const [resultsError, setResultsError] = useState<string | null>(null);
   const [classSetsVersion, setClassSetsVersion] = useState(0);
-  const [notices, setNotices] = useState<Notice[]>([]);
+  const [notices, setNotices] = useState<readonly Notice[]>([]);
   const noticeCounter = useRef(0);
-
-  const pushNotice = useCallback((title: string, message: string) => {
-    noticeCounter.current += 1;
-    const id = noticeCounter.current;
-    setNotices((current) => [...current, { id, title, message }]);
-  }, []);
 
   const dismissNotice = useCallback((id: number) => {
     setNotices((current) => current.filter((notice) => notice.id !== id));
   }, []);
 
-  const refreshers = useRef<{ state: () => Promise<void>; results: () => Promise<void> } | null>(null);
-  if (refreshers.current === null) {
-    const report = () => setConnection("closed");
-    refreshers.current = {
-      state: createRefresher(api.state, setState, report),
-      results: createRefresher(
-        api.results,
-        (loaded: ResultsPayload) => {
-          setResults(loaded);
-          setResultsVersion((version) => version + 1);
-        },
-        report,
-      ),
-    };
-  }
-
-  const refreshState = useCallback(() => void refreshers.current?.state(), []);
-  const refreshResults = useCallback(() => void refreshers.current?.results(), []);
-
   useEffect(() => {
+    const shownResults = new FollowingValue<ResultsPayload>((loaded) => {
+      setResults(loaded);
+      setResultsVersion((version) => version + 1);
+    });
+    const stateLoader = new RateLimitedLoader({
+      load: () => {
+        shownResults.startLeader();
+        return api.state();
+      },
+      onLoaded: (loaded) => {
+        setState(loaded);
+        setStateError(null);
+        shownResults.settleLeader(!stateLoader.isOutdated);
+      },
+      onFailed: (error) => setStateError(errorMessage(error)),
+    });
+    const resultsLoader = new RateLimitedLoader({
+      load: () => {
+        shownResults.startFollower();
+        return api.results();
+      },
+      onLoaded: (loaded) => {
+        shownResults.settleFollower(loaded, stateLoader.isSettled);
+        setResultsError(null);
+      },
+      onFailed: (error) => setResultsError(errorMessage(error)),
+    });
+    // What the user just did shows without the delay that limits the loads during a job. Showing a picture changes
+    // the state only, and playback does it many times a second.
+    const stopListening = onEdited((url) => {
+      stateLoader.expedite();
+      if (url !== SHOW_URL) resultsLoader.expedite();
+    });
+
     let socket: WebSocket | null = null;
     let retryTimer: number | undefined;
     let isDisposed = false;
+    const loadAll = () => {
+      for (const loader of [stateLoader, resultsLoader]) {
+        loader.request();
+        loader.expedite();
+      }
+      setClassSetsVersion((version) => version + 1);
+    };
     const connect = () => {
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
       socket = new WebSocket(`${protocol}//${window.location.host}/api/events`);
       setConnection("connecting");
       socket.onopen = () => {
         setConnection("open");
-        refreshState();
-        refreshResults();
-        setClassSetsVersion((version) => version + 1);
+        loadAll();
       };
-      socket.onmessage = (message: MessageEvent<string>) => {
-        const event = JSON.parse(message.data) as ServerEvent;
+      socket.onmessage = (message: MessageEvent<unknown>) => {
+        const event =
+          typeof message.data === "string"
+            ? parsedOrNull(isServerEvent, message.data)
+            : null;
+        if (event === null) {
+          loadAll();
+          return;
+        }
         switch (event.type) {
           case "changed":
-            if (event.topics.includes("state")) refreshState();
-            if (event.topics.includes("results")) refreshResults();
-            if (event.topics.includes("class_sets")) setClassSetsVersion((version) => version + 1);
+            if (event.topics.includes("state")) stateLoader.request();
+            if (event.topics.includes("results")) resultsLoader.request();
+            if (event.topics.includes("class_sets"))
+              setClassSetsVersion((version) => version + 1);
             break;
-          case "notice":
-            pushNotice(event.title, event.message);
+          case "notice": {
+            noticeCounter.current += 1;
+            const { title, message: text } = event;
+            const id = noticeCounter.current;
+            setNotices((current) => [...current, { id, title, message: text }]);
             break;
+          }
         }
       };
       socket.onclose = () => {
         if (isDisposed) return;
         setConnection("closed");
-        retryTimer = window.setTimeout(connect, 1500);
+        retryTimer = window.setTimeout(connect, RECONNECT_MILLISECONDS);
       };
     };
     connect();
     return () => {
       isDisposed = true;
+      stopListening();
+      stateLoader.dispose();
+      resultsLoader.dispose();
       window.clearTimeout(retryTimer);
       socket?.close();
     };
-  }, [refreshState, refreshResults, pushNotice]);
+  }, []);
 
   return {
     state,
     results,
     resultsVersion,
     connection,
+    loadError: stateError ?? resultsError,
     classSetsVersion,
     notices,
-    pushNotice,
     dismissNotice,
-    refreshState,
-    refreshResults,
   };
 }

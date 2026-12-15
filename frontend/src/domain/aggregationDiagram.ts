@@ -12,7 +12,7 @@ export interface DiagramPrompt {
   subscript: string;
   klass: DiagramClass;
   top: number;
-  similarities: number[];
+  similarities: readonly number[];
 }
 
 /**
@@ -21,9 +21,9 @@ export interface DiagramPrompt {
  */
 export interface DiagramCell {
   klass: DiagramClass;
-  prompts: DiagramPrompt[];
-  columns: number[];
-  similarities: number[];
+  prompts: readonly DiagramPrompt[];
+  columns: readonly number[];
+  similarities: readonly number[];
   logit: number;
 }
 

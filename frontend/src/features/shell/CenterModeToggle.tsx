@@ -1,8 +1,8 @@
 export type CenterMode = "gallery" | "image";
 
 interface CenterModeToggleProps {
-  mode: CenterMode;
-  onChange: (mode: CenterMode) => void;
+  readonly mode: CenterMode;
+  readonly onChange: (mode: CenterMode) => void;
 }
 
 const CENTER_MODES: { mode: CenterMode; label: string }[] = [

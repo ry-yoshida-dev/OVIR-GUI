@@ -10,11 +10,11 @@ import { StatTile } from "./StatTile";
 import { REVIEW_COLORS, SIZE_COLORS } from "./statisticsColors";
 
 interface OverviewViewProps {
-  statistics: ResultStatisticsPayload;
-  isClassification: boolean;
-  thresholds: Thresholds;
-  classColors: ClassColors;
-  onFocusClass: (className: string) => void;
+  readonly statistics: ResultStatisticsPayload;
+  readonly isClassification: boolean;
+  readonly thresholds: Thresholds;
+  readonly classColors: ClassColors;
+  readonly onFocusClass: (className: string) => void;
 }
 
 const AMBIGUOUS_MARGIN = 0.1;

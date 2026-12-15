@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useEffectEvent, useId } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useId, useRef } from "react";
+import { useFocusScope } from "@/behaviors/useFocusScope";
 
 const openDialogs: string[] = [];
 
@@ -7,18 +8,23 @@ export function isAnyDialogOpen(): boolean {
 }
 
 interface DialogProps {
-  title: ReactNode;
-  onClose: () => void;
-  children: ReactNode;
-  footer?: ReactNode;
-  width?: number | string;
-  height?: number | string;
-  isModal?: boolean;
-  className?: string;
+  readonly title: ReactNode;
+  readonly onClose: () => void;
+  readonly children: ReactNode;
+  readonly footer?: ReactNode;
+  readonly width?: number | string;
+  readonly height?: number | string;
+  readonly className?: string;
 }
 
-export function Dialog({ title, onClose, children, footer, width, height, isModal = true, className }: DialogProps) {
+/**
+ * Window over the page, which keeps the keyboard focus while it is open and closes with Escape or a press beside it.
+ */
+export function Dialog({ title, onClose, children, footer, width, height, className }: DialogProps) {
   const id = useId();
+  const titleId = `${id}-title`;
+  const element = useRef<HTMLDivElement>(null);
+  const keepFocusInside = useFocusScope(element);
   useEffect(() => {
     openDialogs.push(id);
     return () => {
@@ -40,9 +46,8 @@ export function Dialog({ title, onClose, children, footer, width, height, isModa
   return (
     <div
       className="overlay"
-      style={isModal ? undefined : { background: "transparent", pointerEvents: "none" }}
       onMouseDown={(event) => {
-        if (isModal && event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) onClose();
       }}
       onDragEnter={(event) => event.stopPropagation()}
       onDragOver={(event) => {
@@ -57,12 +62,19 @@ export function Dialog({ title, onClose, children, footer, width, height, isModa
     >
       <div
         className={className === undefined ? "dialog" : `dialog ${className}`}
-        style={{ width, height, pointerEvents: "auto" }}
+        ref={element}
+        style={{ width, height }}
         role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onKeyDown={keepFocusInside}
       >
         <div className="dialog-header">
-          <span className="grow">{title}</span>
-          <button className="ghost icon" onClick={onClose} aria-label="Close">
+          <span id={titleId} className="grow">
+            {title}
+          </span>
+          <button className="ghost icon" onClick={onClose} title="Close" aria-label="Close">
             ✕
           </button>
         </div>

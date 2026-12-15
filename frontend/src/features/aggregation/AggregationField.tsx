@@ -14,12 +14,12 @@ import {
 import { AggregationPanel } from "./AggregationPanel";
 
 interface AggregationFieldProps {
-  steps: AggregationStep[];
-  defaultSteps: AggregationStep[];
-  methods: { value: AggregationMethodValue; title: string }[];
-  activation: ScoreActivationValue;
-  isDisabled: boolean;
-  onChange: (steps: AggregationStep[]) => void;
+  readonly steps: readonly AggregationStep[];
+  readonly defaultSteps: readonly AggregationStep[];
+  readonly methods: { value: AggregationMethodValue; title: string }[];
+  readonly activation: ScoreActivationValue;
+  readonly isDisabled: boolean;
+  readonly onChange: (steps: readonly AggregationStep[]) => void;
 }
 
 interface SummaryLine {

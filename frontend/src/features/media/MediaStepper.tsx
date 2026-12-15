@@ -7,8 +7,8 @@ export interface MediaNavigation {
 }
 
 interface MediaStepperProps {
-  navigation: MediaNavigation;
-  children: ReactNode;
+  readonly navigation: MediaNavigation;
+  readonly children: ReactNode;
 }
 
 export function MediaStepper({ navigation, children }: MediaStepperProps) {

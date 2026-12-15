@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
 interface StatisticsCardProps {
-  title: string;
-  description?: ReactNode;
-  aside?: ReactNode;
-  className?: string;
-  children: ReactNode;
+  readonly title: string;
+  readonly description?: ReactNode;
+  readonly aside?: ReactNode;
+  readonly className?: string;
+  readonly children: ReactNode;
 }
 
 /**

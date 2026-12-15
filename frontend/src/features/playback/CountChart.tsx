@@ -1,22 +1,23 @@
 import { memo, useMemo, useRef, useState } from "react";
 import { usePointerDrag } from "@/behaviors/usePointerDrag";
 import { type ClassColors, classColorOf } from "@/domain/frameView";
-import { clamp } from "@/domain/numbers";
-import type { ClassTrack, VideoEventSummary } from "@/domain/videoEvents";
-import { formatSeconds, tickSecondsOf } from "@/domain/videoTime";
+import { countPathsOf } from "@/domain/countPaths";
+import { countTicksOf } from "@/domain/countTicks";
+import type { VideoEventSummary } from "@/domain/videoEvents";
+import { formatSeconds, frameAtRatio, tickSecondsOf } from "@/domain/videoTime";
 
 interface CountChartProps {
-  summary: VideoEventSummary;
-  frameCount: number;
-  fps: number;
-  classColors: ClassColors;
-  hiddenClasses: ReadonlySet<string>;
-  focusedClass: string | null;
-  pinnedClass: string | null;
-  onHoverClass: (className: string | null) => void;
-  onPinClass: (className: string) => void;
-  onToggleClass: (className: string) => void;
-  onSeek: (frame: number, isFinal: boolean) => void;
+  readonly summary: VideoEventSummary;
+  readonly frameCount: number;
+  readonly fps: number;
+  readonly classColors: ClassColors;
+  readonly hiddenClasses: ReadonlySet<string>;
+  readonly focusedClass: string | null;
+  readonly pinnedClass: string | null;
+  readonly onHoverClass: (className: string | null) => void;
+  readonly onPinClass: (className: string) => void;
+  readonly onToggleClass: (className: string) => void;
+  readonly onSeek: (frame: number, isFinal: boolean) => void;
 }
 
 interface TooltipRow {
@@ -26,7 +27,7 @@ interface TooltipRow {
 
 interface CountScale {
   maximum: number;
-  ticks: number[];
+  ticks: readonly number[];
 }
 
 const CHART_HEIGHT = 140;
@@ -34,7 +35,6 @@ const PLOT_WIDTH = 1000;
 const PLOT_TOP = 8;
 const PLOT_BOTTOM = 4;
 const TICK_TARGET_COUNT = 4;
-const NICE_STEPS = [1, 2, 5];
 const TOOLTIP_ROW_LIMIT = 8;
 const TOOLTIP_FLIP_RATIO = 0.55;
 const DIMMED_OPACITY = 0.16;
@@ -42,14 +42,8 @@ const FOCUSED_STROKE_WIDTH = 2.5;
 const STROKE_WIDTH = 1.5;
 
 function scaleOf(largestCount: number): CountScale {
-  const rough = Math.max(1, largestCount) / TICK_TARGET_COUNT;
-  let magnitude = 1;
-  while (magnitude * 10 <= rough) magnitude *= 10;
-  const step = (NICE_STEPS.find((candidate) => candidate * magnitude >= rough) ?? 10) * magnitude;
-  const maximum = Math.max(step, Math.ceil(Math.max(1, largestCount) / step) * step);
-  const ticks: number[] = [];
-  for (let tick = 0; tick <= maximum; tick += step) ticks.push(tick);
-  return { maximum, ticks };
+  const ticks = countTicksOf(largestCount, TICK_TARGET_COUNT);
+  return { maximum: ticks[ticks.length - 1] ?? 1, ticks };
 }
 
 function yOf(count: number, scale: CountScale): number {
@@ -65,15 +59,6 @@ function nearestPositionOf(sampleFrames: readonly number[], frame: number): numb
     else high = middle - 1;
   }
   return low;
-}
-
-function stepPathOf(track: ClassTrack, sampleFrames: readonly number[], frameCount: number, scale: CountScale): string {
-  const steps = track.counts.map((count, position) => {
-    const x = ((sampleFrames[position] ?? 0) / frameCount) * PLOT_WIDTH;
-    const y = yOf(count, scale).toFixed(2);
-    return position === 0 ? `M${x.toFixed(2)} ${y}` : `H${x.toFixed(2)} V${y}`;
-  });
-  return `${steps.join(" ")} H${PLOT_WIDTH}`;
 }
 
 /**
@@ -95,25 +80,34 @@ export const CountChart = memo(function CountChart({
 }: CountChartProps) {
   const plot = useRef<HTMLDivElement>(null);
   const [hoverPosition, setHoverPosition] = useState<number | null>(null);
-  const { tracks, events, sampleFrames } = summary;
+  const { tracks, events, sampleFrames, sampleEndFrames } = summary;
   const durationSeconds = frameCount / fps;
   const xOf = (frame: number): number => (frame / frameCount) * PLOT_WIDTH;
   const scale = useMemo(() => scaleOf(Math.max(0, ...tracks.map((track) => track.peakCount))), [tracks]);
-  const linePaths = useMemo(
-    () => new Map(tracks.map((track) => [track.className, stepPathOf(track, sampleFrames, frameCount, scale)])),
-    [tracks, sampleFrames, frameCount, scale],
+  const paths = useMemo(
+    () =>
+      new Map(
+        tracks.map((track) => [
+          track.className,
+          countPathsOf(
+            track,
+            { sampleFrames, sampleEndFrames },
+            (frame) => (frame / frameCount) * PLOT_WIDTH,
+            (count) => yOf(count, scale),
+          ),
+        ]),
+      ),
+    [tracks, sampleFrames, sampleEndFrames, frameCount, scale],
   );
   const visibleTracks = tracks.filter((track) => !hiddenClasses.has(track.className));
   const focusedTrack = visibleTracks.find((track) => track.className === focusedClass) ?? null;
   const backgroundTracks = visibleTracks.filter((track) => track !== focusedTrack);
   const focusedColor = focusedTrack === null ? null : classColorOf(classColors, focusedTrack.className);
-  const firstX = xOf(sampleFrames[0] ?? 0);
 
   const frameAt = (clientX: number): number => {
     const bounds = plot.current?.getBoundingClientRect();
     if (bounds === undefined || bounds.width <= 0) return 0;
-    const ratio = clamp((clientX - bounds.left) / bounds.width, 0, 1);
-    return Math.min(frameCount - 1, Math.round(ratio * frameCount));
+    return frameAtRatio((clientX - bounds.left) / bounds.width, frameCount);
   };
 
   const drag = usePointerDrag<HTMLDivElement>({
@@ -160,6 +154,8 @@ export const CountChart = memo(function CountChart({
             >
               <button
                 className="chart-legend-toggle"
+                aria-label={isHidden ? `Show ${track.className}` : `Hide ${track.className}`}
+                aria-pressed={!isHidden}
                 title={isHidden ? `Show ${track.className}` : `Hide ${track.className}`}
                 onClick={() => onToggleClass(track.className)}
               >
@@ -196,6 +192,7 @@ export const CountChart = memo(function CountChart({
           drag.onPointerMove(event);
         }}
         onPointerUp={drag.onPointerUp}
+        onPointerCancel={drag.onPointerCancel}
         onPointerLeave={() => setHoverPosition(null)}
       >
         <svg width="100%" height={CHART_HEIGHT} viewBox={`0 0 ${PLOT_WIDTH} ${CHART_HEIGHT}`} preserveAspectRatio="none">
@@ -229,7 +226,7 @@ export const CountChart = memo(function CountChart({
           {backgroundTracks.map((track) => (
             <path
               key={track.className}
-              d={linePaths.get(track.className)}
+              d={paths.get(track.className)?.line}
               fill="none"
               stroke={classColorOf(classColors, track.className)}
               strokeWidth={STROKE_WIDTH}
@@ -241,12 +238,12 @@ export const CountChart = memo(function CountChart({
           {focusedTrack !== null && focusedColor !== null && (
             <>
               <path
-                d={`${linePaths.get(focusedTrack.className) ?? ""} V${yOf(0, scale)} H${firstX.toFixed(2)} Z`}
+                d={paths.get(focusedTrack.className)?.area}
                 fill={focusedColor}
                 opacity={0.14}
               />
               <path
-                d={linePaths.get(focusedTrack.className)}
+                d={paths.get(focusedTrack.className)?.line}
                 fill="none"
                 stroke={focusedColor}
                 strokeWidth={FOCUSED_STROKE_WIDTH}

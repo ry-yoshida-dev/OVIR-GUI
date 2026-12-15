@@ -10,10 +10,11 @@ const TIMELINE_DEBOUNCE_MILLISECONDS = 120;
 export function useTimeline(
   videoPath: string | null,
   refreshToken: string,
+  onError: (error: unknown) => void,
 ): TimelinePayload | null {
   return useAsyncResource(
     videoPath === null ? null : JSON.stringify([videoPath, refreshToken]),
     () => api.timeline(videoPath ?? ""),
-    { debounceMilliseconds: TIMELINE_DEBOUNCE_MILLISECONDS },
+    { debounceMilliseconds: TIMELINE_DEBOUNCE_MILLISECONDS, onError },
   );
 }

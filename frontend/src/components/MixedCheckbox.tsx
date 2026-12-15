@@ -1,16 +1,17 @@
 import { useEffect, useRef } from "react";
 
 interface MixedCheckboxProps {
-  checkedCount: number;
-  totalCount: number;
-  title: string;
-  onChange: (isChecked: boolean) => void;
+  readonly checkedCount: number;
+  readonly totalCount: number;
+  readonly title: string;
+  readonly isDisabled?: boolean;
+  readonly onChange: (isChecked: boolean) => void;
 }
 
 /**
  * A checkbox for a group: checked when every member is, mixed when only some are.
  */
-export function MixedCheckbox({ checkedCount, totalCount, title, onChange }: MixedCheckboxProps) {
+export function MixedCheckbox({ checkedCount, totalCount, title, isDisabled = false, onChange }: MixedCheckboxProps) {
   const input = useRef<HTMLInputElement>(null);
   const isAllChecked = totalCount > 0 && checkedCount === totalCount;
   const isSomeChecked = checkedCount > 0 && !isAllChecked;
@@ -24,7 +25,7 @@ export function MixedCheckbox({ checkedCount, totalCount, title, onChange }: Mix
       ref={input}
       type="checkbox"
       checked={isAllChecked}
-      disabled={totalCount === 0}
+      disabled={isDisabled || totalCount === 0}
       title={title}
       onClick={(event) => event.stopPropagation()}
       onChange={(event) => onChange(event.target.checked)}

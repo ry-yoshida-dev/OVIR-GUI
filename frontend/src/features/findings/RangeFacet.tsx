@@ -1,4 +1,4 @@
-import { type PointerEvent, useMemo, useRef } from "react";
+import { type KeyboardEvent, type PointerEvent, useMemo, useRef } from "react";
 import { usePointerDrag } from "@/behaviors/usePointerDrag";
 import { boundText, percentText, roundedBound, shareInRange } from "@/domain/columnFacets";
 import { clamp } from "@/domain/numbers";
@@ -8,15 +8,16 @@ import { HistogramBars } from "@/components/HistogramBars";
 import { NumberField } from "@/components/NumberField";
 
 interface RangeFacetProps {
-  column: ColumnDefinition;
-  numbers: number[];
-  domain: ValueRange;
-  condition: ColumnCondition | undefined;
-  onChange: (condition: ColumnCondition | undefined) => void;
+  readonly column: ColumnDefinition;
+  readonly numbers: readonly number[];
+  readonly domain: ValueRange;
+  readonly condition: ColumnCondition | undefined;
+  readonly onChange: (condition: ColumnCondition | undefined) => void;
 }
 
 const HIGHLIGHT_COLOR = "var(--accent)";
 const AXIS_TICK_COUNT = 5;
+const STEPS_OF_KEYS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
 
 /**
  * Histogram of a numeric column with two handles that bound the listed range, applied while they are dragged.
@@ -55,6 +56,12 @@ export function RangeFacet({ column, numbers, domain, condition, onChange }: Ran
   });
 
   const step = column.key === "frame" ? 1 : column.key === "confidence" ? 0.01 : 0.1;
+  const moveByKey = (event: KeyboardEvent<HTMLElement>, move: (steps: number) => void) => {
+    const steps = STEPS_OF_KEYS[event.key];
+    if (steps === undefined) return;
+    event.preventDefault();
+    move(steps);
+  };
   const ticks = Array.from({ length: AXIS_TICK_COUNT }, (_, index) =>
     roundedBound(domain.lower + (span * index) / (AXIS_TICK_COUNT - 1), column.key),
   );
@@ -83,8 +90,34 @@ export function RangeFacet({ column, numbers, domain, condition, onChange }: Ran
             return middle >= lower && middle <= upper;
           }}
         />
-        <span className="filter-range-handle" style={{ left: `${fractionOf(lower) * 100}%` }} />
-        <span className="filter-range-handle" style={{ left: `${fractionOf(upper) * 100}%` }} />
+        <span
+          className="filter-range-handle"
+          style={{ left: `${fractionOf(lower) * 100}%` }}
+          role="slider"
+          tabIndex={0}
+          aria-label={`Lowest ${column.label}`}
+          aria-valuemin={domain.lower}
+          aria-valuemax={upper}
+          aria-valuenow={lower}
+          aria-valuetext={boundText(lower, column.key)}
+          onKeyDown={(event) =>
+            moveByKey(event, (steps) => change(Math.min(roundedBound(lower + steps * step, column.key), upper), upper))
+          }
+        />
+        <span
+          className="filter-range-handle"
+          style={{ left: `${fractionOf(upper) * 100}%` }}
+          role="slider"
+          tabIndex={0}
+          aria-label={`Highest ${column.label}`}
+          aria-valuemin={lower}
+          aria-valuemax={domain.upper}
+          aria-valuenow={upper}
+          aria-valuetext={boundText(upper, column.key)}
+          onKeyDown={(event) =>
+            moveByKey(event, (steps) => change(lower, Math.max(roundedBound(upper + steps * step, column.key), lower)))
+          }
+        />
       </div>
       <div className="filter-range-axis">
         {ticks.map((tick, index) => (

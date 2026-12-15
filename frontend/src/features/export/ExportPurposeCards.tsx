@@ -3,9 +3,9 @@ import type { ExportPurposeValue } from "@/api/types";
 import { AnnotationsGlyph, ClassFoldersGlyph, CropGlyph } from "@/components/Glyphs";
 
 interface ExportPurposeCardsProps {
-  purposes: { value: ExportPurposeValue; label: string; description: string }[];
-  selected: ExportPurposeValue;
-  onSelect: (purpose: ExportPurposeValue) => void;
+  readonly purposes: { value: ExportPurposeValue; label: string; description: string }[];
+  readonly selected: ExportPurposeValue;
+  readonly onSelect: (purpose: ExportPurposeValue) => void;
 }
 
 const PURPOSE_GLYPHS: Record<ExportPurposeValue, ReactNode> = {

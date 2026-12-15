@@ -2,7 +2,7 @@ import type { FramePayload } from "@/api/types";
 
 export interface ClassTrack {
   className: string;
-  counts: number[];
+  counts: readonly number[];
   peakCount: number;
   keptSampleCount: number;
   eventCount: number;
@@ -22,9 +22,11 @@ export interface VideoEvent {
 }
 
 export interface VideoEventSummary {
-  tracks: ClassTrack[];
-  events: VideoEvent[];
-  sampleFrames: number[];
+  tracks: readonly ClassTrack[];
+  events: readonly VideoEvent[];
+  sampleFrames: readonly number[];
+  // Frame up to which each sample stands for the video: the next sample, or one step on where the next is missing.
+  sampleEndFrames: readonly number[];
   recognizedCount: number;
 }
 
@@ -41,33 +43,57 @@ interface OpenEvent {
 export class VideoEventBuilder {
   private readonly frames: readonly FramePayload[];
   private readonly frameCount: number;
+  private readonly frameStep: number;
   private readonly allowedMissCount: number;
 
   /**
    * @param frames Recognized frames in frame order.
    * @param frameCount Frames of the video.
-   * @param allowedMissCount Sampled frames without the class that may lie inside one event.
+   * @param frameStep Frames between two samples; samples further apart have frames between them that were not inferred.
+   * @param allowedMissCount Samples without the class, inferred or not, that may lie inside one event.
    */
   constructor(
     frames: readonly FramePayload[],
     frameCount: number,
+    frameStep: number,
     allowedMissCount: number,
   ) {
     this.frames = frames.filter(
       (frame) => frame.is_recognized && frame.frame !== null,
     );
     this.frameCount = frameCount;
+    this.frameStep = Math.max(1, frameStep);
     this.allowedMissCount = Math.max(0, allowedMissCount);
   }
 
   build(): VideoEventSummary {
     const sampleFrames = this.frames.map((payload) => payload.frame ?? 0);
+    const sampleEndFrames = sampleFrames.map((frame, position) =>
+      Math.min(
+        sampleFrames[position + 1] ?? this.frameCount,
+        frame + this.frameStep,
+        this.frameCount,
+      ),
+    );
     const countsByClass = new Map<string, number[]>();
     const openEvents = new Map<string, OpenEvent>();
     const events: VideoEvent[] = [];
+    const closeMissed = (): void => {
+      for (const [className, open] of openEvents) {
+        if (open.missedCount <= this.allowedMissCount) continue;
+        events.push(open.event);
+        openEvents.delete(className);
+      }
+    };
     this.frames.forEach((payload, position) => {
       const frame = sampleFrames[position] ?? 0;
-      const nextFrame = sampleFrames[position + 1] ?? this.frameCount;
+      const shownEndFrame = sampleEndFrames[position] ?? frame;
+      const skippedCount =
+        Math.ceil((frame - (sampleFrames[position - 1] ?? frame)) / this.frameStep) - 1;
+      if (skippedCount > 0) {
+        for (const open of openEvents.values()) open.missedCount += skippedCount;
+        closeMissed();
+      }
       const found = VideoEventBuilder.keptByClass(payload);
       for (const [className, sample] of found) {
         const counts =
@@ -81,24 +107,20 @@ export class VideoEventBuilder {
             event: VideoEventBuilder.started(
               className,
               frame,
-              nextFrame,
+              shownEndFrame,
               sample,
             ),
             missedCount: 0,
           });
           continue;
         }
-        VideoEventBuilder.extend(open.event, frame, nextFrame, sample);
+        VideoEventBuilder.extend(open.event, frame, shownEndFrame, sample);
         open.missedCount = 0;
       }
       for (const [className, open] of openEvents) {
-        if (found.has(className)) continue;
-        open.missedCount += 1;
-        if (open.missedCount > this.allowedMissCount) {
-          events.push(open.event);
-          openEvents.delete(className);
-        }
+        if (!found.has(className)) open.missedCount += 1;
       }
+      closeMissed();
     });
     for (const open of openEvents.values()) events.push(open.event);
     events.sort(
@@ -106,15 +128,19 @@ export class VideoEventBuilder {
         left.startFrame - right.startFrame ||
         left.className.localeCompare(right.className),
     );
+    const eventsByClass = new Map<string, VideoEvent[]>();
+    for (const event of events) {
+      const classEvents = eventsByClass.get(event.className);
+      if (classEvents === undefined) eventsByClass.set(event.className, [event]);
+      else classEvents.push(event);
+    }
     const tracks: ClassTrack[] = [...countsByClass.entries()].map(
       ([className, counts]) => {
-        const classEvents = events.filter(
-          (event) => event.className === className,
-        );
+        const classEvents = eventsByClass.get(className) ?? [];
         return {
           className,
           counts,
-          peakCount: Math.max(...counts),
+          peakCount: counts.reduce((peak, count) => Math.max(peak, count), 0),
           keptSampleCount: counts.filter((count) => count > 0).length,
           eventCount: classEvents.length,
           totalFrames: classEvents.reduce(
@@ -134,6 +160,7 @@ export class VideoEventBuilder {
       tracks,
       events,
       sampleFrames,
+      sampleEndFrames,
       recognizedCount: this.frames.length,
     };
   }
@@ -158,7 +185,7 @@ export class VideoEventBuilder {
   private static started(
     className: string,
     frame: number,
-    nextFrame: number,
+    shownEndFrame: number,
     sample: { count: number; confidence: number },
   ): VideoEvent {
     return {
@@ -166,7 +193,7 @@ export class VideoEventBuilder {
       className,
       startFrame: frame,
       endFrame: frame,
-      shownEndFrame: nextFrame,
+      shownEndFrame,
       peakFrame: frame,
       peakConfidence: sample.confidence,
       maximumCount: sample.count,
@@ -177,11 +204,11 @@ export class VideoEventBuilder {
   private static extend(
     event: VideoEvent,
     frame: number,
-    nextFrame: number,
+    shownEndFrame: number,
     sample: { count: number; confidence: number },
   ): void {
     event.endFrame = frame;
-    event.shownEndFrame = nextFrame;
+    event.shownEndFrame = shownEndFrame;
     event.sampleCount += 1;
     event.maximumCount = Math.max(event.maximumCount, sample.count);
     if (sample.confidence > event.peakConfidence) {

@@ -1,19 +1,23 @@
 import { useState } from "react";
+import { onPressKeys } from "@/behaviors/pressKeys";
 import type { FramePayload } from "@/api/types";
 import type { DisplayOptions } from "@/domain/displayOptions";
 import { type ClassColors, classColorOf, comparedOf } from "@/domain/frameView";
 import { clamp } from "@/domain/numbers";
 
 interface ScorePanelProps {
-  frame: FramePayload;
-  listedIndices: Set<number> | null;
-  options: DisplayOptions;
-  classColors: ClassColors;
-  onSelectFinding: (index: number) => void;
+  readonly frame: FramePayload;
+  readonly listedIndices: Set<number> | null;
+  readonly options: DisplayOptions;
+  readonly classColors: ClassColors;
+  readonly onSelectFinding: (index: number) => void;
 }
 
 const SCORE_LINES = 5;
 
+/**
+ * Best class scores of the shown picture, on which a class that became a finding selects it.
+ */
 export function ScorePanel({ frame, listedIndices, options, classColors, onSelectFinding }: ScorePanelProps) {
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const findingOf = new Map(frame.findings.map((finding) => [finding.class_name, finding] as const));
@@ -36,15 +40,18 @@ export function ScorePanel({ frame, listedIndices, options, classColors, onSelec
   const colorOf = (className: string) => classColorOf(classColors, className);
   return (
     <div className="score-panel">
-      {(isExpanded ? scores : scores.slice(0, SCORE_LINES)).map((score) => (
+      {(isExpanded ? scores : scores.slice(0, SCORE_LINES)).map((score) => {
+        const finding = findingOf.get(score.class_name);
+        const select = finding === undefined ? undefined : () => onSelectFinding(finding.index);
+        return (
         <div
           key={score.class_name}
           className={`score-line${isKept(score.class_name) ? " top" : ""}${isRejected(score.class_name) ? " rejected" : ""}`}
           title={`${score.class_name}: score ${score.score.toFixed(4)}, logit ${score.logit.toFixed(3)}${score.similarity === null ? "" : `, similarity ${score.similarity.toFixed(4)}`}, matched prompt "${score.matched_prompt}"`}
-          onClick={() => {
-            const finding = findingOf.get(score.class_name);
-            if (finding !== undefined) onSelectFinding(finding.index);
-          }}
+          role={select === undefined ? undefined : "button"}
+          tabIndex={select === undefined ? undefined : 0}
+          onClick={select}
+          onKeyDown={select === undefined ? undefined : onPressKeys(select)}
         >
           <span className="swatch" style={{ background: colorOf(score.class_name) }} />
           <span className="name">{score.class_name}</span>
@@ -53,7 +60,8 @@ export function ScorePanel({ frame, listedIndices, options, classColors, onSelec
           </span>
           {options.isConfidenceShown && <span className="value">{score.score.toFixed(3)}</span>}
         </div>
-      ))}
+        );
+      })}
       {hiddenCount > 0 && (
         <button type="button" className="score-more" onClick={() => setIsExpanded(!isExpanded)}>
           {isExpanded ? "Show less" : `+${hiddenCount} more`}

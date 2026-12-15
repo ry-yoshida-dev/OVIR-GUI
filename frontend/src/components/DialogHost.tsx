@@ -2,18 +2,18 @@ import { createContext, Fragment, type ReactNode, useCallback, useContext, useMe
 import { Dialog } from "./Dialog";
 
 interface ConfirmOptions {
-  title: string;
-  message: ReactNode;
-  confirmLabel?: string;
-  isDanger?: boolean;
+  readonly title: string;
+  readonly message: ReactNode;
+  readonly confirmLabel?: string;
+  readonly isDanger?: boolean;
 }
 
 interface PromptOptions {
-  title: string;
-  label: string;
-  initialValue?: string;
-  confirmLabel?: string;
-  hint?: ReactNode;
+  readonly title: string;
+  readonly label: string;
+  readonly initialValue?: string;
+  readonly confirmLabel?: string;
+  readonly hint?: ReactNode;
 }
 
 interface Dialogs {

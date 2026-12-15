@@ -8,6 +8,7 @@ import {
   isMediaPath,
   mediaFilesOf,
   mediaFilesOfList,
+  unreadableNoteOf,
 } from "@/domain/droppedFiles";
 
 /**
@@ -30,7 +31,7 @@ interface FakeEntry {
   isFile: boolean;
   isDirectory: boolean;
   file?: (resolve: (file: File) => void, reject: (error: Error) => void) => void;
-  createReader?: () => { readEntries: (resolve: (entries: FakeEntry[]) => void) => void };
+  createReader?: () => { readEntries: (resolve: (entries: readonly FakeEntry[]) => void, reject?: (error: Error) => void) => void };
 }
 
 interface FakeItem {
@@ -71,12 +72,12 @@ function transferOf(options: { items?: FakeItem[]; files?: File[]; types?: strin
   return transfer as unknown as DataTransfer;
 }
 
-function fileListOf(files: File[]): FileList {
+function fileListOf(files: readonly File[]): FileList {
   // FileList exists only in browsers; the reader only iterates it, which an array supports.
   return files as unknown as FileList;
 }
 
-function namesOf(files: DroppedFile[]): string[] {
+function namesOf(files: readonly DroppedFile[]): string[] {
   return files.map((file) => file.name);
 }
 
@@ -154,14 +155,14 @@ describe("mediaFilesOf and imageFilesOf", () => {
         ),
       ],
     });
-    expect(namesOf(await mediaFilesOf(transfer))).toEqual(["top.png", "shots/a.jpg", "shots/day2/b.mp4", "shots/c.png"]);
+    expect(namesOf((await mediaFilesOf(transfer)).files)).toEqual(["top.png", "shots/a.jpg", "shots/day2/b.mp4", "shots/c.png"]);
   });
 
   it("keeps only images when asked for images", async () => {
     const transfer = transferOf({
       items: [entryItem(directoryEntry("shots", [fileEntry("a.jpg"), fileEntry("b.mp4")]))],
     });
-    expect(namesOf(await imageFilesOf(transfer))).toEqual(["shots/a.jpg"]);
+    expect(namesOf((await imageFilesOf(transfer)).files)).toEqual(["shots/a.jpg"]);
   });
 
   it("skips hidden files and hidden folders", async () => {
@@ -172,7 +173,7 @@ describe("mediaFilesOf and imageFilesOf", () => {
         entryItem(directoryEntry("shots", [fileEntry("._b.png"), fileEntry("c.png")])),
       ],
     });
-    expect(namesOf(await mediaFilesOf(transfer))).toEqual(["shots/c.png"]);
+    expect(namesOf((await mediaFilesOf(transfer)).files)).toEqual(["shots/c.png"]);
   });
 
   it("ignores items that are not files or have no entry", async () => {
@@ -183,29 +184,41 @@ describe("mediaFilesOf and imageFilesOf", () => {
         entryItem(fileEntry("a.png")),
       ],
     });
-    expect(namesOf(await mediaFilesOf(transfer))).toEqual(["a.png"]);
+    expect(namesOf((await mediaFilesOf(transfer)).files)).toEqual(["a.png"]);
   });
 
   it("returns nothing for an empty folder", async () => {
     const transfer = transferOf({ items: [entryItem(directoryEntry("empty"))] });
-    expect(await mediaFilesOf(transfer)).toEqual([]);
+    expect((await mediaFilesOf(transfer)).files).toEqual([]);
   });
 
   it("falls back to the plain file list when no entries are available", async () => {
     const files = [new File(["data"], "a.png"), new File(["data"], "notes.txt"), new File(["data"], "v.mov")];
     const transfer = transferOf({ items: [entryItem(null)], files });
-    const dropped = await mediaFilesOf(transfer);
+    const { files: dropped } = await mediaFilesOf(transfer);
     expect(namesOf(dropped)).toEqual(["a.png", "v.mov"]);
     expect(dropped[0]?.file).toBe(files[0]);
-    expect(namesOf(await imageFilesOf(transfer))).toEqual(["a.png"]);
+    expect(namesOf((await imageFilesOf(transfer)).files)).toEqual(["a.png"]);
   });
 
   it("returns nothing for an empty drop", async () => {
-    expect(await mediaFilesOf(transferOf({}))).toEqual([]);
+    expect((await mediaFilesOf(transferOf({}))).files).toEqual([]);
   });
 
-  it("fails when a dropped file cannot be read", async () => {
-    const transfer = transferOf({ items: [entryItem(failingFileEntry("a.png"))] });
-    await expect(mediaFilesOf(transfer)).rejects.toThrow("cannot read a.png");
+  it("leaves out what cannot be read and keeps the rest", async () => {
+    const unreadableFolder: FakeEntry = {
+      name: "locked",
+      isFile: false,
+      isDirectory: true,
+      createReader: () => ({ readEntries: (_, reject) => reject?.(new Error("denied")) }),
+    };
+    const transfer = transferOf({
+      items: [entryItem(failingFileEntry("a.png")), entryItem(unreadableFolder), entryItem(fileEntry("b.png"))],
+    });
+    const selection = await mediaFilesOf(transfer);
+    expect(namesOf(selection.files)).toEqual(["b.png"]);
+    expect(selection.unreadableNames).toEqual(["a.png", "locked"]);
+    expect(unreadableNoteOf(selection)).toBe("Cannot read a.png and 1 more; left out.");
+    expect(unreadableNoteOf({ files: [], unreadableNames: [] })).toBeNull();
   });
 });

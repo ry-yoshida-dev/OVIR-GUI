@@ -20,28 +20,32 @@ interface View {
 }
 
 interface ZoomableImageProps {
-  src: string;
-  fitKey?: string;
-  width: number;
-  height: number;
-  children?: (scale: number) => ReactNode;
-  isDrawing?: boolean;
-  drawColor?: string;
-  onDrawn?: (box: Box, isInverted: boolean) => void;
-  onPointClicked?: (point: [number, number], isInverted: boolean, scale: number) => void;
-  onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
-  onBackgroundClick?: () => void;
-  // Called when a click without dragging starts on the bare picture, i.e. not on a result or a drawing.
-  onEmptyClick?: () => void;
-  hud?: ReactNode;
-  banner?: ReactNode;
-  anchored?: AnchoredContent | null;
-  shownPictureRef?: RefObject<ShownPicture | null>;
+  readonly src: string;
+  readonly fitKey?: string;
+  readonly width: number;
+  readonly height: number;
+  readonly children?: (scale: number) => ReactNode;
+  readonly isDrawing?: boolean;
+  readonly drawColor?: string;
+  readonly onDrawn?: (box: Box, isInverted: boolean) => void;
+  readonly onPointClicked?: (point: [number, number], isInverted: boolean, scale: number) => void;
+  readonly onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
+  // Both are called when a click without dragging starts on the bare picture, i.e. not on a result or a drawing.
+  readonly onBackgroundClick?: () => void;
+  readonly onEmptyClick?: () => void;
+  readonly hud?: ReactNode;
+  readonly banner?: ReactNode;
+  readonly anchored?: AnchoredContent | null;
+  readonly shownPictureRef?: RefObject<ShownPicture | null>;
 }
 
+// Shorter side of a drag, in screen pixels, below which it counts as a click.
 const MIN_DRAWN_SIDE = 3;
 const FIT_MARGIN = 0.96;
 
+/**
+ * Picture that can be zoomed, panned and drawn on, with an overlay in picture coordinates.
+ */
 export function ZoomableImage({
   src,
   fitKey,
@@ -68,7 +72,7 @@ export function ZoomableImage({
   const [loadedViewKey, setLoadedViewKey] = useState<string | null>(null);
   const isUserZoomed = useRef(false);
   const gesture = useRef<
-    | { kind: "pan"; startX: number; startY: number; view: View; hasMoved: boolean; isOnPicture: boolean }
+    | { kind: "pan"; startX: number; startY: number; view: View; hasMoved: boolean; isPictureClick: boolean }
     | { kind: "draw"; start: [number, number]; isInverted: boolean }
     | null
   >(null);
@@ -151,7 +155,7 @@ export function ZoomableImage({
         startY: event.clientY,
         view,
         hasMoved: false,
-        isOnPicture: event.target instanceof SVGImageElement,
+        isPictureClick: event.button === 0 && event.target instanceof SVGImageElement,
       };
       setIsPanning(true);
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -181,14 +185,20 @@ export function ZoomableImage({
     setDraft([current.start[0], current.start[1], point[0], point[1]]);
   };
 
-  const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+  const cancelGesture = () => {
+    gesture.current = null;
+    setIsPanning(false);
+    setDraft(null);
+  };
+
+  const onPointerUp = () => {
     const current = gesture.current;
     gesture.current = null;
     setIsPanning(false);
-    if (current?.kind === "pan" && !current.hasMoved && event.target === event.currentTarget.querySelector("image")) {
+    if (current?.kind === "pan" && !current.hasMoved && current.isPictureClick) {
       onBackgroundClick?.();
+      onEmptyClick?.();
     }
-    if (current?.kind === "pan" && !current.hasMoved && current.isOnPicture) onEmptyClick?.();
     if (current?.kind === "draw" && draft !== null) {
       const box: Box = [
         Math.min(draft[0], draft[2]),
@@ -197,7 +207,10 @@ export function ZoomableImage({
         Math.max(draft[1], draft[3]),
       ];
       setDraft(null);
-      if (box[2] - box[0] >= MIN_DRAWN_SIDE && box[3] - box[1] >= MIN_DRAWN_SIDE) {
+      // Turning the tool off during the drag takes the drawing back.
+      if (!isDrawing) return;
+      const shorterSide = Math.min(box[2] - box[0], box[3] - box[1]) * view.scale;
+      if (shorterSide >= MIN_DRAWN_SIDE) {
         onDrawn?.(box, current.isInverted);
       } else {
         onPointClicked?.(current.start, current.isInverted, view.scale);
@@ -213,13 +226,14 @@ export function ZoomableImage({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={() => {
-        gesture.current = null;
-        setIsPanning(false);
-        setDraft(null);
-      }}
+      onPointerCancel={cancelGesture}
       onDoubleClick={isDrawing ? undefined : fit}
-      onKeyDown={onKeyDown}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && gesture.current?.kind === "draw") {
+          event.stopPropagation();
+          cancelGesture();
+        } else onKeyDown?.(event);
+      }}
     >
       <svg>
         <g transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}>
@@ -232,7 +246,7 @@ export function ZoomableImage({
             style={{ imageRendering: view.scale > 3 ? "pixelated" : "auto" }}
           />
           <g ref={overlay}>{isLoaded && children?.(view.scale)}</g>
-          {draft !== null && (
+          {draft !== null && isDrawing && (
             <rect
               x={Math.min(draft[0], draft[2])}
               y={Math.min(draft[1], draft[3])}

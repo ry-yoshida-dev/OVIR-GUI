@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent } from "react";
 import type { TaskValue } from "@/api/types";
+import { isTyping } from "@/behaviors/typingTarget";
 import { isAnyDialogOpen } from "@/components/Dialog";
 import { TASK_ORDER } from "@/domain/taskViews";
 
@@ -11,14 +12,6 @@ interface GlobalShortcutHandlers {
 }
 
 const TASK_KEYS = ["1", "2", "3"];
-
-function isTyping(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  );
-}
 
 /**
  * Handles the Ctrl or Command shortcuts of the whole window while no dialog is open: 1 to 3 pick a task, E exports,

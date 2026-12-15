@@ -6,7 +6,7 @@ export interface PictureListItem {
   path: string;
   frame: number | null;
   label: string;
-  classNames: string[];
+  classNames: readonly string[];
   summary?: ReactNode;
   value: string;
   detail: ReactNode;
@@ -14,12 +14,12 @@ export interface PictureListItem {
 }
 
 interface PictureListProps {
-  items: PictureListItem[];
-  classColors: ClassColors;
-  valueLabel: string;
-  emptyText: string;
-  classesLabel?: string;
-  onOpenPicture: (path: string, frame: number | null) => void;
+  readonly items: readonly PictureListItem[];
+  readonly classColors: ClassColors;
+  readonly valueLabel: string;
+  readonly emptyText: string;
+  readonly classesLabel?: string;
+  readonly onOpenPicture: (path: string, frame: number | null) => void;
 }
 
 const SHOWN_CLASS_LIMIT = 5;

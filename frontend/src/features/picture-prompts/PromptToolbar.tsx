@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import type { ClassEntry, DrawingKindValue } from "@/api/types";
 import type { PicturePromptEditor } from "./usePicturePromptEditor";
+import { isTyping } from "@/behaviors/typingTarget";
 import { InfoTip } from "@/components/InfoTip";
 import { isAnyDialogOpen } from "@/components/Dialog";
 import { RedoGlyph, TrashGlyph, UndoGlyph } from "@/components/Glyphs";
@@ -59,15 +60,6 @@ const SHORTCUTS =
   "Ctrl/⌘ flips + and − for one click · with no tool lit, click a prompt's pin or edge to choose it · " +
   "Delete removes the chosen prompt · Esc lets it go · Ctrl/⌘+Z undoes, Ctrl/⌘+Shift+Z redoes · " +
   "Shift or Alt + drag pans.";
-
-function isTyping(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement ||
-    (target instanceof HTMLElement && target.isContentEditable)
-  );
-}
 
 function SignPin({ isPositive }: { readonly isPositive: boolean }) {
   return (

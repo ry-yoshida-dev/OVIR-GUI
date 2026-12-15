@@ -1,17 +1,17 @@
 import { useRef, useState } from "react";
 import { api, errorMessage } from "@/api/client";
 import type { Box, ClassEntry, ReferenceDraft } from "@/api/types";
-import { hasFiles, imageFilesOf, imageFilesOfList } from "@/domain/droppedFiles";
+import { hasFiles, imageFilesOf, imageFilesOfList, unreadableNoteOf } from "@/domain/droppedFiles";
 import { BoxShape } from "@/features/canvas/BoxShape";
 import { Dialog } from "@/components/Dialog";
 import { ServerBrowserDialog } from "@/features/file-browser/ServerBrowserDialog";
 import { ZoomableImage } from "@/features/canvas/ZoomableImage";
 
 interface ReferenceDialogProps {
-  classIndex: number;
-  classEntry: ClassEntry;
-  hasShownPicture: boolean;
-  onClose: () => void;
+  readonly classIndex: number;
+  readonly classEntry: ClassEntry;
+  readonly hasShownPicture: boolean;
+  readonly onClose: () => void;
 }
 
 export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, onClose }: ReferenceDialogProps) {
@@ -38,6 +38,13 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, onClo
       }
     }
     setIsLoading(false);
+  };
+
+  const openDropped = async (transfer: DataTransfer) => {
+    const selection = await imageFilesOf(transfer);
+    await enqueue(selection.files.map((entry) => () => api.uploadReference(entry.file)));
+    const note = unreadableNoteOf(selection);
+    if (note !== null) setError(note);
   };
 
   const advance = () => {
@@ -116,9 +123,7 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, onClo
               event.preventDefault();
               event.stopPropagation();
               setIsDragOver(false);
-              void imageFilesOf(event.dataTransfer).then((files) =>
-                enqueue(files.map((entry) => () => api.uploadReference(entry.file))),
-              );
+              void openDropped(event.dataTransfer);
             }}
           >
             <div style={{ fontWeight: 600 }}>{isLoading ? "Opening images…" : "Drop example images of this class here"}</div>

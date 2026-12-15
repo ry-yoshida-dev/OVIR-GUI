@@ -1,22 +1,24 @@
 import type { ReactNode } from "react";
-import type { Box } from "@/api/types";
+import type { Box, PictureKey } from "@/api/types";
 
 /**
  * Content shown at a point of the picture, kept at the same screen size while zooming.
  */
 export interface AnchoredContent {
-  point: [number, number];
-  content: ReactNode;
+  readonly point: [number, number];
+  readonly content: ReactNode;
 }
 
 export interface ViewerDrawing {
-  color: string;
-  isDrawing: boolean;
-  onBox: (box: Box, isInverted: boolean) => void;
-  onPoint: ((point: [number, number], isInverted: boolean, scale: number) => void) | null;
+  // Picture the drawings are saved to; the server can lag behind the frame shown while a video is scrubbed.
+  readonly picture: PictureKey | null;
+  readonly color: string;
+  readonly isDrawing: boolean;
+  readonly onBox: (box: Box, isInverted: boolean) => void;
+  readonly onPoint: ((point: [number, number], isInverted: boolean, scale: number) => void) | null;
   // Called on a click on the bare picture, to let the chosen drawing go.
-  onEmptyClick: () => void;
-  overlay: (scale: number) => ReactNode;
-  hint: ReactNode | null;
-  anchored: AnchoredContent | null;
+  readonly onEmptyClick: () => void;
+  readonly overlay: (scale: number) => ReactNode;
+  readonly hint: ReactNode | null;
+  readonly anchored: AnchoredContent | null;
 }

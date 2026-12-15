@@ -10,7 +10,7 @@ export const UNIT_RANGE: ValueRange = { lower: 0, upper: 1 };
 export class ScoreHistogram {
   static readonly BIN_COUNT = 20;
 
-  readonly counts: number[];
+  readonly counts: readonly number[];
   readonly range: ValueRange;
 
   private constructor(counts: number[], range: ValueRange) {

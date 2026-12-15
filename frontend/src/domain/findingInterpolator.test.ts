@@ -18,7 +18,7 @@ function instance(index: number, box: Box, overrides: Partial<FrameInstance> = {
   };
 }
 
-function frameAt(frame: number, findings: (Finding | FrameInstance)[]): FramePayload {
+function frameAt(frame: number, findings: readonly (Finding | FrameInstance)[]): FramePayload {
   return {
     path: "/videos/a.mp4",
     frame,
@@ -37,7 +37,7 @@ function boxOf(payload: FramePayload, index: number): Box | null {
   return payload.findings.find((finding) => finding.index === index)?.box ?? null;
 }
 
-function polygonsOf(payload: FramePayload, index: number): number[][] | null {
+function polygonsOf(payload: FramePayload, index: number): readonly (readonly number[])[] | null {
   const found = payload.findings.find((finding) => finding.index === index);
   return found !== undefined && "polygons" in found ? found.polygons : null;
 }

@@ -8,33 +8,46 @@ Pure TypeScript logic without React: computations, formatting and data models us
 
 | Component | Responsibility |
 |---|---|
+| [activeObject.ts](activeObject.ts) | The object that the next click on a picture changes, and when it is let go. |
 | [aggregationDiagram.ts](aggregationDiagram.ts) | Layout of the diagram showing how classification scores are aggregated. |
 | [aggregationRows.ts](aggregationRows.ts) | Conversion between aggregation steps and the two-row editor model. |
 | [annotatedSnapshot.ts](annotatedSnapshot.ts) | Renders the shown picture with its annotations to an image for copying. |
+| [classMinimum.ts](classMinimum.ts) | Minimum confidence of a class. |
 | [classPairs.ts](classPairs.ts) | Ranks class pairs from a class matrix. |
 | [classUse.ts](classUse.ts) | Says which class prompts the chosen model leaves out. |
 | [columnFacets.ts](columnFacets.ts) | Value and range facets of result table columns, used by filters. |
 | [columnWidths.ts](columnWidths.ts) | Fits result table column widths to their content. |
 | [confidenceOverview.ts](confidenceOverview.ts) | Score distributions per class and prompt for the review panel. |
+| [countPaths.ts](countPaths.ts) | Lines of the count chart along a video. |
+| [countTicks.ts](countTicks.ts) | Round axis values for counts. |
+| [deepEquality.ts](deepEquality.ts) | Compares two pieces of JSON data by content. |
 | [displayOptions.ts](displayOptions.ts) | Display options for findings (labels, scores, findings below the minimum score). |
-| [droppedFiles.ts](droppedFiles.ts) | Picks media and image files from dropped or chosen files. |
+| [draftCommitter.ts](draftCommitter.ts) | Holds an edited value until it is sent, so that fast edits build on each other. |
+| [droppedFiles.ts](droppedFiles.ts) | Picks media and image files from dropped or chosen files and names the ones that cannot be read. |
+| [editQueue.ts](editQueue.ts) | Runs edits one after another. |
 | [embedBridge.ts](embedBridge.ts) | Message protocol between an embedding page and the app. |
 | [findingInterpolator.ts](findingInterpolator.ts) | Moves video findings between sampled frames so they follow moving objects. |
 | [findingPainter.ts](findingPainter.ts) | Draws findings of a video frame on a canvas. |
+| [followingValue.ts](followingValue.ts) | Holds back the loaded results until the loaded state is at least as new. |
 | [frameResultIndex.ts](frameResultIndex.ts) | Index of video frame results by frame number. |
 | [frameView.ts](frameView.ts) | View model of a frame's findings and class colors. |
 | [galleryGroups.ts](galleryGroups.ts) | Grouping and sorting of classification gallery pictures. |
+| [galleryLayout.ts](galleryLayout.ts) | Columns and row heights of a gallery. |
 | [galleryNavigation.ts](galleryNavigation.ts) | Keyboard navigation over tiled gallery groups. |
+| [guards.ts](guards.ts) | Building blocks that check the type of data from outside the app and name the place that is wrong. |
 | [inferenceProgress.ts](inferenceProgress.ts) | What the progress of the running inference says. |
 | [livePace.ts](livePace.ts) | Estimates recognition speed and the playback rate that stays just behind it. |
 | [maskOutlineCache.ts](maskOutlineCache.ts) | Cache of mask outlines decoded from the server. |
 | [mediaGroups.ts](mediaGroups.ts) | Grouping and ordering of media in the media list. |
 | [mediaSelection.ts](mediaSelection.ts) | Media a run applies to, from the checked and current media. |
+| [modelSettings.ts](modelSettings.ts) | Model panel with the settings that were chosen but not confirmed by the server yet. |
 | [numbers.ts](numbers.ts) | Clamping and byte size formatting. |
 | [overlapOverview.ts](overlapOverview.ts) | Overlap statistics between findings for the review panel. |
 | [pictureGallery.ts](pictureGallery.ts) | Tiles and sorting of the picture gallery. |
 | [playbackPosition.ts](playbackPosition.ts) | Playback position of a video in frames and seconds. |
+| [polygonPath.ts](polygonPath.ts) | SVG path of polygons. |
 | [promptInputs.ts](promptInputs.ts) | Prompt inputs a model accepts. |
+| [rateLimitedLoader.ts](rateLimitedLoader.ts) | Loads again when something changed, about once a second at most, and tries again after a failure. |
 | [records.ts](records.ts) | Immutable record update helpers. |
 | [resultColumns.ts](resultColumns.ts) | Result table column keys and kinds. |
 | [resultTable.ts](resultTable.ts) | Result table rows, columns and scopes. |
@@ -46,7 +59,9 @@ Pure TypeScript logic without React: computations, formatting and data models us
 | [statisticsFormat.ts](statisticsFormat.ts) | Number formatting for statistics. |
 | [taskViews.ts](taskViews.ts) | Per-task view definitions (tabs, display toggles, columns). |
 | [textTemplate.ts](textTemplate.ts) | Prompt template text and its words. |
+| [timelineSpans.ts](timelineSpans.ts) | Joins neighbouring timeline marks. |
 | [unusedPrompt.ts](unusedPrompt.ts) | Says why a kind of prompt is left out: a setting of the model, or the model itself. |
 | [videoEvents.ts](videoEvents.ts) | Class appearance events along a video. |
 | [videoTime.ts](videoTime.ts) | Video time formatting and timeline ticks. |
-| [viewportPlacement.ts](viewportPlacement.ts) | Places popups inside the viewport. |
+| [viewportPlacement.ts](viewportPlacement.ts) | Places popups and hints beside their anchor, inside the viewport. |
+| [visibleRows.ts](visibleRows.ts) | Rows of a long list that are in view. |

@@ -13,30 +13,30 @@ import { BoxShape } from "./BoxShape";
 import { MaskShape } from "./MaskShape";
 import { MediaKindBadges } from "@/features/media/MediaKindBadges";
 import { PlayerErrorBoundary } from "./PlayerErrorBoundary";
-import { ScorePanel } from "./ScorePanel";
+import { ScorePanel } from "@/features/findings/ScorePanel";
 import { type HighlightedFinding, type VideoPlayback, VideoResultPlayer } from "@/features/playback/VideoResultPlayer";
 import { ZoomableImage } from "./ZoomableImage";
 
 interface ResultViewerProps {
-  current: CurrentPicture | null;
-  frame: FramePayload | null;
-  videoResults: FrameResultIndex | null;
-  listed: Map<string, Set<number>> | null;
-  highlighted: HighlightedFinding | null;
-  options: DisplayOptions;
-  classColors: ClassColors;
-  playback: VideoPlayback;
-  isMediaEmpty: boolean;
-  isVideoPlayerUsed: boolean;
-  drawing?: ViewerDrawing | null;
-  shownPictureRef?: RefObject<ShownPicture | null>;
-  onSelectFinding: (resultFrame: number | null, index: number) => void;
-  onClearSelection: () => void;
-  onNavigate: (step: number) => void;
-  onStepFrame: (step: number) => void;
-  onVideoPlayerFailed: (error: Error) => void;
-  onUploadRequested: () => void;
-  onBrowseRequested: () => void;
+  readonly current: CurrentPicture | null;
+  readonly frame: FramePayload | null;
+  readonly videoResults: FrameResultIndex | null;
+  readonly listed: Map<string, Set<number>> | null;
+  readonly highlighted: HighlightedFinding | null;
+  readonly options: DisplayOptions;
+  readonly classColors: ClassColors;
+  readonly playback: VideoPlayback;
+  readonly isMediaEmpty: boolean;
+  readonly isVideoPlayerUsed: boolean;
+  readonly drawing?: ViewerDrawing | null;
+  readonly shownPictureRef?: RefObject<ShownPicture | null>;
+  readonly onSelectFinding: (resultFrame: number | null, index: number) => void;
+  readonly onClearSelection: () => void;
+  readonly onNavigate: (step: number) => void;
+  readonly onStepFrame: (step: number) => void;
+  readonly onVideoPlayerFailed: (error: Error) => void;
+  readonly onUploadRequested: () => void;
+  readonly onBrowseRequested: () => void;
 }
 
 function sourceOf(current: CurrentPicture | null, isVideoPlayerUsed: boolean): string | null {
@@ -107,7 +107,9 @@ export function ResultViewer({
         ) : current === null ? (
           <span>Select an image or a video.</span>
         ) : (
-          <span>Cannot read {current.name}.</span>
+          <span>
+            Cannot read {current.name}. {current.error}
+          </span>
         )}
       </div>
     );
@@ -127,6 +129,10 @@ export function ResultViewer({
   const colorOf = (className: string) => classColorOf(classColors, className);
   // While a drawing tool is on, clicks on results draw instead of selecting them.
   const isDrawing = drawing?.isDrawing ?? false;
+  const isDrawingSaved =
+    drawing?.picture?.path === current.path &&
+    drawing.picture.frame === current.frame &&
+    source === sourceOf(current, isVideoPlayerUsed);
   const selectFinding = (index: number) => {
     if (isFrameOfCurrent) onSelectFinding(frame.result_frame, index);
   };
@@ -185,8 +191,8 @@ export function ResultViewer({
         height={current.height}
         isDrawing={isDrawing}
         drawColor={drawing?.color}
-        onDrawn={drawing?.onBox}
-        onPointClicked={drawing?.onPoint ?? undefined}
+        onDrawn={isDrawingSaved ? drawing?.onBox : undefined}
+        onPointClicked={isDrawingSaved ? (drawing?.onPoint ?? undefined) : undefined}
         onBackgroundClick={onClearSelection}
         onEmptyClick={drawing?.onEmptyClick}
         banner={drawing?.hint ?? null}
@@ -206,6 +212,12 @@ export function ResultViewer({
           } else if (isVideo && event.key === "ArrowRight") {
             event.preventDefault();
             onStepFrame(event.shiftKey ? 10 : 1);
+          } else if (isVideo && event.key === "Home") {
+            event.preventDefault();
+            playback.onSeek(0, true);
+          } else if (isVideo && event.key === "End") {
+            event.preventDefault();
+            playback.onSeek((current.frame_count ?? 1) - 1, true);
           }
         }}
         hud={

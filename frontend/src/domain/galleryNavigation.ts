@@ -15,12 +15,27 @@ export interface GalleryPosition {
   tileIndex: number;
 }
 
+export function directionOf(key: string): GalleryDirection | null {
+  switch (key) {
+    case "ArrowLeft":
+      return "left";
+    case "ArrowRight":
+      return "right";
+    case "ArrowUp":
+      return "up";
+    case "ArrowDown":
+      return "down";
+    default:
+      return null;
+  }
+}
+
 function clampColumns(columns: number | undefined): number {
   return columns === undefined || columns < 1 ? 1 : columns;
 }
 
 function findPosition(
-  groups: GalleryGroup[],
+  groups: readonly GalleryGroup[],
   isMatch: (tile: GalleryTile) => boolean,
 ): GalleryPosition | null {
   for (const [groupIndex, group] of groups.entries()) {
@@ -31,7 +46,7 @@ function findPosition(
 }
 
 export function positionOf(
-  groups: GalleryGroup[],
+  groups: readonly GalleryGroup[],
   rowKey: string | null,
 ): GalleryPosition | null {
   if (rowKey === null) return null;
@@ -70,7 +85,7 @@ function stepHorizontally(
 
 function stepVertically(
   groups: readonly TiledGroup[],
-  columnCounts: number[],
+  columnCounts: readonly number[],
   position: GalleryPosition,
   isDownward: boolean,
 ): GalleryPosition {
@@ -114,7 +129,7 @@ function stepVertically(
 
 export function moveInGallery(
   groups: readonly TiledGroup[],
-  columnCounts: number[],
+  columnCounts: readonly number[],
   position: GalleryPosition,
   direction: GalleryDirection,
 ): GalleryPosition {

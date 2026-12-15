@@ -6,7 +6,7 @@ import {
   SCORE_COLUMNS,
 } from "@/domain/resultColumns";
 
-function keysOf(columns: ColumnDefinition[]): string[] {
+function keysOf(columns: readonly ColumnDefinition[]): string[] {
   return columns.map((column) => column.key);
 }
 

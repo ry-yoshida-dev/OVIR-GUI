@@ -1,0 +1,142 @@
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { galleryLayoutOf } from "@/domain/galleryLayout";
+import { directionOf, firstPosition, type GalleryPosition, moveInGallery } from "@/domain/galleryNavigation";
+import { scrollTopShowing } from "@/domain/visibleRows";
+import "./ClassificationGallery.css";
+import { GallerySection, type GallerySectionGroup } from "./GallerySection";
+
+interface GalleryShellProps<Tile, Group extends GallerySectionGroup<Tile>, Sort extends string> {
+  readonly className: string;
+  readonly groups: readonly (Group & GallerySectionGroup<Tile>)[];
+  readonly pictureCount: number;
+  readonly sortOptions: readonly { readonly value: Sort; readonly label: string }[];
+  readonly sort: Sort;
+  readonly onSortChange: (sort: Sort) => void;
+  // Null while confidences are hidden.
+  readonly averageConfidenceOf: ((group: Group) => number | null) | null;
+  readonly selectedPosition: GalleryPosition | null;
+  readonly selectedTileKey: string | null;
+  readonly onSelectTile: (tile: Tile) => void;
+  readonly onOpenTile: (tile: Tile) => void;
+  readonly onToggleAccepted: (tile: Tile) => void;
+  readonly renderTile: (tile: Tile, group: Group) => ReactNode;
+  readonly inspector: ReactNode;
+}
+
+/**
+ * Frame shared by the galleries: the sort bar, the groups of tiles with keyboard selection, and the panel beside them.
+ */
+export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort extends string>({
+  className,
+  groups,
+  pictureCount,
+  sortOptions,
+  sort,
+  onSortChange,
+  averageConfidenceOf,
+  selectedPosition,
+  selectedTileKey,
+  onSelectTile,
+  onOpenTile,
+  onToggleAccepted,
+  renderTile,
+  inspector,
+}: GalleryShellProps<Tile, Group, Sort>) {
+  const [scroller, setScroller] = useState<HTMLElement | null>(null);
+  const [gridWidth, setGridWidth] = useState<number | null>(null);
+  const grids = useRef(new Map<string, HTMLElement>());
+  const layout = gridWidth === null ? null : galleryLayoutOf(gridWidth);
+  const tileAt = (position: GalleryPosition | null): Tile | undefined =>
+    position === null ? undefined : groups[position.groupIndex]?.tiles[position.tileIndex];
+  const selectedTile = tileAt(selectedPosition);
+
+  useEffect(() => {
+    if (scroller === null) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry !== undefined) setGridWidth(entry.contentRect.width);
+    });
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [scroller]);
+
+  const registerGrid = useCallback((groupKey: string, grid: HTMLElement | null) => {
+    if (grid === null) grids.current.delete(groupKey);
+    else grids.current.set(groupKey, grid);
+  }, []);
+
+  const revealSelection = useEffectEvent((element: HTMLElement) => {
+    if (selectedPosition === null || layout === null) return;
+    const grid = grids.current.get(groups[selectedPosition.groupIndex]?.key ?? "");
+    if (grid === undefined) return;
+    const gridTop = grid.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop;
+    const row = Math.floor(selectedPosition.tileIndex / layout.columnCount);
+    const headerHeight = grid.previousElementSibling?.clientHeight ?? 0;
+    element.scrollTo({
+      top: scrollTopShowing({ top: gridTop + row * layout.rowPitch, height: layout.tileHeight }, headerHeight, element),
+    });
+  });
+  const isLaidOut = layout !== null;
+  useEffect(() => {
+    if (selectedTileKey !== null && isLaidOut && scroller !== null) revealSelection(scroller);
+  }, [selectedTileKey, isLaidOut, scroller]);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    const direction = directionOf(event.key);
+    if (direction !== null) {
+      event.preventDefault();
+      const columnCounts = groups.map(() => layout?.columnCount ?? 1);
+      const next = tileAt(
+        selectedPosition === null
+          ? firstPosition(groups)
+          : moveInGallery(groups, columnCounts, selectedPosition, direction),
+      );
+      if (next !== undefined && next !== selectedTile) onSelectTile(next);
+    } else if (event.key === "Enter") {
+      if (selectedTile === undefined) return;
+      event.preventDefault();
+      onOpenTile(selectedTile);
+    } else if (event.key === " ") {
+      event.preventDefault();
+      if (selectedTile !== undefined) onToggleAccepted(selectedTile);
+    }
+  };
+
+  return (
+    <div className={className}>
+      <div className="canvas-bar">
+        <span className="grow gallery-count">{pictureCount} pictures</span>
+        <div className="segmented gallery-sort" role="tablist" aria-label="Sort tiles">
+          {sortOptions.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="tab"
+              aria-selected={option.value === sort}
+              className={option.value === sort ? "active" : ""}
+              onClick={() => onSortChange(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="gallery-body">
+        <div ref={setScroller} className="gallery-scroll" tabIndex={0} onKeyDown={handleKeyDown}>
+          {layout !== null &&
+            groups.map((group) => (
+              <GallerySection
+                key={group.key}
+                group={group}
+                averageConfidence={averageConfidenceOf?.(group) ?? null}
+                layout={layout}
+                scroller={scroller}
+                registerGrid={registerGrid}
+                renderTile={(tile: Tile) => renderTile(tile, group)}
+              />
+            ))}
+        </div>
+        {inspector}
+      </div>
+    </div>
+  );
+}

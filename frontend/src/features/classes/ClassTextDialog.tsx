@@ -4,8 +4,8 @@ import type { ClassEntry } from "@/api/types";
 import { Dialog } from "@/components/Dialog";
 
 interface ClassTextDialogProps {
-  classes: ClassEntry[];
-  onClose: () => void;
+  readonly classes: readonly ClassEntry[];
+  readonly onClose: () => void;
 }
 
 function textOf(entry: ClassEntry): string {

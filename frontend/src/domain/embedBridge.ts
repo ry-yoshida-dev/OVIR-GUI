@@ -3,10 +3,10 @@ import type { ObjectDocument } from "@/api/types";
 export const EMBED_PROTOCOL_VERSION = 1;
 
 export interface EmbedHandlers {
-  open: (paths: string[], shownPath: string | null) => Promise<void>;
+  open: (paths: readonly string[], shownPath: string | null) => Promise<void>;
   show: (path: string, frame: number | null) => Promise<void>;
-  close: (paths: string[]) => Promise<void>;
-  results: (paths: string[] | null) => Promise<ObjectDocument>;
+  close: (paths: readonly string[]) => Promise<void>;
+  results: (paths: readonly string[] | null) => Promise<ObjectDocument>;
 }
 
 export type EmbedRequest =

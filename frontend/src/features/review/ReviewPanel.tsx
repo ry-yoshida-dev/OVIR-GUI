@@ -23,49 +23,49 @@ import { ResultsHeading } from "@/features/findings/ResultsHeading";
 import { ScoreChartRow } from "./ScoreChartRow";
 
 interface ReviewPanelProps {
-  classes: ClassEntry[];
-  results: ResultsPayload | null;
-  reviewFilter: ReviewFilter;
-  thresholds: Thresholds;
-  suppression: DuplicateSuppression;
-  standardMinimum: number;
-  standardOverlap: number;
-  isScoreBased: boolean;
-  isCollapsed: boolean;
-  onToggleCollapsed: () => void;
-  onThresholdsChange: (thresholds: Thresholds) => void;
-  onSuppressionChange: (suppression: DuplicateSuppression) => void;
+  readonly classes: readonly ClassEntry[];
+  readonly results: ResultsPayload | null;
+  readonly reviewFilter: ReviewFilter;
+  readonly thresholds: Thresholds;
+  readonly suppression: DuplicateSuppression;
+  readonly standardMinimum: number;
+  readonly standardOverlap: number;
+  readonly isScoreBased: boolean;
+  readonly isCollapsed: boolean;
+  readonly onToggleCollapsed: () => void;
+  readonly onThresholdsChange: (thresholds: Thresholds) => void;
+  readonly onSuppressionChange: (suppression: DuplicateSuppression) => void;
 }
 
 interface ConfidenceChartRowsProps {
-  mode: ReviewMode;
-  confidences: ConfidenceOverview;
-  reviewFilter: ReviewFilter;
-  thresholds: Thresholds;
-  standardMinimum: number;
-  expandedClasses: ReadonlySet<string>;
-  colorOf: (className: string) => string;
-  onToggleExpanded: (className: string) => void;
-  onThresholdsChange: (thresholds: Thresholds) => void;
+  readonly mode: ReviewMode;
+  readonly confidences: ConfidenceOverview;
+  readonly reviewFilter: ReviewFilter;
+  readonly thresholds: Thresholds;
+  readonly standardMinimum: number;
+  readonly expandedClasses: ReadonlySet<string>;
+  readonly colorOf: (className: string) => string;
+  readonly onToggleExpanded: (className: string) => void;
+  readonly onThresholdsChange: (thresholds: Thresholds) => void;
 }
 
 interface SimilarityChartRowsProps {
-  mode: ReviewMode;
-  similarities: ConfidenceOverview;
-  expandedClasses: ReadonlySet<string>;
-  colorOf: (className: string) => string;
-  onToggleExpanded: (className: string) => void;
+  readonly mode: ReviewMode;
+  readonly similarities: ConfidenceOverview;
+  readonly expandedClasses: ReadonlySet<string>;
+  readonly colorOf: (className: string) => string;
+  readonly onToggleExpanded: (className: string) => void;
 }
 
 interface OverlapChartRowsProps {
-  mode: ReviewMode;
-  overview: OverlapOverview;
-  confidences: ConfidenceOverview;
-  reviewFilter: ReviewFilter;
-  suppression: DuplicateSuppression;
-  standardOverlap: number;
-  colorOf: (className: string) => string;
-  onSuppressionChange: (suppression: DuplicateSuppression) => void;
+  readonly mode: ReviewMode;
+  readonly overview: OverlapOverview;
+  readonly confidences: ConfidenceOverview;
+  readonly reviewFilter: ReviewFilter;
+  readonly suppression: DuplicateSuppression;
+  readonly standardOverlap: number;
+  readonly colorOf: (className: string) => string;
+  readonly onSuppressionChange: (suppression: DuplicateSuppression) => void;
 }
 
 const OVERALL_COLOR = "var(--overall-series)";

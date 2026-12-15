@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 interface AsyncResourceOptions<Value> {
   debounceMilliseconds?: number | ((previous: Value | null) => number);
@@ -23,9 +23,10 @@ function keepLoaded<Value>(loaded: Value): Value {
 }
 
 /**
- * Loads whenever the key changes, ignoring answers that arrive after the key moved on, and folds every answer into
- * the value loaded before. A null key clears the value without loading; otherwise the last value stays shown while
- * the next one loads unless isStaleShown is false.
+ * Loads whenever the key changes and folds every answer into the value loaded before. An answer that arrives after the
+ * key moved on is still taken unless a later one already arrived, so keys changing faster than they load keep showing
+ * progress. A null key clears the value without loading; otherwise the last value stays shown while the next one loads
+ * unless isStaleShown is false.
  */
 export function useAccumulatedResource<Loaded, Value>(
   key: string | null,
@@ -58,14 +59,31 @@ export function useAccumulatedResource<Loaded, Value>(
     onLoaded?.(value);
   });
   const fail = useEffectEvent((error: unknown) => onError?.(error));
+  const startedCount = useRef(0);
+  const settledSerial = useRef(0);
 
   useEffect(() => {
-    if (key === null) return;
+    const started = startedCount;
+    const settled = settledSerial;
+    return () => {
+      settled.current = started.current;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (key === null) {
+      settledSerial.current = startedCount.current;
+      return;
+    }
     let isCurrent = true;
     const start = () => {
+      startedCount.current += 1;
+      const serial = startedCount.current;
       startLoading()
         .then((loaded) => {
-          if (isCurrent) settle(key, loaded);
+          if (serial <= settledSerial.current) return;
+          settledSerial.current = serial;
+          settle(key, loaded);
         })
         .catch((error: unknown) => {
           if (isCurrent) fail(error);
@@ -85,9 +103,8 @@ export function useAccumulatedResource<Loaded, Value>(
 }
 
 /**
- * Loads a value whenever the key changes, ignoring answers that arrive after the key moved on. A null key clears
- * the value without loading; otherwise the last value stays shown while the next one loads unless isStaleShown is
- * false.
+ * Loads a value whenever the key changes, never replacing a later answer with an earlier one. A null key clears the
+ * value without loading; otherwise the last value stays shown while the next one loads unless isStaleShown is false.
  */
 export function useAsyncResource<Value>(
   key: string | null,

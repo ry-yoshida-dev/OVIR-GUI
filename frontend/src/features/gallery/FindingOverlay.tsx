@@ -1,20 +1,21 @@
 import { BELOW_MINIMUM_OPACITY, type DisplayOptions } from "@/domain/displayOptions";
 import { type ClassColors, classColorOf } from "@/domain/frameView";
 import type { MaskOutlines } from "@/domain/maskOutlineCache";
+import { polygonPathOf } from "@/domain/polygonPath";
 import type { FindingRow } from "@/domain/resultTable";
 
 export type OverlayFit = "cover" | "contain";
 
 interface FindingOverlayProps {
-  width: number;
-  height: number;
-  rows: FindingRow[];
-  outlines: MaskOutlines | null;
-  isMaskTask: boolean;
-  options: DisplayOptions;
-  classColors: ClassColors;
-  highlightedKey: string | null;
-  fit: OverlayFit;
+  readonly width: number;
+  readonly height: number;
+  readonly rows: readonly FindingRow[];
+  readonly outlines: MaskOutlines | null;
+  readonly isMaskTask: boolean;
+  readonly options: DisplayOptions;
+  readonly classColors: ClassColors;
+  readonly highlightedKey: string | null;
+  readonly fit: OverlayFit;
 }
 
 const REJECTED_OPACITY = 0.55;
@@ -24,18 +25,6 @@ const HIGHLIGHT_COLOR = "#ffffff";
 function opacityOf(row: FindingRow): number {
   if (!row.finding.is_passing) return BELOW_MINIMUM_OPACITY;
   return row.finding.is_accepted ? 1 : REJECTED_OPACITY;
-}
-
-function pathOf(polygons: readonly number[][]): string {
-  return polygons
-    .map((polygon) => {
-      const points: string[] = [];
-      for (let index = 0; index + 1 < polygon.length; index += 2) {
-        points.push(`${polygon[index]} ${polygon[index + 1]}`);
-      }
-      return points.length === 0 ? "" : `M${points.join("L")}Z`;
-    })
-    .join("");
 }
 
 /**
@@ -77,7 +66,7 @@ export function FindingOverlay({
           <g key={row.key} opacity={opacityOf(row)}>
             {isMaskDrawn && (
               <path
-                d={pathOf(outline)}
+                d={polygonPathOf(outline)}
                 fill={color}
                 fillOpacity={options.maskOpacity}
                 fillRule="evenodd"

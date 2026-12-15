@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSeconds, tickSecondsOf } from "@/domain/videoTime";
+import { formatSeconds, frameAtRatio, tickSecondsOf } from "@/domain/videoTime";
 
 describe("formatSeconds", () => {
   it.each([
@@ -49,5 +49,21 @@ describe("tickSecondsOf", () => {
 
   it("rounds the step up to whole hours beyond the longest round step", () => {
     expect(tickSecondsOf(6 * 36_000)).toEqual([0, 36_000, 72_000, 108_000, 144_000, 180_000, 216_000]);
+  });
+});
+
+describe("frameAtRatio", () => {
+  it.each([
+    [0, 0],
+    [0.5, 50],
+    [0.999, 99],
+    [1, 99],
+    [-0.2, 0],
+  ])("finds the frame drawn at %d of the timeline", (ratio, frame) => {
+    expect(frameAtRatio(ratio, 100)).toBe(frame);
+  });
+
+  it("stays on the first frame of an empty video", () => {
+    expect(frameAtRatio(1, 0)).toBe(0);
   });
 });

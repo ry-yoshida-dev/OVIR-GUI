@@ -10,72 +10,74 @@ export type MediaStateValue =
   "not_analyzed" | "partial" | "done" | "outdated" | "failed";
 
 export interface PictureKey {
-  path: string;
-  frame: number | null;
+  readonly path: string;
+  readonly frame: number | null;
 }
 
 export interface MediaEntry {
-  path: string;
-  name: string;
-  kind: MediaKindValue;
-  state: MediaStateValue;
-  expected_count: number;
-  recognized_count: number;
-  kept_count: number;
-  description: string;
-  frame_count: number | null;
-  fps: number | null;
+  readonly path: string;
+  readonly name: string;
+  readonly kind: MediaKindValue;
+  readonly state: MediaStateValue;
+  readonly expected_count: number;
+  readonly recognized_count: number;
+  readonly kept_count: number;
+  readonly description: string;
+  readonly frame_count: number | null;
+  readonly fps: number | null;
 }
 
 export interface CurrentPicture {
-  path: string;
-  name: string;
-  kind: MediaKindValue;
-  frame: number | null;
-  version: string | null;
-  width: number | null;
-  height: number | null;
-  frame_count: number | null;
-  fps: number | null;
-  playback: PlaybackValue;
-  timestamp: string | null;
-  is_sampled: boolean;
+  readonly path: string;
+  readonly name: string;
+  readonly kind: MediaKindValue;
+  readonly frame: number | null;
+  readonly version: string | null;
+  readonly width: number | null;
+  readonly height: number | null;
+  readonly frame_count: number | null;
+  readonly fps: number | null;
+  readonly playback: PlaybackValue;
+  readonly timestamp: string | null;
+  readonly is_sampled: boolean;
+  /** Why the file cannot be read; null when it can. */
+  readonly error: string | null;
 }
 
 export type LvisSplitValue = "minival" | "val";
 
 export interface ModelBenchmark {
-  lvis_ap: number | null;
-  lvis_split: LvisSplitValue | null;
-  is_lvis_zero_shot: boolean;
-  gflops: number | null;
+  readonly lvis_ap: number | null;
+  readonly lvis_split: LvisSplitValue | null;
+  readonly is_lvis_zero_shot: boolean;
+  readonly gflops: number | null;
 }
 
 export interface PresetEntry {
-  name: string;
-  label: string;
-  licenses: string[];
-  weights_path: string;
-  is_everything_supported: boolean;
-  query_kinds: QueryKindValue[];
-  is_tracking_supported: boolean;
-  benchmark: ModelBenchmark | null;
+  readonly name: string;
+  readonly label: string;
+  readonly licenses: readonly string[];
+  readonly weights_path: string;
+  readonly is_everything_supported: boolean;
+  readonly query_kinds: readonly QueryKindValue[];
+  readonly is_tracking_supported: boolean;
+  readonly benchmark: ModelBenchmark | null;
 }
 
 export interface StoredWeights {
-  weights_path: string;
-  size_bytes: number;
-  is_in_use: boolean;
+  readonly weights_path: string;
+  readonly size_bytes: number;
+  readonly is_in_use: boolean;
 }
 
 export interface StoredWeightsPayload {
-  stored: StoredWeights[];
+  readonly stored: readonly StoredWeights[];
 }
 
 export interface BoxDetectorEntry {
-  label: string;
-  licenses: string[];
-  weights_path: string;
+  readonly label: string;
+  readonly licenses: readonly string[];
+  readonly weights_path: string;
 }
 
 export type WeightsAccessValue =
@@ -88,45 +90,45 @@ export type WeightsAccessValue =
 export type AccessRequestValue = "not_sent" | "pending" | "declined" | "unclear";
 
 export interface WeightsAccessPayload {
-  access: WeightsAccessValue;
-  repository: string;
-  user_name: string | null;
-  request: AccessRequestValue | null;
-  is_reviewed_by_hand: boolean | null;
+  readonly access: WeightsAccessValue;
+  readonly repository: string;
+  readonly user_name: string | null;
+  readonly request: AccessRequestValue | null;
+  readonly is_reviewed_by_hand: boolean | null;
 }
 
 export interface BrowserLoginPayload {
-  user_code: string;
-  verification_url: string;
+  readonly user_code: string;
+  readonly verification_url: string;
 }
 
 export interface HubLoginPayload {
-  user_name: string;
+  readonly user_name: string;
 }
 
 export interface LicenseEntry {
-  value: string;
-  title: string;
-  license_name: string;
-  license_url: string;
-  notice: string;
-  install_command: string;
-  is_installed: boolean;
-  is_accepted: boolean;
+  readonly value: string;
+  readonly title: string;
+  readonly license_name: string;
+  readonly license_url: string;
+  readonly notice: string;
+  readonly install_command: string;
+  readonly is_installed: boolean;
+  readonly is_accepted: boolean;
 }
 
 export interface FamilyEntry {
-  value: string;
-  presets: PresetEntry[];
+  readonly value: string;
+  readonly presets: readonly PresetEntry[];
 }
 
 export type SegmentationTargetValue = "all_matches" | "single_match" | "everything";
 
 export interface SegmentationUsage {
-  target: SegmentationTargetValue;
-  is_tracking: boolean;
-  targets: { value: SegmentationTargetValue; title: string; is_available: boolean }[];
-  is_tracking_available: boolean;
+  readonly target: SegmentationTargetValue;
+  readonly is_tracking: boolean;
+  readonly targets: { value: SegmentationTargetValue; title: string; is_available: boolean }[];
+  readonly is_tracking_available: boolean;
 }
 
 export type PromptModeValue = "classes" | "marks" | "automatic";
@@ -136,40 +138,40 @@ export type QueryKindValue = "text" | "visual" | "exemplar" | "mark";
 export type DrawingKindValue = "exemplar" | "mark";
 
 export interface DrawingKindEntry {
-  value: DrawingKindValue;
-  is_used: boolean;
+  readonly value: DrawingKindValue;
+  readonly is_used: boolean;
 }
 
 export interface ModelTuning {
-  confidence_label: string | null;
-  is_nms_shown: boolean;
-  is_minimum_confidence_shown: boolean;
+  readonly confidence_label: string | null;
+  readonly is_nms_shown: boolean;
+  readonly is_minimum_confidence_shown: boolean;
 }
 
 export interface DeviceEntry {
-  value: string;
-  is_available: boolean;
+  readonly value: string;
+  readonly is_available: boolean;
 }
 
 export interface PrecisionEntry {
-  value: string;
-  label: string;
-  is_available: boolean;
+  readonly value: string;
+  readonly label: string;
+  readonly is_available: boolean;
 }
 
 export interface ModelSelection {
-  backend: string;
-  preset_name: string;
-  device: string;
-  precision: string;
-  confidence_threshold: number | null;
-  nms_iou_threshold: number | null;
-  image_pooling: string | null;
-  box_detector_label: string | null;
-  tiling_grid_size: number | null;
-  text_templates: string[] | null;
-  aggregation: AggregationStep[] | null;
-  batch_size: number | null;
+  readonly backend: string;
+  readonly preset_name: string;
+  readonly device: string;
+  readonly precision: string;
+  readonly confidence_threshold: number | null;
+  readonly nms_iou_threshold: number | null;
+  readonly image_pooling: string | null;
+  readonly box_detector_label: string | null;
+  readonly tiling_grid_size: number | null;
+  readonly text_templates: readonly string[] | null;
+  readonly aggregation: readonly AggregationStep[] | null;
+  readonly batch_size: number | null;
 }
 
 export type AggregationUnitValue = "template" | "prompt" | "template_and_prompt";
@@ -178,491 +180,490 @@ export type AggregationMethodValue = "mean" | "max" | "median" | "min" | "logsum
 export type ScoreActivationValue = "softmax" | "sigmoid";
 
 export interface AggregationStep {
-  unit: AggregationUnitValue;
-  timing: AggregationTimingValue;
-  method: AggregationMethodValue;
+  readonly unit: AggregationUnitValue;
+  readonly timing: AggregationTimingValue;
+  readonly method: AggregationMethodValue;
 }
 
 export interface TaskState {
-  value: TaskValue;
-  options: { value: TaskValue; title: string }[];
+  readonly value: TaskValue;
+  readonly options: { value: TaskValue; title: string }[];
 }
 
 export interface ModelState {
-  families: FamilyEntry[];
-  family: string;
-  usage: SegmentationUsage | null;
-  prompt_mode: PromptModeValue;
-  image_poolings: string[];
-  is_box_prompted: boolean;
-  drawing_kinds: DrawingKindEntry[];
-  is_sequential: boolean;
-  is_point_supported: boolean;
-  tuning: ModelTuning;
-  devices: DeviceEntry[];
-  precisions: PrecisionEntry[];
-  box_detectors: BoxDetectorEntry[];
-  licenses: LicenseEntry[];
-  selection: ModelSelection;
-  is_image_prompt_supported: boolean;
-  text_templates: string[] | null;
-  saved_templates: string[];
-  aggregation: AggregationStep[] | null;
-  default_aggregation: AggregationStep[] | null;
-  aggregation_methods: { value: AggregationMethodValue; title: string }[];
-  score_activation: ScoreActivationValue | null;
-  weights_path: string;
-  description: string;
-  benchmark_phrase_count: number;
+  readonly families: readonly FamilyEntry[];
+  readonly family: string;
+  readonly usage: SegmentationUsage | null;
+  readonly prompt_mode: PromptModeValue;
+  readonly image_poolings: readonly string[];
+  readonly is_box_prompted: boolean;
+  readonly drawing_kinds: readonly DrawingKindEntry[];
+  readonly is_sequential: boolean;
+  readonly is_point_supported: boolean;
+  readonly tuning: ModelTuning;
+  readonly devices: readonly DeviceEntry[];
+  readonly precisions: readonly PrecisionEntry[];
+  readonly box_detectors: readonly BoxDetectorEntry[];
+  readonly licenses: readonly LicenseEntry[];
+  readonly selection: ModelSelection;
+  readonly is_image_prompt_supported: boolean;
+  readonly text_templates: readonly string[] | null;
+  readonly saved_templates: readonly string[];
+  readonly aggregation: readonly AggregationStep[] | null;
+  readonly default_aggregation: readonly AggregationStep[] | null;
+  readonly aggregation_methods: { value: AggregationMethodValue; title: string }[];
+  readonly score_activation: ScoreActivationValue | null;
+  readonly weights_path: string;
+  readonly description: string;
+  readonly benchmark_phrase_count: number;
 }
 
 export interface ProfileOption {
-  name: string;
-  value: string;
+  readonly name: string;
+  readonly value: string;
 }
 
 export interface Profile {
-  key: string;
-  task: TaskValue;
-  backend: string;
-  model_name: string;
-  weights_path: string;
-  device: string;
-  precision: string;
-  options: ProfileOption[];
-  options_text: string;
-  file_count: number;
-  done_file_count: number;
-  expected_frame_count: number;
-  recognized_frame_count: number;
-  outdated_count: number;
-  finding_count: number;
+  readonly key: string;
+  readonly task: TaskValue;
+  readonly backend: string;
+  readonly model_name: string;
+  readonly weights_path: string;
+  readonly device: string;
+  readonly precision: string;
+  readonly options: readonly ProfileOption[];
+  readonly options_text: string;
+  readonly file_count: number;
+  readonly done_file_count: number;
+  readonly expected_frame_count: number;
+  readonly recognized_frame_count: number;
+  readonly outdated_count: number;
+  readonly finding_count: number;
 }
 
 export interface ReferenceEntry {
-  name: string;
-  digest: string;
-  width: number;
-  height: number;
-  boxes: Box[];
+  readonly name: string;
+  readonly digest: string;
+  readonly width: number;
+  readonly height: number;
+  readonly boxes: readonly Box[];
 }
 
 export interface ClassEntry {
-  name: string;
-  color: string;
-  phrases: string[];
-  references: ReferenceEntry[];
-  exemplar_count: number;
-  object_count: number;
-  drawings: ClassDrawing[];
+  readonly name: string;
+  readonly color: string;
+  readonly phrases: readonly string[];
+  readonly references: readonly ReferenceEntry[];
+  readonly exemplar_count: number;
+  readonly object_count: number;
+  readonly drawings: readonly ClassDrawing[];
 }
 
 interface DrawnPicture {
-  path: string;
-  frame: number | null;
-  label: string;
+  readonly path: string;
+  readonly frame: number | null;
+  readonly label: string;
 }
 
 export interface ClassExemplarBox {
-  index: number;
-  box: Box;
-  is_positive: boolean;
+  readonly index: number;
+  readonly box: Box;
+  readonly is_positive: boolean;
 }
 
 export type ClassDrawing =
-  | (DrawnPicture & { kind: "exemplar"; boxes: ClassExemplarBox[] })
+  | (DrawnPicture & { kind: "exemplar"; boxes: readonly ClassExemplarBox[] })
   | (DrawnPicture & Omit<MarkEntry, "class_name"> & { kind: "mark" });
 
 export interface ClassSetState {
-  name: string;
-  is_edited: boolean;
-  is_unsaved: boolean;
-  names: string[];
-  directory: string;
+  readonly name: string;
+  readonly is_edited: boolean;
+  readonly is_unsaved: boolean;
+  readonly names: readonly string[];
+  readonly directory: string;
 }
 
 export interface Thresholds {
-  default_minimum: number;
-  class_minimums: Record<string, number>;
-  prompt_minimums: Record<string, Record<string, number>>;
+  readonly default_minimum: number;
+  readonly class_minimums: Record<string, number>;
+  readonly prompt_minimums: Record<string, Record<string, number>>;
 }
 
 export type LabelModeValue = "single_label" | "multi_label";
 
 export interface LabelModeState {
-  value: LabelModeValue;
-  modes: { value: LabelModeValue; title: string }[];
+  readonly value: LabelModeValue;
+  readonly modes: { value: LabelModeValue; title: string }[];
 }
 
 export interface DuplicateSuppression {
-  is_enabled: boolean;
-  overlap_threshold: number;
-  class_overlap_thresholds: Record<string, number>;
+  readonly is_enabled: boolean;
+  readonly overlap_threshold: number;
+  readonly class_overlap_thresholds: Record<string, number>;
 }
 
 export interface Progress {
-  title: string;
-  processed_count: number;
-  total_count: number;
+  readonly title: string;
+  readonly processed_count: number;
+  readonly total_count: number;
 }
 
 export interface ExportSummary {
-  format_name: string;
-  output_directory: string;
-  picture_count: number;
-  finding_count: number;
-  file_count: number;
+  readonly format_name: string;
+  readonly output_directory: string;
+  readonly picture_count: number;
+  readonly finding_count: number;
+  readonly file_count: number;
 }
 
 export type InferenceModeValue = "shown" | "all";
 
 export interface InferenceState {
-  mode: InferenceModeValue;
-  is_auto: boolean;
-  modes: { value: InferenceModeValue; label: string }[];
-  pause_reason: string | null;
-  is_following_playback: boolean;
-  access_repository: string | null;
+  readonly mode: InferenceModeValue;
+  readonly is_auto: boolean;
+  readonly modes: { value: InferenceModeValue; label: string }[];
+  readonly pause_reason: string | null;
+  readonly is_following_playback: boolean;
+  readonly access_repository: string | null;
 }
 
 export interface ExemplarEntry {
-  index: number;
-  class_name: string;
-  box: Box;
-  is_positive: boolean;
+  readonly index: number;
+  readonly class_name: string;
+  readonly box: Box;
+  readonly is_positive: boolean;
 }
 
 export interface MarkEntry {
-  object_id: number;
-  class_name: string;
-  positive_points: [number, number][];
-  negative_points: [number, number][];
-  box: Box | null;
+  readonly object_id: number;
+  readonly class_name: string;
+  readonly positive_points: readonly [number, number][];
+  readonly negative_points: readonly [number, number][];
+  readonly box: Box | null;
 }
 
 export interface MarkedObject {
-  object_id: number;
-  class_name: string;
-  frames: (number | null)[];
+  readonly object_id: number;
+  readonly class_name: string;
+  readonly frames: readonly (number | null)[];
 }
 
 export interface PicturePrompt {
-  path: string;
-  frame: number | null;
-  exemplars: ExemplarEntry[];
-  marks: MarkEntry[];
-  objects: MarkedObject[];
-  next_object_id: number;
-  can_undo: boolean;
-  can_redo: boolean;
+  readonly path: string;
+  readonly frame: number | null;
+  readonly exemplars: readonly ExemplarEntry[];
+  readonly marks: readonly MarkEntry[];
+  readonly objects: readonly MarkedObject[];
+  readonly next_object_id: number;
+  readonly can_undo: boolean;
+  readonly can_redo: boolean;
 }
 
 export interface WorkspaceState {
-  media: MediaEntry[];
-  current: CurrentPicture | null;
-  picture_prompt: PicturePrompt | null;
-  background_key: PictureKey | null;
-  task: TaskState;
-  model: ModelState;
-  profiles: Profile[];
-  shown_profile_key: string | null;
-  compared_profile_key: string | null;
-  classes: ClassEntry[];
-  class_set: ClassSetState;
-  thresholds: Thresholds;
-  suppression: DuplicateSuppression;
-  label_mode: LabelModeState | null;
-  standard_minimum: number;
-  standard_overlap_threshold: number;
-  status: { message: string; serial: number };
-  activity: string;
-  export_activity: string;
-  summary: string;
-  progress: Progress | null;
-  background_progress: Progress | null;
-  is_busy: boolean;
-  inference: InferenceState;
-  sampling: { frame_step: number };
-  last_export: ExportSummary | null;
-  palette: string[];
-  upload_directory: string;
-  accepted_suffixes: string[];
+  readonly media: readonly MediaEntry[];
+  readonly current: CurrentPicture | null;
+  readonly picture_prompt: PicturePrompt | null;
+  readonly background_key: PictureKey | null;
+  readonly task: TaskState;
+  readonly model: ModelState;
+  readonly profiles: readonly Profile[];
+  readonly shown_profile_key: string | null;
+  readonly compared_profile_key: string | null;
+  readonly classes: readonly ClassEntry[];
+  readonly class_set: ClassSetState;
+  readonly thresholds: Thresholds;
+  readonly suppression: DuplicateSuppression;
+  readonly label_mode: LabelModeState | null;
+  readonly standard_minimum: number;
+  readonly standard_overlap_threshold: number;
+  readonly status: { message: string; serial: number };
+  readonly activity: string;
+  readonly export_activity: string;
+  readonly summary: string;
+  readonly progress: Progress | null;
+  readonly background_progress: Progress | null;
+  readonly is_busy: boolean;
+  readonly inference: InferenceState;
+  readonly sampling: { frame_step: number };
+  readonly last_export: ExportSummary | null;
+  readonly upload_directory: string;
+  readonly accepted_suffixes: readonly string[];
 }
 
 export interface Finding {
-  index: number;
-  class_name: string;
-  matched_prompt: string | null;
-  matched_template: string | null;
-  confidence: number;
-  box: Box | null;
-  area: number | null;
-  similarity?: number | null;
-  is_accepted: boolean;
-  is_passing: boolean;
+  readonly index: number;
+  readonly class_name: string;
+  readonly matched_prompt: string | null;
+  readonly matched_template: string | null;
+  readonly confidence: number;
+  readonly box: Box | null;
+  readonly area: number | null;
+  readonly similarity?: number | null;
+  readonly is_accepted: boolean;
+  readonly is_passing: boolean;
 }
 
 export interface FrameInstance extends Finding {
-  box: Box;
-  polygons: number[][];
-  color?: string | null;
+  readonly box: Box;
+  readonly polygons: readonly (readonly number[])[];
+  readonly color?: string | null;
 }
 
 export interface DocumentObject {
-  index: number;
-  class_name: string;
-  matched_prompt: string;
-  confidence: number;
-  box: Box;
-  area: number;
-  polygons: [number, number][][];
+  readonly index: number;
+  readonly class_name: string;
+  readonly matched_prompt: string | null;
+  readonly confidence: number;
+  readonly box: Box;
+  readonly area: number;
+  readonly polygons: readonly (readonly [number, number][])[];
 }
 
 export interface ObjectDocument {
-  format: "ovir-gui-objects";
-  version: number;
-  model: string | null;
-  coordinate_space: string;
-  pictures: {
-    path: string;
-    frame: number | null;
-    width: number;
-    height: number;
-    objects: DocumentObject[];
+  readonly format: "ovir-gui-objects";
+  readonly version: number;
+  readonly model: string | null;
+  readonly coordinate_space: string;
+  readonly pictures: {
+    readonly path: string;
+    readonly frame: number | null;
+    readonly width: number;
+    readonly height: number;
+    readonly objects: readonly DocumentObject[];
   }[];
 }
 
 export interface ClassScore {
-  class_name: string;
-  score: number;
-  logit: number;
-  similarity: number | null;
-  matched_prompt: string | null;
-  matched_template: string | null;
+  readonly class_name: string;
+  readonly score: number;
+  readonly logit: number;
+  readonly similarity: number | null;
+  readonly matched_prompt: string | null;
+  readonly matched_template: string | null;
 }
 
 export interface RankedScore {
-  class_name: string;
-  score: number;
-  is_reaching_minimum: boolean;
+  readonly class_name: string;
+  readonly score: number;
+  readonly is_reaching_minimum: boolean;
 }
 
 export interface FramePayload {
-  path: string;
-  frame: number | null;
-  task: TaskValue;
-  result_frame: number | null;
-  is_recognized: boolean;
-  is_exact: boolean;
-  outdated: string | null;
-  findings: (Finding | FrameInstance)[];
-  scores: ClassScore[];
-  compared: {
-    model_name: string;
-    findings: FrameInstance[];
-    top_class: string | null;
+  readonly path: string;
+  readonly frame: number | null;
+  readonly task: TaskValue;
+  readonly result_frame: number | null;
+  readonly is_recognized: boolean;
+  readonly is_exact: boolean;
+  readonly outdated: string | null;
+  readonly findings: readonly (Finding | FrameInstance)[];
+  readonly scores: readonly ClassScore[];
+  readonly compared: {
+    readonly model_name: string;
+    readonly findings: readonly FrameInstance[];
+    readonly top_class: string | null;
   } | null;
 }
 
 export interface VideoFramesPayload {
-  path: string;
-  frames: FramePayload[];
+  readonly path: string;
+  readonly frames: readonly FramePayload[];
 }
 
 export interface ResultPicture {
-  path: string;
-  name: string;
-  frame: number | null;
-  seconds: number | null;
-  width: number;
-  height: number;
-  outdated: string | null;
-  scores: RankedScore[];
-  findings: Finding[];
+  readonly path: string;
+  readonly name: string;
+  readonly frame: number | null;
+  readonly seconds: number | null;
+  readonly width: number;
+  readonly height: number;
+  readonly outdated: string | null;
+  readonly scores: readonly RankedScore[];
+  readonly findings: readonly Finding[];
 }
 
 export interface ResultsPayload {
-  profile_key: string | null;
-  task: TaskValue;
-  pictures: ResultPicture[];
+  readonly profile_key: string | null;
+  readonly task: TaskValue;
+  readonly pictures: readonly ResultPicture[];
 }
 
 export interface TimelinePayload {
-  path: string;
-  frame_count: number;
-  fps: number;
-  frame_step: number;
-  frames: number[];
-  top_classes: (string | null)[];
-  classes: { name: string; color: string; values: number[] }[];
+  readonly path: string;
+  readonly frame_count: number;
+  readonly fps: number;
+  readonly frame_step: number;
+  readonly frames: readonly number[];
+  readonly top_classes: readonly (string | null)[];
+  readonly classes: { name: string; color: string; values: readonly number[] }[];
 }
 
 export type ActionStatus = "done" | "rejected" | "needs_approval";
 
 export interface ShowReply {
-  is_following_playback: boolean;
+  readonly is_following_playback: boolean;
 }
 
 export interface ActionReply {
-  status: ActionStatus;
-  message: string;
-  skipped_class_names: string[];
+  readonly status: ActionStatus;
+  readonly message: string;
+  readonly skipped_class_names: readonly string[];
 }
 
 export interface HistogramPayload {
-  bin_counts: number[];
-  bin_width: number;
+  readonly bin_counts: readonly number[];
+  readonly bin_width: number;
 }
 
 export interface ConfidenceSummaryPayload {
-  count: number;
-  minimum: number;
-  lower_decile: number;
-  lower_quartile: number;
-  median: number;
-  upper_quartile: number;
-  upper_decile: number;
-  maximum: number;
-  mean: number;
+  readonly count: number;
+  readonly minimum: number;
+  readonly lower_decile: number;
+  readonly lower_quartile: number;
+  readonly median: number;
+  readonly upper_quartile: number;
+  readonly upper_decile: number;
+  readonly maximum: number;
+  readonly mean: number;
 }
 
 export interface ThresholdCurvePayload {
-  finding_counts: number[];
-  picture_counts: number[];
+  readonly finding_counts: readonly number[];
+  readonly picture_counts: readonly number[];
 }
 
 export interface SizeDistributionPayload {
-  small_count: number;
-  medium_count: number;
-  large_count: number;
-  median_area_share: number | null;
+  readonly small_count: number;
+  readonly medium_count: number;
+  readonly large_count: number;
+  readonly median_area_share: number | null;
 }
 
 export interface ClassStatisticsPayload {
-  class_name: string;
-  picture_count: number;
-  finding_count: number;
-  rejected_count: number;
-  below_minimum_count: number;
-  kept_count: number;
-  peak_count: number;
-  confidences: ConfidenceSummaryPayload | null;
-  kept_confidences: ConfidenceSummaryPayload | null;
-  threshold_curve: ThresholdCurvePayload;
-  sizes: SizeDistributionPayload | null;
+  readonly class_name: string;
+  readonly picture_count: number;
+  readonly finding_count: number;
+  readonly rejected_count: number;
+  readonly below_minimum_count: number;
+  readonly kept_count: number;
+  readonly peak_count: number;
+  readonly confidences: ConfidenceSummaryPayload | null;
+  readonly kept_confidences: ConfidenceSummaryPayload | null;
+  readonly threshold_curve: ThresholdCurvePayload;
+  readonly sizes: SizeDistributionPayload | null;
 }
 
 export interface ClassMatrixPayload {
-  class_names: string[];
-  counts: number[][];
+  readonly class_names: readonly string[];
+  readonly counts: readonly (readonly number[])[];
 }
 
 export interface PictureStatisticsPayload {
-  path: string;
-  frame: number | null;
-  label: string;
-  finding_count: number;
-  kept_count: number;
-  kept_class_names: string[];
-  best_confidence: number | null;
-  borderline_count: number;
-  top_margin: number | null;
+  readonly path: string;
+  readonly frame: number | null;
+  readonly label: string;
+  readonly finding_count: number;
+  readonly kept_count: number;
+  readonly kept_class_names: readonly string[];
+  readonly best_confidence: number | null;
+  readonly borderline_count: number;
+  readonly top_margin: number | null;
 }
 
 export interface PictureListsPayload {
-  most_kept: PictureStatisticsPayload[];
-  empty: PictureStatisticsPayload[];
-  borderline: PictureStatisticsPayload[];
-  ambiguous: PictureStatisticsPayload[];
+  readonly most_kept: readonly PictureStatisticsPayload[];
+  readonly empty: readonly PictureStatisticsPayload[];
+  readonly borderline: readonly PictureStatisticsPayload[];
+  readonly ambiguous: readonly PictureStatisticsPayload[];
 }
 
 export interface ResultStatisticsPayload {
-  picture_count: number;
-  recognized_count: number;
-  finding_count: number;
-  kept_count: number;
-  rejected_count: number;
-  below_minimum_count: number;
-  empty_picture_count: number;
-  borderline_picture_count: number;
-  threshold_step_count: number;
-  borderline_margin: number;
-  overlap_threshold: number;
-  classes: ClassStatisticsPayload[];
-  kept_count_distribution: number[];
-  picture_lists: PictureListsPayload;
-  co_occurrence: ClassMatrixPayload;
-  overlaps: ClassMatrixPayload | null;
-  runner_ups: ClassMatrixPayload | null;
-  margins: HistogramPayload | null;
+  readonly picture_count: number;
+  readonly recognized_count: number;
+  readonly finding_count: number;
+  readonly kept_count: number;
+  readonly rejected_count: number;
+  readonly below_minimum_count: number;
+  readonly empty_picture_count: number;
+  readonly borderline_picture_count: number;
+  readonly threshold_step_count: number;
+  readonly borderline_margin: number;
+  readonly overlap_threshold: number;
+  readonly classes: readonly ClassStatisticsPayload[];
+  readonly kept_count_distribution: readonly number[];
+  readonly picture_lists: PictureListsPayload;
+  readonly co_occurrence: ClassMatrixPayload;
+  readonly overlaps: ClassMatrixPayload | null;
+  readonly runner_ups: ClassMatrixPayload | null;
+  readonly margins: HistogramPayload | null;
 }
 
 export interface ClassComparisonPayload {
-  class_name: string;
-  shown_count: number;
-  compared_count: number;
-  matched_count: number;
-  shown_only_count: number;
-  compared_only_count: number;
-  agreement: number | null;
-  mean_matched_overlap: number | null;
+  readonly class_name: string;
+  readonly shown_count: number;
+  readonly compared_count: number;
+  readonly matched_count: number;
+  readonly shown_only_count: number;
+  readonly compared_only_count: number;
+  readonly agreement: number | null;
+  readonly mean_matched_overlap: number | null;
 }
 
 export interface PictureDisagreementPayload {
-  path: string;
-  frame: number | null;
-  label: string;
-  shown_count: number;
-  compared_count: number;
-  matched_count: number;
-  shown_only_count: number;
-  compared_only_count: number;
+  readonly path: string;
+  readonly frame: number | null;
+  readonly label: string;
+  readonly shown_count: number;
+  readonly compared_count: number;
+  readonly matched_count: number;
+  readonly shown_only_count: number;
+  readonly compared_only_count: number;
 }
 
 export interface ProfileComparisonPayload {
-  picture_count: number;
-  iou_threshold: number;
-  disagreeing_picture_count: number;
-  classes: ClassComparisonPayload[];
-  pictures: PictureDisagreementPayload[];
-  confusion: ClassMatrixPayload | null;
+  readonly picture_count: number;
+  readonly iou_threshold: number;
+  readonly disagreeing_picture_count: number;
+  readonly classes: readonly ClassComparisonPayload[];
+  readonly pictures: readonly PictureDisagreementPayload[];
+  readonly confusion: ClassMatrixPayload | null;
 }
 
 export interface StatisticsPayload {
-  model: string | null;
-  compared_model: string | null;
-  task: TaskValue;
-  statistics: ResultStatisticsPayload | null;
-  comparison: ProfileComparisonPayload | null;
+  readonly model: string | null;
+  readonly compared_model: string | null;
+  readonly task: TaskValue;
+  readonly statistics: ResultStatisticsPayload | null;
+  readonly comparison: ProfileComparisonPayload | null;
 }
 
 export interface ClassSetListEntry {
-  name: string;
-  saved_at: string;
-  is_readable: boolean;
-  class_names: string[];
-  description: string;
+  readonly name: string;
+  readonly saved_at: string;
+  readonly is_readable: boolean;
+  readonly class_names: readonly string[];
+  readonly description: string;
 }
 
 export interface ClassSetPreview {
-  name: string;
-  classes: ClassEntry[];
+  readonly name: string;
+  readonly classes: readonly ClassEntry[];
 }
 
 export interface DirectoryListing {
-  path: string;
-  parent: string | null;
-  directories: string[];
-  files: { name: string; kind: MediaKindValue }[];
-  shortcuts: { name: string; path: string }[];
+  readonly path: string;
+  readonly parent: string | null;
+  readonly directories: readonly string[];
+  readonly files: { name: string; kind: MediaKindValue }[];
+  readonly shortcuts: { name: string; path: string }[];
 }
 
 export interface ExportFormat {
-  value: string;
-  label: string;
-  is_confidence_supported: boolean;
-  purpose: ExportPurposeValue;
-  group_label: string;
+  readonly value: string;
+  readonly label: string;
+  readonly is_confidence_supported: boolean;
+  readonly purpose: ExportPurposeValue;
+  readonly group_label: string;
 }
 
 export type ExportPurposeValue = "annotations" | "crops" | "class_folders";
@@ -670,70 +671,70 @@ export type ExportPurposeValue = "annotations" | "crops" | "class_folders";
 export type CropImageFormatValue = "jpeg" | "png";
 
 export interface ExportChoice {
-  export_format: string;
-  output_directory: string;
-  is_confidence_included: boolean;
-  is_annotated_image_saved: boolean;
-  is_annotated_video_saved: boolean;
-  crop_image_format: CropImageFormatValue;
-  crop_margin_percent: number;
+  readonly export_format: string;
+  readonly output_directory: string;
+  readonly is_confidence_included: boolean;
+  readonly is_annotated_image_saved: boolean;
+  readonly is_annotated_video_saved: boolean;
+  readonly crop_image_format: CropImageFormatValue;
+  readonly crop_margin_percent: number;
 }
 
 export interface ExportPreviewChoice {
-  export_format: string;
-  is_confidence_included: boolean;
-  crop_image_format: CropImageFormatValue;
-  crop_margin_percent: number;
+  readonly export_format: string;
+  readonly is_confidence_included: boolean;
+  readonly crop_image_format: CropImageFormatValue;
+  readonly crop_margin_percent: number;
 }
 
 export interface ExportPreviewRequest extends ExportPreviewChoice {
-  media: MediaKindValue;
-  listed_findings: PictureFindings[] | null;
+  readonly media: MediaKindValue;
+  readonly listed_findings: readonly PictureFindings[] | null;
 }
 
 export interface LabelPreview {
-  file_name: string;
-  text: string;
-  is_shown_picture_only: boolean;
-  is_truncated: boolean;
+  readonly file_name: string;
+  readonly text: string;
+  readonly is_shown_picture_only: boolean;
+  readonly is_truncated: boolean;
 }
 
 export interface ExportRequest extends ExportChoice {
-  media: MediaKindValue;
-  listed_findings: PictureFindings[] | null;
-  is_label_confidence_shown: boolean;
+  readonly media: MediaKindValue;
+  readonly listed_findings: readonly PictureFindings[] | null;
+  readonly is_label_confidence_shown: boolean;
 }
 
 export interface ExportPlan {
-  model_name: string;
-  options_text: string;
-  task: TaskValue;
-  media: MediaKindValue;
-  picture_count: number;
-  pending_count: number;
-  is_pending_inferable: boolean;
-  issue: string;
-  formats: ExportFormat[];
-  purposes: { value: ExportPurposeValue; label: string; description: string }[];
-  crop_image_formats: { value: CropImageFormatValue; label: string }[];
-  default_directory: string;
+  readonly model_name: string;
+  readonly options_text: string;
+  readonly task: TaskValue;
+  readonly media: MediaKindValue;
+  readonly picture_count: number;
+  readonly pending_count: number;
+  readonly is_pending_inferable: boolean;
+  readonly issue: string;
+  readonly formats: readonly ExportFormat[];
+  readonly purposes: { value: ExportPurposeValue; label: string; description: string }[];
+  readonly crop_image_formats: { value: CropImageFormatValue; label: string }[];
+  readonly default_directory: string;
 }
 
 export interface ReferenceDraft {
-  draft_id: string;
-  name: string;
-  width: number;
-  height: number;
+  readonly draft_id: string;
+  readonly name: string;
+  readonly width: number;
+  readonly height: number;
 }
 
 export interface PictureFindings {
-  path: string;
-  frame: number | null;
-  indices: number[];
+  readonly path: string;
+  readonly frame: number | null;
+  readonly indices: number[];
 }
 
 export type WorkspaceTopic = "state" | "results" | "class_sets";
 
 export type ServerEvent =
-  | { type: "changed"; topics: WorkspaceTopic[] }
+  | { type: "changed"; topics: readonly WorkspaceTopic[] }
   | { type: "notice"; level: "info" | "error"; title: string; message: string };

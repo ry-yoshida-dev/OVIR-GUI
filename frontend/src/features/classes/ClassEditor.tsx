@@ -1,4 +1,4 @@
-import { type DragEvent, useMemo, useRef, useState } from "react";
+import { type DragEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api, attempt } from "@/api/client";
 import type {
   ClassDrawing,
@@ -10,6 +10,7 @@ import type {
   LabelModeValue,
 } from "@/api/types";
 import { SWATCH_FALLBACK_COLOR } from "@/domain/frameView";
+import { parsedOrNull } from "@/domain/guards";
 import { toggledMembership } from "@/domain/sets";
 import { ClassRow } from "@/features/classes/class-tree/ClassRow";
 import {
@@ -17,9 +18,13 @@ import {
   drawingKeyOf,
   type DropTarget,
   type Editing,
+  isDragPayload,
   isRowPresent,
   isSameRow,
   removalOf,
+  rowStepsAway,
+  SELECTED_ROW_ID,
+  shownRowsOf,
   type TreeRow,
 } from "@/features/classes/class-tree/classTreeModel";
 import { DrawingRow } from "@/features/classes/class-tree/DrawingRow";
@@ -32,13 +37,14 @@ import { SaveGlyph, TrashGlyph } from "@/components/Glyphs";
 import type { UnusedPromptKind } from "@/domain/unusedPrompt";
 import { LabelModeSwitch } from "./LabelModeSwitch";
 import { type MenuEntry, useMenu } from "@/components/Menu";
+import { useClassSetLoader } from "./useClassSetLoader";
 
 interface ClassEditorProps {
   readonly isUsed: boolean;
-  readonly classes: ClassEntry[];
+  readonly classes: readonly ClassEntry[];
   readonly classSet: ClassSetState;
   readonly isImagePromptSupported: boolean;
-  readonly drawingKinds: DrawingKindEntry[];
+  readonly drawingKinds: readonly DrawingKindEntry[];
   readonly isPointSupported: boolean;
   readonly unusedReasonOf: (kind: UnusedPromptKind) => string;
   readonly labelMode: LabelModeState | null;
@@ -74,46 +80,68 @@ export function ClassEditor({
   const menu = useMenu();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<TreeRow | null>(null);
+  // A row just added, selected once the server shows it.
+  const [addedRow, setAddedRow] = useState<TreeRow | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const treeElement = useRef<HTMLDivElement>(null);
 
   if (selected !== null && !isRowPresent(selected, classes)) setSelected(null);
+  if (addedRow !== null && isRowPresent(addedRow, classes)) {
+    setSelected(addedRow);
+    setAddedRow(null);
+  }
+  const select = (row: TreeRow | null) => {
+    setSelected(row);
+    setAddedRow(null);
+  };
+
+  const loadClassSet = useClassSetLoader(classSet, onReport);
 
   const run = (action: () => Promise<unknown>): Promise<boolean> => attempt(action, onReport);
 
   const expand = (name: string) => setExpanded((current) => new Set(current).add(name));
 
   const startNewRow = () => {
-    if (selected === null) {
+    const previous = addedRow ?? selected;
+    if (previous === null) {
       setEditing({ kind: "new-class", position: classes.length });
       return;
     }
-    const entry = classes[selected.classIndex];
-    if (entry === undefined) return;
-    switch (selected.kind) {
+    const { classIndex } = previous;
+    switch (previous.kind) {
       case "class":
-        setEditing({ kind: "new-class", position: selected.classIndex + 1 });
+        setEditing({ kind: "new-class", position: classIndex + 1 });
         break;
       case "phrase":
-        setEditing({ kind: "new-phrase", classIndex: selected.classIndex, position: selected.phraseIndex + 1 });
+        setEditing({ kind: "new-phrase", classIndex, position: previous.phraseIndex + 1 });
         break;
       case "reference":
-      case "drawing":
+      case "drawing": {
+        const entry = classes[classIndex];
+        if (entry === undefined) return;
         expand(entry.name);
-        setEditing({ kind: "new-phrase", classIndex: selected.classIndex, position: entry.phrases.length });
+        setEditing({ kind: "new-phrase", classIndex, position: entry.phrases.length });
         break;
+      }
     }
   };
 
   const removeDrawing = async (drawing: ClassDrawing): Promise<boolean> => {
     const picture = { path: drawing.path, frame: drawing.frame };
-    if (drawing.kind === "mark") return run(() => api.removeMark(picture, drawing.object_id));
-    const indices = drawing.boxes.map((entry) => entry.index).sort((left, right) => right - left);
-    return run(async () => {
-      for (const index of indices) await api.removeExemplar(picture, index);
-    });
+    return drawing.kind === "mark"
+      ? run(() => api.removeMark(picture, drawing.object_id))
+      : run(() => api.removeDrawings(picture, drawing.boxes.map((entry) => entry.index), []));
+  };
+
+  /** Selects a row as a click does, which also shows the picture of a drawing. */
+  const choose = (row: TreeRow) => {
+    select(row);
+    if (row.kind !== "drawing") return;
+    const entry = classes[row.classIndex];
+    const drawing = entry?.drawings.find((candidate) => drawingKeyOf(candidate) === row.drawingKey);
+    if (entry !== undefined && drawing !== undefined) onShowDrawing(drawing, entry.name);
   };
 
   const removeSelection = async () => {
@@ -121,11 +149,11 @@ export function ClassEditor({
     if (selected.kind === "drawing") {
       const key = selected.drawingKey;
       const drawing = classes[selected.classIndex]?.drawings.find((entry) => drawingKeyOf(entry) === key);
-      if (drawing !== undefined && (await removeDrawing(drawing))) setSelected(null);
+      if (drawing !== undefined && (await removeDrawing(drawing))) select(null);
       return;
     }
     const body = removalOf(selected);
-    if (await run(() => api.removeClassRows(body))) setSelected(null);
+    if (await run(() => api.removeClassRows(body))) select(null);
   };
 
   const commitEditing = async (value: string): Promise<boolean> => {
@@ -142,7 +170,7 @@ export function ClassEditor({
         isDone = await run(() => api.addClassRow(value, null, editing.position));
         if (isDone) {
           if (value.includes(":")) expand(value.split(":")[0]?.trim() ?? "");
-          setSelected({ kind: "class", classIndex: Math.min(editing.position, classes.length) });
+          setAddedRow({ kind: "class", classIndex: Math.min(editing.position, classes.length) });
         }
         break;
       case "new-phrase": {
@@ -150,7 +178,7 @@ export function ClassEditor({
         const entry = classes[editing.classIndex];
         if (isDone && entry !== undefined) {
           expand(entry.name);
-          setSelected({ kind: "phrase", classIndex: editing.classIndex, phraseIndex: editing.position });
+          setAddedRow({ kind: "phrase", classIndex: editing.classIndex, phraseIndex: editing.position });
         }
         break;
       }
@@ -161,6 +189,48 @@ export function ClassEditor({
     }
     return isDone;
   };
+
+  const onTreeKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Keys pressed on the buttons inside the tree are theirs.
+    if (editing !== null || event.target !== event.currentTarget) return;
+    const entry = selected === null ? undefined : classes[selected.classIndex];
+    switch (event.key) {
+      case "Delete":
+      case "Backspace":
+        void removeSelection();
+        break;
+      case "F2":
+        if (selected?.kind === "class") setEditing({ kind: "rename-class", classIndex: selected.classIndex });
+        if (selected?.kind === "phrase")
+          setEditing({ kind: "rename-phrase", classIndex: selected.classIndex, phraseIndex: selected.phraseIndex });
+        break;
+      case "Enter":
+        startNewRow();
+        break;
+      case "ArrowUp":
+      case "ArrowDown": {
+        const row = rowStepsAway(shownRowsOf(classes, expanded), selected, event.key === "ArrowDown" ? 1 : -1);
+        if (row !== null) choose(row);
+        break;
+      }
+      case "ArrowRight":
+        if (entry !== undefined) expand(entry.name);
+        break;
+      case "ArrowLeft":
+        if (selected === null || entry === undefined) break;
+        if (selected.kind === "class")
+          setExpanded((current) => new Set([...current].filter((name) => name !== entry.name)));
+        else select({ kind: "class", classIndex: selected.classIndex });
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  };
+
+  useEffect(() => {
+    if (selected !== null) document.getElementById(SELECTED_ROW_ID)?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
 
   const onDragStart = (event: DragEvent, payload: DragPayload) => {
     event.dataTransfer.setData(DRAG_TYPE, JSON.stringify(payload));
@@ -183,7 +253,8 @@ export function ClassEditor({
     if (!acceptsDrag(event) || target === null) return;
     event.preventDefault();
     event.stopPropagation();
-    const payload = JSON.parse(event.dataTransfer.getData(DRAG_TYPE)) as DragPayload;
+    const payload = parsedOrNull(isDragPayload, event.dataTransfer.getData(DRAG_TYPE));
+    if (payload === null) return;
     if (payload.kind === "reference") {
       const targetClassIndex = target.kind === "end" ? null : target.classIndex;
       if (targetClassIndex !== null && targetClassIndex !== payload.classIndex) {
@@ -213,17 +284,7 @@ export function ClassEditor({
 
   const chooseClassSet = async (name: string) => {
     if (name === "" || (name === classSet.name && !classSet.is_edited)) return;
-    if (classSet.is_unsaved) {
-      const described = classSet.name === "" ? "the current unsaved classes" : `the unsaved edits to '${classSet.name}'`;
-      const isConfirmed = await dialogs.confirm({
-        title: "Load Class Set",
-        message: `Load the class set '${name}' and discard ${described}?`,
-        confirmLabel: "Discard and Load",
-        isDanger: true,
-      });
-      if (!isConfirmed) return;
-    }
-    if (await run(() => api.loadClassSet(name))) onReport(`Loaded the class set '${name}'.`);
+    if (await loadClassSet(name)) onReport(`Loaded the class set '${name}'.`);
   };
 
   const saveClassSet = async () => {
@@ -268,7 +329,7 @@ export function ClassEditor({
   const drawingEntries = (entry: ClassEntry, classIndex: number): MenuEntry[] => {
     const start = (kind: DrawingKindValue) => () => {
       expand(entry.name);
-      setSelected({ kind: "class", classIndex });
+      select({ kind: "class", classIndex });
       onStartDrawing(kind, entry.name);
     };
     const entries: MenuEntry[] = [];
@@ -311,7 +372,7 @@ export function ClassEditor({
       icon: <PromptKindTile kind="text" />,
       onSelect: () => {
         expand(entry.name);
-        setSelected({ kind: "class", classIndex });
+        select({ kind: "class", classIndex });
         setEditing({ kind: "new-phrase", classIndex, position: entry.phrases.length });
       },
     },
@@ -320,7 +381,7 @@ export function ClassEditor({
       icon: <PromptKindTile kind="image" />,
       isDisabled: !isImagePromptSupported,
       onSelect: () => {
-        setSelected({ kind: "class", classIndex });
+        select({ kind: "class", classIndex });
         onAddImagePrompt(classIndex);
       },
     },
@@ -341,8 +402,11 @@ export function ClassEditor({
     />
   );
 
+  // Positions after the last class, which a class just added and not shown yet gives, count as the end.
+  const isAddingClassAt = (position: number) =>
+    editing?.kind === "new-class" && Math.min(editing.position, classes.length) === position;
   const newClassRow = (position: number) =>
-    editing?.kind === "new-class" && editing.position === position ? (
+    isAddingClassAt(position) ? (
       <div className="tree-row">
         <span className="toggle" />
         <span className="swatch" style={{ background: SWATCH_FALLBACK_COLOR }} />
@@ -383,12 +447,14 @@ export function ClassEditor({
         >
           <SaveGlyph />
         </button>
-        <button className="ghost icon" onClick={() => void removeSelection()} disabled={selected === null} title="Remove (Delete)">
+        <button className="ghost icon" onClick={() => void removeSelection()} disabled={selected === null} title="Remove (Delete)" aria-label="Remove the selected row">
           <TrashGlyph />
         </button>
         <button
           className="ghost icon"
           title="More"
+          aria-label="More class actions"
+          aria-haspopup="menu"
           onClick={(event) =>
             menu.openBelow(event.currentTarget, [
               { label: "Class Sets…", onSelect: onOpenLibrary },
@@ -412,22 +478,12 @@ export function ClassEditor({
         ref={treeElement}
         className={`list class-tree${isUsed ? "" : " is-unused"}`}
         tabIndex={0}
-        onKeyDown={(event) => {
-          if (editing !== null) return;
-          if (event.key === "Delete" || event.key === "Backspace") {
-            event.preventDefault();
-            void removeSelection();
-          } else if (event.key === "F2" && selected !== null) {
-            if (selected.kind === "class") setEditing({ kind: "rename-class", classIndex: selected.classIndex });
-            if (selected.kind === "phrase") {
-              setEditing({ kind: "rename-phrase", classIndex: selected.classIndex, phraseIndex: selected.phraseIndex });
-            }
-          } else if (event.key === "Enter") {
-            startNewRow();
-          }
-        }}
+        role="tree"
+        aria-label="Classes"
+        aria-activedescendant={selected === null ? undefined : SELECTED_ROW_ID}
+        onKeyDown={onTreeKeyDown}
         onDragLeave={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(null);
+          if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDropTarget(null);
         }}
         onDrop={(event) => void onDrop(event)}
       >
@@ -454,7 +510,7 @@ export function ClassEditor({
                     ? renderEditing("class name", entry.name)
                     : null
                 }
-                onSelect={() => setSelected({ kind: "class", classIndex })}
+                onSelect={() => select({ kind: "class", classIndex })}
                 onRename={() => setEditing({ kind: "rename-class", classIndex })}
                 onToggleExpanded={() => setExpanded((current) => toggledMembership(current, entry.name))}
                 onDragOver={onDragOver}
@@ -483,7 +539,7 @@ export function ClassEditor({
                           ? renderEditing("prompt", phrase)
                           : null
                       }
-                      onSelect={() => setSelected({ kind: "phrase", classIndex, phraseIndex })}
+                      onSelect={() => select({ kind: "phrase", classIndex, phraseIndex })}
                       onRename={() => setEditing({ kind: "rename-phrase", classIndex, phraseIndex })}
                       onDragStart={(event) => onDragStart(event, { kind: "phrase", classIndex, phraseIndex })}
                       onDragEnd={() => setDropTarget(null)}
@@ -505,7 +561,7 @@ export function ClassEditor({
                     })}
                     isImagePromptSupported={isImagePromptSupported}
                     onSelect={() =>
-                      setSelected({ kind: "reference", classIndex, name: reference.name, digest: reference.digest })
+                      select({ kind: "reference", classIndex, name: reference.name, digest: reference.digest })
                     }
                     onDragStart={(event) =>
                       onDragStart(event, {
@@ -529,10 +585,7 @@ export function ClassEditor({
                       color={entry.color}
                       isSelected={isSameRow(selected, { kind: "drawing", classIndex, drawingKey })}
                       isUsed={isDrawingUsed(drawing)}
-                      onSelect={() => {
-                        setSelected({ kind: "drawing", classIndex, drawingKey });
-                        onShowDrawing(drawing, entry.name);
-                      }}
+                      onSelect={() => choose({ kind: "drawing", classIndex, drawingKey })}
                     />
                   );
                 })}
@@ -551,11 +604,11 @@ export function ClassEditor({
           );
         })}
         {newClassRow(classes.length)}
-        {!(editing?.kind === "new-class" && editing.position === classes.length) && (
+        {!isAddingClassAt(classes.length) && (
           <button
             className="ghost tree-add-class"
             onClick={() => {
-              setSelected(null);
+              select(null);
               setEditing({ kind: "new-class", position: classes.length });
             }}
             title="Add a class; write 'class: prompt, prompt' to give it several prompts"
@@ -566,7 +619,7 @@ export function ClassEditor({
         <div
           className={`tree-drop-end${dropTarget?.kind === "end" ? " drop-before" : ""}`}
           onDragOver={(event) => onDragOver(event, { kind: "end" })}
-          onClick={() => setSelected(null)}
+          onClick={() => select(null)}
           onDoubleClick={() => setEditing({ kind: "new-class", position: classes.length })}
           title="Double-click to add a class"
         />

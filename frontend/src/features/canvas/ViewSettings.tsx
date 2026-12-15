@@ -3,10 +3,10 @@ import type { TaskView } from "@/domain/taskViews";
 import { StepperField } from "@/components/StepperField";
 
 interface ViewSettingsProps {
-  taskView: TaskView;
-  display: DisplayOptions;
-  isComparisonAvailable: boolean;
-  onChange: (display: DisplayOptions) => void;
+  readonly taskView: TaskView;
+  readonly display: DisplayOptions;
+  readonly isComparisonAvailable: boolean;
+  readonly onChange: (display: DisplayOptions) => void;
 }
 
 const MINIMUM_LINE_WIDTH = 1;

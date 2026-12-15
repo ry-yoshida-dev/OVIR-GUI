@@ -30,7 +30,7 @@ class FakeElement {
 }
 
 class FakeGroup extends FakeElement {
-  constructor(readonly descendants: FakeElement[]) {
+  constructor(readonly descendants: readonly FakeElement[]) {
     super();
   }
 
@@ -44,7 +44,7 @@ class FakeGroup extends FakeElement {
   }
 }
 
-function descendants(elements: FakeElement[]): FakeElement[] {
+function descendants(elements: readonly FakeElement[]): FakeElement[] {
   return elements.map((element) => new FakeElement(Object.fromEntries(element.attributes)));
 }
 
@@ -225,7 +225,7 @@ describe("copyAnnotatedSnapshot", () => {
     vi.stubGlobal("ClipboardItem", FakeClipboardItem);
     vi.stubGlobal("navigator", {
       clipboard: {
-        write: async (items: FakeClipboardItem[]) => {
+        write: async (items: readonly FakeClipboardItem[]) => {
           for (const item of items) written.push(item.items);
         },
       },

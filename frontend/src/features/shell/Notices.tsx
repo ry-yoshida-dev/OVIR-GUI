@@ -1,8 +1,8 @@
 import type { Notice } from "@/state/useWorkspace";
 
 interface NoticesProps {
-  notices: Notice[];
-  onDismiss: (id: number) => void;
+  readonly notices: readonly Notice[];
+  readonly onDismiss: (id: number) => void;
 }
 
 /**
@@ -11,14 +11,19 @@ interface NoticesProps {
 export function Notices({ notices, onDismiss }: NoticesProps) {
   if (notices.length === 0) return null;
   return (
-    <div className="notices">
+    <div className="notices" role="status">
       {notices.map((notice) => (
         <div key={notice.id} className="notice">
           <div className="body">
             <div className="title">{notice.title}</div>
             {notice.message}
           </div>
-          <button className="ghost icon" onClick={() => onDismiss(notice.id)}>
+          <button
+            className="ghost icon"
+            title="Dismiss"
+            aria-label={`Dismiss the notice ${notice.title}`}
+            onClick={() => onDismiss(notice.id)}
+          >
             ✕
           </button>
         </div>

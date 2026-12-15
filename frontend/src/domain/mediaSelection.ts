@@ -4,7 +4,7 @@ import type { MediaEntry } from "@/api/types";
  * The files an action on the media list applies to: the checked ones in list order, else the shown one.
  */
 export function effectiveMediaSelection(
-  media: MediaEntry[],
+  media: readonly MediaEntry[],
   checkedPaths: ReadonlySet<string>,
   currentPath: string | null,
 ): string[] {

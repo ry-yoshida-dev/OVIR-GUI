@@ -4,7 +4,6 @@ import type {
   ClassDrawing,
   DrawingKindValue,
   MediaEntry,
-  ModelSelection,
   TaskValue,
   WorkspaceState,
 } from "@/api/types";
@@ -34,7 +33,7 @@ interface SetupPaneProps {
   readonly state: WorkspaceState;
   readonly task: TaskValue;
   readonly width: number;
-  readonly orderedMedia: MediaEntry[];
+  readonly orderedMedia: readonly MediaEntry[];
   readonly currentPath: string | null;
   readonly modelSelector: ModelSelector;
   readonly call: Call;
@@ -42,7 +41,7 @@ interface SetupPaneProps {
   readonly onToggleSection: (section: SectionName) => void;
   readonly onReport: (text: string) => void;
   readonly onOpenDialog: (dialog: AppDialog) => void;
-  readonly onOpenMenu: (target: HTMLElement, entries: MenuEntry[]) => void;
+  readonly onOpenMenu: (target: HTMLElement, entries: readonly MenuEntry[]) => void;
   readonly onUploadFiles: () => void;
   readonly onUploadFolder: () => void;
   readonly onShowMedia: (path: string) => void;
@@ -81,7 +80,8 @@ export function SetupPane({
   if ([...checkedMediaPaths].some((path) => !openPaths.has(path)))
     setCheckedMediaPaths(new Set([...checkedMediaPaths].filter((path) => openPaths.has(path))));
   const checkedPaths = effectiveMediaSelection(orderedMedia, checkedMediaPaths, null);
-  const removeMedia = (paths: string[]) => void call(() => api.closeMedia(paths));
+  const model = modelSelector.model ?? state.model;
+  const removeMedia = (paths: readonly string[]) => void call(() => api.closeMedia(paths));
 
   return (
     <div className="pane" style={{ width, flex: "none" }}>
@@ -107,19 +107,17 @@ export function SetupPane({
               >
                 <div className="popover-title">Runtime</div>
                 <InferenceSettings
-                  model={state.model}
+                  model={model}
                   task={task}
                   isDisabled={state.is_busy}
-                  onChange={(selection: ModelSelection) =>
-                    void modelSelector.selectModel(selection)
-                  }
+                  onChange={modelSelector.changeSettings}
                 />
               </PopoverButton>
             </>
           }
         >
           <ModelPanel
-            model={state.model}
+            model={model}
             isDisabled={state.is_busy}
             examplePrompt={state.classes[0]?.phrases[0] ?? state.classes[0]?.name ?? "dog"}
             call={call}
@@ -130,9 +128,7 @@ export function SetupPane({
             onSelectUsage={(target, isTracking) =>
               void modelSelector.selectUsage(target, isTracking)
             }
-            onSelectionChange={(selection) =>
-              void modelSelector.selectModel(selection)
-            }
+            onSettingsChange={modelSelector.changeSettings}
           />
         </Section>
         <Section
@@ -142,7 +138,7 @@ export function SetupPane({
             <InfoTip label="Editing classes">
               Double-click to rename or add a class. Write{" "}
               <span className="snippet">car: car, suv</span> to query a class by
-              several phrases; drag phrases between classes.
+              several prompts; drag prompts between classes.
             </InfoTip>
           }
           count={state.classes.length}

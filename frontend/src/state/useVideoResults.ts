@@ -21,6 +21,7 @@ interface VideoResultsOptions {
   isLiveRunning: boolean;
   frameStep: number;
   position: PlaybackPosition;
+  onError: (error: unknown) => void;
 }
 
 const VIDEO_RESULTS_DEBOUNCE_MILLISECONDS = 200;
@@ -38,6 +39,7 @@ export function useVideoResults({
   isLiveRunning,
   frameStep,
   position,
+  onError,
 }: VideoResultsOptions): VideoResults | null {
   const isIncrementalFrom = (known: VideoResults | null): known is VideoResults =>
     isLiveRunning &&
@@ -69,6 +71,7 @@ export function useVideoResults({
       return { payload, isIncremental: true };
     },
     {
+      onError,
       debounceMilliseconds: (known) =>
         isIncrementalFrom(known)
           ? LIVE_RESULTS_DEBOUNCE_MILLISECONDS

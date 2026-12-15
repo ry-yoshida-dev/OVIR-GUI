@@ -58,11 +58,11 @@ function picture(overrides: Partial<ResultPicture> & Pick<ResultPicture, "path">
   };
 }
 
-function rowsOf(pictures: ResultPicture[], task: TaskValue = "detection"): TableRow[] {
+function rowsOf(pictures: readonly ResultPicture[], task: TaskValue = "detection"): TableRow[] {
   return buildRows({ profile_key: null, task, pictures }, "hide");
 }
 
-function columnsNamed(keys: ColumnKey[], task: TaskValue = "detection"): ColumnDefinition[] {
+function columnsNamed(keys: readonly ColumnKey[], task: TaskValue = "detection"): ColumnDefinition[] {
   const columns = columnsOf(task, "videos");
   return keys.map((key) => {
     const column = columns.find((candidate) => candidate.key === key);
@@ -72,8 +72,8 @@ function columnsNamed(keys: ColumnKey[], task: TaskValue = "detection"): ColumnD
 }
 
 function widthsOf(
-  keys: ColumnKey[],
-  rows: TableRow[],
+  keys: readonly ColumnKey[],
+  rows: readonly TableRow[],
   options: { task?: TaskValue; padding?: number; marks?: HeaderMarks } = {},
 ): number[] {
   const columns = columnsNamed(keys, options.task);

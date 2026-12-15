@@ -1,5 +1,5 @@
 interface CropMarginFigureProps {
-  marginPercent: number;
+  readonly marginPercent: number;
 }
 
 const BOX_WIDTH = 60;

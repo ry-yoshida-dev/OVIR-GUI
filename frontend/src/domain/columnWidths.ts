@@ -77,10 +77,10 @@ function decorationWidthOf(row: TableRow, key: ColumnKey): number {
  * The status rows' message spans the trailing columns, so it does not widen any of them.
  */
 export function fittedColumnWidthsOf(
-  columns: ColumnDefinition[],
-  rows: TableRow[],
+  columns: readonly ColumnDefinition[],
+  rows: readonly TableRow[],
   fonts: ColumnFonts,
-  paddings: number[],
+  paddings: readonly number[],
   marks: HeaderMarks,
 ): number[] {
   const context = document.createElement("canvas").getContext("2d");

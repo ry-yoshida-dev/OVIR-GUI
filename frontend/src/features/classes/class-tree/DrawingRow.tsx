@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import { api } from "@/api/client";
 import type { ClassDrawing } from "@/api/types";
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from "@/features/picture-prompts/PromptOverlay";
+import { treeItemAttributes } from "./classTreeModel";
 
 interface DrawingRowProps {
-  drawing: ClassDrawing;
-  color: string;
-  isSelected: boolean;
-  isUsed: boolean;
-  onSelect: () => void;
+  readonly drawing: ClassDrawing;
+  readonly color: string;
+  readonly isSelected: boolean;
+  readonly isUsed: boolean;
+  readonly onSelect: () => void;
 }
 
 const THUMB_WIDTH = 34;
@@ -102,6 +103,7 @@ export function DrawingRow({ drawing, color, isSelected, isUsed, onSelect }: Dra
         : "The selected model does not take box prompts";
   return (
     <div
+      {...treeItemAttributes(2, isSelected)}
       className={["tree-row child", isSelected ? "selected" : "", isUsed ? "" : "unused"].join(" ")}
       title={isUsed ? `${content} on ${drawing.label}; click to show it` : unusedTitle}
       onClick={onSelect}

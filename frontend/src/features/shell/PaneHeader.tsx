@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import { type MediaNavigation, MediaStepper } from "@/features/media/MediaStepper";
 
 interface PaneHeaderProps {
-  title: string;
-  leading?: ReactNode;
-  navigation?: MediaNavigation;
-  children?: ReactNode;
+  readonly title: string;
+  readonly leading?: ReactNode;
+  readonly navigation?: MediaNavigation;
+  readonly children?: ReactNode;
 }
 
 export function PaneHeader({ title, leading, navigation, children }: PaneHeaderProps) {

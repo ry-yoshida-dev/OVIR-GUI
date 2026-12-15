@@ -16,10 +16,10 @@ interface PictureFocusView {
 }
 
 interface PicturesViewProps {
-  statistics: ResultStatisticsPayload;
-  isClassification: boolean;
-  classColors: ClassColors;
-  onOpenPicture: (path: string, frame: number | null) => void;
+  readonly statistics: ResultStatisticsPayload;
+  readonly isClassification: boolean;
+  readonly classColors: ClassColors;
+  readonly onOpenPicture: (path: string, frame: number | null) => void;
 }
 
 const DETECTION_FOCUSES: PictureFocusView[] = [
@@ -110,7 +110,7 @@ function itemOf(picture: PictureStatisticsPayload, focus: PictureFocus, isClassi
   }
 }
 
-function largestOf(pictures: PictureStatisticsPayload[], focus: PictureFocus): number {
+function largestOf(pictures: readonly PictureStatisticsPayload[], focus: PictureFocus): number {
   const values = pictures.map((picture) => (focus === "borderline" ? picture.borderline_count : picture.kept_count));
   return Math.max(1, ...values);
 }

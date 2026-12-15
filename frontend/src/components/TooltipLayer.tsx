@@ -1,19 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { placeAtAnchor, type ViewportPosition } from "@/domain/viewportPlacement";
 
 const SHOW_DELAY_MS = 250;
 const WARM_PERIOD_MS = 600;
 const VIEWPORT_MARGIN = 6;
-const ANCHOR_GAP = 6;
 const STORED_TITLE_ATTRIBUTE = "data-tooltip-title";
 
 interface ShownTooltip {
   text: string;
   anchor: DOMRect;
-}
-
-interface TooltipPosition {
-  left: number;
-  top: number;
 }
 
 function anchorOf(target: EventTarget | null): HTMLElement | null {
@@ -46,7 +41,7 @@ function restoreTitle(anchor: HTMLElement): void {
  */
 export function TooltipLayer() {
   const [shown, setShown] = useState<ShownTooltip | null>(null);
-  const [position, setPosition] = useState<TooltipPosition | null>(null);
+  const [position, setPosition] = useState<ViewportPosition | null>(null);
   const bubble = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -121,16 +116,7 @@ export function TooltipLayer() {
       setPosition(null);
       return;
     }
-    const size = bubble.current.getBoundingClientRect();
-    const { anchor } = shown;
-    const centeredLeft = anchor.left + anchor.width / 2 - size.width / 2;
-    const maxLeft = window.innerWidth - size.width - VIEWPORT_MARGIN;
-    const left = Math.max(VIEWPORT_MARGIN, Math.min(centeredLeft, maxLeft));
-    const below = anchor.bottom + ANCHOR_GAP;
-    const above = anchor.top - ANCHOR_GAP - size.height;
-    const isRoomBelow = below + size.height <= window.innerHeight - VIEWPORT_MARGIN;
-    const top = isRoomBelow || above < VIEWPORT_MARGIN ? below : above;
-    setPosition({ left, top });
+    setPosition(placeAtAnchor(shown.anchor, bubble.current.getBoundingClientRect(), VIEWPORT_MARGIN));
   }, [shown]);
 
   if (shown === null) return null;

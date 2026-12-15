@@ -40,13 +40,17 @@ import {
   rowKeyOf,
   type TableRow,
 } from "@/domain/resultTable";
+import { type FieldGuards, oneOf } from "@/domain/guards";
 import { TASK_ORDER, taskViewOf } from "@/domain/taskViews";
 
 interface CenterLayout {
-  mode: CenterMode;
+  readonly mode: CenterMode;
 }
 
 const DEFAULT_CENTER_LAYOUT: CenterLayout = { mode: "gallery" };
+const CENTER_LAYOUT_FIELDS: FieldGuards<CenterLayout> = {
+  mode: oneOf("gallery", "image"),
+};
 const NO_SUFFIXES: string[] = [];
 
 export function App() {
@@ -54,10 +58,11 @@ export function App() {
   const { state, results, resultsVersion } = workspace;
   const menu = useMenu();
   const layoutState = useLayoutState();
-  const { layout, resize } = layoutState;
+  const { layout, splitterOf } = layoutState;
   const [centerLayout, setCenterLayout] = useStoredState<CenterLayout>(
     "ovir-gui.center",
     DEFAULT_CENTER_LAYOUT,
+    CENTER_LAYOUT_FIELDS,
   );
   const [openDialog, setOpenDialog] = useState<AppDialog | null>(null);
   const [isStatisticsOpen, setIsStatisticsOpen] = useState(false);
@@ -92,6 +97,7 @@ export function App() {
     isLiveRunning: playbackSync.isLiveRunning,
     position,
     draftFilter: review.draftFilter,
+    onReport: report,
   });
   const { chartedVideo, isChartedVideoCurrent, resultPictureKey } = shown;
 
@@ -134,13 +140,17 @@ export function App() {
     useMediaNavigation(state?.media, currentPath, show, clearSelection);
 
   const isBusy = state?.is_busy ?? true;
+  const flushReview = review.flush;
   const selectTask = useCallback(
     (nextTask: TaskValue) => {
       if (isBusy || nextTask === task) return;
       setSelectedRowKey(null);
-      void call(() => api.selectTask(nextTask));
+      void call(async () => {
+        await flushReview();
+        await api.selectTask(nextTask);
+      });
     },
-    [isBusy, task, setSelectedRowKey, call],
+    [isBusy, task, setSelectedRowKey, call, flushReview],
   );
 
   const infer = useInfer({
@@ -168,7 +178,9 @@ export function App() {
       <div className="empty-center connecting">
         {workspace.connection === "closed"
           ? "Cannot reach the OVIR GUI server; retrying…"
-          : "Connecting…"}
+          : workspace.loadError === null
+            ? "Connecting…"
+            : `Cannot load the workspace; retrying… (${workspace.loadError})`}
       </div>
     );
   }
@@ -199,7 +211,7 @@ export function App() {
     promptEditor.focusDrawing(drawing.kind, className, { path: drawing.path, frame: drawing.frame }, objectId);
     openPicture(drawing.path, drawing.frame);
   };
-  const setAccepted = (targets: TableRow[], isAccepted: boolean) => {
+  const setAccepted = (targets: readonly TableRow[], isAccepted: boolean) => {
     void call(() => api.setAccepted(groupFindings(targets), isAccepted));
   };
 
@@ -215,7 +227,10 @@ export function App() {
             onSelect={selectTask}
           />
           <div className="binder-controls">
-            <ConnectionIndicator connection={workspace.connection} />
+            <ConnectionIndicator
+              connection={workspace.connection}
+              loadError={workspace.loadError}
+            />
           </div>
         </div>
 
@@ -246,7 +261,7 @@ export function App() {
               onInfer={infer}
               onCancel={() => void call(api.cancel)}
             />
-            <Splitter onResize={(delta) => resize("sidebarWidth", delta)} />
+            <Splitter label="Width of the setup" {...splitterOf("sidebarWidth")} />
             <CanvasPane
               state={state}
               taskView={taskView}
@@ -293,7 +308,7 @@ export function App() {
               onUploadRequested={upload.chooseFiles}
               onBrowseRequested={() => setOpenDialog({ kind: "browse" })}
             />
-            <Splitter onResize={(delta) => resize("rightWidth", delta)} />
+            <Splitter label="Width of the results" {...splitterOf("rightWidth")} />
             <ResultsPane
               state={state}
               task={task}

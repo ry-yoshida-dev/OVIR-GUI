@@ -4,12 +4,12 @@ import { type TemplateChoice, TemplatePanel } from "./TemplatePanel";
 import { TemplateText } from "./TemplateText";
 
 interface TemplateFieldProps {
-  templates: string[];
-  savedTemplates: string[];
-  examplePrompt: string;
-  isDisabled: boolean;
-  onChange: (choice: TemplateChoice) => void;
-  onReport: (text: string) => void;
+  readonly templates: readonly string[];
+  readonly savedTemplates: readonly string[];
+  readonly examplePrompt: string;
+  readonly isDisabled: boolean;
+  readonly onChange: (choice: TemplateChoice) => void;
+  readonly onReport: (text: string) => void;
 }
 
 /**

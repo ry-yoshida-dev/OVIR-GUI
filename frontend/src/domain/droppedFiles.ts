@@ -7,6 +7,12 @@ export interface DroppedFile {
   name: string;
 }
 
+export interface DroppedSelection {
+  readonly files: DroppedFile[];
+  /** Names of the files and folders the browser could not read. */
+  readonly unreadableNames: string[];
+}
+
 function readEntries(
   reader: FileSystemDirectoryReader,
 ): Promise<FileSystemEntry[]> {
@@ -21,24 +27,32 @@ async function collect(
   entry: FileSystemEntry,
   prefix: string,
   pattern: RegExp,
-  files: DroppedFile[],
+  selection: DroppedSelection,
 ): Promise<void> {
   if (entry.isFile) {
     if (pattern.test(entry.name) && !entry.name.startsWith(".")) {
-      files.push({
-        file: await fileOf(entry as FileSystemFileEntry),
-        name: `${prefix}${entry.name}`,
-      });
+      const name = `${prefix}${entry.name}`;
+      try {
+        selection.files.push({ file: await fileOf(entry as FileSystemFileEntry), name });
+      } catch {
+        selection.unreadableNames.push(name);
+      }
     }
     return;
   }
   if (!entry.isDirectory || entry.name.startsWith(".")) return;
   const reader = (entry as FileSystemDirectoryEntry).createReader();
   for (;;) {
-    const entries = await readEntries(reader);
+    let entries: FileSystemEntry[];
+    try {
+      entries = await readEntries(reader);
+    } catch {
+      selection.unreadableNames.push(`${prefix}${entry.name}`);
+      break;
+    }
     if (entries.length === 0) break;
     for (const child of entries) {
-      await collect(child, `${prefix}${entry.name}/`, pattern, files);
+      await collect(child, `${prefix}${entry.name}/`, pattern, selection);
     }
   }
 }
@@ -46,29 +60,39 @@ async function collect(
 async function filesOf(
   transfer: DataTransfer,
   pattern: RegExp,
-): Promise<DroppedFile[]> {
+): Promise<DroppedSelection> {
   const entries = [...transfer.items]
     .filter((item) => item.kind === "file")
     .map((item) => item.webkitGetAsEntry())
     .filter((entry): entry is FileSystemEntry => entry !== null);
   if (entries.length === 0) {
-    return [...transfer.files]
-      .filter((file) => pattern.test(file.name))
-      .map((file) => ({ file, name: file.name }));
+    return {
+      files: [...transfer.files]
+        .filter((file) => pattern.test(file.name))
+        .map((file) => ({ file, name: file.name })),
+      unreadableNames: [],
+    };
   }
-  const files: DroppedFile[] = [];
+  const selection: DroppedSelection = { files: [], unreadableNames: [] };
   for (const entry of entries) {
-    await collect(entry, "", pattern, files);
+    await collect(entry, "", pattern, selection);
   }
-  return files;
+  return selection;
 }
 
-export function mediaFilesOf(transfer: DataTransfer): Promise<DroppedFile[]> {
+export function mediaFilesOf(transfer: DataTransfer): Promise<DroppedSelection> {
   return filesOf(transfer, MEDIA_PATTERN);
 }
 
-export function imageFilesOf(transfer: DataTransfer): Promise<DroppedFile[]> {
+export function imageFilesOf(transfer: DataTransfer): Promise<DroppedSelection> {
   return filesOf(transfer, IMAGE_PATTERN);
+}
+
+/** Says which files were left out, or null when none was. */
+export function unreadableNoteOf({ unreadableNames }: DroppedSelection): string | null {
+  const [first, ...others] = unreadableNames;
+  if (first === undefined) return null;
+  return `Cannot read ${first}${others.length === 0 ? "" : ` and ${others.length} more`}; left out.`;
 }
 
 function filesOfList(list: FileList | null, pattern: RegExp): DroppedFile[] {

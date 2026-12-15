@@ -19,14 +19,14 @@ import { AggregationMethodPicker } from "./AggregationMethodPicker";
 import { ResetGlyph } from "@/components/Glyphs";
 
 interface AggregationPanelProps {
-  anchor: RefObject<HTMLElement | null>;
-  aggregation: AggregationRows;
-  defaultAggregation: AggregationRows;
-  methods: { value: AggregationMethodValue; title: string }[];
-  activation: ScoreActivationValue;
-  isDisabled: boolean;
-  onChange: (aggregation: AggregationRows) => void;
-  onClose: () => void;
+  readonly anchor: RefObject<HTMLElement | null>;
+  readonly aggregation: AggregationRows;
+  readonly defaultAggregation: AggregationRows;
+  readonly methods: { value: AggregationMethodValue; title: string }[];
+  readonly activation: ScoreActivationValue;
+  readonly isDisabled: boolean;
+  readonly onChange: (aggregation: AggregationRows) => void;
+  readonly onClose: () => void;
 }
 
 const PANEL_MARGINS = { near: 8, far: 8 };
@@ -169,7 +169,7 @@ export function AggregationPanel({
           <ResetGlyph />
           Reset
         </button>
-        <button className="ghost icon" title="Close" onClick={onClose}>
+        <button className="ghost icon" aria-label="Close" title="Close" onClick={onClose}>
           ×
         </button>
       </div>
@@ -199,10 +199,19 @@ export function AggregationPanel({
                 draggable={!isDisabled && isOrderChosen}
                 title={
                   isOrderChosen
-                    ? "Drag to change which runs first"
+                    ? "Drag, or press the up or down arrow key, to change which runs first"
                     : "The order matters when both run at the same timing, one after the other"
                 }
-                aria-label="Drag to change which runs first"
+                role="button"
+                tabIndex={!isDisabled && isOrderChosen ? 0 : undefined}
+                aria-label={`Change when ${UNIT_TITLES[row.unit]} runs`}
+                aria-disabled={isDisabled || !isOrderChosen}
+                onKeyDown={(event) => {
+                  const isMoved = event.key === (index === 0 ? "ArrowDown" : "ArrowUp");
+                  if (!isMoved || isDisabled || !isOrderChosen) return;
+                  event.preventDefault();
+                  onChange(swapped(aggregation));
+                }}
                 onDragStart={(event) => {
                   setDraggedIndex(index);
                   event.dataTransfer.effectAllowed = "move";

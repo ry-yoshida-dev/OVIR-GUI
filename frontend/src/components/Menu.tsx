@@ -1,39 +1,93 @@
-import { type ReactNode, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useLayoutEffect, useState } from "react";
 import { useDismiss } from "@/behaviors/useDismiss";
+import { restoreFocus } from "@/behaviors/useFocusScope";
 import { useViewportPosition } from "@/behaviors/useViewportPosition";
 
 export interface MenuEntry {
-  label: ReactNode;
+  readonly label: ReactNode;
   /** Shown in place of the check mark column. */
-  icon?: ReactNode;
-  onSelect?: () => void;
-  isDisabled?: boolean;
-  isChecked?: boolean;
-  shortcut?: string;
-  isSeparator?: boolean;
-  control?: ReactNode;
+  readonly icon?: ReactNode;
+  readonly onSelect?: () => void;
+  readonly isDisabled?: boolean;
+  readonly isChecked?: boolean;
+  readonly shortcut?: string;
+  readonly isSeparator?: boolean;
+  readonly control?: ReactNode;
 }
 
 interface MenuProps {
-  x: number;
-  y: number;
-  entries: MenuEntry[];
-  onClose: () => void;
+  readonly x: number;
+  readonly y: number;
+  readonly entries: readonly MenuEntry[];
+  readonly onClose: () => void;
 }
 
 const MENU_MARGINS = { near: 4, far: 4 };
+const ITEM_SELECTOR = '[role^="menuitem"]:not([aria-disabled="true"])';
 
+/** The item the key moves to, or undefined when the key does not move within a menu. */
+function itemReachedBy(key: string, items: readonly HTMLElement[]): HTMLElement | undefined {
+  const index = items.findIndex((item) => item === document.activeElement);
+  switch (key) {
+    case "ArrowDown":
+      return items[(index + 1) % items.length];
+    case "ArrowUp":
+      return items.at(index <= 0 ? -1 : index - 1);
+    case "Home":
+      return items[0];
+    case "End":
+      return items.at(-1);
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Popup menu holding the focus while it is open; the arrow keys move through its items and Enter or Space chooses one.
+ */
 export function Menu({ x, y, entries, onClose }: MenuProps) {
   const { element: reference, position } = useViewportPosition<HTMLDivElement>(x, y, MENU_MARGINS);
+  const [previousFocus] = useState(() => document.activeElement);
   useDismiss([reference], onClose, { isDismissedOnBlur: true });
+  useLayoutEffect(() => {
+    reference.current?.focus();
+    return () => restoreFocus(previousFocus);
+  }, [reference, previousFocus]);
+
+  const choose = (entry: MenuEntry) => {
+    if (entry.isDisabled === true) return;
+    // Given back before the choice, so that a dialog it opens knows where the focus was.
+    restoreFocus(previousFocus);
+    onClose();
+    entry.onSelect?.();
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Tab") {
+      event.preventDefault();
+      onClose();
+      return;
+    }
+    const item = itemReachedBy(event.key, [...event.currentTarget.querySelectorAll<HTMLElement>(ITEM_SELECTOR)]);
+    if (item === undefined) return;
+    event.preventDefault();
+    item.focus();
+  };
 
   return (
-    <div className="menu" ref={reference} style={position} onContextMenu={(event) => event.preventDefault()}>
+    <div
+      className="menu"
+      ref={reference}
+      role="menu"
+      tabIndex={-1}
+      style={position}
+      onContextMenu={(event) => event.preventDefault()}
+      onKeyDown={onKeyDown}
+    >
       {entries.map((entry, index) =>
-        entry.isSeparator ? (
-          <div key={index} className="menu-separator" />
+        entry.isSeparator === true ? (
+          <div key={index} className="menu-separator" role="separator" />
         ) : entry.control !== undefined ? (
-          <div key={index} className="menu-item menu-control">
+          <div key={index} className="menu-item menu-control" role="none">
             <span style={{ width: 12 }} />
             <span>{entry.label}</span>
             <span className="menu-control-slot">{entry.control}</span>
@@ -41,13 +95,19 @@ export function Menu({ x, y, entries, onClose }: MenuProps) {
         ) : (
           <div
             key={index}
-            className={`menu-item${entry.isDisabled ? " disabled" : ""}`}
-            onClick={() => {
-              onClose();
-              entry.onSelect?.();
+            className={`menu-item${entry.isDisabled === true ? " disabled" : ""}`}
+            role={entry.isChecked === undefined ? "menuitem" : "menuitemcheckbox"}
+            aria-checked={entry.isChecked}
+            aria-disabled={entry.isDisabled === true}
+            tabIndex={-1}
+            onClick={() => choose(entry)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              choose(entry);
             }}
           >
-            {entry.icon ?? <span style={{ width: 12 }}>{entry.isChecked ? "✓" : ""}</span>}
+            {entry.icon ?? <span style={{ width: 12 }}>{entry.isChecked === true ? "✓" : ""}</span>}
             <span>{entry.label}</span>
             {entry.shortcut !== undefined && <span className="shortcut">{entry.shortcut}</span>}
           </div>
@@ -58,11 +118,11 @@ export function Menu({ x, y, entries, onClose }: MenuProps) {
 }
 
 export function useMenu() {
-  const [menu, setMenu] = useState<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; entries: readonly MenuEntry[] } | null>(null);
   const element =
     menu === null ? null : <Menu x={menu.x} y={menu.y} entries={menu.entries} onClose={() => setMenu(null)} />;
-  const open = (x: number, y: number, entries: MenuEntry[]) => setMenu({ x, y, entries });
-  const openBelow = (target: HTMLElement, entries: MenuEntry[]) => {
+  const open = (x: number, y: number, entries: readonly MenuEntry[]) => setMenu({ x, y, entries });
+  const openBelow = (target: HTMLElement, entries: readonly MenuEntry[]) => {
     const bounds = target.getBoundingClientRect();
     setMenu({ x: bounds.left, y: bounds.bottom + 2, entries });
   };

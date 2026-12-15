@@ -30,7 +30,7 @@ export function filterWithout(
  * condition chooses from.
  */
 export function facetFindingsOf(
-  rows: TableRow[],
+  rows: readonly TableRow[],
   filter: TableFilter,
   key: ColumnKey,
 ): FindingRow[] {
@@ -39,11 +39,21 @@ export function facetFindingsOf(
   );
 }
 
+function facetValueSetOf(
+  rows: readonly TableRow[],
+  key: ColumnKey,
+  knownValues: readonly string[],
+): Set<string> {
+  const values = valuesOf(rows, key);
+  for (const value of knownValues) values.add(value);
+  return values;
+}
+
 /**
  * Every value the column takes in the rows together with the known values it may take, sorted by name.
  */
 export function facetValuesOf(
-  rows: TableRow[],
+  rows: readonly TableRow[],
   key: ColumnKey,
   knownValues: readonly string[],
 ): string[] {
@@ -51,17 +61,26 @@ export function facetValuesOf(
     numeric: true,
     sensitivity: "base",
   });
-  return [...new Set([...valuesOf(rows, key), ...knownValues])].sort(
-    collator.compare,
-  );
+  return [...facetValueSetOf(rows, key, knownValues)].sort(collator.compare);
+}
+
+/**
+ * How many values `facetValuesOf` lists.
+ */
+export function facetValueCountOf(
+  rows: readonly TableRow[],
+  key: ColumnKey,
+  knownValues: readonly string[],
+): number {
+  return facetValueSetOf(rows, key, knownValues).size;
 }
 
 /**
  * Each of the values with its share of the findings.
  */
 export function valueSharesOf(
-  values: string[],
-  findings: FindingRow[],
+  values: readonly string[],
+  findings: readonly FindingRow[],
   key: ColumnKey,
 ): ValueShare[] {
   const counts = new Map<string, number>();
@@ -78,7 +97,7 @@ export function valueSharesOf(
   }));
 }
 
-export function numbersOf(findings: FindingRow[], key: ColumnKey): number[] {
+export function numbersOf(findings: readonly FindingRow[], key: ColumnKey): number[] {
   const numbers: number[] = [];
   for (const row of findings) {
     const value = cellValue(row, key);
@@ -87,7 +106,7 @@ export function numbersOf(findings: FindingRow[], key: ColumnKey): number[] {
   return numbers;
 }
 
-export function rangeDomainOf(rows: TableRow[], key: ColumnKey): ValueRange {
+export function rangeDomainOf(rows: readonly TableRow[], key: ColumnKey): ValueRange {
   if (key === "confidence") return UNIT_RANGE;
   const span = spanOf(rows, key);
   if (span === null) return UNIT_RANGE;
@@ -111,7 +130,7 @@ export function boundText(value: number, key: ColumnKey): string {
 }
 
 export function shareInRange(
-  numbers: number[],
+  numbers: readonly number[],
   lower: number,
   upper: number,
 ): number {

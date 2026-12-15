@@ -35,7 +35,6 @@
   --radius-large: 8px;
   --font-size-small: 12px;
   --font-size-caption: 11px;
-  --layer-panel: 40;
   --layer-overlay: 50;
   --layer-floating: 60;
   --layer-notice: 70;
@@ -261,6 +260,17 @@ button:focus-visible {
   outline: 2px solid var(--accent-soft);
   outline-offset: 0;
   border-color: var(--accent);
+}
+
+/* Dialogs and menus take the focus themselves only to pass it on to what they hold. */
+:where([tabindex]:not(.dialog, .menu)):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.dialog:focus,
+.menu:focus {
+  outline: none;
 }
 
 label {
@@ -1561,11 +1571,6 @@ tr.unused .template-words input {
   color: var(--text);
 }
 
-.form-grid > span.form-grid-top {
-  align-self: start;
-  padding-top: 4px;
-}
-
 .section-count {
   color: var(--section-heading-text-muted);
   font-variant-numeric: tabular-nums;
@@ -1809,7 +1814,6 @@ tr.unused .template-words input {
   border-radius: var(--radius);
   background: var(--panel);
   min-height: 60px;
-  outline: none;
 }
 
 .list-group-heading {
@@ -1847,6 +1851,12 @@ tr.unused .template-words input {
   cursor: default;
   user-select: none;
   white-space: nowrap;
+}
+
+/* A folder can hold thousands of files; those out of view are not laid out. */
+.list-group > .list-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 19px;
 }
 
 .list-item:hover {
@@ -2025,7 +2035,6 @@ tr.unused .template-words input {
   overflow: auto;
   min-height: 0;
   position: relative;
-  outline: none;
 }
 
 table.grid {
@@ -2417,19 +2426,6 @@ table.grid tr.status td {
   max-height: 70vh;
 }
 
-.checklist {
-  overflow: auto;
-  max-height: 260px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 4px 0;
-}
-
-.checklist label {
-  display: flex;
-  padding: 2px 8px;
-}
-
 .notices {
   position: fixed;
   top: 52px;
@@ -2529,7 +2525,6 @@ table.grid tr.status td {
   inset: 0;
   overflow: hidden;
   cursor: grab;
-  outline: none;
 }
 
 .viewer.panning {

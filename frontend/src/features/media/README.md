@@ -12,6 +12,7 @@ Media list, upload and navigation.
 | [MediaKindBadges.tsx](MediaKindBadges.tsx) | Badges of accepted media kinds. |
 | [MediaKindGlyph.tsx](MediaKindGlyph.tsx) | Icon of a media kind. |
 | [MediaList.tsx](MediaList.tsx) | List of opened media. |
+| [MediaListRow.tsx](MediaListRow.tsx) | Row of one medium, drawn again only when its content changes. |
 | [MediaStatusMark.tsx](MediaStatusMark.tsx) | Status mark of a media entry. |
 | [MediaStatusNote.tsx](MediaStatusNote.tsx) | Status note of a media entry. |
 | [MediaStepper.tsx](MediaStepper.tsx) | Previous and next media buttons. |

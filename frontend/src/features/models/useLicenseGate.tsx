@@ -4,12 +4,12 @@ import type { LicenseEntry } from "@/api/types";
 import { useDialogs } from "@/components/DialogHost";
 
 export function useLicenseGate(
-  licenses: LicenseEntry[],
+  licenses: readonly LicenseEntry[],
   report: (text: string) => void,
-): (required: string[]) => Promise<boolean> {
+): (required: readonly string[]) => Promise<boolean> {
   const dialogs = useDialogs();
   return useCallback(
-    async (required: string[]) => {
+    async (required: readonly string[]) => {
       for (const value of required) {
         const entry = licenses.find((license) => license.value === value);
         if (entry === undefined) {

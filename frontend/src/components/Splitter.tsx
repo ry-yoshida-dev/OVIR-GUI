@@ -1,29 +1,53 @@
-import { useRef, useState } from "react";
+import { type KeyboardEvent, useRef } from "react";
+import { usePointerDrag } from "@/behaviors/usePointerDrag";
 
 interface SplitterProps {
-  onResize: (delta: number) => void;
-  isHorizontal?: boolean;
+  /** What the splitter resizes, read out by screen readers. */
+  readonly label: string;
+  readonly size: number;
+  readonly minimum: number;
+  readonly maximum: number;
+  readonly onResize: (delta: number) => void;
+  readonly isHorizontal?: boolean;
 }
 
-export function Splitter({ onResize, isHorizontal = false }: SplitterProps) {
+const KEY_STEP = 10;
+const COARSE_KEY_STEP = 50;
+
+/**
+ * Divider between two panes, dragged or moved with the arrow keys, in larger steps with Shift.
+ */
+export function Splitter({ label, size, minimum, maximum, onResize, isHorizontal = false }: SplitterProps) {
   const last = useRef(0);
-  const [isActive, setIsActive] = useState(false);
+  const drag = usePointerDrag<HTMLDivElement>({
+    onDrag: (event) => {
+      const position = isHorizontal ? event.clientY : event.clientX;
+      if (event.type !== "pointerdown") onResize(position - last.current);
+      last.current = position;
+    },
+  });
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? COARSE_KEY_STEP : KEY_STEP;
+    if (event.key === (isHorizontal ? "ArrowUp" : "ArrowLeft")) onResize(-step);
+    else if (event.key === (isHorizontal ? "ArrowDown" : "ArrowRight")) onResize(step);
+    else return;
+    event.preventDefault();
+  };
   return (
     <div
-      className={`splitter${isHorizontal ? " horizontal" : ""}${isActive ? " active" : ""}`}
-      onPointerDown={(event) => {
-        last.current = isHorizontal ? event.clientY : event.clientX;
-        setIsActive(true);
-        event.currentTarget.setPointerCapture(event.pointerId);
-      }}
-      onPointerMove={(event) => {
-        if (!isActive) return;
-        const position = isHorizontal ? event.clientY : event.clientX;
-        onResize(position - last.current);
-        last.current = position;
-      }}
-      onPointerUp={() => setIsActive(false)}
-      onPointerCancel={() => setIsActive(false)}
+      className={`splitter${isHorizontal ? " horizontal" : ""}${drag.isDragging ? " active" : ""}`}
+      role="separator"
+      aria-label={label}
+      aria-orientation={isHorizontal ? "horizontal" : "vertical"}
+      aria-valuenow={Math.round(size)}
+      aria-valuemin={minimum}
+      aria-valuemax={maximum}
+      tabIndex={0}
+      onPointerDown={drag.onPointerDown}
+      onPointerMove={drag.onPointerMove}
+      onPointerUp={drag.onPointerUp}
+      onPointerCancel={drag.onPointerCancel}
+      onKeyDown={onKeyDown}
     />
   );
 }

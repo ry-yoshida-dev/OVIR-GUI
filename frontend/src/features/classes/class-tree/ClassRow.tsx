@@ -1,20 +1,20 @@
 import type { DragEvent, ReactNode } from "react";
 import type { ClassEntry } from "@/api/types";
-import type { DropTarget } from "./classTreeModel";
+import { type DropTarget, treeItemAttributes } from "./classTreeModel";
 
 interface ClassRowProps {
-  entry: ClassEntry;
-  classIndex: number;
-  isExpanded: boolean;
-  isSelected: boolean;
-  isDropInto: boolean;
-  isDropBefore: boolean;
-  isDisabled: boolean;
-  renameInput: ReactNode | null;
-  onSelect: () => void;
-  onRename: () => void;
-  onToggleExpanded: () => void;
-  onDragOver: (event: DragEvent, target: DropTarget) => void;
+  readonly entry: ClassEntry;
+  readonly classIndex: number;
+  readonly isExpanded: boolean;
+  readonly isSelected: boolean;
+  readonly isDropInto: boolean;
+  readonly isDropBefore: boolean;
+  readonly isDisabled: boolean;
+  readonly renameInput: ReactNode | null;
+  readonly onSelect: () => void;
+  readonly onRename: () => void;
+  readonly onToggleExpanded: () => void;
+  readonly onDragOver: (event: DragEvent, target: DropTarget) => void;
 }
 
 const BEFORE_CLASS_RATIO = 0.3;
@@ -52,6 +52,8 @@ export function ClassRow({
 }: ClassRowProps) {
   return (
     <div
+      {...treeItemAttributes(1, isSelected)}
+      aria-expanded={isExpanded}
       className={[
         "tree-row",
         isSelected ? "selected" : "",
@@ -69,6 +71,7 @@ export function ClassRow({
     >
       <span
         className="toggle"
+        aria-hidden="true"
         onClick={(event) => {
           event.stopPropagation();
           onToggleExpanded();

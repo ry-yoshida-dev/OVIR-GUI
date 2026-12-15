@@ -4,10 +4,10 @@ import { BINDER_GEOMETRY, tabsWidthOf, tabXOf } from "./binderGeometry";
 import { TaskGlyph } from "./TaskGlyph";
 
 interface BinderTabsProps {
-  task: TaskValue;
-  tasks: TaskValue[];
-  isDisabled: boolean;
-  onSelect: (task: TaskValue) => void;
+  readonly task: TaskValue;
+  readonly tasks: readonly TaskValue[];
+  readonly isDisabled: boolean;
+  readonly onSelect: (task: TaskValue) => void;
 }
 
 export function BinderTabs({ task, tasks, isDisabled, onSelect }: BinderTabsProps) {

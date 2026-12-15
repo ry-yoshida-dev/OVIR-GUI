@@ -6,18 +6,18 @@ import { MixedCheckbox } from "@/components/MixedCheckbox";
 import { TemplateWordsField } from "./TemplateWordsField";
 
 export interface TemplateChoice {
-  saved: string[];
-  inUse: string[];
+  readonly saved: readonly string[];
+  readonly inUse: readonly string[];
 }
 
 interface TemplatePanelProps {
-  anchor: RefObject<HTMLElement | null>;
-  choice: TemplateChoice;
-  examplePrompt: string;
-  isDisabled: boolean;
-  onChange: (choice: TemplateChoice) => void;
-  onReport: (text: string) => void;
-  onClose: () => void;
+  readonly anchor: RefObject<HTMLElement | null>;
+  readonly choice: TemplateChoice;
+  readonly examplePrompt: string;
+  readonly isDisabled: boolean;
+  readonly onChange: (choice: TemplateChoice) => void;
+  readonly onReport: (text: string) => void;
+  readonly onClose: () => void;
 }
 
 const PANEL_MARGINS = { near: 8, far: 8 };
@@ -25,10 +25,10 @@ const PANE_GAP = 10;
 const HEADER_OFFSET = 40;
 
 /**
- * Panel beside the setup pane with the table of the saved templates led by None, which uses the prompt as written: the check of a row chooses whether
- * it is used, the words of a template are edited in place, and new templates are added at the end. When nothing is
- * checked, None is used. It stays open while the user works elsewhere and closes with its close button or Escape
- * outside a field, so nothing typed is lost.
+ * Panel beside the setup pane with the table of the saved templates led by None, which uses the prompt as written: the
+ * check of a row chooses whether it is used, the words of a template are edited in place, and new templates are added
+ * at the end. When nothing is checked, None is used. It stays open while the user works elsewhere and closes with its
+ * close button or Escape outside a field, so nothing typed is lost.
  */
 export function TemplatePanel({
   anchor,
@@ -77,7 +77,7 @@ export function TemplatePanel({
     return `${before} ${after}`.toLowerCase().includes(needle);
   });
 
-  const commit = (saved: string[], used: Set<string>) => {
+  const commit = (saved: readonly string[], used: Set<string>) => {
     const chosen = [PLAIN_TEMPLATE, ...saved].filter((template) => used.has(template));
     onChange({ saved, inUse: chosen.length === 0 ? [PLAIN_TEMPLATE] : chosen });
   };
@@ -96,24 +96,26 @@ export function TemplatePanel({
   const toggleAll = (isUsed: boolean) =>
     commit(choice.saved, new Set(isUsed ? [PLAIN_TEMPLATE, ...choice.saved] : []));
   const isOnlyNone = choice.inUse.length === 1 && inUse.has(PLAIN_TEMPLATE);
-  const edit = (previous: string, next: string | null) => {
-    if (next === null || isTaken(next)) return;
+  const edit = (previous: string, next: string | null): boolean => {
+    if (next === null || isTaken(next)) return false;
     const used = new Set(inUse);
     if (used.delete(previous)) used.add(next);
     commit(
       choice.saved.map((template) => (template === previous ? next : template)),
       used,
     );
+    return true;
   };
   const remove = (template: string) =>
     commit(
       choice.saved.filter((candidate) => candidate !== template),
       inUse,
     );
-  const add = (template: string | null) => {
+  const add = (template: string | null): boolean => {
     setIsAdding(false);
-    if (template === null || isTaken(template)) return;
+    if (template === null || isTaken(template)) return false;
     commit([...choice.saved, template], new Set([...inUse, template]));
+    return true;
   };
 
   return (
@@ -127,7 +129,7 @@ export function TemplatePanel({
       <div className="template-panel-header">
         <span className="popover-title">Templates</span>
         <span className="grow" />
-        <button className="ghost icon" title="Close" onClick={onClose}>
+        <button className="ghost icon" title="Close" aria-label="Close the templates" onClick={onClose}>
           ×
         </button>
       </div>
@@ -154,6 +156,7 @@ export function TemplatePanel({
                   checkedCount={choice.inUse.length}
                   totalCount={choice.saved.length + 1}
                   title="Use every template, or none"
+                  isDisabled={isDisabled}
                   onChange={toggleAll}
                 />
               </th>
@@ -204,6 +207,7 @@ export function TemplatePanel({
                   <button
                     className="ghost icon template-remove"
                     title="Delete this template"
+                    aria-label="Delete this template"
                     disabled={isDisabled}
                     onClick={() => remove(template)}
                   >

@@ -9,9 +9,11 @@ export function useFramePayload(
   path: string | null,
   frame: number | null,
   refreshToken: string,
+  onError: (error: unknown) => void,
 ): FramePayload | null {
   return useAsyncResource(
     path === null ? null : JSON.stringify([path, frame, refreshToken]),
     () => api.frame(path ?? "", frame),
+    { onError },
   );
 }

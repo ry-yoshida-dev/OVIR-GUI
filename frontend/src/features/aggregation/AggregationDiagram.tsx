@@ -17,9 +17,9 @@ import {
 } from "@/domain/aggregationDiagram";
 
 interface AggregationDiagramProps {
-  steps: readonly AggregationStep[];
-  activation: ScoreActivationValue;
-  highlightedStep: number | null;
+  readonly steps: readonly AggregationStep[];
+  readonly activation: ScoreActivationValue;
+  readonly highlightedStep: number | null;
 }
 
 interface CellBox {
@@ -32,18 +32,18 @@ interface CellBox {
 
 interface CellLayout {
   width: number;
-  boxes: CellBox[];
+  boxes: readonly CellBox[];
 }
 
 interface TextProps {
-  x: number;
-  y: number;
-  className: string;
-  size: number;
-  weight?: number;
-  anchor?: "start" | "middle";
-  transform?: string;
-  children: ReactNode;
+  readonly x: number;
+  readonly y: number;
+  readonly className: string;
+  readonly size: number;
+  readonly weight?: number;
+  readonly anchor?: "start" | "middle";
+  readonly transform?: string;
+  readonly children: ReactNode;
 }
 
 const DIAGRAM_WIDTH = 1520;
@@ -211,8 +211,8 @@ function GroupOutlines({ groups, layout }: { groups: DiagramCell[][]; layout: Ce
 }
 
 interface StageResult {
-  parts: ReactNode[];
-  cells: DiagramCell[];
+  parts: readonly ReactNode[];
+  cells: readonly DiagramCell[];
   layout: CellLayout;
   x: number;
 }
@@ -225,7 +225,7 @@ function drawSteps(
   indexedSteps: { step: AggregationStep; index: number }[],
   start: StageResult,
   highlightedStep: number | null,
-  merge: (cells: DiagramCell[], step: AggregationStep) => DiagramCell[],
+  merge: (cells: readonly DiagramCell[], step: AggregationStep) => DiagramCell[],
   labelOf: (cell: DiagramCell) => string,
   isVector: boolean,
 ): StageResult {

@@ -1,26 +1,20 @@
+import { useMemo } from "react";
+import { polygonPathOf } from "@/domain/polygonPath";
+
 interface MaskShapeProps {
-  polygons: number[][];
-  color: string;
-  opacity: number;
-  isRejected: boolean;
-  isHighlighted?: boolean;
-  isOutlineOnly?: boolean;
-  lineWidth: number;
-  onClick?: () => void;
+  readonly polygons: readonly (readonly number[])[];
+  readonly color: string;
+  readonly opacity: number;
+  readonly isRejected: boolean;
+  readonly isHighlighted?: boolean;
+  readonly isOutlineOnly?: boolean;
+  readonly lineWidth: number;
+  readonly onClick?: () => void;
 }
 
-function pathOf(polygons: number[][]): string {
-  return polygons
-    .map((flat) => {
-      const points: string[] = [];
-      for (let index = 0; index + 1 < flat.length; index += 2) {
-        points.push(`${flat[index]},${flat[index + 1]}`);
-      }
-      return points.length > 0 ? `M${points.join("L")}Z` : "";
-    })
-    .join("");
-}
-
+/**
+ * Outline of a finding's mask over the picture.
+ */
 export function MaskShape({
   polygons,
   color,
@@ -31,7 +25,7 @@ export function MaskShape({
   lineWidth,
   onClick,
 }: MaskShapeProps) {
-  const path = pathOf(polygons);
+  const path = useMemo(() => polygonPathOf(polygons), [polygons]);
   if (path === "") return null;
   return (
     <g

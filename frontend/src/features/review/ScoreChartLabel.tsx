@@ -1,14 +1,18 @@
+import { onPressKeys } from "@/behaviors/pressKeys";
 import type { ScoreChartLevel } from "./ScoreChartRow";
 
 interface ScoreChartLabelProps {
-  title: string;
-  level: ScoreChartLevel;
-  color: string;
-  isExpandable: boolean;
-  isExpanded: boolean;
-  onToggleExpanded?: () => void;
+  readonly title: string;
+  readonly level: ScoreChartLevel;
+  readonly color: string;
+  readonly isExpandable: boolean;
+  readonly isExpanded: boolean;
+  readonly onToggleExpanded?: () => void;
 }
 
+/**
+ * Name of a score chart, which folds and unfolds the prompts of a class.
+ */
 export function ScoreChartLabel({
   title,
   level,
@@ -26,6 +30,9 @@ export function ScoreChartLabel({
           : title
       }
       onClick={isExpandable ? onToggleExpanded : undefined}
+      {...(isExpandable && onToggleExpanded !== undefined
+        ? { role: "button", tabIndex: 0, "aria-expanded": isExpanded, onKeyDown: onPressKeys(onToggleExpanded) }
+        : {})}
     >
       {level === "class" && (
         <span

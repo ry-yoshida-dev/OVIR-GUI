@@ -21,7 +21,7 @@ export type {
 export function columnsOf(
   task: TaskValue,
   scope: ResultScope,
-): ColumnDefinition[] {
+): readonly ColumnDefinition[] {
   const columns = taskViewOf(task).columns;
   return scope === "videos"
     ? columns
@@ -64,7 +64,9 @@ interface RowBase {
   pictureWidth: number;
   pictureHeight: number;
   outdated: string | null;
-  scores: RankedScore[];
+  scores: readonly RankedScore[];
+  // Every finding of the picture, listed or not.
+  pictureFindings: readonly Finding[];
 }
 
 export interface FindingRow extends RowBase {
@@ -113,6 +115,7 @@ export function buildRows(
       pictureHeight: picture.height,
       outdated: picture.outdated,
       scores: picture.scores,
+      pictureFindings: picture.findings,
     };
     const listed =
       belowMinimum === "dim"
@@ -178,34 +181,40 @@ export function cellValue(
   }
 }
 
-function passes(
-  row: TableRow,
+function checkOf(
   key: ColumnKey,
   condition: ColumnCondition,
-): boolean {
-  const value = cellValue(row, key);
-  if (value === null) return false;
-  if (condition.kind === "values")
-    return condition.values.includes(String(value));
-  const number = Number(value);
-  return (
-    (condition.minimum === null || number >= condition.minimum) &&
-    (condition.maximum === null || number <= condition.maximum)
-  );
+): (row: TableRow) => boolean {
+  if (condition.kind === "values") {
+    const values = new Set(condition.values);
+    return (row) => {
+      const value = cellValue(row, key);
+      return value !== null && values.has(String(value));
+    };
+  }
+  const { minimum, maximum } = condition;
+  return (row) => {
+    const value = cellValue(row, key);
+    if (value === null) return false;
+    const number = Number(value);
+    return (
+      (minimum === null || number >= minimum) &&
+      (maximum === null || number <= maximum)
+    );
+  };
 }
 
-export function filterRows(rows: TableRow[], filter: TableFilter): TableRow[] {
+export function filterRows(rows: readonly TableRow[], filter: TableFilter): readonly TableRow[] {
   const conditions = Object.entries(filter) as [ColumnKey, ColumnCondition][];
   if (conditions.length === 0) return rows;
-  return rows.filter((row) =>
-    conditions.every(([key, condition]) => passes(row, key, condition)),
-  );
+  const checks = conditions.map(([key, condition]) => checkOf(key, condition));
+  return rows.filter((row) => checks.every((check) => check(row)));
 }
 
 export function sortRows(
-  rows: TableRow[],
+  rows: readonly TableRow[],
   order: SortOrder | null,
-): TableRow[] {
+): readonly TableRow[] {
   if (order === null) return rows;
   const direction = order.isDescending ? -1 : 1;
   const collator = new Intl.Collator(undefined, {
@@ -230,21 +239,20 @@ export function sortRows(
   });
 }
 
-export function valuesOf(rows: TableRow[], key: ColumnKey): string[] {
+/**
+ * Every value the column takes in the rows, written as text, in no particular order.
+ */
+export function valuesOf(rows: readonly TableRow[], key: ColumnKey): Set<string> {
   const values = new Set<string>();
   for (const row of rows) {
     const value = cellValue(row, key);
     if (value !== null) values.add(String(value));
   }
-  const collator = new Intl.Collator(undefined, {
-    numeric: true,
-    sensitivity: "base",
-  });
-  return [...values].sort(collator.compare);
+  return values;
 }
 
 export function spanOf(
-  rows: TableRow[],
+  rows: readonly TableRow[],
   key: ColumnKey,
 ): [number, number] | null {
   let minimum = Number.POSITIVE_INFINITY;
@@ -259,7 +267,7 @@ export function spanOf(
   return minimum <= maximum ? [minimum, maximum] : null;
 }
 
-export function listedIndices(rows: TableRow[]): Map<string, Set<number>> {
+export function listedIndices(rows: readonly TableRow[]): Map<string, Set<number>> {
   const listed = new Map<string, Set<number>>();
   for (const row of rows) {
     if (row.kind !== "finding") continue;
@@ -274,7 +282,7 @@ export function listedIndices(rows: TableRow[]): Map<string, Set<number>> {
   return listed;
 }
 
-export function groupFindings(rows: TableRow[]): PictureFindings[] {
+export function groupFindings(rows: readonly TableRow[]): PictureFindings[] {
   const groups = new Map<string, PictureFindings>();
   for (const row of rows) {
     if (row.kind !== "finding") continue;
@@ -296,7 +304,7 @@ export function isExportedRow(row: TableRow): boolean {
 /**
  * Pictures some rows list, each with its exported findings; a picture listed without any keeps an empty list.
  */
-export function listedPictures(rows: TableRow[]): PictureFindings[] {
+export function listedPictures(rows: readonly TableRow[]): PictureFindings[] {
   const groups = new Map<string, PictureFindings>();
   for (const row of rows) {
     const pictureKey = pictureKeyOf(row.path, row.frame);

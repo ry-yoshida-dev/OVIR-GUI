@@ -1,7 +1,7 @@
 import { wordsOf } from "@/domain/textTemplate";
 
 interface TemplateTextProps {
-  template: string;
+  readonly template: string;
 }
 
 /**

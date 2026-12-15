@@ -1,40 +1,30 @@
+import { countTicksOf } from "@/domain/countTicks";
 import { formatCount } from "@/domain/statisticsFormat";
 
 export interface ChartColumn {
-  key: string;
-  label: string;
-  value: number;
-  title: string;
-  isMuted?: boolean;
+  readonly key: string;
+  readonly label: string;
+  readonly value: number;
+  readonly title: string;
+  readonly isMuted?: boolean;
 }
 
 interface ColumnChartProps {
-  columns: ChartColumn[];
-  color: string;
-  height?: number;
-  isValueShown?: boolean;
-  axisLabel?: string;
+  readonly columns: readonly ChartColumn[];
+  readonly color: string;
+  readonly height?: number;
+  readonly isValueShown?: boolean;
+  readonly axisLabel?: string;
 }
 
 const TICK_TARGET_COUNT = 3;
-const NICE_STEPS = [1, 2, 5, 10];
-
-function ticksOf(largest: number): number[] {
-  const rough = Math.max(1, largest) / TICK_TARGET_COUNT;
-  const magnitude = 10 ** Math.floor(Math.log10(rough));
-  const step = (NICE_STEPS.find((candidate) => candidate * magnitude >= rough) ?? 10) * magnitude;
-  const top = Math.max(step, Math.ceil(Math.max(1, largest) / step) * step);
-  const ticks: number[] = [];
-  for (let tick = 0; tick <= top + step / 2; tick += step) ticks.push(tick);
-  return ticks;
-}
 
 /**
  * Counts as columns rising from one baseline, with hairline gridlines at round values, the value on each cap when
  * there is room, and the exact count of every column when hovered.
  */
 export function ColumnChart({ columns, color, height = 120, isValueShown = false, axisLabel }: ColumnChartProps) {
-  const ticks = ticksOf(Math.max(0, ...columns.map((column) => column.value)));
+  const ticks = countTicksOf(Math.max(0, ...columns.map((column) => column.value)), TICK_TARGET_COUNT);
   const top = ticks[ticks.length - 1] ?? 1;
   return (
     <div className="column-chart">

@@ -4,22 +4,45 @@ import { Dialog } from "@/components/Dialog";
 import { AnnotationsGlyph, ExpandGlyph } from "@/components/Glyphs";
 
 interface LabelSnippetProps {
-  preview: LabelPreview | null;
+  readonly preview: LabelPreview | null;
+  readonly isFailed: boolean;
 }
 
-const COPIED_MILLISECONDS = 1500;
+type CopyOutcome = "copied" | "failed";
+
+const OUTCOME_MILLISECONDS = 1500;
+
+function copyLabelOf(outcome: CopyOutcome | null): string {
+  switch (outcome) {
+    case "copied":
+      return "Copied";
+    case "failed":
+      return "Cannot copy";
+    case null:
+      return "Copy";
+  }
+}
 
 /**
  * Snippet of the label file the chosen export writes, named by its file, copyable and openable in a larger view.
  */
-export function LabelSnippet({ preview }: LabelSnippetProps) {
-  const [isCopied, setIsCopied] = useState(false);
+export function LabelSnippet({ preview, isFailed }: LabelSnippetProps) {
+  const [copyOutcome, setCopyOutcome] = useState<CopyOutcome | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   useEffect(() => {
-    if (!isCopied) return;
-    const timer = window.setTimeout(() => setIsCopied(false), COPIED_MILLISECONDS);
+    if (copyOutcome === null) return;
+    const timer = window.setTimeout(() => setCopyOutcome(null), OUTCOME_MILLISECONDS);
     return () => window.clearTimeout(timer);
-  }, [isCopied]);
+  }, [copyOutcome]);
+  const copy = async () => {
+    try {
+      // Refused in a page without permission to use the clipboard, such as an embedded one, and absent without HTTPS.
+      await navigator.clipboard.writeText(preview?.text ?? "");
+      setCopyOutcome("copied");
+    } catch {
+      setCopyOutcome("failed");
+    }
+  };
 
   const isEmpty = preview === null || preview.text === "";
   const title = preview === null || preview.file_name === "" ? "Written files" : preview.file_name;
@@ -31,10 +54,14 @@ export function LabelSnippet({ preview }: LabelSnippetProps) {
     <button
       className="ghost small"
       disabled={isEmpty}
-      onClick={() => void navigator.clipboard.writeText(preview?.text ?? "").then(() => setIsCopied(true))}
-      title="Copy the label text"
+      onClick={() => void copy()}
+      title={
+        copyOutcome === "failed"
+          ? "The browser does not let this page use the clipboard; select the text and copy it instead"
+          : "Copy the label text"
+      }
     >
-      {isCopied ? "Copied" : "Copy"}
+      {copyLabelOf(copyOutcome)}
     </button>
   );
 
@@ -60,7 +87,9 @@ export function LabelSnippet({ preview }: LabelSnippetProps) {
           </button>
         </div>
         {preview === null ? (
-          <div className="label-snippet-body label-snippet-note">Creating the label for the current selection…</div>
+          <div className="label-snippet-body label-snippet-note">
+            {isFailed ? "The label could not be created." : "Creating the label for the current selection…"}
+          </div>
         ) : isEmpty ? (
           <div className="label-snippet-body label-snippet-note">No recognized pictures to export.</div>
         ) : (

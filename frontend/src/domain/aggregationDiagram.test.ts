@@ -19,7 +19,7 @@ const [dogPrompt, puppyPrompt, catPrompt] = DIAGRAM_PROMPTS;
 /**
  * Cells of the dog prompt holding the given logits, one column each.
  */
-function dogCells(logits: number[]): DiagramCell[] {
+function dogCells(logits: readonly number[]): DiagramCell[] {
   const prompt = itemAt(DIAGRAM_PROMPTS, 0);
   return logits.map((logit, column) => ({
     klass: prompt.klass,
@@ -30,7 +30,7 @@ function dogCells(logits: number[]): DiagramCell[] {
   }));
 }
 
-function logitsOf(cells: DiagramCell[]): number[] {
+function logitsOf(cells: readonly DiagramCell[]): number[] {
   return cells.map((cell) => cell.logit);
 }
 

@@ -1,13 +1,13 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { placeAtAnchor } from "@/domain/viewportPlacement";
 import { InfoGlyph } from "./Glyphs";
 
 interface InfoTipProps {
-  label: string;
-  children: ReactNode;
+  readonly label: string;
+  readonly children: ReactNode;
 }
 
 const EDGE_MARGIN = 8;
-const ANCHOR_GAP = 6;
 
 export function InfoTip({ label, children }: InfoTipProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -17,15 +17,9 @@ export function InfoTip({ label, children }: InfoTipProps) {
 
   useLayoutEffect(() => {
     if (!isOpen || button.current === null || bubble.current === null) return;
-    const anchor = button.current.getBoundingClientRect();
-    const bounds = bubble.current.getBoundingClientRect();
-    const centeredLeft = anchor.left + anchor.width / 2 - bounds.width / 2;
-    const below = anchor.bottom + ANCHOR_GAP;
-    const isBelowFitting = below + bounds.height <= window.innerHeight - EDGE_MARGIN;
-    setPosition({
-      left: Math.max(EDGE_MARGIN, Math.min(centeredLeft, window.innerWidth - bounds.width - EDGE_MARGIN)),
-      top: isBelowFitting ? below : Math.max(EDGE_MARGIN, anchor.top - ANCHOR_GAP - bounds.height),
-    });
+    setPosition(
+      placeAtAnchor(button.current.getBoundingClientRect(), bubble.current.getBoundingClientRect(), EDGE_MARGIN),
+    );
   }, [isOpen]);
 
   return (

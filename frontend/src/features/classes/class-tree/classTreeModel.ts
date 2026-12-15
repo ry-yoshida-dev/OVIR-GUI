@@ -1,10 +1,28 @@
+import type { HTMLAttributes } from "react";
 import type { ClassDrawing, ClassEntry } from "@/api/types";
+import { type Guard, isNumber, isString, objectOf, oneOf, variantOf } from "@/domain/guards";
+import { clamp } from "@/domain/numbers";
 
 export type TreeRow =
   | { kind: "class"; classIndex: number }
   | { kind: "phrase"; classIndex: number; phraseIndex: number }
   | { kind: "reference"; classIndex: number; name: string; digest: string }
   | { kind: "drawing"; classIndex: number; drawingKey: string };
+
+/** Id of the selected row's element, by which the tree tells assistive technology the row it is on. */
+export const SELECTED_ROW_ID = "class-tree-selected-row";
+
+/**
+ * Attributes of the element of a row, making it an item of the tree.
+ */
+export function treeItemAttributes(level: 1 | 2, isSelected: boolean): HTMLAttributes<HTMLElement> {
+  return {
+    id: isSelected ? SELECTED_ROW_ID : undefined,
+    role: "treeitem",
+    "aria-level": level,
+    "aria-selected": isSelected,
+  };
+}
 
 /**
  * Identity of a drawing row: its kind, picture and, for a mark, its object.
@@ -24,6 +42,19 @@ export type DragPayload =
   | { kind: "phrase"; classIndex: number; phraseIndex: number }
   | { kind: "reference"; classIndex: number; name: string; digest: string };
 
+type PhraseDrag = Extract<DragPayload, { kind: "phrase" }>;
+type ReferenceDrag = Extract<DragPayload, { kind: "reference" }>;
+
+export const isDragPayload: Guard<DragPayload> = variantOf<DragPayload>("kind", {
+  phrase: objectOf<PhraseDrag>({ kind: oneOf("phrase"), classIndex: isNumber, phraseIndex: isNumber }),
+  reference: objectOf<ReferenceDrag>({
+    kind: oneOf("reference"),
+    classIndex: isNumber,
+    name: isString,
+    digest: isString,
+  }),
+});
+
 export type DropTarget =
   | { kind: "into-class"; classIndex: number }
   | { kind: "before-class"; classIndex: number }
@@ -31,7 +62,7 @@ export type DropTarget =
   | { kind: "end" };
 
 export interface RemovalBody {
-  class_indices: number[];
+  class_indices: readonly number[];
   phrases: { class_index: number; phrase_index: number }[];
   references: { class_index: number; name: string; digest: string }[];
 }
@@ -55,7 +86,7 @@ export function isSameRow(left: TreeRow | null, right: TreeRow): boolean {
   }
 }
 
-export function isRowPresent(row: TreeRow, classes: ClassEntry[]): boolean {
+export function isRowPresent(row: TreeRow, classes: readonly ClassEntry[]): boolean {
   const entry = classes[row.classIndex];
   if (entry === undefined) return false;
   switch (row.kind) {
@@ -70,6 +101,31 @@ export function isRowPresent(row: TreeRow, classes: ClassEntry[]): boolean {
     case "drawing":
       return entry.drawings.some((drawing) => drawingKeyOf(drawing) === row.drawingKey);
   }
+}
+
+/** The rows in the order they are drawn, with those inside the collapsed classes left out. */
+export function shownRowsOf(classes: readonly ClassEntry[], expanded: ReadonlySet<string>): TreeRow[] {
+  return classes.flatMap((entry, classIndex): TreeRow[] => [
+    { kind: "class", classIndex },
+    ...(expanded.has(entry.name)
+      ? [
+          ...entry.phrases.map((_, phraseIndex): TreeRow => ({ kind: "phrase", classIndex, phraseIndex })),
+          ...entry.references.map(
+            ({ name, digest }): TreeRow => ({ kind: "reference", classIndex, name, digest }),
+          ),
+          ...entry.drawings.map(
+            (drawing): TreeRow => ({ kind: "drawing", classIndex, drawingKey: drawingKeyOf(drawing) }),
+          ),
+        ]
+      : []),
+  ]);
+}
+
+/** The row the given number of rows after the selected one, or the nearest end; from none, the first or the last. */
+export function rowStepsAway(rows: readonly TreeRow[], selected: TreeRow | null, steps: number): TreeRow | null {
+  const index = rows.findIndex((row) => isSameRow(selected, row));
+  if (index < 0) return (steps > 0 ? rows[0] : rows.at(-1)) ?? null;
+  return rows[clamp(index + steps, 0, rows.length - 1)] ?? null;
 }
 
 export function removalOf(row: TreeRow): RemovalBody {

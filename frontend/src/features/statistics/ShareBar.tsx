@@ -6,9 +6,9 @@ export interface ShareSegment {
 }
 
 interface ShareBarProps {
-  segments: ShareSegment[];
-  total?: number;
-  height?: number;
+  readonly segments: readonly ShareSegment[];
+  readonly total?: number;
+  readonly height?: number;
 }
 
 /**

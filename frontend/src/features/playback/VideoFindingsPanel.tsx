@@ -1,38 +1,33 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { CurrentPicture, MediaEntry } from "@/api/types";
 import type { FrameResultIndex } from "@/domain/frameResultIndex";
-import { type ClassColors, classColorOf } from "@/domain/frameView";
+import type { ClassColors } from "@/domain/frameView";
 import type { PlaybackPosition } from "@/domain/playbackPosition";
 import { toggledMembership } from "@/domain/sets";
 import { VideoEventBuilder } from "@/domain/videoEvents";
-import { formatSeconds } from "@/domain/videoTime";
 import { CountChart } from "./CountChart";
+import { FrameFindings } from "./FrameFindings";
+import { PlaybackCursor } from "./PlaybackCursor";
+import { VideoEventTable } from "./VideoEventTable";
 import { ExportGlyph } from "@/components/Glyphs";
 import { MediaKindGlyph } from "@/features/media/MediaKindGlyph";
 import { NumberField } from "@/components/NumberField";
 import { ResultsHeading } from "@/features/findings/ResultsHeading";
 
 interface VideoFindingsPanelProps {
-  video: MediaEntry;
-  current: CurrentPicture | null;
-  results: FrameResultIndex | null;
-  position: PlaybackPosition;
-  isFollowingPlayer: boolean;
-  classColors: ClassColors;
-  isCollapsed: boolean;
-  onToggleCollapsed: () => void;
-  onSeek: (frame: number, isFinal: boolean) => void;
-  exportCount: number;
-  isExportDisabled: boolean;
-  onExport: () => void;
-}
-
-function PlaybackCursor({ frame, frameCount }: { frame: number; frameCount: number }) {
-  return (
-    <div className="track-cursor-layer">
-      <div className="track-cursor" style={{ left: `${(frame / frameCount) * 100}%` }} />
-    </div>
-  );
+  readonly video: MediaEntry;
+  readonly current: CurrentPicture | null;
+  readonly results: FrameResultIndex | null;
+  readonly position: PlaybackPosition;
+  readonly isFollowingPlayer: boolean;
+  readonly frameStep: number;
+  readonly classColors: ClassColors;
+  readonly isCollapsed: boolean;
+  readonly onToggleCollapsed: () => void;
+  readonly onSeek: (frame: number, isFinal: boolean) => void;
+  readonly exportCount: number;
+  readonly isExportDisabled: boolean;
+  readonly onExport: () => void;
 }
 
 /**
@@ -44,6 +39,7 @@ export function VideoFindingsPanel({
   results,
   position,
   isFollowingPlayer,
+  frameStep,
   classColors,
   isCollapsed,
   onToggleCollapsed,
@@ -57,48 +53,27 @@ export function VideoFindingsPanel({
   const [hoveredClass, setHoveredClass] = useState<string | null>(null);
   const [pinnedClass, setPinnedClass] = useState<string | null>(null);
   const [isFollowing, setIsFollowing] = useState(true);
-  const list = useRef<HTMLDivElement>(null);
-  const playedFrame = useSyncExternalStore(position.subscribe, position.current);
-  const frame = current === null ? null : ((isFollowingPlayer ? playedFrame : null) ?? current.frame ?? 0);
+  const shownFrame = current === null ? null : (current.frame ?? 0);
+  const playhead = useMemo(
+    () => (shownFrame === null ? null : { position, isFollowingPlayer, shownFrame }),
+    [position, isFollowingPlayer, shownFrame],
+  );
   const frameCount = Math.max(1, current?.frame_count ?? video.frame_count ?? 1);
   const fps = current?.fps ?? video.fps ?? 30;
   const summary = useMemo(
-    () => new VideoEventBuilder(results?.recognizedFrames ?? [], frameCount, allowedMissCount).build(),
-    [results, frameCount, allowedMissCount],
+    () =>
+      new VideoEventBuilder(
+        results?.recognizedFrames ?? [],
+        frameCount,
+        results?.sampleStepOr(frameStep) ?? frameStep,
+        allowedMissCount,
+      ).build(),
+    [results, frameCount, frameStep, allowedMissCount],
   );
   const listedEvents = useMemo(
     () => summary.events.filter((event) => !hiddenClasses.has(event.className)),
     [summary.events, hiddenClasses],
   );
-  const activeKeys = new Set(
-    frame === null
-      ? []
-      : listedEvents.filter((event) => frame >= event.startFrame && frame < event.shownEndFrame).map((event) => event.key),
-  );
-  const firstActiveKey = listedEvents.find((event) => activeKeys.has(event.key))?.key ?? null;
-  const nowFindings = useMemo(() => {
-    if (frame === null) return [];
-    const shown = results?.resultAt(frame) ?? null;
-    if (shown === null || !shown.is_recognized) return [];
-    const counts = new Map<string, number>();
-    for (const finding of shown.findings) {
-      if (finding.is_accepted && finding.is_passing) counts.set(finding.class_name, (counts.get(finding.class_name) ?? 0) + 1);
-    }
-    return [...counts.entries()];
-  }, [results, frame]);
-
-  useEffect(() => {
-    const container = list.current;
-    if (!isFollowing || firstActiveKey === null || container === null) return;
-    const row = container.querySelector(`[data-event-key="${CSS.escape(firstActiveKey)}"]`);
-    if (row === null) return;
-    const rowBounds = row.getBoundingClientRect();
-    const listBounds = container.getBoundingClientRect();
-    const headerHeight = container.querySelector("thead")?.getBoundingClientRect().height ?? 0;
-    const visibleTop = listBounds.top + headerHeight;
-    if (rowBounds.top < visibleTop) container.scrollTop -= visibleTop - rowBounds.top;
-    else if (rowBounds.bottom > listBounds.bottom) container.scrollTop += rowBounds.bottom - listBounds.bottom;
-  }, [isFollowing, firstActiveKey, isCollapsed]);
 
   const toggleClass = useCallback(
     (className: string) =>
@@ -110,8 +85,6 @@ export function VideoFindingsPanel({
     [],
   );
   const focusedClass = hoveredClass ?? pinnedClass;
-
-  const timeOf = (eventFrame: number) => formatSeconds(eventFrame / fps);
 
   return (
     <div className="video-findings">
@@ -160,28 +133,15 @@ export function VideoFindingsPanel({
                   onToggleClass={toggleClass}
                   onSeek={onSeek}
                 />
-                {frame !== null && <PlaybackCursor frame={frame} frameCount={frameCount} />}
+                {playhead !== null && <PlaybackCursor playhead={playhead} frameCount={frameCount} />}
               </>
             )}
           </div>
           <div className="video-findings-now">
-            {frame === null ? (
+            {playhead === null ? (
               <span className="muted small">Click the chart or an event to open this video.</span>
             ) : (
-              <span className="mono small">
-                {formatSeconds(frame / fps)} · #{frame}
-              </span>
-            )}
-            {frame === null ? null : nowFindings.length === 0 ? (
-              <span className="muted small">nothing here</span>
-            ) : (
-              nowFindings.map(([className, count]) => (
-                <span key={className} className="now-chip">
-                  <span className="swatch" style={{ background: classColorOf(classColors, className) }} />
-                  {className}
-                  {count > 1 && <b>×{count}</b>}
-                </span>
-              ))
+              <FrameFindings playhead={playhead} results={results} fps={fps} classColors={classColors} />
             )}
           </div>
           <div className="video-findings-bar">
@@ -204,63 +164,15 @@ export function VideoFindingsPanel({
             />
             <span className="small muted">samples</span>
           </div>
-          <div ref={list} className="video-event-list">
-            <table className="grid">
-              <colgroup>
-                <col style={{ width: "34%" }} />
-                <col style={{ width: "16%" }} />
-                <col style={{ width: "16%" }} />
-                <col style={{ width: "12%" }} />
-                <col style={{ width: "12%" }} />
-                <col style={{ width: "10%" }} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>Class</th>
-                  <th>Start</th>
-                  <th>End</th>
-                  <th className="number">Length</th>
-                  <th className="number" title="Highest confidence in the event; click to jump to it">
-                    Peak
-                  </th>
-                  <th className="number" title="Most findings of the class on one frame">
-                    Max
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {listedEvents.map((event) => (
-                  <tr
-                    key={event.key}
-                    data-event-key={event.key}
-                    className={activeKeys.has(event.key) ? "current" : ""}
-                    onClick={() => onSeek(event.startFrame, true)}
-                    onMouseEnter={() => setHoveredClass(event.className)}
-                    onMouseLeave={() => setHoveredClass(null)}
-                    title={`Frames #${event.startFrame}–#${event.endFrame} on ${event.sampleCount} sampled frames`}
-                  >
-                    <td>
-                      <span className="swatch event-swatch" style={{ background: classColorOf(classColors, event.className) }} />
-                      {event.className}
-                    </td>
-                    <td className="mono">{timeOf(event.startFrame)}</td>
-                    <td className="mono">{timeOf(event.shownEndFrame)}</td>
-                    <td className="mono number">{((event.shownEndFrame - event.startFrame) / fps).toFixed(1)}s</td>
-                    <td
-                      className="mono number link"
-                      onClick={(clickEvent) => {
-                        clickEvent.stopPropagation();
-                        onSeek(event.peakFrame, true);
-                      }}
-                    >
-                      {event.peakConfidence.toFixed(2)}
-                    </td>
-                    <td className="mono number">{event.maximumCount}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <VideoEventTable
+            events={listedEvents}
+            playhead={playhead}
+            fps={fps}
+            classColors={classColors}
+            isFollowing={isFollowing}
+            onHoverClass={setHoveredClass}
+            onSeek={onSeek}
+          />
         </>
       )}
     </div>

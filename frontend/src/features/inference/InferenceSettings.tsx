@@ -3,10 +3,10 @@ import { taskViewOf } from "@/domain/taskViews";
 import { NumberField } from "@/components/NumberField";
 
 interface InferenceSettingsProps {
-  model: ModelState;
-  task: TaskValue;
-  isDisabled: boolean;
-  onChange: (selection: ModelSelection) => void;
+  readonly model: ModelState;
+  readonly task: TaskValue;
+  readonly isDisabled: boolean;
+  readonly onChange: (update: Partial<ModelSelection>) => void;
 }
 
 const TILING_CHOICES = [null, 2, 3, 4];
@@ -15,10 +15,9 @@ export function InferenceSettings({
   model,
   task,
   isDisabled,
-  onChange,
+  onChange: change,
 }: InferenceSettingsProps) {
   const selection = model.selection;
-  const change = (update: Partial<ModelSelection>) => onChange({ ...selection, ...update });
   const taskView = taskViewOf(task);
   const confidenceLabel = model.tuning.confidence_label;
   const batchSize = selection.batch_size;
@@ -56,6 +55,7 @@ export function InferenceSettings({
                 disabled={isDisabled}
                 onClick={() => change({ batch_size: batchSize * 2 })}
                 title="Double"
+                aria-label="Double the batch size"
               >
                 ▲
               </button>
@@ -64,6 +64,7 @@ export function InferenceSettings({
                 disabled={isDisabled || batchSize <= 1}
                 onClick={() => change({ batch_size: batchSize / 2 })}
                 title="Halve"
+                aria-label="Halve the batch size"
               >
                 ▼
               </button>

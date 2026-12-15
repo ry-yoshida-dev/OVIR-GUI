@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useRef } from "react";
+import { type MouseEvent, useEffect, useEffectEvent, useMemo, useRef } from "react";
 import type { MediaEntry, PictureKey } from "@/api/types";
 import type { SectionName } from "@/state/useLayoutState";
 import { groupMedia } from "@/domain/mediaGroups";
@@ -6,21 +6,22 @@ import { effectiveMediaSelection } from "@/domain/mediaSelection";
 import { clamp } from "@/domain/numbers";
 import { withMembership } from "@/domain/sets";
 import { MediaKindGlyph } from "./MediaKindGlyph";
-import { MediaStatusMark } from "./MediaStatusMark";
-import { MediaStatusNote } from "./MediaStatusNote";
+import { MediaListRow } from "./MediaListRow";
+import { onPressKeys } from "@/behaviors/pressKeys";
+import { useStableCallback } from "@/behaviors/useStableCallback";
 import { useMenu } from "@/components/Menu";
 import { MixedCheckbox } from "@/components/MixedCheckbox";
 
 interface MediaListProps {
-  media: MediaEntry[];
-  currentPath: string | null;
-  backgroundKey: PictureKey | null;
-  checkedPaths: ReadonlySet<string>;
-  isCollapsed: (section: SectionName) => boolean;
-  onToggleGroup: (section: SectionName) => void;
-  onCheckedChange: (paths: Set<string>) => void;
-  onSelect: (path: string) => void;
-  onRemove: (paths: string[]) => void;
+  readonly media: readonly MediaEntry[];
+  readonly currentPath: string | null;
+  readonly backgroundKey: PictureKey | null;
+  readonly checkedPaths: ReadonlySet<string>;
+  readonly isCollapsed: (section: SectionName) => boolean;
+  readonly onToggleGroup: (section: SectionName) => void;
+  readonly onCheckedChange: (paths: Set<string>) => void;
+  readonly onSelect: (path: string) => void;
+  readonly onRemove: (paths: readonly string[]) => void;
 }
 
 export function MediaList({
@@ -62,7 +63,7 @@ export function MediaList({
     if (next !== undefined && next.path !== currentPath) onSelect(next.path);
   };
 
-  const setGroupChecked = (entries: MediaEntry[], isChecked: boolean) => {
+  const setGroupChecked = (entries: readonly MediaEntry[], isChecked: boolean) => {
     const next = new Set(checkedPaths);
     for (const entry of entries) {
       if (isChecked) next.add(entry.path);
@@ -70,6 +71,23 @@ export function MediaList({
     }
     onCheckedChange(next);
   };
+
+  const select = useStableCallback(onSelect);
+  const check = useStableCallback((path: string, isChecked: boolean) =>
+    onCheckedChange(withMembership(checkedPaths, path, isChecked)),
+  );
+  const openRowMenu = useStableCallback((event: MouseEvent, path: string) => {
+    event.preventDefault();
+    const paths = checkedPaths.has(path) ? effectiveMediaSelection(media, checkedPaths, null) : [path];
+    menu.open(event.clientX, event.clientY, [
+      {
+        label: paths.length === 1 ? "Remove" : `Remove ${paths.length} Files`,
+        shortcut: "Del",
+        onSelect: () => onRemove(paths),
+      },
+      { label: "Remove All", onSelect: () => onRemove(media.map((item) => item.path)) },
+    ]);
+  });
 
   return (
     <>
@@ -101,7 +119,10 @@ export function MediaList({
               className="list-group-heading is-toggle"
               aria-expanded={!isGroupCollapsed}
               title={isGroupCollapsed ? `Show the ${group.label.toLowerCase()}` : `Fold the ${group.label.toLowerCase()}`}
+              role="button"
+              tabIndex={0}
               onClick={() => onToggleGroup(group.section)}
+              onKeyDown={onPressKeys(() => onToggleGroup(group.section))}
             >
               <span className="list-group-toggle" aria-hidden="true">
                 {isGroupCollapsed ? "▸" : "▾"}
@@ -119,43 +140,19 @@ export function MediaList({
                 {doneCount}/{group.entries.length} inferred
               </span>
             </div>
-            {!isGroupCollapsed && group.entries.map((entry) => {
-              const isCurrent = entry.path === currentPath;
-              const isChecked = checkedPaths.has(entry.path);
-              const isInferring = backgroundKey?.path === entry.path;
-              return (
-                <div
+            {!isGroupCollapsed &&
+              group.entries.map((entry) => (
+                <MediaListRow
                   key={entry.path}
-                  data-path={entry.path}
-                  className={`list-item${isCurrent ? " current" : ""}${isChecked && !isCurrent ? " selected" : ""}`}
-                  title={`${entry.path}\n${entry.description}${entry.frame_count === null ? "" : `\n${entry.frame_count} frames at ${entry.fps?.toFixed(2)} fps`}`}
-                  onClick={() => onSelect(entry.path)}
-                  onContextMenu={(event) => {
-                    event.preventDefault();
-                    const paths = isChecked ? effectiveMediaSelection(media, checkedPaths, null) : [entry.path];
-                    menu.open(event.clientX, event.clientY, [
-                      {
-                        label: paths.length === 1 ? "Remove" : `Remove ${paths.length} Files`,
-                        shortcut: "Del",
-                        onSelect: () => onRemove(paths),
-                      },
-                      { label: "Remove All", onSelect: () => onRemove(media.map((item) => item.path)) },
-                    ]);
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isChecked}
-                    aria-label={`Check ${entry.name}`}
-                    onClick={(event) => event.stopPropagation()}
-                    onChange={(event) => onCheckedChange(withMembership(checkedPaths, entry.path, event.target.checked))}
-                  />
-                  <MediaStatusMark entry={entry} isInferring={isInferring} />
-                  <span className="name">{entry.name}</span>
-                  <MediaStatusNote entry={entry} isInferring={isInferring} />
-                </div>
-              );
-            })}
+                  entry={entry}
+                  isCurrent={entry.path === currentPath}
+                  isChecked={checkedPaths.has(entry.path)}
+                  isInferring={backgroundKey?.path === entry.path}
+                  onSelect={select}
+                  onCheck={check}
+                  onOpenMenu={openRowMenu}
+                />
+              ))}
           </div>
           );
         })}

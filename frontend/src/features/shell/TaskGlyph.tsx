@@ -2,7 +2,7 @@ import type { TaskValue } from "@/api/types";
 import { Glyph } from "@/components/Glyphs";
 
 interface TaskGlyphProps {
-  task: TaskValue;
+  readonly task: TaskValue;
 }
 
 export function TaskGlyph({ task }: TaskGlyphProps) {

@@ -2,8 +2,8 @@ import type { TaskValue } from "@/api/types";
 import { backPath, tabPath, tabXOf } from "./binderGeometry";
 
 interface BinderShapeProps {
-  task: TaskValue;
-  tasks: TaskValue[];
+  readonly task: TaskValue;
+  readonly tasks: readonly TaskValue[];
 }
 
 export function BinderShape({ task, tasks }: BinderShapeProps) {

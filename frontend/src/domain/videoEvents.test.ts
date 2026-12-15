@@ -17,7 +17,7 @@ function finding(className: string, overrides: Partial<Finding> = {}): Finding {
   };
 }
 
-function frameAt(frame: number | null, findings: Finding[], overrides: Partial<FramePayload> = {}): FramePayload {
+function frameAt(frame: number | null, findings: readonly Finding[], overrides: Partial<FramePayload> = {}): FramePayload {
   return {
     path: "/videos/a.mp4",
     frame,
@@ -33,18 +33,19 @@ function frameAt(frame: number | null, findings: Finding[], overrides: Partial<F
   };
 }
 
-function spansOf(frames: FramePayload[], frameCount: number, allowedMissCount: number): [string, number, number, number][] {
-  return new VideoEventBuilder(frames, frameCount, allowedMissCount)
+function spansOf(frames: readonly FramePayload[], frameCount: number, allowedMissCount: number): [string, number, number, number][] {
+  return new VideoEventBuilder(frames, frameCount, 10, allowedMissCount)
     .build()
     .events.map((event) => [event.className, event.startFrame, event.endFrame, event.shownEndFrame]);
 }
 
 describe("VideoEventBuilder", () => {
   it("summarizes a video without recognized frames as empty", () => {
-    expect(new VideoEventBuilder([], 100, 0).build()).toEqual({
+    expect(new VideoEventBuilder([], 100, 10, 0).build()).toEqual({
       tracks: [],
       events: [],
       sampleFrames: [],
+      sampleEndFrames: [],
       recognizedCount: 0,
     });
   });
@@ -53,6 +54,7 @@ describe("VideoEventBuilder", () => {
     const summary = new VideoEventBuilder(
       [frameAt(0, []), frameAt(10, [], { is_recognized: false }), frameAt(null, []), frameAt(20, [])],
       30,
+      10,
       0,
     ).build();
     expect(summary.sampleFrames).toEqual([0, 20]);
@@ -61,7 +63,7 @@ describe("VideoEventBuilder", () => {
 
   it("joins consecutive samples of a class into one event shown until the next sample", () => {
     const frames = [frameAt(0, [finding("person")]), frameAt(10, [finding("person")]), frameAt(20, [])];
-    const summary = new VideoEventBuilder(frames, 30, 0).build();
+    const summary = new VideoEventBuilder(frames, 30, 10, 0).build();
     expect(summary.events).toEqual([
       {
         key: "person@0",
@@ -77,8 +79,29 @@ describe("VideoEventBuilder", () => {
     ]);
   });
 
-  it("shows an event on the last sample until the end of the video", () => {
-    expect(spansOf([frameAt(0, []), frameAt(10, [finding("person")])], 30, 0)).toEqual([["person", 10, 10, 30]]);
+  it("shows an event on the last sample for one step, at most until the end of the video", () => {
+    const frames = [frameAt(0, []), frameAt(10, [finding("person")])];
+    expect(spansOf(frames, 30, 0)).toEqual([["person", 10, 10, 20]]);
+    expect(spansOf(frames, 15, 0)).toEqual([["person", 10, 10, 15]]);
+  });
+
+  it("does not carry an event over a part of the video that was not inferred", () => {
+    const frames = [frameAt(0, [finding("person")]), frameAt(50_000, [finding("person")])];
+    expect(spansOf(frames, 108_000, 1)).toEqual([
+      ["person", 0, 0, 10],
+      ["person", 50_000, 50_000, 50_010],
+    ]);
+  });
+
+  it("counts samples that were not inferred as misses", () => {
+    const frames = [frameAt(0, [finding("person")]), frameAt(20, [finding("person")])];
+    expect(spansOf(frames, 30, 1)).toEqual([["person", 0, 20, 30]]);
+    expect(spansOf(frames, 30, 0)).toHaveLength(2);
+  });
+
+  it("builds the events of a video with more samples than a call takes arguments", () => {
+    const frames = Array.from({ length: 200_000 }, (_, frame) => frameAt(frame * 10, [finding("person")]));
+    expect(new VideoEventBuilder(frames, 2_000_000, 10, 0).build().tracks[0]?.peakCount).toBe(1);
   });
 
   it("keeps one event across misses up to the allowed count", () => {
@@ -116,7 +139,7 @@ describe("VideoEventBuilder", () => {
     const frames = [
       frameAt(0, [finding("person", { is_accepted: false }), finding("car", { is_passing: false })]),
     ];
-    const summary = new VideoEventBuilder(frames, 10, 0).build();
+    const summary = new VideoEventBuilder(frames, 10, 10, 0).build();
     expect(summary.events).toEqual([]);
     expect(summary.tracks).toEqual([]);
   });
@@ -127,7 +150,7 @@ describe("VideoEventBuilder", () => {
       frameAt(10, [finding("person", { confidence: 0.9 }), finding("person", { confidence: 0.3 })]),
       frameAt(20, [finding("person", { confidence: 0.9 })]),
     ];
-    const [event] = new VideoEventBuilder(frames, 30, 0).build().events;
+    const [event] = new VideoEventBuilder(frames, 30, 10, 0).build().events;
     expect(event?.maximumCount).toBe(2);
     expect(event?.peakConfidence).toBe(0.9);
     expect(event?.peakFrame).toBe(10);
@@ -140,7 +163,7 @@ describe("VideoEventBuilder", () => {
       frameAt(10, []),
       frameAt(20, [finding("person"), finding("car")]),
     ];
-    const summary = new VideoEventBuilder(frames, 30, 0).build();
+    const summary = new VideoEventBuilder(frames, 30, 10, 0).build();
     expect(summary.tracks).toEqual([
       { className: "person", counts: [2, 0, 1], peakCount: 2, keptSampleCount: 2, eventCount: 2, totalFrames: 20 },
       { className: "car", counts: [0, 0, 1], peakCount: 1, keptSampleCount: 1, eventCount: 1, totalFrames: 10 },
@@ -161,7 +184,7 @@ describe("VideoEventBuilder", () => {
       frameAt(0, [finding("dog"), finding("cat"), finding("cat"), finding("bird")]),
       frameAt(10, [finding("ant")]),
     ];
-    const summary = new VideoEventBuilder(frames, 20, 0).build();
+    const summary = new VideoEventBuilder(frames, 20, 10, 0).build();
     expect(summary.tracks.map((track) => track.className)).toEqual(["cat", "ant", "bird", "dog"]);
   });
 });

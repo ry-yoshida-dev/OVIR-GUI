@@ -1,18 +1,19 @@
 import { useRef, useState } from "react";
 import { api, attempt, errorMessage } from "@/api/client";
-import type { ClassSetListEntry, ClassSetState } from "@/api/types";
+import type { ClassSetState } from "@/api/types";
+import { downloadFrom } from "@/behaviors/download";
 import { useAsyncResource } from "@/behaviors/useAsyncResource";
 import { Dialog } from "@/components/Dialog";
 import { useDialogs } from "@/components/DialogHost";
+import { clamp } from "@/domain/numbers";
+import { useClassSetLoader } from "./useClassSetLoader";
 
 interface ClassSetDialogProps {
-  classSet: ClassSetState;
-  version: number;
-  onReport: (message: string) => void;
-  onClose: () => void;
+  readonly classSet: ClassSetState;
+  readonly version: number;
+  readonly onReport: (message: string) => void;
+  readonly onClose: () => void;
 }
-
-const NO_ENTRIES: ClassSetListEntry[] = [];
 
 export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSetDialogProps) {
   const dialogs = useDialogs();
@@ -20,14 +21,16 @@ export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSe
   const [selectedName, setSelectedName] = useState<string | null>(classSet.name || null);
   const [error, setError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
-  const entries =
-    useAsyncResource(String(version), api.classSets, {
-      onError: (caught) => setError(errorMessage(caught)),
-    })?.entries ?? NO_ENTRIES;
+  const loaded = useAsyncResource(String(version), api.classSets, {
+    onLoaded: () => setError(""),
+    onError: (caught) => setError(errorMessage(caught)),
+  });
+  const isLoading = loaded === null && error === "";
+  const entries = loaded?.entries ?? [];
   const preview = useAsyncResource(
     selectedName === null ? null : JSON.stringify([selectedName, version]),
     () => api.classSetPreview(selectedName ?? ""),
-    { isStaleShown: false },
+    { isStaleShown: false, onError: (caught) => setError(errorMessage(caught)) },
   );
 
   const needle = search.trim().toLowerCase();
@@ -38,6 +41,8 @@ export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSe
       entry.class_names.some((name) => name.toLowerCase().includes(needle)),
   );
   const selected = entries.find((entry) => entry.name === selectedName) ?? null;
+
+  const loadClassSet = useClassSetLoader(classSet, setError);
 
   const run = async (action: () => Promise<unknown>, message: string) => {
     const isDone = await attempt(action, setError);
@@ -50,16 +55,15 @@ export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSe
 
   const load = async () => {
     if (selected === null) return;
-    if (classSet.is_unsaved) {
-      const isConfirmed = await dialogs.confirm({
-        title: "Load Class Set",
-        message: `Load '${selected.name}' and discard the current unsaved classes?`,
-        confirmLabel: "Discard and Load",
-        isDanger: true,
-      });
-      if (!isConfirmed) return;
-    }
-    if (await run(() => api.loadClassSet(selected.name), `Loaded the class set '${selected.name}'.`)) onClose();
+    if (!(await loadClassSet(selected.name))) return;
+    onReport(`Loaded the class set '${selected.name}'.`);
+    onClose();
+  };
+
+  const selectBeside = (step: number) => {
+    const index = shown.findIndex((entry) => entry.name === selectedName);
+    const next = shown[clamp(index + step, 0, shown.length - 1)];
+    if (next !== undefined) setSelectedName(next.name);
   };
 
   const rename = async () => {
@@ -110,9 +114,7 @@ export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSe
           <div className="left row">
             <button onClick={() => fileInput.current?.click()}>Import…</button>
             {selected !== null && (
-              <a href={api.classSetFileUrl(selected.name)} download>
-                <button>Export…</button>
-              </a>
+              <button onClick={() => downloadFrom(api.classSetFileUrl(selected.name))}>Export…</button>
             )}
           </div>
           <button onClick={onClose}>Close</button>
@@ -129,17 +131,27 @@ export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSe
           <div
             className="list"
             tabIndex={0}
+            role="listbox"
+            aria-label="Class sets"
             onKeyDown={(event) => {
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                selectBeside(event.key === "ArrowDown" ? 1 : -1);
+              }
               if (event.key === "Delete" || event.key === "Backspace") void remove();
               if (event.key === "F2") void rename();
               if (event.key === "Enter") void load();
             }}
           >
-            {shown.length === 0 && <div className="list-item faint">No class sets.</div>}
+            {shown.length === 0 && (
+              <div className="list-item faint">{isLoading ? "Loading class sets…" : "No class sets."}</div>
+            )}
             {shown.map((entry) => (
               <div
                 key={entry.name}
                 className={`list-item class-set-entry${entry.name === selectedName ? " selected" : ""}`}
+                role="option"
+                aria-selected={entry.name === selectedName}
                 onClick={() => setSelectedName(entry.name)}
                 onDoubleClick={() => void load()}
               >
@@ -179,7 +191,7 @@ export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSe
                         key={reference.digest}
                         className="thumb class-set-preview-thumb"
                         title={`${reference.name} · ${reference.boxes.length} boxes`}
-                        src={api.classSetImageUrl(preview.name, reference.name, reference.digest)}
+                        src={api.classSetImageUrl(preview.name, reference.digest)}
                         alt={reference.name}
                       />
                     ))}

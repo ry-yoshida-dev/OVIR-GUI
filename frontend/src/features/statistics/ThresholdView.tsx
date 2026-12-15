@@ -1,19 +1,19 @@
 import { useEffect } from "react";
 import type { ResultStatisticsPayload, Thresholds } from "@/api/types";
 import { type ClassColors, classColorOf, SWATCH_FALLBACK_COLOR } from "@/domain/frameView";
+import { classMinimumOf } from "@/domain/classMinimum";
 import { withEntry } from "@/domain/records";
 import { NumberField } from "@/components/NumberField";
 import { ChartLegend } from "./ChartLegend";
-import { minimumOf } from "./statisticsColors";
 import { ThresholdCurveCard } from "./ThresholdCurveCard";
 
 interface ThresholdViewProps {
-  statistics: ResultStatisticsPayload;
-  isClassification: boolean;
-  thresholds: Thresholds;
-  classColors: ClassColors;
-  focusedClass: string | null;
-  onThresholdsChange: (thresholds: Thresholds) => void;
+  readonly statistics: ResultStatisticsPayload;
+  readonly isClassification: boolean;
+  readonly thresholds: Thresholds;
+  readonly classColors: ClassColors;
+  readonly focusedClass: string | null;
+  readonly onThresholdsChange: (thresholds: Thresholds) => void;
 }
 
 /**
@@ -71,7 +71,7 @@ export function ThresholdView({
             entry={entry}
             stepCount={statistics.threshold_step_count}
             color={classColorOf(classColors, entry.class_name, SWATCH_FALLBACK_COLOR)}
-            minimum={minimumOf(thresholds, entry.class_name)}
+            minimum={classMinimumOf(thresholds, entry.class_name)}
             isOwnMinimum={thresholds.class_minimums[entry.class_name] !== undefined}
             isFocused={entry.class_name === focusedClass}
             isClassification={isClassification}

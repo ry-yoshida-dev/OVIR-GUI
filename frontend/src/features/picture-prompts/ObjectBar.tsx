@@ -1,5 +1,6 @@
 import type { MarkEntry } from "@/api/types";
 import { TrashGlyph } from "@/components/Glyphs";
+import { markContentText } from "./markText";
 
 interface ObjectBarProps {
   readonly mark: MarkEntry;
@@ -8,14 +9,6 @@ interface ObjectBarProps {
   readonly onFinish: () => void;
   readonly onRemove: () => void;
   readonly onRemoveEverywhere: () => void;
-}
-
-function contentOf(mark: MarkEntry): string {
-  const parts: string[] = [];
-  if (mark.positive_points.length > 0) parts.push(`${mark.positive_points.length} +`);
-  if (mark.negative_points.length > 0) parts.push(`${mark.negative_points.length} −`);
-  if (mark.box !== null) parts.push("box");
-  return parts.join(" · ");
 }
 
 /**
@@ -27,7 +20,7 @@ export function ObjectBar({ mark, color, isSequential, onFinish, onRemove, onRem
       <span className="object-bar-name">
         <span className="swatch" style={{ background: color }} />
         Object {mark.object_id} · {mark.class_name}
-        <span className="object-bar-content">{contentOf(mark)}</span>
+        <span className="object-bar-content">{markContentText(mark)}</span>
       </span>
       <button className="object-bar-done" title="Finish this object; the next click starts a new one (N)" onClick={onFinish}>
         Done

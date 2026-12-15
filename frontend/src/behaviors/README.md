@@ -8,14 +8,19 @@ Reusable logic built on React hooks, with no knowledge of a specific feature.
 
 | Component | Responsibility |
 |---|---|
+| [download.ts](download.ts) | Saves data as a file through the browser. |
+| [pressKeys.ts](pressKeys.ts) | Lets Enter and Space press a clickable element that is not a button. |
+| [typingTarget.ts](typingTarget.ts) | Tells whether keys are being typed into a field. |
 | [useActionRunner.ts](useActionRunner.ts) | Runs server requests, reporting their errors, and asks before skipping reference-only classes. |
-| [useAsyncResource.ts](useAsyncResource.ts) | Loads a value asynchronously per key, dropping stale responses; also an accumulating variant. |
+| [useAsyncResource.ts](useAsyncResource.ts) | Loads a value asynchronously per key, keeping the answer of the latest request that has settled; also an accumulating variant. |
 | [useDismiss.ts](useDismiss.ts) | Closes a popup on outside clicks and Escape. |
-| [useDraftValue.ts](useDraftValue.ts) | Holds an edited value until it is committed or reset. |
+| [useDraftValue.ts](useDraftValue.ts) | Shows an edited value at once and commits it after a pause or on request. |
 | [useEditableText.ts](useEditableText.ts) | Text typed into a field, starting over whenever the committed text changes. |
+| [useFocusScope.ts](useFocusScope.ts) | Keeps the keyboard focus inside a dialog or menu and gives it back on closing. |
 | [useKeyedInstance.ts](useKeyedInstance.ts) | Keeps one instance per key, creating a fresh one when the key changes. |
-| [useNearViewport.ts](useNearViewport.ts) | Reports whether an element is near the visible area, for lazy loading. |
-| [usePointerDrag.ts](usePointerDrag.ts) | Pointer-capture drag handling. |
+| [usePointerDrag.ts](usePointerDrag.ts) | Drag with the main button, ending also when the system cancels the pointer. |
 | [usePreloadedSource.ts](usePreloadedSource.ts) | Preloads an image source and returns it once it is ready. |
-| [useStoredState.ts](useStoredState.ts) | React state persisted in browser storage. |
+| [useStableCallback.ts](useStableCallback.ts) | Callback whose identity never changes and that always runs the latest code. |
+| [useStoredState.ts](useStoredState.ts) | React state persisted in browser storage; stored fields of another type fall back to the default. |
 | [useViewportPosition.ts](useViewportPosition.ts) | Positions a popup next to its anchor inside the viewport. |
+| [useVisibleRows.ts](useVisibleRows.ts) | Follows which rows of a long list are in view, to draw only those. |

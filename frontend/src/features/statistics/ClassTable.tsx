@@ -1,10 +1,12 @@
 import { type ReactNode, useState } from "react";
 import type { ClassStatisticsPayload, Thresholds } from "@/api/types";
+import { onPressKeys } from "@/behaviors/pressKeys";
+import { classMinimumOf } from "@/domain/classMinimum";
 import { type ClassColors, classColorOf, SWATCH_FALLBACK_COLOR } from "@/domain/frameView";
 import { formatCount, formatScore, formatShare, shareOf } from "@/domain/statisticsFormat";
 import { ConfidenceStrip } from "./ConfidenceStrip";
 import { ShareBar } from "./ShareBar";
-import { minimumOf, REVIEW_COLORS, SIZE_COLORS } from "./statisticsColors";
+import { REVIEW_COLORS, SIZE_COLORS } from "./statisticsColors";
 
 type SortKey = "class" | "kept" | "review" | "pictures" | "density" | "confidence" | "size";
 
@@ -14,12 +16,12 @@ interface SortOrder {
 }
 
 interface ClassTableProps {
-  classes: ClassStatisticsPayload[];
-  recognizedCount: number;
-  isClassification: boolean;
-  thresholds: Thresholds;
-  classColors: ClassColors;
-  onFocusClass: (className: string) => void;
+  readonly classes: readonly ClassStatisticsPayload[];
+  readonly recognizedCount: number;
+  readonly isClassification: boolean;
+  readonly thresholds: Thresholds;
+  readonly classColors: ClassColors;
+  readonly onFocusClass: (className: string) => void;
 }
 
 const CLASS_ORDER: SortOrder = { key: "class", isDescending: false };
@@ -47,7 +49,7 @@ function sortValueOf(entry: ClassStatisticsPayload, key: SortKey): number {
   }
 }
 
-function sortedClasses(classes: ClassStatisticsPayload[], order: SortOrder): ClassStatisticsPayload[] {
+function sortedClasses(classes: readonly ClassStatisticsPayload[], order: SortOrder): readonly ClassStatisticsPayload[] {
   if (order.key === "class") return order.isDescending ? classes.toReversed() : classes;
   return classes.toSorted((left, right) => {
     const difference = sortValueOf(left, order.key) - sortValueOf(right, order.key);
@@ -70,18 +72,18 @@ export function ClassTable({
 }: ClassTableProps) {
   const [order, setOrder] = useState<SortOrder>(CLASS_ORDER);
   const largestKept = Math.max(1, ...classes.map((entry) => entry.kept_count));
+  const sortBy = (key: SortKey) =>
+    setOrder((current) =>
+      current.key === key ? { key, isDescending: !current.isDescending } : { key, isDescending: key !== "class" },
+    );
   const header = (key: SortKey, label: ReactNode, title: string, className = "") => (
     <th
       className={`${className}${order.key === key ? " sorted" : ""}`}
       title={title}
       aria-sort={order.key === key ? (order.isDescending ? "descending" : "ascending") : "none"}
-      onClick={() =>
-        setOrder((current) =>
-          current.key === key
-            ? { key, isDescending: !current.isDescending }
-            : { key, isDescending: key !== "class" },
-        )
-      }
+      tabIndex={0}
+      onClick={() => sortBy(key)}
+      onKeyDown={onPressKeys(() => sortBy(key))}
     >
       {label}
       {order.key === key && <span className="sort-mark">{order.isDescending ? "▼" : "▲"}</span>}
@@ -129,7 +131,13 @@ export function ClassTable({
             const color = classColorOf(classColors, entry.class_name, SWATCH_FALLBACK_COLOR);
             const coverage = shareOf(entry.picture_count, recognizedCount);
             return (
-              <tr key={entry.class_name} className="clickable" onClick={() => onFocusClass(entry.class_name)}>
+              <tr
+                key={entry.class_name}
+                className="clickable"
+                tabIndex={0}
+                onClick={() => onFocusClass(entry.class_name)}
+                onKeyDown={onPressKeys(() => onFocusClass(entry.class_name))}
+              >
                 <td>
                   <span className="class-cell">
                     <span className="swatch" style={{ background: color }} />
@@ -187,7 +195,7 @@ export function ClassTable({
                   <div className="confidence-cell">
                     <ConfidenceStrip
                       summary={entry.confidences}
-                      minimum={minimumOf(thresholds, entry.class_name)}
+                      minimum={classMinimumOf(thresholds, entry.class_name)}
                       color={color}
                     />
                     <span className="confidence-cell-median">{formatScore(entry.confidences?.median ?? null)}</span>

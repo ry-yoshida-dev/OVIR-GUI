@@ -14,4 +14,5 @@ Result table of the results pane and the compared result profiles.
 | [ResultTable.tsx](ResultTable.tsx) | Table of findings. |
 | [ResultsHeading.tsx](ResultsHeading.tsx) | Collapsible heading of a results section. |
 | [ScoreBars.tsx](ScoreBars.tsx) | Score bars in a result table cell. |
+| [ScorePanel.tsx](ScorePanel.tsx) | Class scores of a classified picture, over the picture or the video. |
 | [ValueFacet.tsx](ValueFacet.tsx) | Value filter over a categorical column. |

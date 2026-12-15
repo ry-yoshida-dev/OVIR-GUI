@@ -3,11 +3,11 @@ import { clamp } from "@/domain/numbers";
 import { frameText } from "@/domain/resultTable";
 
 interface GalleryInspectorProps {
-  tile: GalleryTile | null;
-  imageSource: string | null;
-  colorOf: (className: string) => string;
-  onOpen: (path: string, frame: number | null) => void;
-  onSetAccepted: (tile: GalleryTile, isAccepted: boolean) => void;
+  readonly tile: GalleryTile | null;
+  readonly imageSource: string | null;
+  readonly colorOf: (className: string) => string;
+  readonly onOpen: (path: string, frame: number | null) => void;
+  readonly onSetAccepted: (tile: GalleryTile, isAccepted: boolean) => void;
 }
 
 function verdictOf(tile: GalleryTile): { text: string; tone: string } {
@@ -19,6 +19,9 @@ function verdictOf(tile: GalleryTile): { text: string; tone: string } {
   return { text: "Kept", tone: "success" };
 }
 
+/**
+ * Side panel of the classification gallery: the selected picture with the score of every class.
+ */
 export function GalleryInspector({ tile, imageSource, colorOf, onOpen, onSetAccepted }: GalleryInspectorProps) {
   if (tile === null || imageSource === null) {
     return (
@@ -64,7 +67,8 @@ export function GalleryInspector({ tile, imageSource, colorOf, onOpen, onSetAcce
         {runnerUp !== null && margin !== null && (
           <div className="gallery-inspector-lead">
             <span className={tile.isUncertain ? "gallery-lead-value warning" : "gallery-lead-value"}>
-              +{margin.toFixed(3)}
+              {margin < 0 ? "−" : "+"}
+              {Math.abs(margin).toFixed(3)}
             </span>
             <span> lead over {runnerUp.class_name}</span>
           </div>

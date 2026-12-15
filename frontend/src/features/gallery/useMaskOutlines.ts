@@ -1,24 +1,29 @@
-import type { MaskOutlineCache, MaskOutlines } from "@/domain/maskOutlineCache";
-import type { FindingRow } from "@/domain/resultTable";
 import { useAsyncResource } from "@/behaviors/useAsyncResource";
+import { type MaskOutlineCache, type MaskOutlines, outlineKeyOf } from "@/domain/maskOutlineCache";
+import type { TableRow } from "@/domain/resultTable";
 
-function resultKeyOf(rows: FindingRow[]): string {
-  return rows.map((row) => `${row.finding.index}:${row.finding.confidence}`).join(",");
-}
+// Tiles scrolled past within this time never ask for their outlines.
+const SETTLE_MILLISECONDS = 100;
 
 /**
- * Loads the mask outlines of one picture of a gallery once it is wanted, reloading when its findings change.
+ * Loads the mask outlines of the picture of a row while they are wanted, reloading when it is inferred anew.
  */
 export function useMaskOutlines(
   cache: MaskOutlineCache,
-  rows: FindingRow[],
+  row: TableRow | null,
   isWanted: boolean,
 ): MaskOutlines | null {
-  const first = rows[0];
-  const resultKey = resultKeyOf(rows);
-  return useAsyncResource(
-    !isWanted || first === undefined ? null : JSON.stringify([first.path, first.frame, resultKey]),
-    () => cache.outlinesOf(first?.path ?? "", first?.frame ?? null, resultKey),
-    { isStaleShown: false },
+  const picture =
+    !isWanted || row === null || row.pictureFindings.length === 0
+      ? null
+      : { path: row.path, frame: row.frame, findings: row.pictureFindings };
+  const key = picture === null ? null : outlineKeyOf(picture);
+  return useAsyncResource<MaskOutlines>(
+    key,
+    () => (picture === null ? Promise.resolve<MaskOutlines>(new Map()) : cache.outlinesOf(picture)),
+    {
+      isStaleShown: false,
+      debounceMilliseconds: key !== null && cache.has(key) ? 0 : SETTLE_MILLISECONDS,
+    },
   );
 }

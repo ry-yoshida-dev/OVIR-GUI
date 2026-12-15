@@ -1,9 +1,9 @@
 import { ScoreHistogram } from "@/domain/scoreHistogram";
 
 interface HistogramBarsProps {
-  histogram: ScoreHistogram;
-  color: string;
-  isHighlighted: (bin: number) => boolean;
+  readonly histogram: ScoreHistogram;
+  readonly color: string;
+  readonly isHighlighted: (bin: number) => boolean;
 }
 
 export function HistogramBars({

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { errorMessage } from "@/api/client";
 import type {
   CurrentPicture,
   FramePayload,
@@ -23,6 +24,7 @@ interface ShownResultsOptions {
   isLiveRunning: boolean;
   position: PlaybackPosition;
   draftFilter: ReviewFilter | null;
+  onReport: (message: string) => void;
 }
 
 export interface ShownResults {
@@ -47,6 +49,7 @@ export function useShownResults({
   isLiveRunning,
   position,
   draftFilter,
+  onReport,
 }: ShownResultsOptions): ShownResults {
   const [lastVideoPath, setLastVideoPath] = useState<string | null>(null);
   const currentPath = current?.path ?? null;
@@ -54,15 +57,19 @@ export function useShownResults({
   if (isVideo && currentPath !== null && lastVideoPath !== currentPath)
     setLastVideoPath(currentPath);
 
+  const reportFailure = (subject: string) => (error: unknown) =>
+    onReport(`Cannot load ${subject}: ${errorMessage(error)}`);
   const frameRefreshToken = `${state?.shown_profile_key}:${state?.compared_profile_key}:${JSON.stringify(state?.thresholds)}:${resultsVersion}:${state?.status.serial}`;
   const framePayload = useFramePayload(
     currentPath,
     current?.frame ?? null,
     frameRefreshToken,
+    reportFailure("the result of the shown picture"),
   );
   const timeline = useTimeline(
     isVideo ? currentPath : null,
     `${state?.shown_profile_key}:${JSON.stringify(state?.thresholds)}:${resultsVersion}:${state?.sampling.frame_step}:${state?.classes.length}`,
+    reportFailure("the timeline of the video"),
   );
 
   const chartedVideo: MediaEntry | null = useMemo(() => {
@@ -80,6 +87,7 @@ export function useShownResults({
     isLiveRunning,
     frameStep: state?.sampling.frame_step ?? 1,
     position,
+    onError: reportFailure("the results of the video"),
   });
   const chartedVideoResults = useMemo(() => {
     if (videoResults === null || videoResults.path !== chartedVideoPath)

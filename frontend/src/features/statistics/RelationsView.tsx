@@ -8,8 +8,8 @@ import { PairRanking } from "./PairRanking";
 import { StatisticsCard } from "./StatisticsCard";
 
 interface RelationsViewProps {
-  statistics: ResultStatisticsPayload;
-  classColors: ClassColors;
+  readonly statistics: ResultStatisticsPayload;
+  readonly classColors: ClassColors;
 }
 
 const RANKED_PAIR_LIMIT = 8;

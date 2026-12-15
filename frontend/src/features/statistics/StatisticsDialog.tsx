@@ -4,6 +4,7 @@ import type { Profile, StatisticsPayload, Thresholds } from "@/api/types";
 import { useAsyncResource } from "@/behaviors/useAsyncResource";
 import { useStoredState } from "@/behaviors/useStoredState";
 import type { ClassColors } from "@/domain/frameView";
+import { type FieldGuards, oneOf } from "@/domain/guards";
 import { countedNoun, formatCount } from "@/domain/statisticsFormat";
 import { DEFAULT_TASK, taskViewOf } from "@/domain/taskViews";
 import { Dialog } from "@/components/Dialog";
@@ -27,20 +28,23 @@ interface StatisticsNavEntry {
 }
 
 interface StatisticsDialogProps {
-  refreshToken: string;
-  thresholds: Thresholds;
-  classColors: ClassColors;
-  profiles: Profile[];
-  shownKey: string | null;
-  comparedKey: string | null;
-  onThresholdsChange: (thresholds: Thresholds) => void;
-  onCompare: (key: string | null) => void;
-  onOpenPicture: (path: string, frame: number | null) => void;
-  onClose: () => void;
+  readonly refreshToken: string;
+  readonly thresholds: Thresholds;
+  readonly classColors: ClassColors;
+  readonly profiles: readonly Profile[];
+  readonly shownKey: string | null;
+  readonly comparedKey: string | null;
+  readonly onThresholdsChange: (thresholds: Thresholds) => void;
+  readonly onCompare: (key: string | null) => void;
+  readonly onOpenPicture: (path: string, frame: number | null) => void;
+  readonly onClose: () => void;
 }
 
 const STATISTICS_DEBOUNCE_MILLISECONDS = 150;
 const DEFAULT_LAYOUT: StatisticsLayout = { view: "overview" };
+const LAYOUT_FIELDS: FieldGuards<StatisticsLayout> = {
+  view: oneOf("overview", "thresholds", "relations", "pictures", "comparison"),
+};
 
 const NAV_ENTRIES: StatisticsNavEntry[] = [
   {
@@ -89,7 +93,11 @@ export function StatisticsDialog({
   onClose,
 }: StatisticsDialogProps) {
   const [error, setError] = useState("");
-  const [layout, setLayout] = useStoredState<StatisticsLayout>("ovir-gui.statistics", DEFAULT_LAYOUT);
+  const [layout, setLayout] = useStoredState<StatisticsLayout>(
+    "ovir-gui.statistics",
+    DEFAULT_LAYOUT,
+    LAYOUT_FIELDS,
+  );
   const [focusedClass, setFocusedClass] = useState<string | null>(null);
   const payload = useAsyncResource(refreshToken, api.statistics, {
     debounceMilliseconds: STATISTICS_DEBOUNCE_MILLISECONDS,

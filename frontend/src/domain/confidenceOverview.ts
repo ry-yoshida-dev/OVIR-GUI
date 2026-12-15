@@ -13,7 +13,7 @@ export interface ClassConfidences {
   className: string;
   histogram: ScoreHistogram;
   keptCount: number;
-  prompts: PromptConfidences[];
+  prompts: readonly PromptConfidences[];
 }
 
 interface Tally {
@@ -27,13 +27,13 @@ export class ConfidenceOverview {
   readonly overall: ScoreHistogram;
   readonly overallKeptCount: number;
   readonly measuredCount: number;
-  readonly classes: ClassConfidences[];
+  readonly classes: readonly ClassConfidences[];
 
   private constructor(
     overall: ScoreHistogram,
     overallKeptCount: number,
     measuredCount: number,
-    classes: ClassConfidences[],
+    classes: readonly ClassConfidences[],
   ) {
     this.overall = overall;
     this.overallKeptCount = overallKeptCount;

@@ -3,8 +3,8 @@ import { copyAnnotatedSnapshot, type ShownPicture } from "@/domain/annotatedSnap
 import { CheckGlyph, CopyGlyph } from "@/components/Glyphs";
 
 interface CopyPictureButtonProps {
-  shownPictureRef: RefObject<ShownPicture | null>;
-  isDisabled: boolean;
+  readonly shownPictureRef: RefObject<ShownPicture | null>;
+  readonly isDisabled: boolean;
 }
 
 type CopyState = { kind: "idle" } | { kind: "copying" } | { kind: "copied" } | { kind: "failed"; reason: string };

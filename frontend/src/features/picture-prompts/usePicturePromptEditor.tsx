@@ -17,6 +17,15 @@ import { ExemplarBar } from "./ExemplarBar";
 import type { PromptItem } from "./promptItem";
 import type { ViewerDrawing } from "@/features/canvas/viewerDrawing";
 import type { Call } from "@/behaviors/useActionRunner";
+import {
+  type ActiveObject,
+  isSamePicture,
+  listedObject,
+  type MarkContent,
+  type ObjectHandle,
+  settledObject,
+} from "@/domain/activeObject";
+import { EditQueue } from "@/domain/editQueue";
 
 /**
  * What a click or drag on the picture does: nothing while no drawing tool is on (results are picked and the picture
@@ -91,10 +100,6 @@ function kindOf(kinds: readonly DrawingKindEntry[], chosen: DrawingKindValue | n
   return KIND_PREFERENCE.find((value) => usable.some((entry) => entry.value === value)) ?? null;
 }
 
-function isSamePicture(left: PictureKey, right: PictureKey): boolean {
-  return left.path === right.path && left.frame === right.frame;
-}
-
 function modelKeyOf(state: WorkspaceState | null): string {
   return state === null ? "" : `${state.model.selection.backend}/${state.model.selection.preset_name}`;
 }
@@ -110,6 +115,10 @@ function lastPointOf(mark: MarkEntry): [number, number] {
   return mark.box === null ? [0, 0] : [mark.box[2], mark.box[1]];
 }
 
+/**
+ * Drawing on the shown picture: the tool in use, the object or exemplar it changes, and the edits sent to the server one
+ * after another.
+ */
 export function usePicturePromptEditor({ state, call, report }: PicturePromptEditorOptions): PicturePromptEditor {
   const kinds = state?.model.drawing_kinds ?? NO_KINDS;
   const modelKey = modelKeyOf(state);
@@ -128,10 +137,8 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
   const [isSelecting, setIsSelecting] = useState(true);
   const [isExcluding, setIsExcluding] = useState(false);
   const [chosenClass, setChosenClass] = useState<string | null>(null);
-  const [activeObjectId, setActiveObjectId] = useState<number | null>(null);
-  const [awaitedPicture, setAwaitedPicture] = useState<PictureKey | null>(null);
-  // An object the server just numbered, which the state lists only once it arrives.
-  const [pendingObjectId, setPendingObjectId] = useState<number | null>(null);
+  const [activeObject, setActiveObject] = useState<ActiveObject | null>(null);
+  const [edits] = useState(() => new EditQueue());
   const [chosenExemplar, setChosenExemplar] = useState<PictureItem | null>(null);
   const [hoveredEntry, setHoveredEntry] = useState<PictureItem | null>(null);
   const tool: DrawingTool = isSelecting || kind === null ? "select" : kind;
@@ -141,16 +148,14 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
     [prompt],
   );
 
-  if (awaitedPicture !== null && prompt !== null && isSamePicture(awaitedPicture, prompt)) setAwaitedPicture(null);
-
-  // The chosen object is dropped once it is gone, e.g. after undoing its first point, unless it was just created.
-  if (activeObjectId !== null && prompt !== null && awaitedPicture === null) {
-    const isKnown = isSequential
-      ? prompt.objects.some((entry) => entry.object_id === activeObjectId)
-      : prompt.marks.some((entry) => entry.object_id === activeObjectId);
-    if (isKnown && pendingObjectId === activeObjectId) setPendingObjectId(null);
-    if (!isKnown && pendingObjectId !== activeObjectId) setActiveObjectId(null);
+  if (activeObject !== null && prompt !== null) {
+    const settled = settledObject(activeObject, prompt, isSequential);
+    if (settled !== activeObject) setActiveObject(settled);
   }
+  // An object waiting for its picture to open is not active on the picture still shown.
+  const active =
+    activeObject !== null && prompt !== null && isSamePicture(activeObject.picture, prompt) ? activeObject : null;
+  const activeObjectId = active?.objectId ?? null;
 
   const itemOnPicture = (entry: PictureItem | null): PromptItem | null => {
     if (entry === null || prompt === null || !isSamePicture(entry.picture, prompt)) return null;
@@ -195,26 +200,37 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
     markCount: prompt === null || isMarkUsed ? 0 : prompt.marks.length,
   };
 
-  const saveMark = useCallback(
-    async (mark: Omit<MarkEntry, "object_id"> & { object_id: number | null }) => {
-      if (picture === null) return;
-      try {
-        const reply = await api.setMark(picture, mark);
-        setPendingObjectId(reply.object_id);
-        setActiveObjectId(reply.object_id);
-      } catch (error) {
-        report(errorMessage(error));
-      }
-    },
-    [picture, report],
-  );
+  // What the next edit starts from: the state may still be without the last edits.
+  const editedMark: MarkContent | null = active?.draft ?? activeMark;
 
-  const reusableObjectId = useCallback(
-    () =>
-      isSequential && activeObjectId !== null && prompt?.objects.some((entry) => entry.object_id === activeObjectId)
-        ? activeObjectId
-        : null,
-    [isSequential, activeObjectId, prompt],
+  const saveMark = useCallback(
+    (content: MarkContent) => {
+      if (picture === null) return;
+      const handle: ObjectHandle = active?.handle ?? { objectId: null };
+      const edited: ActiveObject = {
+        handle,
+        objectId: active?.objectId ?? null,
+        picture,
+        openedFrom: null,
+        draft: content,
+        isListed: active?.isListed ?? false,
+      };
+      setActiveObject(edited);
+      edits
+        .add(() => api.setMark(picture, { ...content, object_id: handle.objectId }))
+        .then((reply) => {
+          handle.objectId = reply.object_id;
+          setActiveObject((shown) => (shown?.handle === handle ? { ...shown, objectId: reply.object_id } : shown));
+        })
+        .catch((error: unknown) => {
+          setActiveObject((shown) => {
+            if (shown?.draft !== content) return shown;
+            return shown.objectId === null ? null : { ...shown, draft: null };
+          });
+          report(errorMessage(error));
+        });
+    },
+    [picture, active, edits, report],
   );
 
   const onBox = useCallback(
@@ -225,22 +241,12 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
       }
       if (kind === "exemplar") {
         const isPositive = isExcluding === isInverted;
-        void call(() => api.addExemplar(picture, className, box, isPositive));
+        void edits.add(() => call(() => api.addExemplar(picture, className, box, isPositive)));
         return;
       }
-      if (activeMark !== null) {
-        void saveMark({ ...activeMark, box });
-        return;
-      }
-      void saveMark({
-        object_id: reusableObjectId(),
-        class_name: className,
-        positive_points: [],
-        negative_points: [],
-        box,
-      });
+      saveMark({ ...(editedMark ?? { class_name: className, positive_points: [], negative_points: [] }), box });
     },
-    [picture, className, kind, isExcluding, activeMark, call, report, saveMark, reusableObjectId],
+    [picture, className, kind, isExcluding, editedMark, edits, call, report, saveMark],
   );
 
   const onPoint = useCallback(
@@ -263,15 +269,15 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
           ),
       );
       if (picked !== undefined) {
-        setActiveObjectId(picked.object_id);
+        setActiveObject(listedObject(picked.object_id, picture));
         setChosenClass(picked.class_name);
         return;
       }
-      if (activeMark !== null) {
-        void saveMark({
-          ...activeMark,
-          positive_points: isNegative ? activeMark.positive_points : [...activeMark.positive_points, point],
-          negative_points: isNegative ? [...activeMark.negative_points, point] : activeMark.negative_points,
+      if (editedMark !== null) {
+        saveMark({
+          ...editedMark,
+          positive_points: isNegative ? editedMark.positive_points : [...editedMark.positive_points, point],
+          negative_points: isNegative ? [...editedMark.negative_points, point] : editedMark.negative_points,
         });
         return;
       }
@@ -279,8 +285,7 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
         report("Click on the object first; a Background click then leaves a part of it out.");
         return;
       }
-      void saveMark({
-        object_id: reusableObjectId(),
+      saveMark({
         class_name: className,
         positive_points: [point],
         negative_points: [],
@@ -294,30 +299,29 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
       isExcluding,
       prompt,
       activeObjectId,
-      activeMark,
+      editedMark,
       report,
       saveMark,
-      reusableObjectId,
     ],
   );
 
-  const finishObject = useCallback(() => setActiveObjectId(null), []);
+  const finishObject = useCallback(() => setActiveObject(null), []);
 
   const selectItem = useCallback(
     (item: PromptItem | null) => {
       if (item === null || picture === null) {
-        setActiveObjectId(null);
+        setActiveObject(null);
         setChosenExemplar(null);
         return;
       }
       if (item.kind === "object") {
         setChosenExemplar(null);
-        setActiveObjectId(item.objectId);
+        setActiveObject(listedObject(item.objectId, picture));
         const mark = prompt?.marks.find((entry) => entry.object_id === item.objectId);
         if (mark !== undefined) setChosenClass(mark.class_name);
         return;
       }
-      setActiveObjectId(null);
+      setActiveObject(null);
       setChosenExemplar({ picture, item });
     },
     [picture, prompt],
@@ -328,14 +332,14 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
       if (picture === null) return;
       setHoveredEntry(null);
       if (item.kind === "object") {
-        if (activeObjectId === item.objectId) setActiveObjectId(null);
-        void call(() => api.removeMark(picture, item.objectId));
+        if (activeObjectId === item.objectId) setActiveObject(null);
+        void edits.add(() => call(() => api.removeMark(picture, item.objectId)));
         return;
       }
       setChosenExemplar(null);
-      void call(() => api.removeExemplar(picture, item.index));
+      void edits.add(() => call(() => api.removeExemplar(picture, item.index)));
     },
-    [picture, activeObjectId, call],
+    [picture, activeObjectId, edits, call],
   );
 
   const removeActiveObject = useCallback(() => {
@@ -345,9 +349,9 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
   const removeObjectEverywhere = useCallback(() => {
     if (picture === null || activeObjectId === null) return;
     const objectId = activeObjectId;
-    setActiveObjectId(null);
-    void call(() => api.removeObject(picture.path, objectId));
-  }, [picture, activeObjectId, call]);
+    setActiveObject(null);
+    void edits.add(() => call(() => api.removeObject(picture.path, objectId)));
+  }, [picture, activeObjectId, edits, call]);
 
   const removeSelectedExemplar = useCallback(() => {
     if (selectedExemplarIndex !== null) removeItem({ kind: "exemplar", index: selectedExemplarIndex });
@@ -360,9 +364,15 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
       if (picture === null) return;
       setChosenExemplar(null);
       setHoveredEntry(null);
-      void call(() => (direction === "undo" ? api.undoPicturePrompts(picture.path) : api.redoPicturePrompts(picture.path)));
+      // The state after the step is the server's to say; an object it has not listed yet may be gone.
+      setActiveObject((shown) => (shown?.isListed === true ? { ...shown, draft: null } : null));
+      void edits.add(() =>
+        call(() =>
+          direction === "undo" ? api.undoPicturePrompts(picture.path) : api.redoPicturePrompts(picture.path),
+        ),
+      );
     },
-    [picture, call],
+    [picture, edits, call],
   );
 
   const hasDrawings = prompt !== null && (prompt.exemplars.length > 0 || prompt.marks.length > 0);
@@ -399,6 +409,7 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
             }
           : null;
     return {
+      picture,
       color: DRAW_COLOR,
       isDrawing,
       onBox,
@@ -427,6 +438,7 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
       anchored,
     };
   }, [
+    picture,
     prompt,
     kind,
     hasDrawings,
@@ -454,18 +466,18 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
   const chooseClass = useCallback(
     (name: string) => {
       setChosenClass(name);
-      if (activeMark !== null && activeMark.class_name !== name) void saveMark({ ...activeMark, class_name: name });
+      if (editedMark !== null && editedMark.class_name !== name) saveMark({ ...editedMark, class_name: name });
     },
-    [activeMark, saveMark],
+    [editedMark, saveMark],
   );
 
   const chooseObject = useCallback(
     (objectId: number | null) => {
-      setActiveObjectId(objectId);
+      setActiveObject(objectId === null || picture === null ? null : listedObject(objectId, picture));
       const known = prompt?.objects.find((entry) => entry.object_id === objectId);
       if (known !== undefined) setChosenClass(known.class_name);
     },
-    [prompt],
+    [picture, prompt],
   );
 
   return {
@@ -488,19 +500,19 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
     toggleTool: (chosen) => {
       if (chosen === tool) {
         setIsSelecting(true);
-        setActiveObjectId(null);
+        setActiveObject(null);
         return;
       }
       if (!isKindUsed(chosen)) return;
       setChosenExemplar(null);
       setIsSelecting(false);
       setIsExcluding(false);
-      if (chosen !== kind) setActiveObjectId(null);
+      if (chosen !== kind) setActiveObject(null);
       setKindChoice({ modelKey, kind: chosen });
     },
     stopDrawing: () => {
       setIsSelecting(true);
-      setActiveObjectId(null);
+      setActiveObject(null);
     },
     setIsExcluding,
     chooseClass,
@@ -521,27 +533,25 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
       const exemplarIndices = unused.exemplarCount > 0 ? prompt.exemplars.map((entry) => entry.index) : [];
       const markIds = unused.markCount > 0 ? prompt.marks.map((entry) => entry.object_id) : [];
       setChosenExemplar(null);
-      void call(() => api.removeDrawings(picture, exemplarIndices, markIds));
+      void edits.add(() => call(() => api.removeDrawings(picture, exemplarIndices, markIds)));
     },
     clearPicture: () => {
       if (picture === null) return;
-      setActiveObjectId(null);
+      setActiveObject(null);
       setChosenExemplar(null);
-      void call(() => api.clearPicturePrompts(picture));
+      void edits.add(() => call(() => api.clearPicturePrompts(picture)));
     },
     startDrawing: (chosen, name) => {
       setKindChoice({ modelKey, kind: chosen });
       setChosenClass(name);
-      setActiveObjectId(null);
-      setAwaitedPicture(null);
+      setActiveObject(null);
       setIsExcluding(false);
       setIsSelecting(false);
     },
     focusDrawing: (chosen, name, target, objectId) => {
       setKindChoice({ modelKey, kind: chosen });
       setChosenClass(name);
-      setActiveObjectId(objectId);
-      setAwaitedPicture(prompt !== null && isSamePicture(target, prompt) ? null : target);
+      setActiveObject(objectId === null ? null : listedObject(objectId, target, picture));
       setIsSelecting(false);
     },
   };

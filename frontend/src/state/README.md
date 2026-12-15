@@ -16,4 +16,4 @@ App-wide state hooks owned by `App` and passed across features.
 | [useTaskDisplayOptions.ts](useTaskDisplayOptions.ts) | Stored display options per task. |
 | [useTimeline.ts](useTimeline.ts) | Loads a video's result timeline. |
 | [useVideoResults.ts](useVideoResults.ts) | Loads and accumulates video frame results around the playback position. |
-| [useWorkspace.ts](useWorkspace.ts) | Workspace state from the server, kept current through server events, and notices. |
+| [useWorkspace.ts](useWorkspace.ts) | Workspace state from the server, kept current through server events at a limited rate, and notices. |

@@ -1,25 +1,29 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { api } from "@/api/client";
 import type { CurrentPicture, TimelinePayload } from "@/api/types";
+import { usePreloadedSource } from "@/behaviors/usePreloadedSource";
 import { clamp } from "@/domain/numbers";
 import { formatSeconds } from "@/domain/videoTime";
 import { NumberField } from "@/components/NumberField";
 import { VideoTimeline } from "./VideoTimeline";
 
 interface VideoControlsProps {
-  current: CurrentPicture;
-  frame: number;
-  timeline: TimelinePayload | null;
-  frameStep: number;
-  isClassification: boolean;
-  isPlaybackShown: boolean;
-  onSeek: (frame: number, isFinal: boolean) => void;
+  readonly current: CurrentPicture;
+  readonly frame: number;
+  readonly timeline: TimelinePayload | null;
+  readonly frameStep: number;
+  readonly isClassification: boolean;
+  readonly isPlaybackShown: boolean;
+  readonly onSeek: (frame: number, isFinal: boolean) => void;
 }
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
 const MINIMUM_PLAY_INTERVAL_MILLISECONDS = 60;
-
 const TIME_FRACTION_DIGITS = 2;
 
+/**
+ * Timeline of the shown video and, while the browser cannot play it, the controls that step through its sampled frames.
+ */
 export function VideoControls({
   current,
   frame,
@@ -41,7 +45,12 @@ export function VideoControls({
     setIsPlaying(false);
   }
 
+  const frameSource = isPlaybackShown ? api.frameUrl(current.path, frame, current.version) : null;
+  const isFrameLoaded = usePreloadedSource(frameSource) === frameSource;
+  const advancedAt = useRef(0);
+
   const playNextSample = useEffectEvent(() => {
+    advancedAt.current = performance.now();
     const next = Math.floor(frame / frameStep) * frameStep + frameStep;
     if (next > lastFrame) {
       setIsPlaying(false);
@@ -52,11 +61,13 @@ export function VideoControls({
   });
 
   const interval = Math.max(MINIMUM_PLAY_INTERVAL_MILLISECONDS, (1000 * frameStep) / (fps * speed));
+  // A frame stays until the server has sent it, so that a slow server delays playback instead of skipping pictures.
   useEffect(() => {
-    if (!isPlaying || !isPlaybackShown) return;
-    const timer = window.setInterval(() => playNextSample(), interval);
-    return () => window.clearInterval(timer);
-  }, [isPlaying, isPlaybackShown, interval]);
+    if (!isPlaying || !isPlaybackShown || !isFrameLoaded) return;
+    const elapsed = performance.now() - advancedAt.current;
+    const timer = window.setTimeout(() => playNextSample(), Math.max(0, interval - elapsed));
+    return () => window.clearTimeout(timer);
+  }, [isPlaying, isPlaybackShown, isFrameLoaded, interval, frame]);
 
   const stepSampled = (direction: number) => {
     const base = Math.floor(frame / frameStep) * frameStep;
@@ -75,22 +86,22 @@ export function VideoControls({
       />
       {isPlaybackShown && (
       <div className="row">
-        <button className="icon" onClick={() => onSeek(0, true)} title="First frame (Home)">
+        <button className="icon" onClick={() => onSeek(0, true)} aria-label="First frame" title="First frame (Home)">
           ⏮
         </button>
-        <button className="icon" onClick={() => stepSampled(-1)} title="Previous sampled frame">
+        <button className="icon" onClick={() => stepSampled(-1)} aria-label="Previous sampled frame" title="Previous sampled frame">
           ◀◀
         </button>
-        <button className="icon primary" onClick={() => setIsPlaying((playing) => !playing)} title="Play the sampled frames">
+        <button className="icon primary" onClick={() => setIsPlaying((playing) => !playing)} aria-label={isPlaying ? "Pause" : "Play the sampled frames"} title="Play the sampled frames">
           {isPlaying ? "⏸" : "▶"}
         </button>
-        <button className="icon" onClick={() => stepSampled(1)} title="Next sampled frame">
+        <button className="icon" onClick={() => stepSampled(1)} aria-label="Next sampled frame" title="Next sampled frame">
           ▶▶
         </button>
-        <button className="icon" onClick={() => onSeek(lastFrame, true)} title="Last frame (End)">
+        <button className="icon" onClick={() => onSeek(lastFrame, true)} aria-label="Last frame" title="Last frame (End)">
           ⏭
         </button>
-        <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))} title="Playback speed">
+        <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))} aria-label="Playback speed" title="Playback speed">
           {SPEEDS.map((value) => (
             <option key={value} value={value}>
               {value}×

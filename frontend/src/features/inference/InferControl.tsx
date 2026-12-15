@@ -4,13 +4,13 @@ import { InferenceModeSettings } from "./InferenceModeSettings";
 import { PopoverButton } from "@/components/PopoverButton";
 
 interface InferControlProps {
-  isDisabled: boolean;
-  inference: InferenceState;
-  frameStep: number;
-  onInfer: () => void;
-  onInferenceChange: (mode: InferenceModeValue, isAuto: boolean) => void;
-  onRetry: () => void;
-  onFrameStepChange: (frameStep: number) => void;
+  readonly isDisabled: boolean;
+  readonly inference: InferenceState;
+  readonly frameStep: number;
+  readonly onInfer: () => void;
+  readonly onInferenceChange: (mode: InferenceModeValue, isAuto: boolean) => void;
+  readonly onRetry: () => void;
+  readonly onFrameStepChange: (frameStep: number) => void;
 }
 
 export function InferControl({ isDisabled, inference, frameStep, onInfer, onInferenceChange, onRetry, onFrameStepChange }: InferControlProps) {

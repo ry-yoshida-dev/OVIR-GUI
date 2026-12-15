@@ -2,14 +2,14 @@ import { useEditableText } from "@/behaviors/useEditableText";
 import { clamp } from "@/domain/numbers";
 
 interface NumberFieldProps {
-  value: number;
-  onCommit: (value: number) => void;
-  minimum?: number;
-  maximum?: number;
-  step?: number;
-  isDisabled?: boolean;
-  width?: number;
-  title?: string;
+  readonly value: number;
+  readonly onCommit: (value: number) => void;
+  readonly minimum?: number;
+  readonly maximum?: number;
+  readonly step?: number;
+  readonly isDisabled?: boolean;
+  readonly width?: number;
+  readonly title?: string;
 }
 
 export function NumberField({

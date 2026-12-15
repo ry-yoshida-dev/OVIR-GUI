@@ -1,4 +1,7 @@
 import { useStoredState } from "@/behaviors/useStoredState";
+import { arrayOf, type FieldGuards, isNumber, isString } from "@/domain/guards";
+import type { MediaSectionName } from "@/domain/mediaGroups";
+import { clamp } from "@/domain/numbers";
 
 export interface Layout {
   sidebarWidth: number;
@@ -6,7 +9,7 @@ export interface Layout {
   profileHeight: number;
   reviewHeight: number;
   videoResultsHeight: number;
-  collapsedSections: string[];
+  collapsedSections: readonly string[];
 }
 
 export type LayoutDimension = Exclude<keyof Layout, "collapsedSections">;
@@ -15,8 +18,7 @@ export type SectionName =
   | "model"
   | "classes"
   | "media"
-  | "image-media"
-  | "video-media"
+  | MediaSectionName
   | "models"
   | "results"
   | "review"
@@ -33,7 +35,15 @@ export interface LayoutState {
   layout: Layout;
   isCollapsed: (section: SectionName) => boolean;
   toggleSection: (section: SectionName) => void;
-  resize: (dimension: LayoutDimension, delta: number) => void;
+  /** What the splitter resizing the dimension needs. */
+  splitterOf: (dimension: LayoutDimension) => PaneSplitter;
+}
+
+export interface PaneSplitter {
+  readonly size: number;
+  readonly minimum: number;
+  readonly maximum: number;
+  readonly onResize: (delta: number) => void;
 }
 
 const DEFAULT_LAYOUT: Layout = {
@@ -43,6 +53,15 @@ const DEFAULT_LAYOUT: Layout = {
   reviewHeight: 360,
   videoResultsHeight: 300,
   collapsedSections: [],
+};
+
+const LAYOUT_FIELDS: FieldGuards<Layout> = {
+  sidebarWidth: isNumber,
+  rightWidth: isNumber,
+  profileHeight: isNumber,
+  reviewHeight: isNumber,
+  videoResultsHeight: isNumber,
+  collapsedSections: arrayOf(isString),
 };
 
 const DIMENSION_LIMITS: Record<LayoutDimension, DimensionLimits> = {
@@ -64,7 +83,19 @@ export function useLayoutState(): LayoutState {
   const [layout, setLayout] = useStoredState<Layout>(
     "ovir-gui.layout",
     DEFAULT_LAYOUT,
+    LAYOUT_FIELDS,
   );
+  const resize = (dimension: LayoutDimension, delta: number) => {
+    const limits = DIMENSION_LIMITS[dimension];
+    setLayout((current) => ({
+      ...current,
+      [dimension]: clamp(
+        current[dimension] + (limits.isGrowingAgainstDrag ? -delta : delta),
+        limits.minimum,
+        limits.maximum,
+      ),
+    }));
+  };
   return {
     layout,
     isCollapsed: (section) => layout.collapsedSections.includes(section),
@@ -75,18 +106,11 @@ export function useLayoutState(): LayoutState {
           ? current.collapsedSections.filter((entry) => entry !== section)
           : [...current.collapsedSections, section],
       })),
-    resize: (dimension, delta) => {
-      const limits = DIMENSION_LIMITS[dimension];
-      setLayout((current) => ({
-        ...current,
-        [dimension]: Math.max(
-          limits.minimum,
-          Math.min(
-            limits.maximum,
-            current[dimension] + (limits.isGrowingAgainstDrag ? -delta : delta),
-          ),
-        ),
-      }));
-    },
+    splitterOf: (dimension) => ({
+      size: layout[dimension],
+      minimum: DIMENSION_LIMITS[dimension].minimum,
+      maximum: DIMENSION_LIMITS[dimension].maximum,
+      onResize: (delta) => resize(dimension, delta),
+    }),
   };
 }

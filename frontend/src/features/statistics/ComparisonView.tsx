@@ -10,16 +10,16 @@ import { StatTile } from "./StatTile";
 import { COMPARISON_COLORS } from "./statisticsColors";
 
 interface ComparisonViewProps {
-  comparison: ProfileComparisonPayload | null;
-  isClassification: boolean;
-  shownModel: string | null;
-  comparedModel: string | null;
-  profiles: Profile[];
-  shownKey: string | null;
-  comparedKey: string | null;
-  classColors: ClassColors;
-  onCompare: (key: string | null) => void;
-  onOpenPicture: (path: string, frame: number | null) => void;
+  readonly comparison: ProfileComparisonPayload | null;
+  readonly isClassification: boolean;
+  readonly shownModel: string | null;
+  readonly comparedModel: string | null;
+  readonly profiles: readonly Profile[];
+  readonly shownKey: string | null;
+  readonly comparedKey: string | null;
+  readonly classColors: ClassColors;
+  readonly onCompare: (key: string | null) => void;
+  readonly onOpenPicture: (path: string, frame: number | null) => void;
 }
 
 interface ComparisonTotals {
@@ -29,7 +29,7 @@ interface ComparisonTotals {
   overlapSum: number;
 }
 
-function totalsOf(classes: ClassComparisonPayload[]): ComparisonTotals {
+function totalsOf(classes: readonly ClassComparisonPayload[]): ComparisonTotals {
   return classes.reduce(
     (totals, entry) => ({
       shown: totals.shown + entry.shown_count,

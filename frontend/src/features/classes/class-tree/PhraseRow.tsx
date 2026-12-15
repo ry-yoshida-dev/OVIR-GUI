@@ -1,17 +1,18 @@
 import type { DragEvent, ReactNode } from "react";
 import { PromptKindTile } from "./PromptKindTile";
+import { treeItemAttributes } from "./classTreeModel";
 
 interface PhraseRowProps {
-  phrase: string;
-  isSelected: boolean;
-  isDropBefore: boolean;
-  isDraggable: boolean;
-  renameInput: ReactNode | null;
-  onSelect: () => void;
-  onRename: () => void;
-  onDragStart: (event: DragEvent) => void;
-  onDragEnd: () => void;
-  onDragOver: (event: DragEvent) => void;
+  readonly phrase: string;
+  readonly isSelected: boolean;
+  readonly isDropBefore: boolean;
+  readonly isDraggable: boolean;
+  readonly renameInput: ReactNode | null;
+  readonly onSelect: () => void;
+  readonly onRename: () => void;
+  readonly onDragStart: (event: DragEvent) => void;
+  readonly onDragEnd: () => void;
+  readonly onDragOver: (event: DragEvent) => void;
 }
 
 export function PhraseRow({
@@ -28,6 +29,7 @@ export function PhraseRow({
 }: PhraseRowProps) {
   return (
     <div
+      {...treeItemAttributes(2, isSelected)}
       className={["tree-row child", isSelected ? "selected" : "", isDropBefore ? "drop-before" : ""].join(" ")}
       draggable={isDraggable}
       onDragStart={onDragStart}

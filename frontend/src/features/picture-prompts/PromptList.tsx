@@ -1,6 +1,6 @@
-import type { MarkEntry } from "@/api/types";
 import { ListGlyph, TrashGlyph } from "@/components/Glyphs";
 import { PopoverButton } from "@/components/PopoverButton";
+import { markContentText } from "./markText";
 import { isSameItem, type PromptItem } from "./promptItem";
 import type { PicturePromptEditor } from "./usePicturePromptEditor";
 
@@ -18,14 +18,6 @@ interface Row {
   detail: string;
 }
 
-function detailOf(mark: MarkEntry): string {
-  const parts: string[] = [];
-  if (mark.positive_points.length > 0) parts.push(`${mark.positive_points.length} +`);
-  if (mark.negative_points.length > 0) parts.push(`${mark.negative_points.length} −`);
-  if (mark.box !== null) parts.push("box");
-  return parts.join(" · ");
-}
-
 /**
  * Every prompt drawn on the shown picture, one row each, so drawings lying on top of one another can still be told
  * apart, chosen and removed one at a time; pointing at a row outlines its drawing on the picture.
@@ -40,7 +32,7 @@ export function PromptList({ editor, isMarkShown, isExemplarShown, colorOf }: Pr
             item: { kind: "object", objectId: mark.object_id },
             name: `Object ${mark.object_id}`,
             className: mark.class_name,
-            detail: detailOf(mark),
+            detail: markContentText(mark),
           }),
         )
       : []),

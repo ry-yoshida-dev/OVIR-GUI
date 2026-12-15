@@ -13,6 +13,7 @@ import {
   hasFiles,
   mediaFilesOf,
   mediaFilesOfList,
+  unreadableNoteOf,
 } from "@/domain/droppedFiles";
 
 export interface UploadProgress {
@@ -31,7 +32,7 @@ export interface MediaUpload {
 const UPLOAD_CHUNK_FILE_COUNT = 8;
 const UPLOAD_CHUNK_BYTE_LIMIT = 256 * 1024 * 1024;
 
-function nextChunk(files: DroppedFile[], start: number): DroppedFile[] {
+function nextChunk(files: readonly DroppedFile[], start: number): DroppedFile[] {
   const chunk: DroppedFile[] = [];
   let size = 0;
   while (
@@ -56,7 +57,7 @@ function nextChunk(files: DroppedFile[], start: number): DroppedFile[] {
  */
 export function useMediaUpload(
   report: (text: string) => void,
-  acceptedSuffixes: string[],
+  acceptedSuffixes: readonly string[],
 ): MediaUpload {
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -65,9 +66,9 @@ export function useMediaUpload(
   const folderInput = useRef<HTMLInputElement>(null);
 
   const uploadFiles = useCallback(
-    async (files: DroppedFile[]) => {
+    async (files: readonly DroppedFile[]) => {
       if (files.length === 0) {
-        report("No images or videos found in what was dropped.");
+        report("No images or videos found.");
         return;
       }
       setProgress({ done: 0, total: files.length });
@@ -86,6 +87,16 @@ export function useMediaUpload(
       }
     },
     [report],
+  );
+
+  const uploadDropped = useCallback(
+    async (transfer: DataTransfer) => {
+      const selection = await mediaFilesOf(transfer);
+      const note = unreadableNoteOf(selection);
+      if (selection.files.length > 0 || note === null) await uploadFiles(selection.files);
+      if (note !== null) report(note);
+    },
+    [uploadFiles, report],
   );
 
   useEffect(() => {
@@ -110,7 +121,7 @@ export function useMediaUpload(
       if (!hasFiles(event.dataTransfer) || event.dataTransfer === null) return;
       event.preventDefault();
       if (isAnyDialogOpen()) return;
-      void mediaFilesOf(event.dataTransfer).then(uploadFiles);
+      void uploadDropped(event.dataTransfer);
     };
     window.addEventListener("dragenter", onDragEnter);
     window.addEventListener("dragover", onDragOver);
@@ -122,7 +133,7 @@ export function useMediaUpload(
       window.removeEventListener("dragleave", onDragLeave);
       window.removeEventListener("drop", onDrop);
     };
-  }, [uploadFiles]);
+  }, [uploadDropped]);
 
   const uploadChosen = (event: ChangeEvent<HTMLInputElement>) => {
     const files = mediaFilesOfList(event.target.files);

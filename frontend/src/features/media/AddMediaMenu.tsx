@@ -2,10 +2,10 @@ import { PlusGlyph } from "@/components/Glyphs";
 import type { MenuEntry } from "@/components/Menu";
 
 interface AddMediaMenuProps {
-  onUploadFiles: () => void;
-  onUploadFolder: () => void;
-  onOpenFromServer: () => void;
-  onOpenMenu: (target: HTMLElement, entries: MenuEntry[]) => void;
+  readonly onUploadFiles: () => void;
+  readonly onUploadFolder: () => void;
+  readonly onOpenFromServer: () => void;
+  readonly onOpenMenu: (target: HTMLElement, entries: readonly MenuEntry[]) => void;
 }
 
 export function AddMediaMenu({ onUploadFiles, onUploadFolder, onOpenFromServer, onOpenMenu }: AddMediaMenuProps) {

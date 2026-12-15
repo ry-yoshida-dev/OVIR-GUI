@@ -5,23 +5,25 @@ export class FrameResultIndex {
   private readonly frames: FramePayload[];
   private readonly frameIndices: number[];
   private readonly samplingGap: number;
+  private readonly isGapRepeated: boolean;
 
   constructor(payload: VideoFramesPayload) {
     this.frames = payload.frames.filter((frame) => frame.frame !== null);
     this.frameIndices = this.frames.map((frame) => frame.frame ?? 0);
-    this.samplingGap = FrameResultIndex.commonGapOf(this.frameIndices);
-  }
-
-  get isEmpty(): boolean {
-    return this.frames.length === 0;
+    const common = FrameResultIndex.commonGapOf(this.frameIndices);
+    this.samplingGap = common.gap;
+    this.isGapRepeated = common.count > 1;
   }
 
   get recognizedFrames(): readonly FramePayload[] {
     return this.frames;
   }
 
-  get lastFrame(): number | null {
-    return this.frameIndices[this.frameIndices.length - 1] ?? null;
+  /**
+   * Frames between two samples as the results show it, or the given step while there are too few to tell.
+   */
+  sampleStepOr(frameStep: number): number {
+    return this.isGapRepeated ? this.samplingGap : frameStep;
   }
 
   merged(payload: VideoFramesPayload): FrameResultIndex {
@@ -93,7 +95,7 @@ export class FrameResultIndex {
     return low - 1;
   }
 
-  private static commonGapOf(frameIndices: number[]): number {
+  private static commonGapOf(frameIndices: number[]): { gap: number; count: number } {
     const counts = new Map<number, number>();
     for (let position = 1; position < frameIndices.length; position += 1) {
       const gap =
@@ -108,6 +110,6 @@ export class FrameResultIndex {
         commonCount = count;
       }
     }
-    return commonGap;
+    return { gap: commonGap, count: commonCount };
   }
 }

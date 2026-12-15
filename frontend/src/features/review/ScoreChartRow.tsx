@@ -8,22 +8,22 @@ import { ScoreHistogramChart } from "./ScoreHistogramChart";
 export type ScoreChartLevel = "overall" | "class" | "prompt";
 
 interface ScoreChartRowProps {
-  title: string;
-  level: ScoreChartLevel;
-  mode: ReviewMode;
-  color: string;
-  histogram: ScoreHistogram;
-  threshold: number;
-  parentThreshold: number | null;
-  isOwn: boolean;
-  keptCount: number;
-  isExpandable?: boolean;
-  isExpanded?: boolean;
-  isDisabled?: boolean;
-  resetLabel: string;
-  onChange: (value: number) => void;
-  onReset: (() => void) | null;
-  onToggleExpanded?: () => void;
+  readonly title: string;
+  readonly level: ScoreChartLevel;
+  readonly mode: ReviewMode;
+  readonly color: string;
+  readonly histogram: ScoreHistogram;
+  readonly threshold: number;
+  readonly parentThreshold: number | null;
+  readonly isOwn: boolean;
+  readonly keptCount: number;
+  readonly isExpandable?: boolean;
+  readonly isExpanded?: boolean;
+  readonly isDisabled?: boolean;
+  readonly resetLabel: string;
+  readonly onChange: (value: number) => void;
+  readonly onReset: (() => void) | null;
+  readonly onToggleExpanded?: () => void;
 }
 
 export const CHART_HEIGHTS: Record<ScoreChartLevel, number> = {
@@ -62,6 +62,7 @@ export function ScoreChartRow({
         onToggleExpanded={onToggleExpanded}
       />
       <ScoreHistogramChart
+        title={title}
         mode={mode}
         histogram={histogram}
         threshold={threshold}

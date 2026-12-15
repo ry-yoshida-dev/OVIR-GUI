@@ -4,15 +4,15 @@ import { ScoreChartLabel } from "./ScoreChartLabel";
 import { CHART_HEIGHTS, type ScoreChartLevel } from "./ScoreChartRow";
 
 interface DistributionChartRowProps {
-  title: string;
-  level: ScoreChartLevel;
-  color: string;
-  histogram: ScoreHistogram;
-  hint: string;
-  keptCount: number;
-  isExpandable?: boolean;
-  isExpanded?: boolean;
-  onToggleExpanded?: () => void;
+  readonly title: string;
+  readonly level: ScoreChartLevel;
+  readonly color: string;
+  readonly histogram: ScoreHistogram;
+  readonly hint: string;
+  readonly keptCount: number;
+  readonly isExpandable?: boolean;
+  readonly isExpanded?: boolean;
+  readonly onToggleExpanded?: () => void;
 }
 
 export function DistributionChartRow({

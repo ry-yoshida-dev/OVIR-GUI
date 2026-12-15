@@ -54,8 +54,8 @@ export class FindingInterpolator {
   }
 
   private static pairsOf(
-    shownFindings: Finding[],
-    otherFindings: Finding[],
+    shownFindings: readonly Finding[],
+    otherFindings: readonly Finding[],
   ): Map<number, InstancePair> {
     const shown = shownFindings.filter(isInstance);
     const other = otherFindings.filter(isInstance);
@@ -138,7 +138,7 @@ export class FindingInterpolator {
     ];
   }
 
-  private static moved(polygons: number[][], from: Box, to: Box): number[][] {
+  private static moved(polygons: readonly (readonly number[])[], from: Box, to: Box): readonly (readonly number[])[] {
     if (polygons.length === 0) return polygons;
     const fromWidth = from[2] - from[0];
     const fromHeight = from[3] - from[1];

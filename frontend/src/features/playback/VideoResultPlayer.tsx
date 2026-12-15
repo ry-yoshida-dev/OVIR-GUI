@@ -18,36 +18,36 @@ import { visibleInstancesOf } from "@/domain/frameView";
 import type { PlaybackPosition } from "@/domain/playbackPosition";
 import { pictureKeyOf } from "@/domain/resultTable";
 import { type LiveRun, LivePlaybackGate } from "./LivePlaybackGate";
-import { ScorePanel } from "@/features/canvas/ScorePanel";
+import { ScorePanel } from "@/features/findings/ScorePanel";
 
 export interface HighlightedFinding {
-  frame: number | null;
-  index: number;
+  readonly frame: number | null;
+  readonly index: number;
 }
 
 export interface VideoPlayback {
-  position: PlaybackPosition;
-  live: LiveRun | null;
-  onSeek: (frame: number, isFinal: boolean) => void;
-  onFollow: (frame: number, isStart: boolean) => void;
+  readonly position: PlaybackPosition;
+  readonly live: LiveRun | null;
+  readonly onSeek: (frame: number, isFinal: boolean) => void;
+  readonly onFollow: (frame: number, isStart: boolean) => void;
 }
 
 interface VideoResultPlayerProps {
-  current: CurrentPicture;
-  frame: FramePayload | null;
-  results: FrameResultIndex | null;
-  listed: Map<string, Set<number>> | null;
-  highlighted: HighlightedFinding | null;
-  options: DisplayOptions;
-  classColors: ClassColors;
-  playback: VideoPlayback;
-  onSelectFinding: (resultFrame: number | null, index: number) => void;
-  onNavigate: (step: number) => void;
-  onError: (error: Error) => void;
+  readonly current: CurrentPicture;
+  readonly frame: FramePayload | null;
+  readonly results: FrameResultIndex | null;
+  readonly listed: Map<string, Set<number>> | null;
+  readonly highlighted: HighlightedFinding | null;
+  readonly options: DisplayOptions;
+  readonly classColors: ClassColors;
+  readonly playback: VideoPlayback;
+  readonly onSelectFinding: (resultFrame: number | null, index: number) => void;
+  readonly onNavigate: (step: number) => void;
+  readonly onError: (error: Error) => void;
 }
 
 interface FindingsOverlayProps extends Omit<VideoResultPlayerProps, "onError"> {
-  onShownFrame: (frame: number) => void;
+  readonly onShownFrame: (frame: number) => void;
 }
 
 const PLAYBACK_REPORT_MILLISECONDS = 150;

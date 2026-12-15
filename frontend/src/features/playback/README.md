@@ -9,8 +9,14 @@ Video playback with findings.
 | Component | Responsibility |
 |---|---|
 | [CountChart.tsx](CountChart.tsx) | Chart of finding counts along a video. |
+| [FrameFindings.tsx](FrameFindings.tsx) | Findings kept on the frame in view, counted per class. |
 | [LivePlaybackGate.tsx](LivePlaybackGate.tsx) | Holds playback just behind a live run. |
+| [PlaybackCursor.tsx](PlaybackCursor.tsx) | Line over the count chart at the frame in view. |
+| [TimelineMarks.tsx](TimelineMarks.tsx) | Inferred frames and class rows of the timeline. |
+| [usePlayedFrame.ts](usePlayedFrame.ts) | Frame in view, for the components that draw every played frame. |
 | [VideoControls.tsx](VideoControls.tsx) | Playback controls. |
+| [VideoEventRow.tsx](VideoEventRow.tsx) | One event of a video in the event table. |
+| [VideoEventTable.tsx](VideoEventTable.tsx) | Events of a video, following playback. |
 | [VideoFindingsPanel.tsx](VideoFindingsPanel.tsx) | Video findings of the results pane. |
 | [VideoResultPlayer.tsx](VideoResultPlayer.tsx) | Video player drawing findings on each frame. |
 | [VideoTimeline.tsx](VideoTimeline.tsx) | Seekable timeline. |

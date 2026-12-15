@@ -4,7 +4,7 @@ import { orderMedia } from "@/domain/mediaGroups";
 import { clamp } from "@/domain/numbers";
 
 export interface MediaNavigator {
-  orderedMedia: MediaEntry[];
+  orderedMedia: readonly MediaEntry[];
   currentMediaIndex: number;
   showMedia: (path: string) => void;
   navigate: (step: number) => void;
@@ -14,7 +14,7 @@ export interface MediaNavigator {
  * Steps through the open media in the order they are listed, images first, clearing the row selection on the way.
  */
 export function useMediaNavigation(
-  media: MediaEntry[] | undefined,
+  media: readonly MediaEntry[] | undefined,
   currentPath: string | null,
   show: (path: string, frame: number | null) => void,
   clearSelection: () => void,

@@ -1,5 +1,3 @@
-import type { Thresholds } from "@/api/types";
-
 export const REVIEW_COLORS = {
   kept: "var(--review-kept)",
   below: "var(--review-below)",
@@ -17,7 +15,3 @@ export const COMPARISON_COLORS = {
   compared: "var(--family-slot-0)",
   matched: "var(--comparison-matched)",
 } as const;
-
-export function minimumOf(thresholds: Thresholds, className: string): number {
-  return thresholds.class_minimums[className] ?? thresholds.default_minimum;
-}

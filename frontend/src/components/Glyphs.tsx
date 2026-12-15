@@ -9,9 +9,9 @@ type GlyphClassName =
   | "task-glyph";
 
 interface GlyphProps {
-  className?: GlyphClassName;
-  viewBox?: string;
-  children: ReactNode;
+  readonly className?: GlyphClassName;
+  readonly viewBox?: string;
+  readonly children: ReactNode;
 }
 
 export function Glyph({

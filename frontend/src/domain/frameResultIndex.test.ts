@@ -35,7 +35,7 @@ function frameAt(frame: number | null, overrides: Partial<FramePayload> = {}): F
   };
 }
 
-function indexOf(frames: (number | null)[]): FrameResultIndex {
+function indexOf(frames: readonly (number | null)[]): FrameResultIndex {
   return new FrameResultIndex({ path: PATH, frames: frames.map((frame) => frameAt(frame)) });
 }
 
@@ -47,16 +47,22 @@ describe("FrameResultIndex", () => {
   describe("contents", () => {
     it("is empty without frames", () => {
       const index = indexOf([]);
-      expect(index.isEmpty).toBe(true);
-      expect(index.lastFrame).toBeNull();
       expect(index.recognizedFrames).toEqual([]);
     });
 
     it("drops results that are not tied to a frame", () => {
       const index = indexOf([null, 0, 10]);
       expect(framesOf(index)).toEqual([0, 10]);
-      expect(index.isEmpty).toBe(false);
-      expect(index.lastFrame).toBe(10);
+    });
+  });
+
+  describe("sampleStepOr", () => {
+    it("reads the step from the results", () => {
+      expect(indexOf([0, 10, 20, 50]).sampleStepOr(30)).toBe(10);
+    });
+
+    it("takes the given step while the results are too few to tell", () => {
+      expect(indexOf([0, 50_000]).sampleStepOr(30)).toBe(30);
     });
   });
 
@@ -84,7 +90,7 @@ describe("FrameResultIndex", () => {
     });
 
     it("maps an empty index to an empty index", () => {
-      expect(indexOf([]).mapped((frame) => frame).isEmpty).toBe(true);
+      expect(indexOf([]).mapped((frame) => frame).recognizedFrames).toEqual([]);
     });
   });
 

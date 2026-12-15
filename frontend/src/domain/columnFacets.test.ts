@@ -4,6 +4,7 @@ import {
   boundText,
   conditionText,
   facetFindingsOf,
+  facetValueCountOf,
   facetValuesOf,
   filterWithout,
   numbersOf,
@@ -30,7 +31,7 @@ function finding(overrides: Partial<Finding> & Pick<Finding, "index">): Finding 
   };
 }
 
-function picture(path: string, findings: Finding[]): ResultPicture {
+function picture(path: string, findings: readonly Finding[]): ResultPicture {
   return {
     path,
     name: path,
@@ -48,7 +49,7 @@ function rowsOf(...pictures: ResultPicture[]): TableRow[] {
   return buildRows({ profile_key: null, task: "segmentation", pictures }, "hide");
 }
 
-function findingRowsOf(rows: TableRow[]): FindingRow[] {
+function findingRowsOf(rows: readonly TableRow[]): FindingRow[] {
   return rows.filter((row): row is FindingRow => row.kind === "finding");
 }
 
@@ -102,6 +103,10 @@ describe("facetValuesOf", () => {
 
   it("lists only the known values without rows", () => {
     expect(facetValuesOf([], "class", ["dog", "cat"])).toEqual(["cat", "dog"]);
+  });
+
+  it("counts the listed values", () => {
+    expect(facetValueCountOf(ROWS, "class", ["bird", "dog", "cat10"])).toBe(4);
   });
 
   it("is empty without rows and known values", () => {

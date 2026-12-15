@@ -10,12 +10,12 @@ export interface BenchmarkPoint {
 }
 
 interface ModelBenchmarkChartProps {
-  points: BenchmarkPoint[];
-  families: string[];
-  currentKey: string | null;
-  hoveredKey: string | null;
-  onHover: (key: string | null) => void;
-  onChoose: (key: string) => void;
+  readonly points: readonly BenchmarkPoint[];
+  readonly families: readonly string[];
+  readonly currentKey: string | null;
+  readonly hoveredKey: string | null;
+  readonly onHover: (key: string | null) => void;
+  readonly onChoose: (key: string) => void;
 }
 
 const HEIGHT = 230;

@@ -80,7 +80,7 @@ function instance(index: number, box: Box, overrides: Partial<FrameInstance> = {
   };
 }
 
-function scene(findings: FrameInstance[], overrides: Partial<FrameScene> = {}, compared: FramePayload["compared"] = null): FrameScene {
+function scene(findings: readonly FrameInstance[], overrides: Partial<FrameScene> = {}, compared: FramePayload["compared"] = null): FrameScene {
   return {
     frame: {
       path: "/pictures/a.png",

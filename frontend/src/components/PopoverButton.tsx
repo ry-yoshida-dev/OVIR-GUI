@@ -3,12 +3,12 @@ import { useDismiss } from "@/behaviors/useDismiss";
 import { placeInViewport } from "@/domain/viewportPlacement";
 
 interface PopoverButtonProps {
-  className: string;
-  label: string;
-  title: string;
-  trigger: ReactNode;
-  children: ReactNode;
-  isOpeningUpward?: boolean;
+  readonly className: string;
+  readonly label: string;
+  readonly title: string;
+  readonly trigger: ReactNode;
+  readonly children: ReactNode;
+  readonly isOpeningUpward?: boolean;
 }
 
 const POPOVER_MARGINS = { near: 8, far: 8 };
