@@ -135,6 +135,7 @@ export function CanvasPane({
         )}
         <PopoverButton
           className="sheet-button"
+          panelClassName="view-settings-popover"
           label="View settings"
           title="How findings are drawn on the pictures"
           trigger={

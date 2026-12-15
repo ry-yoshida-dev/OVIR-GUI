@@ -165,7 +165,7 @@ function Cells({
         y={box.top}
         width={box.width}
         height={box.height}
-        rx={5}
+        rx={2}
         className={`${isMergedCell(box.cell) ? "merged" : "cell"}-${colorNameOf(box.cell)}`}
       />
       <Text
@@ -205,7 +205,7 @@ function GroupOutlines({ groups, layout }: { groups: DiagramCell[][]; layout: Ce
     const top = Math.min(...boxes.map((box) => box.top)) - 3;
     const bottom = Math.max(...boxes.map((box) => box.top + box.height)) + 3;
     return (
-      <rect key={`${left}-${top}`} x={left} y={top} width={right - left} height={bottom - top} rx={8} className="group-agg" />
+      <rect key={`${left}-${top}`} x={left} y={top} width={right - left} height={bottom - top} rx={2} className="group-agg" />
     );
   });
 }
@@ -254,7 +254,7 @@ function drawSteps(
 function Inputs() {
   return (
     <>
-      <rect x={20} y={56} width={180} height={196} rx={8} className="box-object" />
+      <rect x={20} y={56} width={180} height={196} rx={2} className="box-object" />
       <line x1={20} y1={77} x2={200} y2={77} className="stroke-faint" />
       <Text x={110} y={70.5} className="fill-muted" size={11} weight={700}>
         Prompts
@@ -274,7 +274,7 @@ function Inputs() {
       <line x1={30} y1={185} x2={190} y2={185} className="stroke-faint" strokeDasharray="3 3" />
       {DIAGRAM_PROMPTS.map((prompt) => (
         <g key={prompt.text}>
-          <rect x={106} y={prompt.top} width={84} height={30} rx={6} className={`cell-${prompt.text}`} />
+          <rect x={106} y={prompt.top} width={84} height={30} rx={2} className={`cell-${prompt.text}`} />
           <Text x={148} y={prompt.top + 19.5} className={`ink-${prompt.text} mono`} size={12.5} weight={700}>
             {prompt.text}
           </Text>
@@ -283,7 +283,7 @@ function Inputs() {
       <Text x={218} y={165} className="fill-ink" size={24} weight={300}>
         ×
       </Text>
-      <rect x={236} y={56} width={196} height={196} rx={8} className="box-object" />
+      <rect x={236} y={56} width={196} height={196} rx={2} className="box-object" />
       <line x1={236} y1={77} x2={432} y2={77} className="stroke-faint" />
       <Text x={334} y={70.5} className="fill-muted" size={11} weight={700}>
         Templates
@@ -295,7 +295,7 @@ function Inputs() {
             <Text x={252} y={y + 19.5} className="fill-muted" size={11} weight={700}>
               ({index + 1})
             </Text>
-            <rect x={266} y={y} width={156} height={30} rx={6} className="box-template" />
+            <rect x={266} y={y} width={156} height={30} rx={2} className="box-template" />
             <Text x={344} y={y + 19.5} className="fill-ink mono" size={12}>
               {template}
             </Text>
@@ -330,7 +330,7 @@ function Inputs() {
 function ImageBranch({ operatorX }: { operatorX: number }) {
   return (
     <>
-      <rect x={20} y={312} width={180} height={110} rx={8} className="box-image" />
+      <rect x={20} y={312} width={180} height={110} rx={2} className="box-image" />
       <circle cx={165} cy={340} r={11} className="fill-faint" />
       <polygon points="28,414 84,350 118,384 145,362 192,414" className="fill-faint" />
       <Text x={110} y={446} className="fill-ink" size={13} weight={700}>
@@ -342,7 +342,7 @@ function ImageBranch({ operatorX }: { operatorX: number }) {
         Image Encoder
       </Text>
       <Arrow x1={662} y1={IMAGE_Y} x2={operatorX - 28} y2={IMAGE_Y} />
-      <rect x={operatorX - 24} y={352} width={48} height={30} rx={5} className="box-value" />
+      <rect x={operatorX - 24} y={352} width={48} height={30} rx={2} className="box-value" />
       <Text x={operatorX} y={372} className="fill-ink mono" size={13} weight={700}>
         I
       </Text>
@@ -487,7 +487,7 @@ export function AggregationDiagram({ steps, activation, highlightedStep }: Aggre
       {centersOf(similarities.layout).map((center) => (
         <Arrow key={center} x1={similarities.x + similarities.layout.width + 2} y1={center} x2={SOFTMAX_X - 2} y2={center} />
       ))}
-      <rect x={SOFTMAX_X} y={72} width={40} height={186} rx={8} className="box-encoder" />
+      <rect x={SOFTMAX_X} y={72} width={40} height={186} rx={2} className="box-encoder" />
       <Text
         x={SOFTMAX_X + 20}
         y={169}
@@ -529,7 +529,7 @@ export function AggregationDiagram({ steps, activation, highlightedStep }: Aggre
                 y={best.top - 3}
                 width={best.width + 6}
                 height={best.height + 6}
-                rx={7}
+                rx={2}
                 className="pick"
               />
             )}
@@ -549,7 +549,7 @@ export function AggregationDiagram({ steps, activation, highlightedStep }: Aggre
               fill="none"
               markerEnd="url(#aggregation-arrow)"
             />
-            <rect x={classX} y={klass.top} width={80} height={klass.height} rx={8} className={`class-${klass.name}`} />
+            <rect x={classX} y={klass.top} width={80} height={klass.height} rx={2} className={`class-${klass.name}`} />
             {isTall ? (
               <>
                 <Text x={classX + 40} y={klass.center - 4} className={`ink-${klass.name}`} size={14} weight={700}>

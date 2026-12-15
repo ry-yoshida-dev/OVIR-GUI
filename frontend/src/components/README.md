@@ -16,9 +16,9 @@ Generic UI primitives shared by features. They know nothing about recognition ta
 | [Menu.tsx](Menu.tsx) | Popup menu, operable by arrow keys, and the hook that opens it. |
 | [MixedCheckbox.tsx](MixedCheckbox.tsx) | Checkbox with an indeterminate state for partially checked groups. |
 | [NumberField.tsx](NumberField.tsx) | Numeric input that commits validated values. |
+| [PicturePicker.tsx](PicturePicker.tsx) | One-line field opening a list that pictures each option. |
 | [PopoverButton.tsx](PopoverButton.tsx) | Button that opens a popover. |
 | [Section.tsx](Section.tsx) | Collapsible titled section. |
 | [Splitter.tsx](Splitter.tsx) | Divider between panes, moved by dragging or by arrow keys. |
-| [StepperField.tsx](StepperField.tsx) | Numeric field with step buttons. |
 | [TeX.tsx](TeX.tsx) | Renders a TeX formula with KaTeX; loaded lazily. |
 | [TooltipLayer.tsx](TooltipLayer.tsx) | Single tooltip layer serving every `title`-like hint. |

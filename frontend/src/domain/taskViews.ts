@@ -1,5 +1,4 @@
 import type { TaskValue } from "@/api/types";
-import type { DisplayOptions } from "./displayOptions";
 import {
   BOX_FINDING_COLUMNS,
   type ColumnDefinition,
@@ -7,25 +6,15 @@ import {
   SCORE_COLUMNS,
 } from "./resultColumns";
 
-export type ToggleDisplayKey = {
-  [Key in keyof DisplayOptions]: DisplayOptions[Key] extends boolean
-    ? Key
-    : never;
-}[keyof DisplayOptions];
-
-export interface DisplayToggle {
-  key: ToggleDisplayKey;
-  label: string;
-}
+/** How a task draws each finding on a picture; classification draws none. */
+export type FindingShape = "box" | "mask" | null;
 
 export interface TaskView {
   task: TaskValue;
   label: string;
   resultTitle: string;
   findingNoun: string;
-  displayToggles: readonly DisplayToggle[];
-  isLineWidthShown: boolean;
-  isMaskOpacityShown: boolean;
+  findingShape: FindingShape;
   isGalleryAvailable: boolean;
   isScoreBased: boolean;
   isEmbeddingTuningShown: boolean;
@@ -33,18 +22,6 @@ export interface TaskView {
   emptyPictureText: string;
   drawnShapeNoun: string;
 }
-
-const COMMON_TOGGLES: DisplayToggle[] = [
-  { key: "isLabelShown", label: "Labels" },
-  { key: "isConfidenceShown", label: "Confidences" },
-  { key: "isRejectedShown", label: "Rejected findings" },
-  { key: "isComparedShown", label: "Compared model" },
-];
-
-const INTERPOLATION_TOGGLE: DisplayToggle = {
-  key: "isInterpolated",
-  label: "Interpolate between sampled frames",
-};
 
 const NOTHING_FOUND_TEXT = "Nothing found";
 
@@ -54,12 +31,7 @@ const TASK_VIEWS: Record<TaskValue, TaskView> = {
     label: "Classification",
     resultTitle: "Predictions",
     findingNoun: "predictions",
-    displayToggles: [
-      ...COMMON_TOGGLES.filter((toggle) => toggle.key !== "isLabelShown"),
-      { key: "isScorePanelShown", label: "Score panel" },
-    ],
-    isLineWidthShown: false,
-    isMaskOpacityShown: false,
+    findingShape: null,
     isGalleryAvailable: true,
     isScoreBased: true,
     isEmbeddingTuningShown: true,
@@ -72,13 +44,7 @@ const TASK_VIEWS: Record<TaskValue, TaskView> = {
     label: "Detection",
     resultTitle: "Detections",
     findingNoun: "boxes",
-    displayToggles: [
-      ...COMMON_TOGGLES,
-      { key: "isFilled", label: "Fill boxes" },
-      INTERPOLATION_TOGGLE,
-    ],
-    isLineWidthShown: true,
-    isMaskOpacityShown: false,
+    findingShape: "box",
     isGalleryAvailable: true,
     isScoreBased: false,
     isEmbeddingTuningShown: false,
@@ -91,14 +57,7 @@ const TASK_VIEWS: Record<TaskValue, TaskView> = {
     label: "Segmentation",
     resultTitle: "Instances",
     findingNoun: "instances",
-    displayToggles: [
-      ...COMMON_TOGGLES,
-      { key: "isMaskShown", label: "Masks" },
-      { key: "isMaskBoxShown", label: "Boxes around masks" },
-      INTERPOLATION_TOGGLE,
-    ],
-    isLineWidthShown: true,
-    isMaskOpacityShown: true,
+    findingShape: "mask",
     isGalleryAvailable: true,
     isScoreBased: false,
     isEmbeddingTuningShown: false,

@@ -143,7 +143,7 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, onClo
             </div>
           </div>
         ) : (
-          <div style={{ position: "relative", flex: 1, minHeight: 360, borderRadius: 8, overflow: "hidden", background: "var(--canvas)" }}>
+          <div style={{ position: "relative", flex: 1, minHeight: 360, borderRadius: "var(--radius)", overflow: "hidden", background: "var(--canvas)" }}>
             <ZoomableImage
               src={api.draftImageUrl(current.draft_id)}
               width={current.width}

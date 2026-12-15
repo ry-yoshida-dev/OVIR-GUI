@@ -1,4 +1,6 @@
 import type { SegmentationTargetValue, SegmentationUsage } from "@/api/types";
+import { TargetPicker } from "./TargetPicker";
+import { TrackingPicker } from "./TrackingPicker";
 
 interface SegmentationUsageFieldsProps {
   readonly usage: SegmentationUsage;
@@ -12,43 +14,12 @@ interface SegmentationUsageFieldsProps {
  * videos. Choices the model cannot run stay visible but disabled.
  */
 export function SegmentationUsageFields({ usage, isDisabled, onChange }: SegmentationUsageFieldsProps) {
-  const isTrackingDisabled = isDisabled || !usage.is_tracking_available;
   return (
     <>
       <span>Target</span>
-      <select
-        value={usage.target}
-        disabled={isDisabled}
-        title="What is segmented; choices this model cannot run are disabled"
-        aria-label="Target"
-        onChange={(event) => {
-          const chosen = usage.targets.find((entry) => entry.value === event.target.value);
-          if (chosen !== undefined) onChange(chosen.value, null);
-        }}
-      >
-        {usage.targets.map((entry) => (
-          <option key={entry.value} value={entry.value} disabled={!entry.is_available}>
-            {entry.title}
-          </option>
-        ))}
-      </select>
+      <TargetPicker usage={usage} isDisabled={isDisabled} onChoose={(target) => onChange(target, null)} />
       <span>Video</span>
-      <label
-        className={isTrackingDisabled ? "is-unavailable" : undefined}
-        title={
-          usage.is_tracking_available
-            ? "Follow the same object from frame to frame through a video"
-            : "This model cannot track this target"
-        }
-      >
-        <input
-          type="checkbox"
-          checked={usage.is_tracking}
-          disabled={isTrackingDisabled}
-          onChange={(event) => onChange(usage.target, event.target.checked)}
-        />
-        Track objects
-      </label>
+      <TrackingPicker usage={usage} isDisabled={isDisabled} onChoose={(isTracking) => onChange(usage.target, isTracking)} />
     </>
   );
 }

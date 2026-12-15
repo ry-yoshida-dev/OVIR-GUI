@@ -9,12 +9,21 @@ interface PopoverButtonProps {
   readonly trigger: ReactNode;
   readonly children: ReactNode;
   readonly isOpeningUpward?: boolean;
+  readonly panelClassName?: string;
 }
 
 const POPOVER_MARGINS = { near: 8, far: 8 };
 const ANCHOR_GAP = 4;
 
-export function PopoverButton({ className, label, title, trigger, children, isOpeningUpward = false }: PopoverButtonProps) {
+export function PopoverButton({
+  className,
+  label,
+  title,
+  trigger,
+  children,
+  isOpeningUpward = false,
+  panelClassName,
+}: PopoverButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const button = useRef<HTMLButtonElement>(null);
@@ -51,7 +60,7 @@ export function PopoverButton({ className, label, title, trigger, children, isOp
         {trigger}
       </button>
       {isOpen && (
-        <div ref={panel} className="popover settings-popover" role="dialog" aria-label={label} style={position}>
+        <div ref={panel} className={`popover settings-popover${panelClassName === undefined ? "" : ` ${panelClassName}`}`} role="dialog" aria-label={label} style={position}>
           {children}
         </div>
       )}

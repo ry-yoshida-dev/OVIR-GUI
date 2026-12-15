@@ -13,6 +13,8 @@ Model selection, model library, license consent and access to weights shared on 
 | [ModelLibraryDialog.tsx](ModelLibraryDialog.tsx) | Dialog browsing and choosing models. |
 | [ModelPanel.tsx](ModelPanel.tsx) | Model settings of the setup pane. |
 | [SegmentationUsageFields.tsx](SegmentationUsageFields.tsx) | What a segmentation model segments and whether it tracks objects through videos. |
+| [TargetPicker.tsx](TargetPicker.tsx) | Field choosing what a segmentation model segments, from a table picturing each target. |
+| [TrackingPicker.tsx](TrackingPicker.tsx) | Field choosing whether objects are found in each video frame separately or tracked, pictured on three frames. |
 | [useHubAccessGate.tsx](useHubAccessGate.tsx) | Checks that the weights of a model can be downloaded before using it, asking to log in when needed. |
 | [useLicenseGate.tsx](useLicenseGate.tsx) | Asks for license consent before using a licensed model. |
 | [useModelSelection.ts](useModelSelection.ts) | Switches the model, its preset or its usage, once every license it needs is accepted and its weights can be downloaded. |

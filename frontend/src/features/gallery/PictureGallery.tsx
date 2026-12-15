@@ -56,7 +56,7 @@ export function PictureGallery({
 }: PictureGalleryProps) {
   const [sort, setSort] = useState<PictureGallerySortValue>("uncertain");
   const [outlineCache] = useState(() => new MaskOutlineCache(api.frame));
-  const isMaskTask = taskView.isMaskOpacityShown;
+  const isMaskTask = taskView.findingShape === "mask";
   const shownRows: readonly TableRow[] = useMemo(
     () => (options.isRejectedShown ? rows : rows.filter((row) => row.kind !== "finding" || row.finding.is_accepted)),
     [rows, options.isRejectedShown],

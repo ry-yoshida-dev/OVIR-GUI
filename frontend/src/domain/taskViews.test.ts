@@ -1,14 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { TaskValue } from "@/api/types";
-import { DEFAULT_DISPLAY_OPTIONS } from "@/domain/displayOptions";
 import { BOX_FINDING_COLUMNS, MASK_FINDING_COLUMNS, SCORE_COLUMNS } from "@/domain/resultColumns";
 import { DEFAULT_TASK, TASK_ORDER, taskViewOf } from "@/domain/taskViews";
 
 const TASKS: TaskValue[] = ["classification", "detection", "segmentation"];
-
-function toggleKeysOf(task: TaskValue): string[] {
-  return taskViewOf(task).displayToggles.map((toggle) => toggle.key);
-}
 
 describe("taskViewOf", () => {
   it.each(TASKS)("returns the view of %s", (task) => {
@@ -26,52 +21,14 @@ describe("taskViewOf", () => {
     expect(TASKS.filter((task) => taskViewOf(task).isEmbeddingTuningShown)).toEqual(["classification"]);
   });
 
-  it("shows the line width for the drawn tasks and the mask opacity only for segmentation", () => {
-    expect(TASKS.filter((task) => taskViewOf(task).isLineWidthShown)).toEqual(["detection", "segmentation"]);
-    expect(TASKS.filter((task) => taskViewOf(task).isMaskOpacityShown)).toEqual(["segmentation"]);
+  it("draws boxes for detection, masks for segmentation and no shape for classification", () => {
+    expect(taskViewOf("classification").findingShape).toBeNull();
+    expect(taskViewOf("detection").findingShape).toBe("box");
+    expect(taskViewOf("segmentation").findingShape).toBe("mask");
   });
 
   it("offers the gallery for every task", () => {
     expect(TASKS.every((task) => taskViewOf(task).isGalleryAvailable)).toBe(true);
-  });
-
-  it("leaves the label toggle out of classification and adds the score panel", () => {
-    expect(toggleKeysOf("classification")).toEqual([
-      "isConfidenceShown",
-      "isRejectedShown",
-      "isComparedShown",
-      "isScorePanelShown",
-    ]);
-  });
-
-  it("offers box filling and interpolation for detection", () => {
-    expect(toggleKeysOf("detection")).toEqual([
-      "isLabelShown",
-      "isConfidenceShown",
-      "isRejectedShown",
-      "isComparedShown",
-      "isFilled",
-      "isInterpolated",
-    ]);
-  });
-
-  it("offers masks, mask boxes and interpolation for segmentation", () => {
-    expect(toggleKeysOf("segmentation")).toEqual([
-      "isLabelShown",
-      "isConfidenceShown",
-      "isRejectedShown",
-      "isComparedShown",
-      "isMaskShown",
-      "isMaskBoxShown",
-      "isInterpolated",
-    ]);
-  });
-
-  it.each(TASKS)("gives every toggle of %s a label and a boolean display option", (task) => {
-    for (const toggle of taskViewOf(task).displayToggles) {
-      expect(toggle.label).not.toBe("");
-      expect(typeof DEFAULT_DISPLAY_OPTIONS[toggle.key]).toBe("boolean");
-    }
   });
 
   it("names the status of a picture with nothing found", () => {
