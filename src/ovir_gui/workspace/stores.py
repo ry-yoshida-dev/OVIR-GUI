@@ -24,7 +24,7 @@ class WorkspaceStores:
 
     ```text
     ovir_gui_data/
-    ├── last_classes_<task>.txt # classes of each task in the last run
+    ├── last_classes_<task>.ovirset  # classes of each task in the last run with their reference images
     ├── classes/<name>.ovirset  # saved class sets with their reference images
     ├── results.ovirresults     # results of every model profile
     ├── class_thresholds.json   # minimum confidence per task, class and phrase
@@ -43,7 +43,7 @@ class WorkspaceStores:
     root_directory : Path
         Data directory.
     class_list_store : ClassListStore
-        Class list of each task in the last run.
+        Classes of each task in the last run with their reference images.
     class_set_store : ClassSetStore
         Saved class sets with their reference images.
     results_store : ResultsStore
@@ -85,7 +85,7 @@ class WorkspaceStores:
     @classmethod
     def in_directory(cls, root_directory: Path) -> "WorkspaceStores":
         """
-        Stores of one data directory.
+        Create the stores of one data directory.
 
         Parameters
         ----------

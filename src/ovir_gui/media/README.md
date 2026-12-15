@@ -16,3 +16,4 @@ Media files opened in the GUI and the pixels read from them: collecting image an
 | [item.py](./item.py) | `MediaItem` describes an open media file: an image, or a video with its stream properties. |
 | [keyed_picture.py](./keyed_picture.py) | `KeyedPicture` pairs the pixels of one picture with the key naming it, as handed to the recognizers. |
 | [kind.py](./kind.py) | `MediaKind` enumerates the kinds of media file the user opens. |
+| [stamp.py](./stamp.py) | `MediaStamp` holds the modification time and size a media file had when it was read. |

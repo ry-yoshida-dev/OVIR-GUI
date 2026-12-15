@@ -1,6 +1,8 @@
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
+from typing import ClassVar
 
 from ...media import FrameKey
 from .exemplar_box import ExemplarBox
@@ -12,6 +14,9 @@ from .object_mark import ObjectMark
 class PicturePrompts:
     """
     Every exemplar box and object mark drawn on the open pictures, detached from later edits.
+
+    The drawings are indexed by picture and by media file the first time they are looked up, so looking up every
+    picture of a long list costs one pass over the drawings.
 
     Attributes
     ----------
@@ -26,6 +31,8 @@ class PicturePrompts:
         If an object is marked twice on the same picture.
     """
 
+    NOTHING_DRAWN: ClassVar[FramePrompt] = FramePrompt()
+
     exemplars: tuple[ExemplarBox, ...] = ()
     marks: tuple[ObjectMark, ...] = ()
 
@@ -34,21 +41,9 @@ class PicturePrompts:
         if len(set(identities)) != len(identities):
             raise ValueError("an object can be marked only once per picture.")
 
-    @property
-    def is_empty(self) -> bool:
-        """
-        Whether nothing is drawn on any picture.
-
-        Returns
-        -------
-        bool
-            True without exemplars and marks.
-        """
-        return not self.exemplars and not self.marks
-
     def of(self, frame_key: FrameKey) -> FramePrompt:
         """
-        What is drawn on one picture.
+        Return what is drawn on one picture.
 
         Parameters
         ----------
@@ -60,14 +55,11 @@ class PicturePrompts:
         FramePrompt
             Exemplars and marks of the picture.
         """
-        return FramePrompt(
-            exemplars=tuple(box for box in self.exemplars if box.frame_key == frame_key),
-            marks=self._ordered(mark for mark in self.marks if mark.frame_key == frame_key),
-        )
+        return self._by_picture.get(frame_key, self.NOTHING_DRAWN)
 
     def of_media(self, path: Path) -> FramePrompt:
         """
-        What is drawn on every frame of one media file.
+        Return what is drawn on every frame of one media file.
 
         Parameters
         ----------
@@ -79,14 +71,11 @@ class PicturePrompts:
         FramePrompt
             Exemplars and marks of the file, marks ordered by frame and object.
         """
-        return FramePrompt(
-            exemplars=tuple(box for box in self.exemplars if box.frame_key.path == path),
-            marks=self._ordered(mark for mark in self.marks if mark.frame_key.path == path),
-        )
+        return self._by_media.get(path, self.NOTHING_DRAWN)
 
     def relevant_to(self, frame_key: FrameKey, is_sequential: bool) -> FramePrompt:
         """
-        What the result of one picture depends on.
+        Return what the result of one picture depends on.
 
         Parameters
         ----------
@@ -116,8 +105,7 @@ class PicturePrompts:
         tuple[FrameKey, ...]
             Marked pictures in frame order.
         """
-        keys: set[FrameKey] = {mark.frame_key for mark in self.marks if mark.frame_key.path == path}
-        return tuple(sorted(keys, key=lambda key: key.sort_key()))
+        return tuple(dict.fromkeys(mark.frame_key for mark in self.of_media(path).marks))
 
     def restricted_to(self, paths: Iterable[Path]) -> "PicturePrompts":
         """
@@ -196,6 +184,22 @@ class PicturePrompts:
             marks=tuple(mark for mark in self.marks if mark.class_name in kept),
         )
 
-    @staticmethod
-    def _ordered(marks: Iterable[ObjectMark]) -> tuple[ObjectMark, ...]:
-        return tuple(sorted(marks, key=lambda mark: (mark.frame_key.sort_key(), mark.object_id)))
+    @cached_property
+    def _by_picture(self) -> dict[FrameKey, FramePrompt]:
+        return self._grouped(lambda frame_key: frame_key)
+
+    @cached_property
+    def _by_media(self) -> dict[Path, FramePrompt]:
+        return self._grouped(lambda frame_key: frame_key.path)
+
+    def _grouped[GroupT](self, group_of: Callable[[FrameKey], GroupT]) -> dict[GroupT, FramePrompt]:
+        exemplars: dict[GroupT, list[ExemplarBox]] = {}
+        for box in self.exemplars:
+            exemplars.setdefault(group_of(box.frame_key), []).append(box)
+        marks: dict[GroupT, list[ObjectMark]] = {}
+        for mark in sorted(self.marks, key=lambda mark: (mark.frame_key.sort_key(), mark.object_id)):
+            marks.setdefault(group_of(mark.frame_key), []).append(mark)
+        return {
+            group: FramePrompt(exemplars=tuple(exemplars.get(group, ())), marks=tuple(marks.get(group, ())))
+            for group in exemplars.keys() | marks.keys()
+        }

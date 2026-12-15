@@ -2,9 +2,7 @@ from typing import ClassVar
 
 
 class ClassColors:
-    """
-    Distinct, stable colors of class ids, shared by every view and by the images saved with boxes drawn.
-    """
+    """Distinct, stable colors of class ids, shared by every view and by the images saved with boxes drawn."""
 
     HEX_COLORS: ClassVar[tuple[str, ...]] = (
         "#e6194b",

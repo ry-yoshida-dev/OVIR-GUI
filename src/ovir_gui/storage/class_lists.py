@@ -1,46 +1,39 @@
-from collections.abc import Iterable
 from pathlib import Path
 from typing import ClassVar
 
 from ..results import RecognitionTask
-from ..vocabulary import ClassDefinition, ClassListFile
+from ..vocabulary import ClassListFile
+from .class_sets.archive import ClassSetArchive
+from .class_sets.classes import ClassSet
 
 
 class ClassListStore:
     """
-    Class list of every task in the last run, remembered in a data directory, typically ``ovir_gui_data`` under the
-    working directory.
+    Classes of every task in the last run, remembered with their reference images in a data directory.
 
-    Each task keeps its list in ``last_classes_<task>.txt`` so that it can be restored at the next start. The
-    directory is created only when written to.
+    Each task keeps its classes in the class set archive ``last_classes_<task>.ovirset``, so that its prompts and
+    reference images are restored at the next start. Earlier versions wrote only the prompts, to
+    ``last_classes_<task>.txt``; that list is read until the archive is first written. The directory is created only
+    when written to.
     """
 
-    LAST_CLASSES_FILE_PREFIX: ClassVar[str] = "last_classes_"
+    FILE_STEM_PREFIX: ClassVar[str] = "last_classes_"
+    LIST_SUFFIX: ClassVar[str] = ".txt"
 
     def __init__(self, root_directory: Path) -> None:
         """
+        Keep the class lists of a data directory.
+
         Parameters
         ----------
         root_directory : Path
-            Data directory holding the remembered class list.
+            Data directory holding the remembered classes.
         """
         self._root_directory: Path = root_directory
 
-    @property
-    def root_directory(self) -> Path:
+    def load(self, task: RecognitionTask) -> ClassSet | None:
         """
-        Data directory.
-
-        Returns
-        -------
-        Path
-            Directory given at construction.
-        """
-        return self._root_directory
-
-    def load(self, task: RecognitionTask) -> tuple[ClassDefinition, ...] | None:
-        """
-        Read the class list of one task remembered from the last run.
+        Read the classes of one task remembered from the last run.
 
         Parameters
         ----------
@@ -49,35 +42,37 @@ class ClassListStore:
 
         Returns
         -------
-        tuple[ClassDefinition, ...] | None
-            Classes in class id order, or ``None`` when nothing has been remembered or the file is unreadable.
+        ClassSet | None
+            Classes in class id order with their reference images, or ``None`` when nothing has been remembered or the
+            file is unreadable.
         """
-        last_classes_file: ClassListFile = self._last_classes_file(task)
-        if not last_classes_file.path.is_file():
-            return None
+        archive: ClassSetArchive = ClassSetArchive(self._path_of(task, ClassSetArchive.SUFFIX))
+        class_list: ClassListFile = ClassListFile(self._path_of(task, self.LIST_SUFFIX))
         try:
-            return last_classes_file.read()
+            if archive.path.is_file():
+                return archive.read()
+            return ClassSet(class_list.read()) if class_list.path.is_file() else None
         except (OSError, ValueError):
             return None
 
-    def save(self, task: RecognitionTask, definitions: Iterable[ClassDefinition]) -> None:
+    def save(self, task: RecognitionTask, class_set: ClassSet) -> None:
         """
-        Remember the class list of one task for the next run.
+        Remember the classes of one task for the next run.
 
         Parameters
         ----------
         task : RecognitionTask
             Task the classes belong to.
-        definitions : Iterable[ClassDefinition]
-            Classes in class id order.
+        class_set : ClassSet
+            Classes in class id order with their reference images.
 
         Raises
         ------
         OSError
             If the data directory or the file cannot be written.
         """
-        self._root_directory.mkdir(parents=True, exist_ok=True)
-        self._last_classes_file(task).write(definitions)
+        ClassSetArchive(self._path_of(task, ClassSetArchive.SUFFIX)).write(class_set)
+        self._path_of(task, self.LIST_SUFFIX).unlink(missing_ok=True)
 
-    def _last_classes_file(self, task: RecognitionTask) -> ClassListFile:
-        return ClassListFile(self._root_directory / f"{self.LAST_CLASSES_FILE_PREFIX}{task.value}.txt")
+    def _path_of(self, task: RecognitionTask, suffix: str) -> Path:
+        return self._root_directory / f"{self.FILE_STEM_PREFIX}{task.value}{suffix}"

@@ -3,25 +3,34 @@ import mimetypes
 from pathlib import Path
 from typing import Annotated, ClassVar
 
-from fastapi import APIRouter, File, Query, Response, UploadFile
+from fastapi import APIRouter, File, Header, Query, Response, UploadFile
 from fastapi.responses import FileResponse
 
+from ...data_types import JsonObject
 from ...media import InferenceMode, MediaItem
 from ...workspace import Workspace
 from ..context import WebContext
-from ..json_object import JsonObject
+from ..previews.cache import PicturePreviewCache
 from ..previews.image import ImagePreview
+from ..previews.key import PreviewKey
 from ..request_bodies.media.inference import InferenceBody
 from ..request_bodies.media.paths import PathsBody
 from ..request_bodies.media.sampling import SamplingBody
 from ..request_bodies.media.show import ShowBody
 from ..request_bodies.path import PathBody
+from ..server_files.server_path import ServerPath
+
+type MaxSide = Annotated[
+    int | None, Query(ge=PicturePreviewCache.THUMBNAIL_MIN_SIDE, le=PicturePreviewCache.IMAGE_MAX_SIDE)
+]
 
 
 class MediaRoutes:
     """
-    Requests opening, closing, showing and uploading images and videos, their previews, the video files played in the
-    browser and their playable copies, video sampling, background recognition and server folder listings.
+    Requests about images and videos.
+
+    They open, close, show and upload media, serve previews, the video files played in the browser and their playable
+    copies, and set video sampling, background recognition and server folder listings.
     """
 
     VIDEO_CACHE_CONTROL: ClassVar[str] = "private, no-cache"
@@ -29,6 +38,8 @@ class MediaRoutes:
 
     def __init__(self, context: WebContext) -> None:
         """
+        Handle requests on the shared workspace.
+
         Parameters
         ----------
         context : WebContext
@@ -51,19 +62,20 @@ class MediaRoutes:
         @router.post("/media/open")
         async def open_media(body: PathsBody) -> JsonObject:
             workspace: Workspace = context.workspace
-            paths: list[Path] = [Path(path).expanduser() for path in body.paths]
+            paths: list[Path] = [ServerPath.resolved(path) for path in body.paths]
             workspace.media_list.open_paths(paths)
             await context.media_opened()
             return {}
 
         @router.post("/media/close")
         async def close_media(body: PathsBody) -> JsonObject:
-            context.workspace.media_list.close([Path(path) for path in body.paths])
+            context.workspace.media_list.close(context.open_paths_of(body.paths))
             return {}
 
         @router.post("/media/show")
         async def show(body: ShowBody) -> JsonObject:
-            context.workspace.show(Path(body.path), body.frame, body.is_playing)
+            [path] = context.open_paths_of([body.path])
+            context.workspace.show(path, body.frame, body.is_playing)
             return {"is_following_playback": context.workspace.jobs.is_following_playback}
 
         @router.put("/sampling")
@@ -97,16 +109,23 @@ class MediaRoutes:
             return {}
 
         @router.get("/media/image")
-        async def image(path: str) -> Response:
-            item: MediaItem = context.workspace.media_item(Path(path))
-            preview: ImagePreview = await asyncio.to_thread(context.preview_cache.image_preview, item.path)
-            return preview.response()
+        async def image(
+            path: str,
+            v: str | None = None,
+            max_side: MaxSide = None,
+            if_none_match: Annotated[str | None, Header()] = None,
+        ) -> Response:
+            return await self._picture_response(path, None, v, max_side, if_none_match)
 
         @router.get("/media/frame")
-        async def frame(path: str, frame: int) -> Response:
-            item: MediaItem = context.workspace.media_item(Path(path))
-            preview: ImagePreview = await asyncio.to_thread(context.preview_cache.frame_preview, item, frame)
-            return preview.response()
+        async def frame(
+            path: str,
+            frame: int,
+            v: str | None = None,
+            max_side: MaxSide = None,
+            if_none_match: Annotated[str | None, Header()] = None,
+        ) -> Response:
+            return await self._picture_response(path, frame, v, max_side, if_none_match)
 
         @router.post("/media/playback")
         async def prepare_playback(body: PathBody) -> JsonObject:
@@ -125,6 +144,24 @@ class MediaRoutes:
 
         @router.get("/files")
         async def files(path: Annotated[str | None, Query()] = None) -> JsonObject:
-            return await asyncio.to_thread(context.browser.listing_of, None if path is None else Path(path))
+            directory: Path | None = None if path is None else ServerPath.resolved(path)
+            return await asyncio.to_thread(context.browser.listing_of, directory)
 
         return router
+
+    async def _picture_response(
+        self, path: str, frame: int | None, version: str | None, max_side: int | None, if_none_match: str | None
+    ) -> Response:
+        """
+        Answer with an encoded picture.
+
+        The browser keeps it when its address names the file version, else asks again before every use and gets it only
+        when it changed.
+        """
+        cache: PicturePreviewCache = self._context.preview_cache
+        item: MediaItem = self._context.workspace.media_item(Path(path))
+        key: PreviewKey = await asyncio.to_thread(cache.key_of, item, frame, max_side)
+        if not version and key.is_held_by(if_none_match):
+            return ImagePreview.unchanged_response(key.entity_tag)
+        preview: ImagePreview = await asyncio.to_thread(cache.preview, item, key)
+        return preview.response(None if version else key.entity_tag)

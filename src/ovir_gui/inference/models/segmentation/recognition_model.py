@@ -16,7 +16,6 @@ from open_vocabulary_segmentation import (
 
 from ....prompting import QueryKind
 from ....results import RecognitionTask
-from ...compute.device import ComputeDevice
 from ...compute.precision import ComputePrecision
 from ...licensing.dependency import LicensedDependency
 from ...presets.model import ModelPreset
@@ -24,6 +23,7 @@ from ...presets.segmentation_mode import SegmentationMode
 from ...presets.selection import ModelSelection
 from ...profiles.option import ProfileOption
 from ..detection.recognition_model import DetectionModel
+from ..engine_settings import EngineSettings
 from ..promptable_segmentation.recognition_model import PromptableSegmentationModel
 from ..recognition_model import RecognitionModel
 from ..threshold_controls import ThresholdControls
@@ -59,6 +59,8 @@ class SegmentationModel(RecognitionModel):
         mark_model: PromptableSegmentationModel | None = None,
     ) -> None:
         """
+        Keep the preset and its settings.
+
         Parameters
         ----------
         preset : ModelPreset
@@ -121,13 +123,12 @@ class SegmentationModel(RecognitionModel):
             device=Device(str(flat_section.get("device", Device.AUTO.value))),
             precision=Precision(str(flat_section.get("precision", Precision.FLOAT32.value))),
         )
-        if backend.value != preset.backend:
-            raise ValueError(f"{preset.label}: preset declares backend {backend.value}")
+        preset.require_backend(backend.value)
         return cls(preset, settings, None)
 
     def with_mark_model(self, mark_model: PromptableSegmentationModel) -> "SegmentationModel":
         """
-        Same model also segmenting the objects marked on each picture.
+        Build the same model also segmenting the objects marked on each picture.
 
         Parameters
         ----------
@@ -155,6 +156,7 @@ class SegmentationModel(RecognitionModel):
 
     @property
     def downloaded_weights_paths(self) -> tuple[str, ...]:
+        """Checkpoints of the segmenter, its box detector and the model reading the marks."""
         box_detector: DetectorSettings | None = self._settings.box_detector
         mark_paths: tuple[str, ...] = () if self._mark_model is None else self._mark_model.downloaded_weights_paths
         box_paths: tuple[str, ...] = () if box_detector is None else (box_detector.weights_path,)
@@ -162,6 +164,7 @@ class SegmentationModel(RecognitionModel):
 
     @property
     def is_point_supported(self) -> bool:
+        """Whether the model reading the marks takes points."""
         return self._mark_model is None or self._mark_model.is_point_supported
 
     @staticmethod
@@ -237,27 +240,17 @@ class SegmentationModel(RecognitionModel):
         return f"{box_detector.backend.value} {box_detector.weights_path}"
 
     @property
-    def weights_path(self) -> str:
-        return self._settings.weights_path
-
-    @property
-    def device(self) -> ComputeDevice:
-        return ComputeDevice(self._settings.device.value)
-
-    @property
-    def precision(self) -> ComputePrecision:
-        return ComputePrecision(self._settings.precision.value)
-
-    @property
-    def supported_precisions(self) -> tuple[ComputePrecision, ...]:
-        return tuple(ComputePrecision(precision.value) for precision in Precision)
+    def _engine_settings(self) -> EngineSettings:
+        return self._settings
 
     @property
     def batch_size(self) -> int:
+        """Images per forward pass of the settings."""
         return self._settings.batch_size
 
     @property
     def supported_query_kinds(self) -> frozenset[QueryKind]:
+        """Query kinds of the segmenter or its box detector, and object marks with a promptable segmenter."""
         mark_kinds: frozenset[QueryKind] = frozenset() if self._mark_model is None else frozenset({QueryKind.MARK})
         return self._class_query_kinds() | mark_kinds
 
@@ -271,6 +264,7 @@ class SegmentationModel(RecognitionModel):
 
     @property
     def licensed_dependencies(self) -> frozenset[LicensedDependency]:
+        """Licensed modules of the box detector."""
         box_detector: DetectorSettings | None = self._settings.box_detector
         if box_detector is None:
             return frozenset()
@@ -279,6 +273,7 @@ class SegmentationModel(RecognitionModel):
 
     @property
     def options(self) -> tuple[ProfileOption, ...]:
+        """NMS threshold of the masks, and the box detector with its own."""
         options: list[ProfileOption] = [
             ProfileOption("NMS", self.format_threshold(self._settings.thresholds.nms_iou_threshold)),
         ]
@@ -289,32 +284,22 @@ class SegmentationModel(RecognitionModel):
         return tuple(options)
 
     def loading_signature(self) -> tuple[str, ...]:
-        signature: list[str] = [
-            self.TASK.value,
-            self._settings.backend.value,
-            self._settings.weights_path,
-            self._settings.device.value,
-            self._settings.precision.value,
-        ]
+        """Add the box detector, which is loaded with the segmenter."""
         box_detector: DetectorSettings | None = self._settings.box_detector
-        if box_detector is not None:
-            signature.extend(
-                (
-                    box_detector.backend.value,
-                    box_detector.weights_path,
-                    box_detector.device.value,
-                    box_detector.precision.value,
-                )
-            )
-        return tuple(signature)
+        if box_detector is None:
+            return super().loading_signature()
+        return (
+            *super().loading_signature(),
+            box_detector.backend.value,
+            box_detector.weights_path,
+            box_detector.device.value,
+            box_detector.precision.value,
+        )
 
     def as_selection(self) -> ModelSelection:
-        return ModelSelection(
-            task=self.TASK,
-            backend=self.backend,
-            preset_name=self.preset.name,
-            device=self.device,
-            precision=self.precision,
+        """Add the NMS threshold, box detector and batch size."""
+        return replace(
+            super().as_selection(),
             nms_iou_threshold=self._settings.thresholds.nms_iou_threshold,
             box_detector_label=self._box_detector_label,
             batch_size=self._settings.batch_size,
@@ -322,6 +307,7 @@ class SegmentationModel(RecognitionModel):
 
     @property
     def usage_description(self) -> str:
+        """Where the boxes come from, and what can be drawn on a picture."""
         descriptions: list[str] = []
         if self.is_box_prompted:
             descriptions.append(f"Boxes from {self.box_detector_description}.")
@@ -336,9 +322,11 @@ class SegmentationModel(RecognitionModel):
 
     @property
     def threshold_controls(self) -> ThresholdControls:
+        """NMS, and the minimum confidence applied by the review."""
         return ThresholdControls(confidence_label=None, is_nms_shown=True, is_minimum_confidence_shown=True)
 
     def fitted(self, selection: ModelSelection) -> ModelSelection:
+        """Clear the confidence threshold, and the box detector unless boxes are masked."""
         return replace(
             selection,
             confidence_threshold=None,
@@ -349,7 +337,7 @@ class SegmentationModel(RecognitionModel):
         self, selection: ModelSelection, box_detector_of: Callable[[str], DetectionModel]
     ) -> "SegmentationModel":
         """
-        Same preset with the overrides of a selection, keeping masks and boxes down to the confidence floor.
+        Apply the overrides of a selection to the preset, keeping masks and boxes down to the confidence floor.
 
         Parameters
         ----------
@@ -366,51 +354,54 @@ class SegmentationModel(RecognitionModel):
             precision, or in float32 when its family lacks that precision.
         """
         box_model: DetectionModel | None = (
-            None if selection.box_detector_label is None else box_detector_of(selection.box_detector_label)
+            None
+            if selection.box_detector_label is None or not self.is_box_prompted
+            else box_detector_of(selection.box_detector_label)
         )
-        device: Device = Device(selection.device.value)
         batch_size: int = self._settings.batch_size if selection.batch_size is None else selection.batch_size
-        box_detector: DetectorSettings | None = self._settings.box_detector
-        box_label: str | None = None
-        if box_detector is not None:
-            if box_model is not None:
-                box_detector = box_model.settings
-                box_label = box_model.preset.label
-            box_detector = replace(
-                box_detector,
-                device=device,
-                precision=Precision(
-                    selection.precision.value
-                    if selection.precision in DetectionModel.precisions_of(box_detector.backend)
-                    else ComputePrecision.FLOAT32.value
-                ),
-                thresholds=DetectionThresholds(
+        return SegmentationModel(
+            preset=self.preset,
+            settings=replace(
+                self._settings,
+                device=Device(selection.device.value),
+                precision=Precision(selection.precision.value),
+                thresholds=SegmentationThresholds(
                     confidence_threshold=min(
-                        box_detector.thresholds.confidence_threshold, DetectionModel.CONFIDENCE_FLOOR
+                        self._settings.thresholds.confidence_threshold, DetectionModel.CONFIDENCE_FLOOR
                     ),
-                    nms_iou_threshold=box_detector.thresholds.nms_iou_threshold,
+                    nms_iou_threshold=selection.nms_iou_threshold,
                 ),
+                box_detector=self._customized_box_detector(selection, box_model, batch_size),
                 batch_size=batch_size,
-            )
-        settings: SegmenterSettings = replace(
-            self._settings,
-            device=device,
-            precision=Precision(selection.precision.value),
-            thresholds=SegmentationThresholds(
-                confidence_threshold=min(
-                    self._settings.thresholds.confidence_threshold, DetectionModel.CONFIDENCE_FLOOR
-                ),
-                nms_iou_threshold=selection.nms_iou_threshold,
             ),
-            box_detector=box_detector,
+            box_detector_label=None if box_model is None else box_model.preset.label,
+            mark_model=None if self._mark_model is None else self._mark_model.customized(selection, box_detector_of),
+        )
+
+    def _customized_box_detector(
+        self, selection: ModelSelection, box_model: DetectionModel | None, batch_size: int
+    ) -> DetectorSettings | None:
+        box_detector: DetectorSettings | None = self._settings.box_detector if box_model is None else box_model.settings
+        if box_detector is None:
+            return None
+        precision: ComputePrecision = (
+            selection.precision
+            if selection.precision in DetectionModel.precisions_of(box_detector.backend)
+            else ComputePrecision.FLOAT32
+        )
+        return replace(
+            box_detector,
+            device=Device(selection.device.value),
+            precision=Precision(precision.value),
+            thresholds=DetectionThresholds(
+                confidence_threshold=min(box_detector.thresholds.confidence_threshold, DetectionModel.CONFIDENCE_FLOOR),
+                nms_iou_threshold=box_detector.thresholds.nms_iou_threshold,
+            ),
             batch_size=batch_size,
         )
-        mark_model: PromptableSegmentationModel | None = (
-            None if self._mark_model is None else self._mark_model.customized(selection, box_detector_of)
-        )
-        return SegmentationModel(self.preset, settings, box_label, mark_model)
 
     def build_recognizer(self) -> "Recognizer[SegmentationModel]":
+        """Load the segmenter with its box detector."""
         from .recognizer import SegmentationRecognizer
 
         return SegmentationRecognizer(self)

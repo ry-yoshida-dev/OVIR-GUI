@@ -6,6 +6,7 @@ from PIL import Image
 
 from ..frame_key import FrameKey
 from ..item import MediaItem
+from ..stamp import MediaStamp
 from ..video.frame_reader import VideoFrameReader
 from .image import LoadedImage
 from .picture import LoadedPicture
@@ -44,7 +45,8 @@ class PictureLoader:
             frame_key: FrameKey = frame_keys[position]
             item: MediaItem | None = self.media.get(frame_key.path)
             if frame_key.frame_index is None or item is None or item.video is None:
-                yield LoadedPicture(frame_key, self._load_image(frame_key))
+                media_stamp: MediaStamp | None = self._stamp_of(frame_key.path)
+                yield LoadedPicture(frame_key, self._load_image(frame_key), media_stamp)
                 position += 1
                 continue
             end: int = position + 1
@@ -70,16 +72,24 @@ class PictureLoader:
             return error
 
     @staticmethod
-    def _load_frames(item: MediaItem, frame_keys: Sequence[FrameKey]) -> Iterator[LoadedPicture]:
+    def _stamp_of(path: Path) -> MediaStamp | None:
+        try:
+            return MediaStamp.of(path)
+        except OSError:
+            return None
+
+    @classmethod
+    def _load_frames(cls, item: MediaItem, frame_keys: Sequence[FrameKey]) -> Iterator[LoadedPicture]:
+        media_stamp: MediaStamp | None = cls._stamp_of(item.path)
         keys_by_index: dict[int, FrameKey] = {key.frame_index: key for key in frame_keys if key.frame_index is not None}
         try:
             for frame_index, image in VideoFrameReader(item.path, item.video_info).read(list(keys_by_index)):
                 frame_key: FrameKey | None = keys_by_index.pop(frame_index, None)
                 if frame_key is not None:
-                    yield LoadedPicture(frame_key, image)
+                    yield LoadedPicture(frame_key, image, media_stamp)
         except Exception as error:  # noqa: BLE001
             for frame_key in keys_by_index.values():
-                yield LoadedPicture(frame_key, error)
+                yield LoadedPicture(frame_key, error, media_stamp)
             return
         for frame_key in keys_by_index.values():
-            yield LoadedPicture(frame_key, ValueError(f"{frame_key.label} could not be decoded."))
+            yield LoadedPicture(frame_key, ValueError(f"{frame_key.label} could not be decoded."), media_stamp)

@@ -1,36 +1,29 @@
 import json
 from pathlib import Path
 
+from ...data_types import JsonValue
 from .atomic import AtomicFile
-from .json_fields import JsonFields, JsonValue
+from .json_fields import JsonFields
 
 
 class JsonFile:
     """
-    JSON object stored in one file: read leniently, so a missing or unreadable file reads as absent, and written
-    atomically with two-space indentation and non-ASCII characters kept.
+    JSON object stored in one file.
+
+    It is read leniently, so a missing or unreadable file reads as absent, and written atomically with two-space
+    indentation and non-ASCII characters kept.
     """
 
     def __init__(self, path: Path) -> None:
         """
+        Name the file; it is not read yet.
+
         Parameters
         ----------
         path : Path
             Location of the file.
         """
         self._path: Path = path
-
-    @property
-    def path(self) -> Path:
-        """
-        Location of the file.
-
-        Returns
-        -------
-        Path
-            Path given at construction, whether or not it exists.
-        """
-        return self._path
 
     def read_object(self, description: str) -> dict[str, JsonValue] | None:
         """

@@ -5,8 +5,9 @@ import cv2
 import numpy as np
 import pytest
 
+from ovir_gui.data_types import ImageSize
 from ovir_gui.inference import ModelProfile, StreamPosition
-from ovir_gui.media import FrameKey
+from ovir_gui.media import FrameKey, MediaStamp
 from ovir_gui.prompting import (
     ExemplarBox,
     LabeledPrompt,
@@ -19,8 +20,8 @@ from ovir_gui.prompting import (
     QueriedClass,
     QueryKind,
 )
-from ovir_gui.results import FrameResult, ImageSize, InstanceMask, RecognitionTask, RecognizedInstance
-from ovir_gui.results.in_memory import ResultLibrary
+from ovir_gui.result_library import ResultLibrary
+from ovir_gui.results import FrameResult, InstanceMask, RecognitionTask, RecognizedInstance
 from ovir_gui.storage import PicturePromptStore, ResultsStore
 
 IMAGE_WIDTH = 32
@@ -302,7 +303,7 @@ class TestDrawingPersistence:
             picture_prompts=PicturePrompts(marks=(mark,)),
         )
         library: ResultLibrary = ResultLibrary()
-        library.record(profile, frame_key, result, prompt.signature_of(frame_key))
+        library.record(profile, frame_key, result, prompt.signature_of(frame_key), MediaStamp.of(frame_key.path))
         store: ResultsStore = ResultsStore(tmp_path / "data")
         store.write(store.snapshot(library))
         restored: ResultLibrary = store.load()

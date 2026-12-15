@@ -6,6 +6,7 @@ from object_detection_format import AnnotationFormat as BoxAnnotationFormat
 from segmentation_format import AnnotationFormat as MaskAnnotationFormat
 
 from ...results import RecognitionTask
+from ..pictures.identity import PictureIdentity
 from .purpose import ExportPurpose
 
 
@@ -264,6 +265,42 @@ class ExportFormat(Enum):
                 return True
 
     @property
+    def is_picture_copied(self) -> bool:
+        """
+        Whether the writer of the format copies the picture files itself.
+
+        Returns
+        -------
+        bool
+            True for Hugging Face and class folders.
+        """
+        return self in (ExportFormat.HUGGING_FACE, ExportFormat.CLASS_FOLDERS)
+
+    @property
+    def picture_identity(self) -> PictureIdentity:
+        """
+        What the format refers to a picture by.
+
+        Returns
+        -------
+        PictureIdentity
+            Path for tables, file name for single files naming every picture and for copied pictures, stem otherwise.
+        """
+        match self:
+            case ExportFormat.CSV | ExportFormat.JSON | ExportFormat.CLASS_COLUMNS_CSV | ExportFormat.LABEL_LIST_CSV:
+                return PictureIdentity.PATH
+            case (
+                ExportFormat.COCO
+                | ExportFormat.CREATE_ML
+                | ExportFormat.COCO_SEGMENTATION
+                | ExportFormat.HUGGING_FACE
+                | ExportFormat.CLASS_FOLDERS
+            ):
+                return PictureIdentity.FILE_NAME
+            case _:
+                return PictureIdentity.STEM
+
+    @property
     def box_annotation_format(self) -> BoxAnnotationFormat | None:
         """
         Box format of ``object_detection_format`` writing this format.
@@ -350,7 +387,7 @@ class ExportFormat(Enum):
     @classmethod
     def of_task(cls, task: RecognitionTask) -> tuple["ExportFormat", ...]:
         """
-        Formats offered for a task.
+        List the formats offered for a task.
 
         Parameters
         ----------

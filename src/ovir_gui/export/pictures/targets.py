@@ -1,0 +1,53 @@
+import os
+from collections.abc import Iterable
+from pathlib import Path
+
+from .names import PictureNames
+
+
+class ExportTargets:
+    """
+    Files one export writes: never the same file twice and never over an open media file.
+
+    Files left by an earlier export are replaced; whatever else the directory holds is not touched.
+    """
+
+    def __init__(self, media_paths: Iterable[Path]) -> None:
+        """
+        Reserve the open media files.
+
+        Parameters
+        ----------
+        media_paths : Iterable[Path]
+            Open media files, which must be kept.
+        """
+        self._real_directories: dict[Path, str] = {}
+        self._occupied: set[str] = {self._identity_of(path) for path in media_paths}
+
+    def claim(self, target: Path) -> Path:
+        """
+        Reserve a file to write.
+
+        Parameters
+        ----------
+        target : Path
+            Wanted file.
+
+        Returns
+        -------
+        Path
+            ``target``, or the file numbered next to it when the wanted one is reserved or an open media file.
+        """
+        candidate: Path = target
+        number: int = 1
+        while self._identity_of(candidate) in self._occupied:
+            number += 1
+            candidate = target.with_name(f"{target.stem}_{number}{target.suffix}")
+        self._occupied.add(self._identity_of(candidate))
+        return candidate
+
+    def _identity_of(self, path: Path) -> str:
+        directory: Path = path.parent
+        if directory not in self._real_directories:
+            self._real_directories[directory] = os.path.realpath(directory)
+        return PictureNames.folded(os.path.join(self._real_directories[directory], path.name))

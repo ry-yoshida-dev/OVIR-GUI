@@ -82,32 +82,6 @@ class ClassVocabulary:
                 )
             )
 
-    def add(self, definition: ClassDefinition) -> int:
-        """
-        Append a class, or add its phrases to the class of the same name.
-
-        Parameters
-        ----------
-        definition : ClassDefinition
-            Class to add.
-
-        Returns
-        -------
-        int
-            Class id of the added or extended class.
-
-        Raises
-        ------
-        ValueError
-            If a phrase is already a prompt of another class.
-        """
-        index: int | None = self.index_of(definition.name)
-        if index is None:
-            self.insert(len(self._classes), definition)
-            return len(self._classes) - 1
-        self.add_phrases(index, definition.text_queries)
-        return index
-
     def insert(self, position: int, definition: ClassDefinition) -> None:
         """
         Insert a new class; it and the classes after it are renumbered.
@@ -128,24 +102,6 @@ class ClassVocabulary:
             raise ValueError(f"A class named '{definition.name}' already exists.")
         self._check_phrases_are_free(definition.text_queries, ignored_index=None)
         self._classes.insert(position, definition)
-
-    def add_phrases(self, index: int, phrases: Iterable[str]) -> None:
-        """
-        Append phrases to one class, skipping those it already has.
-
-        Parameters
-        ----------
-        index : int
-            Class id.
-        phrases : Iterable[str]
-            Phrases to add.
-
-        Raises
-        ------
-        ValueError
-            If a phrase is invalid or is already a prompt of another class.
-        """
-        self.insert_phrases(index, len(self._classes[index].text_queries), phrases)
 
     def insert_phrases(self, index: int, position: int, phrases: Iterable[str]) -> None:
         """
@@ -220,13 +176,15 @@ class ClassVocabulary:
         Raises
         ------
         ValueError
-            If a class is already named like the phrase; nothing changes then.
+            If a class is already named like the phrase, or the phrase cannot name a class, e.g. because it contains
+            ``:``; nothing changes then.
         """
         phrase: str = self._classes[index].text_queries[phrase_index]
-        if self.index_of(phrase) is not None:
-            raise ValueError(f"A class named '{phrase}' already exists.")
+        promoted: ClassDefinition = ClassDefinition.named(phrase)
+        if self.index_of(promoted.name) is not None:
+            raise ValueError(f"A class named '{promoted.name}' already exists.")
         self.remove_phrases(index, (phrase_index,))
-        self.insert(position, ClassDefinition.named(phrase))
+        self.insert(position, promoted)
         return min(position, len(self._classes) - 1)
 
     def rename_class(self, index: int, name: str) -> ClassDefinition:

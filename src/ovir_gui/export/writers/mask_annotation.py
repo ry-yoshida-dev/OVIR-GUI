@@ -1,5 +1,4 @@
 import json
-from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -14,8 +13,7 @@ from segmentation_format import (
     YoloWriter,
 )
 
-from ...results.array_types import BoolArray
-from ...storage import JsonValue
+from ...data_types import BoolArray, JsonValue
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
 
@@ -30,6 +28,8 @@ class MaskAnnotationWriter:
 
     def __init__(self, annotation_format: AnnotationFormat, is_confidence_included: bool) -> None:
         """
+        Write one mask format.
+
         Parameters
         ----------
         annotation_format : AnnotationFormat
@@ -65,7 +65,7 @@ class MaskAnnotationWriter:
         Raises
         ------
         ValueError
-            If two pictures share a file name (COCO) or a file stem (per-picture formats), ignoring case.
+            If a picture is named like the class list YOLO writes.
         """
         located: list[tuple[Path, ExportItem]] = []
         for item in items:
@@ -79,10 +79,8 @@ class MaskAnnotationWriter:
         directory.mkdir(parents=True, exist_ok=True)
         match self._annotation_format:
             case AnnotationFormat.COCO:
-                self._check_unique([picture_path.name for picture_path, _ in located], "file name")
                 return self._write_coco(located, all_class_names, directory)
             case _:
-                self._check_unique([picture_path.stem for picture_path, _ in located], "file stem")
                 return self._write_per_picture(located, all_class_names, directory)
 
     def _write_per_picture(
@@ -160,10 +158,3 @@ class MaskAnnotationWriter:
                 raise TypeError(f"COCO {key} entries must be objects. got {type(entry).__name__}")
             entries.append(entry)
         return entries
-
-    @staticmethod
-    def _check_unique(names: Sequence[str], kind: str) -> None:
-        counts: Counter[str] = Counter(name.casefold() for name in names)
-        duplicates: list[str] = [name for name, count in counts.items() if count > 1]
-        if duplicates:
-            raise ValueError(f"pictures share a {kind}, their annotations would collide: {duplicates}")

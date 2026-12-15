@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 
-from open_vocabulary_classification import ClassificationResult, EmbeddingEntry, Prompt
+from open_vocabulary_classification import EmbeddingLayout, Prompt
 
 from ....prompting import LabeledPrompt
-from ....results import ClassifierLogits, EmbeddingLogit
+from ....results import EmbeddingLabel, LogitLayout
 
 
 @dataclass(frozen=True)
@@ -34,16 +34,16 @@ class ClassifierQueryLayout:
                 + f"got {len(self.query_prompt_indices)}"
             )
 
-    def logits_of(
-        self, result: ClassificationResult, labeled_prompt: LabeledPrompt, logit_scale: float, logit_bias: float
-    ) -> ClassifierLogits:
+    def logit_layout_of(
+        self, embedding_layout: EmbeddingLayout, labeled_prompt: LabeledPrompt, logit_scale: float, logit_bias: float
+    ) -> LogitLayout:
         """
-        Logit of every text vector of one picture.
+        Text vectors of the classes as results name them.
 
         Parameters
         ----------
-        result : ClassificationResult
-            Result of the library for the picture.
+        embedding_layout : EmbeddingLayout
+            Text vectors the library compared the pictures with.
         labeled_prompt : LabeledPrompt
             Prompt the layout was built from, naming the classes and the prompts.
         logit_scale : float
@@ -53,24 +53,20 @@ class ClassifierQueryLayout:
 
         Returns
         -------
-        ClassifierLogits
-            Text vectors of the classes with their logits.
+        LogitLayout
+            Layout of the logits of every picture compared with these vectors.
         """
-        return ClassifierLogits(
+        return LogitLayout(
             class_names=labeled_prompt.class_names,
             prompt_labels=labeled_prompt.prompt_labels,
             embeddings=tuple(
-                self._embedding_logit_of(entry, float(logit))
-                for entry, logit in zip(result.layout.entries, result.embedding_logits.tolist(), strict=True)
+                EmbeddingLabel(
+                    class_index=entry.class_id,
+                    prompt_index=None if entry.query_id is None else self.query_prompt_indices[entry.query_id],
+                    template=entry.template,
+                )
+                for entry in embedding_layout.entries
             ),
             logit_scale=logit_scale,
             logit_bias=logit_bias,
-        )
-
-    def _embedding_logit_of(self, entry: EmbeddingEntry, logit: float) -> EmbeddingLogit:
-        return EmbeddingLogit(
-            class_index=entry.class_id,
-            prompt_index=None if entry.query_id is None else self.query_prompt_indices[entry.query_id],
-            template=entry.template,
-            logit=logit,
         )

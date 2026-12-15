@@ -36,6 +36,8 @@ class AccessGuard:
 
     def __init__(self, application: ASGIApp, token: str, cookie_name: str) -> None:
         """
+        Guard an application with a token.
+
         Parameters
         ----------
         application : ASGIApp

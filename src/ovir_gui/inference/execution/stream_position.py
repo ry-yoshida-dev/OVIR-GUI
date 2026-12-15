@@ -57,9 +57,7 @@ class StreamPosition:
         self._prompt = prompt
 
     def reset(self) -> None:
-        """
-        Forget the stream, so the next picture starts a new one.
-        """
+        """Forget the stream, so the next picture starts a new one."""
         self._path = None
         self._frame_index = None
         self._prompt = None

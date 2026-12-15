@@ -2,9 +2,7 @@ from enum import Enum
 
 
 class ActionStatus(Enum):
-    """
-    How the workspace answered a request of the user.
-    """
+    """How the workspace answered a request of the user."""
 
     DONE = "done"
     REJECTED = "rejected"

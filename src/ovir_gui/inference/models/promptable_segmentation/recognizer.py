@@ -5,14 +5,15 @@ from typing import ClassVar
 from open_vocabulary_segmentation import (
     EncodedImage,
     ObjectPrompt,
-    ObjectSegmentation,
     ObjectSegmentationResult,
     PromptableSegmenter,
 )
 
+from ....data_types import ImageSize
 from ....media import FrameKey, KeyedPicture
 from ....prompting import LabeledPrompt, ObjectMark, ReferenceImage
-from ....results import FrameResult, ImageSize, InstanceMask, RecognitionTask, RecognizedInstance
+from ....results import FrameResult
+from ..mask_instances import MaskInstances
 from ..recognizer import Recognizer
 from .object_prompt_builder import ObjectPromptBuilder
 from .recognition_model import PromptableSegmentationModel
@@ -49,6 +50,7 @@ class PromptableSegmentationRecognizer(Recognizer[PromptableSegmentationModel]):
         pass
 
     def recognize(self, pictures: Sequence[KeyedPicture], prompt: LabeledPrompt) -> list[FrameResult]:
+        """Segment the objects marked on each picture."""
         return [self._segment(picture, prompt) for picture in pictures]
 
     def _segment(self, picture: KeyedPicture, prompt: LabeledPrompt) -> FrameResult:
@@ -61,27 +63,13 @@ class PromptableSegmentationRecognizer(Recognizer[PromptableSegmentationModel]):
                 marks.append(mark)
                 object_prompts.append(object_prompt)
         if not object_prompts:
-            return FrameResult(task=RecognitionTask.SEGMENTATION, image_size=image_size)
+            return MaskInstances(image_size).result()
         result: ObjectSegmentationResult = self._segmenter.segment(self._encoding_of(picture), object_prompts)
-        instances: list[RecognizedInstance] = []
+        instances: MaskInstances = MaskInstances(image_size)
         for segmentation in result.best_per_prompt():
-            instance: RecognizedInstance | None = self._instance_of(segmentation, marks[segmentation.prompt_index])
-            if instance is not None:
-                instances.append(instance)
-        instances.sort(key=lambda instance: -instance.confidence)
-        return FrameResult(task=RecognitionTask.SEGMENTATION, image_size=image_size, instances=tuple(instances))
-
-    def _instance_of(self, segmentation: ObjectSegmentation, mark: ObjectMark) -> RecognizedInstance | None:
-        mask: InstanceMask | None = InstanceMask.from_dense(segmentation.mask)
-        if mask is None:
-            return None
-        return RecognizedInstance(
-            class_name=mark.class_name,
-            matched_prompt=mark.label,
-            confidence=float(segmentation.score),
-            box=mask.box,
-            mask=mask,
-        )
+            segmented: ObjectMark = marks[segmentation.prompt_index]
+            instances.add(segmentation.mask, segmented.class_name, segmented.label, float(segmentation.score))
+        return instances.result()
 
     def _encoding_of(self, picture: KeyedPicture) -> EncodedImage:
         digest: str = ReferenceImage.digest_of(picture.image)

@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
-from ...results.array_types import UInt8Array
-from ..files.json_fields import JsonValue
+from ...data_types import JsonValue, UInt8Array
 
 
 @dataclass(frozen=True, eq=False)

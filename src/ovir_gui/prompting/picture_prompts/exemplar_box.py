@@ -62,7 +62,7 @@ class ExemplarBox:
 
     def renamed(self, class_name: str) -> "ExemplarBox":
         """
-        Same box assigned to another class name.
+        Return the same box assigned to another class name.
 
         Parameters
         ----------

@@ -72,15 +72,3 @@ class ConfidenceHistogram:
             ``1 / len(bin_counts)``.
         """
         return 1.0 / len(self.bin_counts)
-
-    @property
-    def total_count(self) -> int:
-        """
-        Detections over every bin.
-
-        Returns
-        -------
-        int
-            Sum of the bin counts.
-        """
-        return sum(self.bin_counts)

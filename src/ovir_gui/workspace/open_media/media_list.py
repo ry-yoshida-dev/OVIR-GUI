@@ -34,6 +34,8 @@ class MediaList:
         media_closed: Callable[[], None],
     ) -> None:
         """
+        Connect the list to the open media and to what follows their changes.
+
         Parameters
         ----------
         scheduler : TaskScheduler
@@ -95,11 +97,12 @@ class MediaList:
 
     def restore_session(self) -> None:
         """
-        Open the media the current task had open in the last session again and show the picture shown then; missing
-        files are skipped. Does nothing once the task's remembered media were opened.
+        Open the media the current task had open in the last session again and show the picture shown then.
+
+        Missing files are skipped. Does nothing once the task's remembered media were opened.
         """
         remembered: SessionMedia | None = self._session.take_unopened_media(self._settings.task)
-        if remembered is None:
+        if remembered is None or not remembered.paths:
             return
         self._open_in_background(remembered.paths, lambda opened: self._add_remembered(remembered, opened))
 
@@ -125,15 +128,17 @@ class MediaList:
         self._media_closed()
 
     def _add_remembered(self, remembered: SessionMedia, opened: OpenedMedia) -> None:
-        existing_count: int = len(remembered.paths) - opened.missing_count
-        if existing_count == 0:
+        if opened.missing_count == len(remembered.paths):
             self._notifier.inform(f"None of the {opened.missing_count} files of the last session exist any more.")
             return
-        self._add_opened(opened, True)
+        added: list[MediaItem] = self._add(opened.items, True)
         if remembered.current_path is not None and remembered.current_path in self._working.media:
             self._show(remembered.current_path, remembered.current_frame_index)
         missing_note: str = f" ({opened.missing_count} missing skipped)" if opened.missing_count else ""
-        self._notifier.inform(f"Restored {CountedNoun('file').of(existing_count)} of the last session{missing_note}.")
+        self._notifier.inform(
+            f"Restored {CountedNoun('file').of(len(added))} of the last session{missing_note}"
+            + f"{self._unreadable_note(opened)}."
+        )
 
     def _open_in_background(self, paths: Sequence[Path], add: Callable[[OpenedMedia], None]) -> None:
         task: RecognitionTask = self._settings.task
@@ -165,21 +170,32 @@ class MediaList:
     def _add_opened(self, opened: OpenedMedia, is_first_shown: bool) -> None:
         collection: MediaCollection = opened.collection
         missing_note: str = f" ({opened.missing_count} not found)" if opened.missing_count else ""
-        added: list[MediaItem] = [item for item in opened.items if item.path not in self._working.media]
+        added: list[MediaItem] = self._add(opened.items, is_first_shown)
         if not added and not opened.unreadable:
             self._notifier.inform(collection.describe(f"No new images or videos found{missing_note}"))
             return
+        headline: str = f"{self._headline(added)}{self._unreadable_note(opened)}{missing_note}"
+        self._notifier.inform(collection.describe(headline))
+
+    def _add(self, items: Sequence[MediaItem], is_first_shown: bool) -> list[MediaItem]:
+        added: list[MediaItem] = [item for item in items if item.path not in self._working.media]
+        if not added:
+            return added
         for item in added:
             self._working.media[item.path] = item
-        if added and (is_first_shown or self._working.current_key is None):
+        if is_first_shown or self._working.current_key is None:
             self._working.show_key(added[0].key_at(0))
-        self._notifier.inform(collection.describe(f"{self._headline(added, opened.unreadable)}{missing_note}"))
         self._session.save()
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
         self._resume_background()
+        return added
 
     @staticmethod
-    def _headline(added: Sequence[MediaItem], unreadable: Sequence[str]) -> str:
+    def _unreadable_note(opened: OpenedMedia) -> str:
+        return f"; could not open {', '.join(opened.unreadable)}" if opened.unreadable else ""
+
+    @staticmethod
+    def _headline(added: Sequence[MediaItem]) -> str:
         video_count: int = sum(1 for item in added if item.is_video)
         image_count: int = len(added) - video_count
         parts: list[str] = []
@@ -187,7 +203,4 @@ class MediaList:
             parts.append(CountedNoun("image").of(image_count))
         if video_count:
             parts.append(CountedNoun("video").of(video_count))
-        headline: str = f"Added {' and '.join(parts)}" if parts else "Added nothing"
-        if unreadable:
-            headline = f"{headline}; could not open {', '.join(unreadable)}"
-        return headline
+        return f"Added {' and '.join(parts)}" if parts else "Added nothing"

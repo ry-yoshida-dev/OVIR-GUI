@@ -21,6 +21,8 @@ class DuplicateSuppression:
         class_overlap_thresholds: Mapping[str, float] | None = None,
     ) -> None:
         """
+        Set whether and from which overlap duplicates are removed.
+
         Parameters
         ----------
         is_enabled : bool, optional
@@ -113,3 +115,24 @@ class DuplicateSuppression:
             Its own overlap, or the default one.
         """
         return self._class_overlap_thresholds.get(class_name, self._overlap_threshold)
+
+    def with_class_renamed(self, old_name: str, new_name: str) -> "DuplicateSuppression":
+        """
+        Suppression with one class name replaced, so a renamed class keeps its own overlap.
+
+        Parameters
+        ----------
+        old_name : str
+            Previous class name.
+        new_name : str
+            Current class name; an overlap left over from an earlier class of this name is replaced.
+
+        Returns
+        -------
+        DuplicateSuppression
+            Copy whose overlap of ``old_name`` belongs to ``new_name``.
+        """
+        overlaps: dict[str, float] = dict(self._class_overlap_thresholds)
+        if old_name in overlaps:
+            overlaps[new_name] = overlaps.pop(old_name)
+        return DuplicateSuppression(self._is_enabled, self._overlap_threshold, overlaps)

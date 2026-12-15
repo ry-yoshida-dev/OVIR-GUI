@@ -1,0 +1,282 @@
+from collections.abc import Callable
+from functools import partial
+from pathlib import Path
+from typing import ClassVar
+
+from ...inference import LicenseConsent, ModelSelector, RecognizerSession, WeightsStorage
+from ...prompting import PicturePrompts
+from ...result_library import ResultLibrary
+from ...results import RecognitionTask
+from ...storage import ClassSet, ResultsSnapshot
+from ...vocabulary import ClassDefinition
+from ..classes.picture_prompt_editor import PicturePromptEditor
+from ..classes.prompt_assembler import PromptAssembler
+from ..classes.workbench import ClassWorkbench
+from ..exporting.coordinator import ExportCoordinator
+from ..jobs.access_wait import WeightsAccessWait
+from ..jobs.background_planner import BackgroundPlanner
+from ..jobs.engine import InferenceEngine
+from ..jobs.outcome_handler import InferenceOutcomeHandler
+from ..jobs.runner import InferenceRunner
+from ..messages.status_notifier import StatusNotifier
+from ..open_media.media_list import MediaList
+from ..playback.preparer import PlaybackPreparer
+from ..recognition.model_choice import ModelChoice
+from ..recognition.settings import RecognitionSettings
+from ..recognition.text_templates import TextTemplateLibrary
+from ..result_read_model import ResultReadModel
+from ..review.profiles import ResultProfiles
+from ..review.settings import ReviewSettings
+from ..scheduling.deferred_save import DeferredSave
+from ..scheduling.task_scheduler import TaskScheduler
+from ..session_mapper import SessionMapper
+from ..stores import WorkspaceStores
+from ..working_state import WorkingState
+from .parts import WorkspaceParts
+
+
+class WorkspaceBuilder:
+    """
+    Creates the parts of a workspace over one data directory, restores what they remember and connects them.
+
+    The parts creating recognition jobs and the parts interrupting or resuming them need one another, so the latter
+    reach the jobs through callbacks, which must not be called before ``build`` returns.
+    """
+
+    DEFAULT_CLASS_NAMES: ClassVar[tuple[str, ...]] = ("person", "car", "dog")
+    DEFAULT_TASK: ClassVar[RecognitionTask] = RecognitionTask.DETECTION
+    SAVE_DELAY_SECONDS: ClassVar[float] = 2.0
+
+    def __init__(
+        self,
+        model_selector: ModelSelector,
+        stores: WorkspaceStores,
+        scheduler: TaskScheduler,
+        session: RecognizerSession | None,
+        weights_storage: WeightsStorage | None,
+        show: Callable[[Path, int | None], None],
+        model_chosen: Callable[[], None],
+        settings_changed: Callable[[], None],
+    ) -> None:
+        """
+        Create the settings every part shares; ``build`` creates the parts.
+
+        Parameters
+        ----------
+        model_selector : ModelSelector
+            Presets of every task and the devices of this machine.
+        stores : WorkspaceStores
+            Data directory read at start and written after changes.
+        scheduler : TaskScheduler
+            Thread owning the workspace.
+        session : RecognizerSession | None
+            Session keeping the loaded model; ``None`` for a new one.
+        weights_storage : WeightsStorage | None
+            Downloaded weights of the presets; ``None`` for the caches of this computer.
+        show : Callable[[Path, int | None], None]
+            Shows an open file at a frame.
+        model_chosen : Callable[[], None]
+            Told after another model or other options were chosen.
+        settings_changed : Callable[[], None]
+            Saves the session, tells the views the state and results changed and restarts the background.
+        """
+        self._model_selector: ModelSelector = model_selector
+        self._stores: WorkspaceStores = stores
+        self._scheduler: TaskScheduler = scheduler
+        self._recognizer_session: RecognizerSession | None = session
+        self._weights_storage: WeightsStorage | None = weights_storage
+        self._show: Callable[[Path, int | None], None] = show
+        self._model_chosen: Callable[[], None] = model_chosen
+        self._settings_changed: Callable[[], None] = settings_changed
+        self._notifier: StatusNotifier = StatusNotifier()
+        self._working: WorkingState = WorkingState()
+        self._settings: RecognitionSettings = RecognitionSettings(
+            task=self.DEFAULT_TASK if self.DEFAULT_TASK in model_selector.tasks else model_selector.tasks[0]
+        )
+        self._planner: BackgroundPlanner = BackgroundPlanner()
+
+    def build(self) -> WorkspaceParts:
+        """
+        Create and connect the parts.
+
+        Returns
+        -------
+        WorkspaceParts
+            Parts holding the remembered results, classes and review criteria; the session is not applied yet.
+
+        Raises
+        ------
+        RuntimeError
+            If the saved results can neither be read nor be set aside.
+        """
+        stores: WorkspaceStores = self._stores
+        library: ResultLibrary = self._load_results()
+        results_save: DeferredSave[ResultsSnapshot] = self._deferred_save(
+            lambda: stores.results_store.snapshot(library),
+            stores.results_store.write,
+            "Could not save the results",
+        )
+        review: ReviewSettings = ReviewSettings(
+            stores.class_threshold_store,
+            stores.duplicate_suppression_store,
+            stores.label_mode_store,
+            self._settings,
+            self._notifier,
+        )
+        workbench: ClassWorkbench = self._restored_workbench(review)
+        models: ModelChoice = ModelChoice(
+            self._model_selector,
+            LicenseConsent(stores.license_consent_store.load()),
+            stores.license_consent_store,
+            WeightsStorage.on_this_computer() if self._weights_storage is None else self._weights_storage,
+            self._settings,
+            self._planner,
+            self._notifier,
+            lambda: jobs.is_busy,
+            self._model_chosen,
+        )
+        read_model: ResultReadModel = ResultReadModel(
+            self._working, self._settings, library, workbench, review, self._planner
+        )
+        session: SessionMapper = SessionMapper(
+            self._model_selector,
+            models.license_consent,
+            stores.session_store,
+            self._notifier,
+            self._working,
+            self._settings,
+        )
+        exports: ExportCoordinator = ExportCoordinator(
+            self._scheduler,
+            self._notifier,
+            self._working,
+            library,
+            read_model,
+            review,
+            workbench,
+            lambda: models.current_model().profile(),
+            lambda: jobs.is_busy,
+            lambda: jobs.resume_background(),
+        )
+        profiles: ResultProfiles = ResultProfiles(
+            self._working,
+            self._settings,
+            library,
+            read_model,
+            self._planner,
+            self._notifier,
+            results_save,
+            models.current_model,
+            lambda: jobs.interrupt_background(),
+            lambda: jobs.resume_background(),
+        )
+        access_wait: WeightsAccessWait = WeightsAccessWait()
+        outcome_handler: InferenceOutcomeHandler = InferenceOutcomeHandler(
+            self._working,
+            library,
+            self._planner,
+            access_wait,
+            self._notifier,
+            results_save,
+            lambda: jobs.is_worker_idle,
+            lambda: jobs.continue_background(),
+        )
+        jobs: InferenceRunner = InferenceRunner(
+            InferenceEngine(self._scheduler, outcome_handler, self._recognizer_session),
+            self._planner,
+            access_wait,
+            self._working,
+            self._settings,
+            read_model,
+            PromptAssembler(self._working, workbench),
+            workbench,
+            self._notifier,
+            exports,
+            profiles,
+            session,
+            models.current_model,
+        )
+        return WorkspaceParts(
+            notifier=self._notifier,
+            working=self._working,
+            settings=self._settings,
+            library=library,
+            results_save=results_save,
+            class_saves={task: self._class_save(workbench, task) for task in RecognitionTask},
+            review=review,
+            text_templates=TextTemplateLibrary(stores.text_template_store, self._model_selector, self._notifier),
+            workbench=workbench,
+            planner=self._planner,
+            models=models,
+            read_model=read_model,
+            playback=PlaybackPreparer(self._scheduler, stores.playback_store, self._working, self._notifier),
+            session=session,
+            exports=exports,
+            profiles=profiles,
+            jobs=jobs,
+            media_list=MediaList(
+                self._scheduler,
+                self._working,
+                self._settings,
+                session,
+                self._notifier,
+                self._show,
+                jobs.resume_background,
+                self._settings_changed,
+            ),
+            picture_prompts=PicturePromptEditor(
+                self._working,
+                self._settings,
+                workbench,
+                stores.picture_prompt_store,
+                self._planner,
+                self._notifier,
+                models.current_model,
+                jobs.restart_background,
+            ),
+        )
+
+    def _load_results(self) -> ResultLibrary:
+        try:
+            return self._stores.results_store.load()
+        except (OSError, ValueError) as error:
+            try:
+                kept_path: Path = self._stores.results_store.set_aside()
+            except OSError as rename_error:
+                raise RuntimeError(
+                    f"The saved results {self._stores.results_store.path} cannot be read ({error}) "
+                    + f"nor set aside ({rename_error}); move the file away and start again."
+                ) from error
+            self._notifier.replace_status(
+                f"Could not restore the saved results: {error}. The file was kept as {kept_path.name}."
+            )
+            return ResultLibrary()
+
+    def _restored_workbench(self, review: ReviewSettings) -> ClassWorkbench:
+        workbench: ClassWorkbench = ClassWorkbench(self._stores.class_set_store, self._settings, review.rename_class)
+        remembered_prompts: dict[RecognitionTask, PicturePrompts] = self._stores.picture_prompt_store.load()
+        default_classes: ClassSet = ClassSet(tuple(ClassDefinition.named(name) for name in self.DEFAULT_CLASS_NAMES))
+        for task in RecognitionTask:
+            remembered_classes: ClassSet | None = self._stores.class_list_store.load(task)
+            workbench.restore(
+                task, default_classes if remembered_classes is None else remembered_classes, remembered_prompts[task]
+            )
+        return workbench
+
+    def _class_save(self, workbench: ClassWorkbench, task: RecognitionTask) -> DeferredSave[ClassSet]:
+        return self._deferred_save(
+            partial(workbench.class_set_of, task),
+            partial(self._stores.class_list_store.save, task),
+            "Could not remember the classes",
+        )
+
+    def _deferred_save[SnapshotT](
+        self, snapshot: Callable[[], SnapshotT], write: Callable[[SnapshotT], None], failure_text: str
+    ) -> DeferredSave[SnapshotT]:
+        return DeferredSave(
+            self._scheduler,
+            self.SAVE_DELAY_SECONDS,
+            snapshot,
+            write,
+            lambda error: self._notifier.inform(f"{failure_text}: {error}"),
+        )

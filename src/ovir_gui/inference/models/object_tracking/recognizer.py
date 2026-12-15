@@ -2,10 +2,12 @@ from collections.abc import Sequence
 
 from open_vocabulary_segmentation import ObjectPrompt, ObjectTracker, TrackedFrame, TrackingSession
 
+from ....data_types import ImageSize
 from ....media import KeyedPicture
 from ....prompting import LabeledPrompt, ObjectMark
-from ....results import FrameResult, ImageSize, InstanceMask, RecognitionTask, RecognizedInstance
+from ....results import FrameResult
 from ...execution.stream_position import StreamPosition
+from ..mask_instances import MaskInstances
 from ..promptable_segmentation.object_prompt_builder import ObjectPromptBuilder
 from ..recognizer import Recognizer
 from .recognition_model import ObjectTrackingModel
@@ -39,6 +41,7 @@ class ObjectTrackingRecognizer(Recognizer[ObjectTrackingModel]):
         pass
 
     def recognize(self, pictures: Sequence[KeyedPicture], prompt: LabeledPrompt) -> list[FrameResult]:
+        """Follow the marked objects through some frames in order."""
         return [self._track(picture, prompt) for picture in pictures]
 
     def _track(self, picture: KeyedPicture, prompt: LabeledPrompt) -> FrameResult:
@@ -53,27 +56,18 @@ class ObjectTrackingRecognizer(Recognizer[ObjectTrackingModel]):
                 frame_prompts[mark.object_id] = object_prompt
         if self._stream is None:
             if not frame_prompts:
-                return FrameResult(task=RecognitionTask.SEGMENTATION, image_size=image_size)
+                return MaskInstances(image_size).result()
             self._stream = self._tracker.start_stream()
         tracked: TrackedFrame = self._stream.track_next(picture.image, frame_prompts or None)
         class_names: dict[int, str] = {mark.object_id: mark.class_name for mark in self._media_marks(picture, prompt)}
         visible: TrackedFrame = tracked.visible_objects(self._model.minimum_presence)
-        instances: list[RecognizedInstance] = []
-        for index, object_id in enumerate(int(value) for value in visible.object_ids.tolist()):
-            mask: InstanceMask | None = InstanceMask.from_dense(visible.masks[index])
-            if mask is None or object_id not in class_names:
-                continue
-            instances.append(
-                RecognizedInstance(
-                    class_name=class_names[object_id],
-                    matched_prompt=f"object {object_id}",
-                    confidence=float(visible.presence_scores[index]),
-                    box=mask.box,
-                    mask=mask,
-                )
-            )
-        instances.sort(key=lambda instance: -instance.confidence)
-        return FrameResult(task=RecognitionTask.SEGMENTATION, image_size=image_size, instances=tuple(instances))
+        instances: MaskInstances = MaskInstances(image_size)
+        for mask, object_id, presence in zip(
+            visible.masks, visible.object_ids.tolist(), visible.presence_scores.tolist(), strict=True
+        ):
+            if object_id in class_names:
+                instances.add(mask, class_names[object_id], f"object {object_id}", presence)
+        return instances.result()
 
     @staticmethod
     def _media_marks(picture: KeyedPicture, prompt: LabeledPrompt) -> tuple[ObjectMark, ...]:

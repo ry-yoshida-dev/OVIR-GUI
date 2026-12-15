@@ -2,27 +2,29 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
+from ...data_types import JsonValue
 from ...prompting import ExemplarBox, ObjectMark, PicturePrompts
 from ...results import RecognitionTask
-from ..files.json_fields import JsonFields, JsonValue
+from ..files.json_fields import JsonFields
 from ..files.task_settings import TaskSettingsFile
 from .codec import PicturePromptCodec
 
 
 class PicturePromptStore:
     """
-    Exemplar boxes and object marks drawn on the pictures for every task, remembered between runs in
-    ``picture_prompts.json`` of a data directory.
+    Exemplar boxes and object marks drawn on the pictures for every task, remembered between runs.
 
-    The file looks like ``{"segmentation": {"exemplars": [...], "marks": [...]}}`` in the form of
-    ``PicturePromptCodec``. Entries that cannot be read are dropped one by one. The directory is created only when
-    written to.
+    ``picture_prompts.json`` of a data directory looks like ``{"segmentation": {"exemplars": [...], "marks": [...]}}``
+    in the form of ``PicturePromptCodec``. Entries that cannot be read are dropped one by one. The directory is created
+    only when written to.
     """
 
     FILE_NAME: ClassVar[str] = "picture_prompts.json"
 
     def __init__(self, root_directory: Path) -> None:
         """
+        Keep the drawings of a data directory.
+
         Parameters
         ----------
         root_directory : Path
@@ -31,18 +33,6 @@ class PicturePromptStore:
         self._file: TaskSettingsFile[PicturePrompts] = TaskSettingsFile(
             root_directory / self.FILE_NAME, "picture prompts", self._prompts_of, self._content_of
         )
-
-    @property
-    def path(self) -> Path:
-        """
-        File holding the drawings.
-
-        Returns
-        -------
-        Path
-            ``picture_prompts.json`` in the data directory, whether or not it exists.
-        """
-        return self._file.path
 
     def load(self) -> dict[RecognitionTask, PicturePrompts]:
         """

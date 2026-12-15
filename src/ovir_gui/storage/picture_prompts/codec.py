@@ -1,14 +1,16 @@
 from pathlib import Path
 
+from ...data_types import JsonValue
 from ...media import FrameKey
 from ...prompting import ExemplarBox, ObjectMark
-from ..files.json_fields import JsonFields, JsonValue
+from ..files.json_fields import JsonFields
 
 
 class PicturePromptCodec:
     """
-    JSON form of the exemplar boxes and object marks drawn on pictures, shared by the results archive and the
-    remembered drawings.
+    JSON form of the exemplar boxes and object marks drawn on pictures.
+
+    The results archive and the remembered drawings share it.
 
     ```text
     exemplar: {"path": "/data/a.jpg", "frame": null, "class": "car", "xyxy": [10, 20, 200, 120], "positive": true}
@@ -63,7 +65,7 @@ class PicturePromptCodec:
             If the corners are not four numbers or describe no box.
         """
         entry: dict[str, JsonValue] = JsonFields.object_of(value, "exemplar")
-        corners: tuple[float, ...] = cls._numbers_of(entry.get("xyxy"), "xyxy", 4)
+        corners: tuple[float, ...] = JsonFields.numbers_of(entry.get("xyxy"), "xyxy", 4)
         return ExemplarBox(
             frame_key=cls._frame_key_of(entry),
             class_name=JsonFields.string_of(entry.get("class"), "class"),
@@ -123,7 +125,7 @@ class PicturePromptCodec:
         """
         entry: dict[str, JsonValue] = JsonFields.object_of(value, "mark")
         box_value: JsonValue = entry.get("box")
-        box: tuple[float, ...] | None = None if box_value is None else cls._numbers_of(box_value, "box", 4)
+        box: tuple[float, ...] | None = None if box_value is None else JsonFields.numbers_of(box_value, "box", 4)
         return ObjectMark(
             frame_key=cls._frame_key_of(entry),
             object_id=JsonFields.integer_of(entry.get("object"), "object"),
@@ -145,15 +147,6 @@ class PicturePromptCodec:
     def _points_of(cls, value: JsonValue, description: str) -> tuple[tuple[float, float], ...]:
         points: list[tuple[float, float]] = []
         for point_value in JsonFields.list_of(value, description):
-            coordinates: tuple[float, ...] = cls._numbers_of(point_value, description, 2)
+            coordinates: tuple[float, ...] = JsonFields.numbers_of(point_value, description, 2)
             points.append((coordinates[0], coordinates[1]))
         return tuple(points)
-
-    @staticmethod
-    def _numbers_of(value: JsonValue, description: str, count: int) -> tuple[float, ...]:
-        numbers: tuple[float, ...] = tuple(
-            JsonFields.number_of(number, description) for number in JsonFields.list_of(value, description)
-        )
-        if len(numbers) != count:
-            raise ValueError(f"{description} needs {count} numbers. got {list(numbers)}")
-        return numbers

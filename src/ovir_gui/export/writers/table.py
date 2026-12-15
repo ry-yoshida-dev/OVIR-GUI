@@ -4,8 +4,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import ClassVar
 
+from ...data_types import JsonValue
 from ...results import Finding, RecognitionTask
-from ...storage import JsonValue
 from ..pictures.item import ExportItem
 
 
@@ -24,6 +24,8 @@ class TableExportWriter:
 
     def __init__(self, is_confidence_included: bool) -> None:
         """
+        Write tables with or without confidences.
+
         Parameters
         ----------
         is_confidence_included : bool

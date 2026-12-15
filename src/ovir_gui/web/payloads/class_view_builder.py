@@ -1,16 +1,18 @@
+from ...data_types import JsonObject, JsonValue
 from ...media import FrameKey
 from ...prompting import ExemplarBox, ObjectMark, PicturePrompts, ReferenceBoard
 from ...review import ClassThresholds, DuplicateSuppression
-from ...storage import ClassSet, ClassSetEntry, JsonValue
+from ...storage import ClassSet, ClassSetEntry
 from ...vocabulary import ClassColors
 from ...workspace import ClassWorkbench
-from ..json_object import JsonObject
 
 
 class ClassViewBuilder:
     """
-    JSON documents of the classes: the edited classes with their phrases, reference images and counts of drawings,
-    saved class sets, and the class minimums and duplicate suppression reviewing their findings.
+    JSON documents of the classes.
+
+    These are the edited classes with their phrases, reference images and counts of drawings, saved class sets, and the
+    class minimums and duplicate suppression reviewing their findings.
     """
 
     def classes(self, workbench: ClassWorkbench) -> list[JsonValue]:
@@ -108,7 +110,7 @@ class ClassViewBuilder:
     @staticmethod
     def class_set_entries(entries: tuple[ClassSetEntry, ...]) -> JsonObject:
         """
-        Saved class sets.
+        List the saved class sets.
 
         Parameters
         ----------
@@ -192,7 +194,7 @@ class ClassViewBuilder:
     @staticmethod
     def _drawings(name: str, prompts: PicturePrompts) -> list[JsonValue]:
         """
-        What is drawn for one class, picture by picture.
+        List what is drawn for one class, picture by picture.
 
         Parameters
         ----------

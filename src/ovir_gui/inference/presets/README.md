@@ -2,7 +2,7 @@
 
 ## Overview
 
-The YAML presets shipped with the model libraries: `PresetCatalog` discovers them, `PresetReference` names one, `BackendTraits` holds the options of a model family, and `ModelSelector` builds the model of a chosen preset with the overrides of a `ModelSelection`. `SegmentationMode` enumerates the segmentation interfaces, each read from its own preset folder. Presets loading the same weights are offered as one model of a family, and `SegmentationUsage` decides which of them runs.
+The YAML presets shipped with the model libraries: `PresetCatalog` discovers them, `PresetReference` names one, `BackendTraits` holds the options of a model family, and `ModelSelection` holds a chosen preset with its overrides, from which `model_selection/` builds the model. `SegmentationMode` enumerates the segmentation interfaces, each read from its own preset folder. Presets loading the same weights are offered as one model of a family, and `SegmentationUsage` decides which of them runs.
 
 ## Components
 
@@ -16,4 +16,3 @@ The YAML presets shipped with the model libraries: `PresetCatalog` discovers the
 | [segmentation_target.py](./segmentation_target.py) | `SegmentationTarget` enumerates what a segmentation model segments: all matches, one object per phrase or everything. |
 | [segmentation_usage.py](./segmentation_usage.py) | `SegmentationUsage` pairs a target with tracking and names the backends running it for a model family. |
 | [selection.py](./selection.py) | `ModelSelection` holds the preset chosen in the model settings with its overrides, including the batch size. |
-| [selector.py](./selector.py) | `ModelSelector` lists the presets of every task and builds the model of a chosen preset with overrides applied. |

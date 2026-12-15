@@ -25,7 +25,7 @@ class BackgroundPlanner:
     GATHERED_IMAGE_COUNT: ClassVar[int] = 32
 
     def __init__(self) -> None:
-        self._failed_keys: dict[ModelProfile, set[FrameKey]] = {}
+        self._failed_keys: dict[ModelProfile, frozenset[FrameKey]] = {}
         self._pause_reason: str | None = None
         self._is_pinned: bool = False
 
@@ -66,15 +66,11 @@ class BackgroundPlanner:
         return self._is_pinned
 
     def pin(self) -> None:
-        """
-        Keep the background from running while the user looks at another stored profile.
-        """
+        """Keep the background from running while the user looks at another stored profile."""
         self._is_pinned = True
 
     def unpin(self) -> None:
-        """
-        Let the background run again.
-        """
+        """Let the background run again."""
         self._is_pinned = False
 
     def pause(self, reason: str) -> None:
@@ -89,9 +85,7 @@ class BackgroundPlanner:
         self._pause_reason = reason
 
     def resume(self) -> None:
-        """
-        Plan again after the user acted.
-        """
+        """Plan again after the user acted."""
         self._pause_reason = None
 
     def record_failures(self, profile: ModelProfile, frame_keys: Sequence[FrameKey]) -> None:
@@ -105,31 +99,27 @@ class BackgroundPlanner:
         frame_keys : Sequence[FrameKey]
             Unreadable pictures.
         """
-        self._failed_keys.setdefault(profile, set()).update(frame_keys)
+        self._failed_keys[profile] = self.failures_of(profile).union(frame_keys)
 
     def forget_failures(self) -> None:
-        """
-        Try every failed picture again.
-        """
+        """Try every failed picture again."""
         self._failed_keys.clear()
 
-    def is_failed(self, profile: ModelProfile, frame_key: FrameKey) -> bool:
+    def failures_of(self, profile: ModelProfile) -> frozenset[FrameKey]:
         """
-        Whether a picture failed with a profile.
+        Pictures that failed with a profile.
 
         Parameters
         ----------
         profile : ModelProfile
             Profile to look up.
-        frame_key : FrameKey
-            Picture to look up.
 
         Returns
         -------
-        bool
-            True when it could not be read.
+        frozenset[FrameKey]
+            Pictures that could not be read.
         """
-        return frame_key in self._failed_keys.get(profile, set())
+        return self._failed_keys.get(profile, frozenset())
 
     def next_keys(
         self,
@@ -173,7 +163,7 @@ class BackgroundPlanner:
         shown_index: int = next((index for index, item in enumerate(items) if item.path == current.path), -1)
         if shown_index < 0:
             return ()
-        failed: set[FrameKey] = self._failed_keys.get(profile, set())
+        failed: frozenset[FrameKey] = self.failures_of(profile)
 
         def is_pending(key: FrameKey) -> bool:
             return key not in failed and not is_up_to_date(key)

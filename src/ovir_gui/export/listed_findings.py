@@ -5,8 +5,8 @@ from pathlib import Path
 from typing import ClassVar
 
 from ..media import FrameKey, MediaItem
+from ..result_library import ResultCatalog, StoredResult
 from ..results import Finding
-from ..results.in_memory import ResultCatalog, StoredResult
 
 
 class ListedFindingsWriter:
@@ -35,6 +35,8 @@ class ListedFindingsWriter:
 
     def __init__(self, catalog: ResultCatalog, media: Mapping[Path, MediaItem] | None = None) -> None:
         """
+        Write findings of one catalog.
+
         Parameters
         ----------
         catalog : ResultCatalog

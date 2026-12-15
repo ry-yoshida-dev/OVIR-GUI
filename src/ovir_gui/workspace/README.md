@@ -8,7 +8,9 @@ User-interface-independent application core. `Workspace` is the facade the web r
 
 | Component | Description |
 | --- | --- |
+| [assembly/](./assembly/README.md) | Creating and connecting the parts of the workspace. |
 | [classes/](./classes/README.md) | Classes of each task with their reference images and drawings, and the model prompt built from them. |
+| [counting/](./counting/README.md) | Counts per open file, kept until what they were counted from changes. |
 | [exporting/](./exporting/README.md) | Planning and running exports of the stored results. |
 | [jobs/](./jobs/README.md) | Recognition jobs: planning, running on a worker thread, progress and outcomes. |
 | [messages/](./messages/README.md) | Replies to requests, notices and change notifications for the views. |

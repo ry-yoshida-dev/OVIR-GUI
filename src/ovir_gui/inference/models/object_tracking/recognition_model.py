@@ -8,12 +8,11 @@ from open_vocabulary_segmentation import Device, ObjectTrackerSettings, Precisio
 
 from ....prompting import PromptMode, QueryKind
 from ....results import RecognitionTask
-from ...compute.device import ComputeDevice
-from ...compute.precision import ComputePrecision
 from ...presets.model import ModelPreset
 from ...presets.segmentation_mode import SegmentationMode
 from ...presets.selection import ModelSelection
 from ...profiles.option import ProfileOption
+from ..engine_settings import EngineSettings
 from ..recognition_model import RecognitionModel
 from ..threshold_controls import ThresholdControls
 
@@ -43,6 +42,8 @@ class ObjectTrackingModel(RecognitionModel):
 
     def __init__(self, preset: ModelPreset, settings: ObjectTrackerSettings, minimum_presence: float) -> None:
         """
+        Keep the preset and its settings.
+
         Parameters
         ----------
         preset : ModelPreset
@@ -57,9 +58,9 @@ class ObjectTrackingModel(RecognitionModel):
         ValueError
             If the minimum presence is outside ``[0, 1]``.
         """
-        super().__init__(preset)
         if not 0.0 <= minimum_presence <= 1.0:
             raise ValueError(f"minimum_presence must be in [0, 1]. got {minimum_presence}")
+        super().__init__(preset)
         self._settings: ObjectTrackerSettings = settings
         self.minimum_presence: float = minimum_presence
 
@@ -87,8 +88,7 @@ class ObjectTrackingModel(RecognitionModel):
         """
         section: DictConfig = preset.read_section(cls.MODE.section_key)
         settings: ObjectTrackerSettings = DataclassInitializer.build(ObjectTrackerSettings, section)
-        if f"{cls.MODE.backend_prefix}{settings.backend.value}" != preset.backend:
-            raise ValueError(f"{preset.label}: preset declares backend {settings.backend.value}")
+        preset.require_backend(f"{cls.MODE.backend_prefix}{settings.backend.value}")
         return cls(preset, settings, cls.DEFAULT_MINIMUM_PRESENCE)
 
     @property
@@ -104,77 +104,55 @@ class ObjectTrackingModel(RecognitionModel):
         return self._settings
 
     @property
-    def weights_path(self) -> str:
-        return self._settings.weights_path
-
-    @property
-    def device(self) -> ComputeDevice:
-        return ComputeDevice(self._settings.device.value)
-
-    @property
-    def precision(self) -> ComputePrecision:
-        return ComputePrecision(self._settings.precision.value)
-
-    @property
-    def supported_precisions(self) -> tuple[ComputePrecision, ...]:
-        return tuple(ComputePrecision(precision.value) for precision in Precision)
-
-    @property
-    def batch_size(self) -> int:
-        return 1
+    def _engine_settings(self) -> EngineSettings:
+        return self._settings
 
     @property
     def supported_query_kinds(self) -> frozenset[QueryKind]:
+        """Object marks."""
         return frozenset({QueryKind.MARK})
 
     @property
     def prompt_mode(self) -> PromptMode:
+        """Objects marked on the pictures."""
         return PromptMode.MARKS
 
     @property
     def is_sequential(self) -> bool:
+        """Always true: the frames of a video are followed in order."""
         return True
 
     @property
     def options(self) -> tuple[ProfileOption, ...]:
+        """Minimum presence of a shown object."""
         return (ProfileOption("Min presence", self.format_threshold(self.minimum_presence)),)
 
-    def loading_signature(self) -> tuple[str, ...]:
-        return (
-            self.TASK.value,
-            self.MODE.value,
-            self._settings.backend.value,
-            self._settings.weights_path,
-            self._settings.device.value,
-            self._settings.precision.value,
-        )
-
     def as_selection(self) -> ModelSelection:
-        return ModelSelection(
-            task=self.TASK,
-            backend=self.backend,
-            preset_name=self.preset.name,
-            device=self.device,
-            precision=self.precision,
+        """Add the minimum presence as the confidence threshold."""
+        return replace(
+            super().as_selection(),
             confidence_threshold=self.minimum_presence,
         )
 
     @property
     def usage_description(self) -> str:
+        """How objects are marked and followed."""
         return "Mark objects on any frame, then inferring every sampled frame follows them through the video."
 
     @property
     def threshold_controls(self) -> ThresholdControls:
+        """Minimum presence read while tracking."""
         return ThresholdControls(confidence_label="Min presence", is_nms_shown=False, is_minimum_confidence_shown=False)
 
     def fitted(self, selection: ModelSelection) -> ModelSelection:
+        """Clear the NMS threshold, the box detector and the batch size."""
         return replace(selection, nms_iou_threshold=None, box_detector_label=None, batch_size=None)
 
     def customized(
         self, selection: ModelSelection, box_detector_of: Callable[[str], "DetectionModel"]
     ) -> "ObjectTrackingModel":
         """
-        Same preset with the overrides of a selection.
+        Apply the overrides of a selection to the preset.
 
         Parameters
         ----------
@@ -197,6 +175,7 @@ class ObjectTrackingModel(RecognitionModel):
         return ObjectTrackingModel(self.preset, settings, minimum_presence)
 
     def build_recognizer(self) -> "Recognizer[ObjectTrackingModel]":
+        """Load the object tracker."""
         from .recognizer import ObjectTrackingRecognizer
 
         return ObjectTrackingRecognizer(self)

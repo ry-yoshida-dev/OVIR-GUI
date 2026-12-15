@@ -2,9 +2,10 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
+from ...data_types import JsonValue
 from ...results import RecognitionTask
 from ...review import ClassThresholds
-from ..files.json_fields import JsonFields, JsonValue
+from ..files.json_fields import JsonFields
 from ..files.task_settings import TaskSettingsFile
 
 
@@ -23,6 +24,8 @@ class ClassThresholdStore:
 
     def __init__(self, root_directory: Path) -> None:
         """
+        Keep the minimums of a data directory.
+
         Parameters
         ----------
         root_directory : Path
@@ -31,18 +34,6 @@ class ClassThresholdStore:
         self._file: TaskSettingsFile[ClassThresholds] = TaskSettingsFile(
             root_directory / self.FILE_NAME, "thresholds", self._thresholds_of, self._content_of
         )
-
-    @property
-    def path(self) -> Path:
-        """
-        File holding the thresholds.
-
-        Returns
-        -------
-        Path
-            ``class_thresholds.json`` in the data directory, whether or not it exists.
-        """
-        return self._file.path
 
     def load(self) -> dict[RecognitionTask, ClassThresholds]:
         """

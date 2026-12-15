@@ -30,6 +30,8 @@ class SessionMapper:
         settings: RecognitionSettings,
     ) -> None:
         """
+        Connect the mapper to the choices it restores and saves.
+
         Parameters
         ----------
         model_selector : ModelSelector
@@ -54,9 +56,7 @@ class SessionMapper:
         self._unopened_media: dict[RecognitionTask, SessionMedia] = {}
 
     def apply_stored(self) -> None:
-        """
-        Take over the valid choices of the remembered session into the settings.
-        """
+        """Take over the valid choices of the remembered session into the settings."""
         session: Session = self._store.load()
         self._unopened_media = dict(session.media)
         for task, selection in session.selections.items():
@@ -93,9 +93,7 @@ class SessionMapper:
         return self._unopened_media.pop(task, None)
 
     def save(self) -> None:
-        """
-        Remember the open media and shown picture of every task and the settings, reporting a failed write.
-        """
+        """Remember the open media and shown picture of every task and the settings, reporting a failed write."""
         self._notifier.save_reporting_failure(lambda: self._store.save(self.session()), "Could not save the session")
 
     def session(self) -> Session:

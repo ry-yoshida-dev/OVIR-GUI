@@ -46,14 +46,14 @@ class TestEmbeddingRoutes:
             yield client
 
     def test_results_document_without_results_is_empty(self, client: TestClient, image_path: Path) -> None:
-        response: Response = client.get("/api/results/document", params={"path": str(image_path)})
+        response: Response = client.post("/api/results/document", json={"paths": [str(image_path)]})
         assert response.status_code == 200
         document: dict[str, object] = response.json()
         assert document["format"] == "ovir-gui-objects"
         assert document["pictures"] == []
 
     def test_document_of_a_closed_file_is_refused(self, client: TestClient, tmp_path: Path) -> None:
-        response: Response = client.get("/api/results/document", params={"path": str(tmp_path / "missing.png")})
+        response: Response = client.post("/api/results/document", json={"paths": [str(tmp_path / "missing.png")]})
         assert response.status_code == 400
 
     def test_responses_limit_framing_to_embedding_origins(self, client: TestClient) -> None:

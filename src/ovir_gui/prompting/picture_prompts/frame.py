@@ -21,18 +21,6 @@ class FramePrompt:
     marks: tuple[ObjectMark, ...] = ()
 
     @property
-    def is_empty(self) -> bool:
-        """
-        Whether nothing is drawn.
-
-        Returns
-        -------
-        bool
-            True without exemplars and marks.
-        """
-        return not self.exemplars and not self.marks
-
-    @property
     def class_names(self) -> tuple[str, ...]:
         """
         Classes drawn on the picture.

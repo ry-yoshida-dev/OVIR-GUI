@@ -1,19 +1,17 @@
 from typing import Protocol
 
 from ...inference import RecognitionOutcome, WeightsAccessError
-from ...media import FrameKey
+from ...media import FrameKey, MediaStamp
 from .inference import InferenceJob
 from .summary import JobSummary
 
 
 class InferenceListener(Protocol):
-    """
-    Receiver of what the ``InferenceEngine`` reports, always called on the owning thread.
-    """
+    """Receiver of what the ``InferenceEngine`` reports, always called on the owning thread."""
 
     def on_busy_changed(self, is_busy: bool) -> None:
         """
-        A foreground job was requested or has ended.
+        Follow whether a foreground job is requested or has ended.
 
         Parameters
         ----------
@@ -24,7 +22,7 @@ class InferenceListener(Protocol):
 
     def on_activity(self, message: str) -> None:
         """
-        The worker started something worth showing.
+        Show what the worker started.
 
         Parameters
         ----------
@@ -33,9 +31,15 @@ class InferenceListener(Protocol):
         """
         ...
 
-    def on_recognized(self, job: InferenceJob, frame_keys: tuple[FrameKey, ...], outcome: RecognitionOutcome) -> None:
+    def on_recognized(
+        self,
+        job: InferenceJob,
+        frame_keys: tuple[FrameKey, ...],
+        media_stamps: tuple[MediaStamp, ...],
+        outcome: RecognitionOutcome,
+    ) -> None:
         """
-        A mini-batch was recognized.
+        Receive the results of a mini-batch.
 
         Parameters
         ----------
@@ -43,6 +47,8 @@ class InferenceListener(Protocol):
             Job the mini-batch belongs to.
         frame_keys : tuple[FrameKey, ...]
             Pictures of the mini-batch, in the order of ``outcome.results``.
+        media_stamps : tuple[MediaStamp, ...]
+            Stamp the media file of each picture had when the picture was read.
         outcome : RecognitionOutcome
             Results and timing.
         """
@@ -50,7 +56,7 @@ class InferenceListener(Protocol):
 
     def on_progressed(self, job: InferenceJob) -> None:
         """
-        A job handed back more pictures.
+        Follow a job that handed back more pictures.
 
         Parameters
         ----------
@@ -61,7 +67,7 @@ class InferenceListener(Protocol):
 
     def on_finished(self, job: InferenceJob, summary: JobSummary) -> None:
         """
-        A job ended, completely or not.
+        Receive the end of a job, completed or not.
 
         Parameters
         ----------
@@ -74,7 +80,7 @@ class InferenceListener(Protocol):
 
     def on_failed(self, job: InferenceJob, message: str) -> None:
         """
-        The model failed; the job stopped.
+        Receive the model error that stopped a job.
 
         Parameters
         ----------
@@ -87,8 +93,9 @@ class InferenceListener(Protocol):
 
     def on_access_needed(self, job: InferenceJob, error: WeightsAccessError) -> None:
         """
-        The model was not loaded because the Hugging Face account may not download its weights yet; the job stopped
-        before recognizing anything.
+        Receive that the Hugging Face account may not download the weights of a job yet.
+
+        The job stopped before loading the model and recognized nothing.
 
         Parameters
         ----------

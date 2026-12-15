@@ -136,24 +136,9 @@ class ClassDefinition:
         """
         return self.text_queries == (self.name,)
 
-    @property
-    def text(self) -> str:
-        """
-        The class written as in a class list file.
-
-        Returns
-        -------
-        str
-            ``name`` when queried by its name only, ``name: phrase, phrase`` otherwise (``name:`` without phrases).
-        """
-        if self.is_named_query:
-            return self.name
-        phrases: str = f"{self.PHRASE_SEPARATOR} ".join(self.text_queries)
-        return f"{self.name}{self.QUERY_SEPARATOR} {phrases}".rstrip()
-
     def renamed(self, name: str) -> "ClassDefinition":
         """
-        Same class under another name; a class queried by its name is then queried by the new name.
+        Return the same class under another name; a class queried by its name is then queried by the new name.
 
         Parameters
         ----------
@@ -171,7 +156,7 @@ class ClassDefinition:
 
     def with_text_queries(self, text_queries: tuple[str, ...]) -> "ClassDefinition":
         """
-        Same class queried by other phrases.
+        Return the same class queried by other phrases.
 
         Parameters
         ----------

@@ -13,6 +13,8 @@ class ObjectPromptBuilder:
 
     def __init__(self, supported_elements: frozenset[PromptElement]) -> None:
         """
+        Build prompts of the elements a model takes.
+
         Parameters
         ----------
         supported_elements : frozenset[PromptElement]

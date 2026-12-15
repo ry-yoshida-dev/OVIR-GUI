@@ -1,3 +1,4 @@
+import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -5,13 +6,14 @@ from classification_format import AnnotationFormat as LabelAnnotationFormat
 from object_detection_format import AnnotationFormat as BoxAnnotationFormat
 from segmentation_format import AnnotationFormat as MaskAnnotationFormat
 
-from ..media import MediaItem
+from ..media import FrameKey, MediaItem
 from ..results import RecognitionTask
 from .choices.format import ExportFormat
 from .options import ExportOptions
 from .overlay_renderer import OverlayRenderer
 from .pictures.files import PictureFiles
 from .pictures.item import ExportItem
+from .pictures.names import PictureNames
 from .report import ExportReport
 from .writers.annotated_image import AnnotatedImageWriter
 from .writers.annotated_video import AnnotatedVideoWriter
@@ -26,14 +28,17 @@ from .writers.table import TableExportWriter
 
 class ResultExporter:
     """
-    Writes exported pictures in the chosen format, with optional annotated images and videos; runs off the owning
-    thread and touches only what it is given.
+    Writes exported pictures in the chosen format, with optional annotated images and videos.
+
+    It runs off the owning thread and touches only what it is given.
     """
 
     def __init__(
         self, media: Mapping[Path, MediaItem], class_colors: Mapping[str, str], is_label_confidence_shown: bool
     ) -> None:
         """
+        Export pictures of open media.
+
         Parameters
         ----------
         media : Mapping[Path, MediaItem]
@@ -75,40 +80,103 @@ class ResultExporter:
         OSError
             If a file cannot be written.
         """
-        if not items:
-            raise ValueError("No recognized pictures to export.")
-        export_format: ExportFormat = options.export_format
-        if task not in export_format.tasks:
-            raise ValueError(f"{export_format.label} cannot hold {task.value} results.")
+        self._require_exportable(items, task, options)
         directory: Path = options.output_directory
+        export_format: ExportFormat = options.export_format
         directory.mkdir(parents=True, exist_ok=True)
-        pictures: PictureFiles = PictureFiles(directory, self._media)
-        if export_format.is_picture_file_needed:
-            pictures.prepare([item.frame_key for item in items])
-        written: list[Path] = list(pictures.written_paths)
-        written.extend(self._write_format(items, task, options, class_names, pictures))
+        pictures: PictureFiles = PictureFiles(self._media, PictureNames(item.frame_key for item in items))
+        frame_keys: list[FrameKey] = [item.frame_key for item in items]
+        written: list[Path] = []
+        if export_format.is_picture_copied:
+            with tempfile.TemporaryDirectory(prefix="ovir_export_") as temporary:
+                pictures.prepare(frame_keys, export_format.picture_identity, Path(temporary))
+                pictures.skip_missing()
+                written.extend(self._write_format(items, task, options, class_names, pictures))
+        else:
+            if export_format.is_picture_file_needed:
+                pictures.prepare(frame_keys, export_format.picture_identity, directory)
+            written.extend(pictures.written_paths)
+            written.extend(self._write_format(items, task, options, class_names, pictures))
+        exported: list[ExportItem] = [item for item in items if item.frame_key not in pictures.skipped_keys]
         annotated_count: int | None = None
         if options.is_annotated_image_saved:
-            annotated_paths: tuple[Path, ...] = AnnotatedImageWriter(self._renderer).write(
-                items, self._media, directory
-            )
+            annotated_paths: tuple[Path, ...] = AnnotatedImageWriter(self._renderer).write(items, pictures, directory)
             written.extend(annotated_paths)
             annotated_count = len(annotated_paths)
         if options.is_annotated_video_saved:
-            video_paths: tuple[Path, ...] = AnnotatedVideoWriter(self._renderer).write(items, self._media, directory)
+            video_paths: tuple[Path, ...] = AnnotatedVideoWriter(self._renderer).write(
+                items, self._media, pictures, directory
+            )
             written.extend(video_paths)
             annotated_count = (annotated_count or 0) + len(video_paths)
         return ExportReport(
             format_name=export_format.label,
             output_directory=directory,
-            picture_count=len(items),
+            picture_count=len(exported),
+            skipped_count=len(pictures.skipped_keys),
             finding_count=sum(
                 len(item.labels) if task is RecognitionTask.CLASSIFICATION else len(item.result.instances)
-                for item in items
+                for item in exported
             ),
             written_paths=tuple(written),
             annotated_count=annotated_count,
         )
+
+    def write_labels(
+        self,
+        items: Sequence[ExportItem],
+        task: RecognitionTask,
+        options: ExportOptions,
+        class_names: Sequence[str],
+        names: PictureNames,
+    ) -> tuple[Path, ...]:
+        """
+        Write what an export of the pictures would, without the picture files its labels refer to.
+
+        Parameters
+        ----------
+        items : Sequence[ExportItem]
+            Pictures to write, all of the exported ones or some.
+        task : RecognitionTask
+            Task of the results.
+        options : ExportOptions
+            Format and destination; annotated media are not written.
+        class_names : Sequence[str]
+            Current classes in id order.
+        names : PictureNames
+            Names of all exported pictures.
+
+        Returns
+        -------
+        tuple[Path, ...]
+            Written files.
+
+        Raises
+        ------
+        ValueError
+            If there are no pictures or the format does not fit the task.
+        OSError
+            If a file cannot be written.
+        """
+        self._require_exportable(items, task, options)
+        options.output_directory.mkdir(parents=True, exist_ok=True)
+        export_format: ExportFormat = options.export_format
+        pictures: PictureFiles = PictureFiles(self._media, names)
+        frame_keys: list[FrameKey] = [item.frame_key for item in items]
+        if not export_format.is_picture_copied:
+            pictures.plan(frame_keys, export_format.picture_identity, options.output_directory)
+            return self._write_format(items, task, options, class_names, pictures)
+        with tempfile.TemporaryDirectory(prefix="ovir_export_") as temporary:
+            pictures.prepare(frame_keys, export_format.picture_identity, Path(temporary))
+            pictures.skip_missing()
+            return self._write_format(items, task, options, class_names, pictures)
+
+    @staticmethod
+    def _require_exportable(items: Sequence[ExportItem], task: RecognitionTask, options: ExportOptions) -> None:
+        if not items:
+            raise ValueError("No recognized pictures to export.")
+        if task not in options.export_format.tasks:
+            raise ValueError(f"{options.export_format.label} cannot hold {task.value} results.")
 
     def _write_format(
         self,
@@ -164,5 +232,5 @@ class ResultExporter:
                 return ClassFolderWriter().write(items, pictures, directory)
             case ExportFormat.CROPPED_OBJECTS:
                 return CroppedObjectWriter(options.crop_options, is_confidence_included).write(
-                    items, self._media, directory
+                    items, pictures, directory
                 )

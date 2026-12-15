@@ -3,7 +3,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar
 
+from PIL import Image
+
 from ..files.atomic import AtomicFile
+from ..files.name import FileName
 from .archive import ClassSetArchive
 from .classes import ClassSet
 from .entry import ClassSetEntry
@@ -18,10 +21,11 @@ class ClassSetStore:
     """
 
     CLASS_SET_DIRECTORY_NAME: ClassVar[str] = "classes"
-    FORBIDDEN_NAME_CHARACTERS: ClassVar[frozenset[str]] = frozenset('/\\:*?"<>|')
 
     def __init__(self, root_directory: Path) -> None:
         """
+        Keep the class sets of a data directory.
+
         Parameters
         ----------
         root_directory : Path
@@ -49,7 +53,8 @@ class ClassSetStore:
         Returns
         -------
         tuple[str, ...]
-            Stems of the ``.ovirset`` files in ``classes/``, sorted regardless of case.
+            Stems of the ``.ovirset`` files in ``classes/``, sorted regardless of case; hidden files, such as the
+            ``._<name>`` files macOS writes on foreign drives, are left out.
         """
         if not self.class_set_directory.is_dir():
             return ()
@@ -58,7 +63,7 @@ class ClassSetStore:
                 (
                     path.stem
                     for path in self.class_set_directory.iterdir()
-                    if path.is_file() and ClassSetArchive.is_archive_path(path)
+                    if path.is_file() and ClassSetArchive.is_archive_path(path) and FileName.is_plain(path.stem)
                 ),
                 key=str.casefold,
             )
@@ -107,6 +112,31 @@ class ClassSetStore:
             If the class set cannot be read.
         """
         return self._archive_of(name).read()
+
+    def read_reference_image(self, name: str, digest: str) -> Image.Image:
+        """
+        Read the pixels of one reference image of a saved class set, without decoding the others.
+
+        Parameters
+        ----------
+        name : str
+            Class set name.
+        digest : str
+            Digest of the image.
+
+        Returns
+        -------
+        Image.Image
+            RGB pixels of the image.
+
+        Raises
+        ------
+        ValueError
+            If the name is not usable as a file name, the archive is invalid or it holds no such image.
+        OSError
+            If the class set cannot be read.
+        """
+        return self._archive_of(name).read_image(digest)
 
     def write_class_set(self, name: str, class_set: ClassSet) -> None:
         """
@@ -254,8 +284,6 @@ class ClassSetStore:
         stripped_name: str = name.strip()
         if not stripped_name:
             raise ValueError("Class set name must not be blank.")
-        if stripped_name.startswith(".") or any(
-            character in self.FORBIDDEN_NAME_CHARACTERS or not character.isprintable() for character in stripped_name
-        ):
+        if not FileName.is_plain(stripped_name):
             raise ValueError(f"Class set name must be a plain file name without a leading dot: {stripped_name!r}")
         return ClassSetArchive(self.class_set_directory / f"{stripped_name}{ClassSetArchive.SUFFIX}")

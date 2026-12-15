@@ -7,10 +7,11 @@ from typing import ClassVar
 
 from PIL import Image
 
+from ...data_types import JsonValue
 from ...prompting import ReferenceBox, ReferenceImage
 from ...vocabulary import ClassDefinition
 from ..files.atomic import AtomicFile
-from ..files.json_fields import JsonFields, JsonValue
+from ..files.json_fields import JsonFields
 from ..files.zip_manifest import ZipManifest
 from .classes import ClassSet
 from .reference_image import StoredReferenceImage
@@ -47,6 +48,8 @@ class ClassSetArchive:
 
     def __init__(self, path: Path) -> None:
         """
+        Name the archive; the file is not opened.
+
         Parameters
         ----------
         path : Path
@@ -118,6 +121,37 @@ class ClassSetArchive:
             If the file is not a class set archive or its manifest is invalid.
         """
         return self._read_with(self._summary_from)
+
+    def read_image(self, digest: str) -> Image.Image:
+        """
+        Read the pixels of one reference image, without decoding the others.
+
+        Parameters
+        ----------
+        digest : str
+            Digest of the image.
+
+        Returns
+        -------
+        Image.Image
+            RGB pixels matching the digest.
+
+        Raises
+        ------
+        OSError
+            If the file cannot be read.
+        ValueError
+            If the file is not a class set archive, holds no such image, or the image does not match its digest.
+        """
+
+        def image_from(archive: zipfile.ZipFile, manifest: dict[str, JsonValue]) -> Image.Image:
+            for value in JsonFields.list_of(manifest.get("reference_images"), "reference_images"):
+                entry: dict[str, JsonValue] = JsonFields.object_of(value, "reference image")
+                if entry.get("digest") == digest:
+                    return self._read_image(archive, entry).pixels
+            raise ValueError(f"{self._path.name} holds no reference image with the digest {digest}.")
+
+        return self._read_with(image_from)
 
     def _read_with[ContentT](self, reader: Callable[[zipfile.ZipFile, dict[str, JsonValue]], ContentT]) -> ContentT:
         def checked_reader(archive: zipfile.ZipFile, manifest: dict[str, JsonValue]) -> ContentT:
@@ -200,11 +234,10 @@ class ClassSetArchive:
                 image_file: str = self._image_file_of(image)
                 if image_file in written_files:
                     continue
-                archive.writestr(
-                    image_file,
-                    self._png_bytes_of(class_set.reference_pixels[image]),
-                    compress_type=zipfile.ZIP_STORED,
-                )
+                content: bytes | None = self._stored_content_of(image_file)
+                if content is None:
+                    content = self._png_bytes_of(class_set.reference_pixels[image])
+                archive.writestr(image_file, content, compress_type=zipfile.ZIP_STORED)
                 written_files.add(image_file)
 
     def _require_format(self, manifest: dict[str, JsonValue]) -> None:
@@ -243,13 +276,7 @@ class ClassSetArchive:
             or not (0 <= image_index < len(reference_images))
         ):
             raise ValueError(f"Reference box image must index reference_images. got {image_index!r}")
-        corners: list[float] = [
-            JsonFields.number_of(corner, "reference box corner")
-            for corner in JsonFields.list_of(entry.get("xyxy"), "xyxy")
-        ]
-        if len(corners) != 4:
-            raise ValueError(f"Reference box xyxy must hold 4 numbers. got {corners}")
-        left, top, right, bottom = corners
+        left, top, right, bottom = JsonFields.numbers_of(entry.get("xyxy"), "reference box xyxy", 4)
         return ReferenceBox(
             reference_image=reference_images[image_index],
             class_name=JsonFields.string_of(entry.get("class_name"), "reference box class_name"),
@@ -261,6 +288,16 @@ class ClassSetArchive:
 
     def _image_file_of(self, reference_image: ReferenceImage) -> str:
         return f"{self.IMAGE_DIRECTORY}/{reference_image.digest}.png"
+
+    def _stored_content_of(self, image_file: str) -> bytes | None:
+        # Images are named by their digest, so the replaced archive already holds the encoding of an unchanged one.
+        if not zipfile.is_zipfile(self._path):
+            return None
+        try:
+            with zipfile.ZipFile(self._path) as replaced:
+                return replaced.read(image_file) if image_file in replaced.namelist() else None
+        except zipfile.BadZipFile:
+            return None
 
     @staticmethod
     def _png_bytes_of(image: Image.Image) -> bytes:

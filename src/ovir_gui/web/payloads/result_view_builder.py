@@ -1,30 +1,37 @@
+import asyncio
 from pathlib import Path
 
+from ...data_types import JsonObject, JsonValue
 from ...inference import MaskGenerationModel, ModelProfile
 from ...media import FrameKey, MediaItem, VideoInfo
 from ...prompting import PromptChange
+from ...result_library import ProfileSummary, ResultCatalog, StoredResult
 from ...results import Finding, FrameResult, RecognizedInstance
-from ...results.in_memory import ProfileSummary, ResultCatalog, StoredResult
 from ...review import ClassThresholds, ReviewFilter
-from ...storage import JsonValue
 from ...vocabulary import ClassColors
 from ...workspace import Workspace
-from ..json_object import JsonObject
+from .frame_view import FrameView
 from .frame_view_context import FrameViewContext
+from .listed_picture import ListedPicture
 
 
 class ResultViewBuilder:
     """
-    JSON documents of the stored results: findings over a picture or a playing video, the result table, the
-    timeline of a video and the profile list.
+    JSON documents of the stored results.
+
+    These are the findings over a picture or a playing video, the result table, the timeline of a video and the profile
+    list.
 
     Pictures are named by ``path`` and ``frame`` (``null`` for an image). Boxes and mask outlines are in pixels of the
     full upright picture.
+
+    Documents of findings are built on another thread from what is gathered on the event loop, since tracing the mask
+    outlines of a whole video or listing thousands of pictures takes long.
     """
 
-    def frame(self, workspace: Workspace, path: Path, frame_index: int | None) -> JsonObject:
+    async def frame(self, workspace: Workspace, path: Path, frame_index: int | None) -> JsonObject:
         """
-        Findings shown over one picture with the shown and the compared profile.
+        Describe the findings shown over one picture with the shown and the compared profile.
 
         Parameters
         ----------
@@ -47,13 +54,14 @@ class ResultViewBuilder:
             If the file is not open.
         """
         item: MediaItem = workspace.media_item(path)
-        return self._frame_of(FrameViewContext.of(workspace), path, item.key_at(frame_index))
+        view: FrameView = FrameViewContext.of(workspace).view_of(item.key_at(frame_index))
+        return await asyncio.to_thread(self._frame_of, view)
 
-    def video_frames(
+    async def video_frames(
         self, workspace: Workspace, path: Path, after_frame: int | None = None, until_frame: int | None = None
     ) -> JsonObject:
         """
-        Findings of every recognized frame of a video, drawn over the video while it plays in the browser.
+        Describe the findings of every recognized frame of a video, drawn over the video while it plays.
 
         Parameters
         ----------
@@ -90,12 +98,11 @@ class ResultViewBuilder:
             for frame_index in frame_indices
             if frame_index > first_frame and (until_frame is None or frame_index <= until_frame)
         ]
-        return {
-            "path": str(path),
-            "frames": [self._frame_of(context, path, item.key_at(frame_index)) for frame_index in frame_indices],
-        }
+        views: list[FrameView] = [context.view_of(item.key_at(frame_index)) for frame_index in frame_indices]
+        frames: list[JsonValue] = await asyncio.to_thread(lambda: [self._frame_of(view) for view in views])
+        return {"path": str(path), "frames": frames}
 
-    def results(self, workspace: Workspace) -> JsonObject:
+    async def results(self, workspace: Workspace) -> JsonObject:
         """
         Every recognized picture of the open media with its findings, for the result table.
 
@@ -116,38 +123,18 @@ class ResultViewBuilder:
         if catalog is None or profile is None:
             return {"profile_key": None, "task": workspace.task.value, "pictures": []}
         review_filter: ReviewFilter = workspace.review.review_filter
-        thresholds: ClassThresholds = review_filter.thresholds
         recognized: tuple[FrameKey, ...] = workspace.read_model.recognized_keys(catalog)
         outdated: dict[FrameKey, PromptChange] = workspace.read_model.outdated_keys(profile, recognized)
-        pictures: list[JsonValue] = []
+        listed: list[ListedPicture] = []
         for frame_key in recognized:
             stored: StoredResult | None = catalog.stored_of(frame_key)
             if stored is None:
                 continue
-            item: MediaItem = workspace.media_item(frame_key.path)
-            change: PromptChange | None = outdated.get(frame_key)
-            pictures.append(
-                {
-                    "path": str(frame_key.path),
-                    "name": frame_key.path.name,
-                    "frame": frame_key.frame_index,
-                    "seconds": item.seconds_at(frame_key),
-                    "width": stored.result.image_size.width,
-                    "height": stored.result.image_size.height,
-                    "outdated": None if change is None else change.description,
-                    "scores": [
-                        {
-                            "class_name": score.class_name,
-                            "score": score.score,
-                            "is_reaching_minimum": thresholds.is_reaching_minimum(
-                                score.class_name, score.matched_prompt, score.score
-                            ),
-                        }
-                        for score in stored.result.ranked_scores
-                    ],
-                    "findings": self._finding_entries(stored, review_filter),
-                }
-            )
+            seconds: float | None = workspace.media_item(frame_key.path).seconds_at(frame_key)
+            listed.append(ListedPicture(frame_key, stored, seconds, outdated.get(frame_key)))
+        pictures: list[JsonValue] = await asyncio.to_thread(
+            lambda: [self._listed_picture(picture, review_filter) for picture in listed]
+        )
         return {"profile_key": profile.key, "task": profile.task.value, "pictures": pictures}
 
     @staticmethod
@@ -255,28 +242,45 @@ class ResultViewBuilder:
             "finding_count": summary.finding_count,
         }
 
-    def _frame_of(self, context: FrameViewContext, path: Path, frame_key: FrameKey) -> JsonObject:
-        shown_catalog: ResultCatalog | None = context.shown_catalog
-        displayed: FrameKey | None = None if shown_catalog is None else shown_catalog.displayed_key(frame_key)
-        stored: StoredResult | None = None
-        if shown_catalog is not None and displayed is not None:
-            stored = shown_catalog.stored_of(displayed)
-        change: PromptChange | None = None if displayed is None else context.change_of(displayed)
-        compared_catalog: ResultCatalog | None = context.compared_catalog
-        compared_key: FrameKey | None = None if compared_catalog is None else compared_catalog.displayed_key(frame_key)
-        compared_result: FrameResult | None = (
-            None if compared_catalog is None or compared_key is None else compared_catalog.result_of(compared_key)
-        )
-        compared_profile: ModelProfile | None = context.compared_profile
+    @classmethod
+    def _listed_picture(cls, picture: ListedPicture, review_filter: ReviewFilter) -> JsonObject:
+        thresholds: ClassThresholds = review_filter.thresholds
+        result: FrameResult = picture.stored.result
         return {
-            "path": str(path),
-            "frame": frame_key.frame_index,
-            "task": context.task.value,
-            "result_frame": None if displayed is None else displayed.frame_index,
+            "path": str(picture.frame_key.path),
+            "name": picture.frame_key.path.name,
+            "frame": picture.frame_key.frame_index,
+            "seconds": picture.seconds,
+            "width": result.image_size.width,
+            "height": result.image_size.height,
+            "outdated": None if picture.change is None else picture.change.description,
+            "scores": [
+                {
+                    "class_name": score.class_name,
+                    "score": score.score,
+                    "is_reaching_minimum": thresholds.is_reaching_minimum(
+                        score.class_name, score.matched_prompt, score.score
+                    ),
+                }
+                for score in result.ranked_scores
+            ],
+            "findings": cls._finding_entries(picture.stored, review_filter),
+        }
+
+    @classmethod
+    def _frame_of(cls, view: FrameView) -> JsonObject:
+        stored: StoredResult | None = view.stored
+        change: PromptChange | None = view.change
+        compared_result: FrameResult | None = view.compared_result
+        return {
+            "path": str(view.frame_key.path),
+            "frame": view.frame_key.frame_index,
+            "task": view.task.value,
+            "result_frame": None if view.displayed_key is None else view.displayed_key.frame_index,
             "is_recognized": stored is not None,
-            "is_exact": displayed == frame_key,
+            "is_exact": view.displayed_key == view.frame_key,
             "outdated": None if change is None or change.is_unchanged else change.description,
-            "findings": [] if stored is None else self._frame_findings(stored, context.review_filter),
+            "findings": [] if stored is None else cls._frame_findings(stored, view.review_filter),
             "scores": []
             if stored is None
             else [
@@ -291,23 +295,24 @@ class ResultViewBuilder:
                 for score in stored.result.ranked_scores
             ],
             "compared": None
-            if compared_profile is None or compared_result is None
+            if view.compared_profile is None or compared_result is None
             else {
-                "model_name": compared_profile.label,
+                "model_name": view.compared_profile.label,
                 "findings": [
-                    self._instance_entry(index, instance, True, True)
+                    cls._instance_entry(index, instance, True, True)
                     for index, instance in enumerate(compared_result.instances)
                 ],
                 "top_class": compared_result.ranked_scores[0].class_name if compared_result.class_scores else None,
             },
         }
 
-    def _frame_findings(self, stored: StoredResult, review_filter: ReviewFilter) -> list[JsonValue]:
+    @classmethod
+    def _frame_findings(cls, stored: StoredResult, review_filter: ReviewFilter) -> list[JsonValue]:
         if stored.result.class_scores:
-            return self._finding_entries(stored, review_filter)
+            return cls._finding_entries(stored, review_filter)
         passing: frozenset[int] = review_filter.passing_indices_of(stored.result)
         return [
-            self._instance_entry(
+            cls._instance_entry(
                 index,
                 instance,
                 stored.is_accepted(index),

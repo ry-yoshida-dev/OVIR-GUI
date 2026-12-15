@@ -1,20 +1,17 @@
 from pathlib import Path
 
+from ...data_types import JsonObject, JsonValue
 from ...export import CropImageFormat, ExportFormat, ExportPurpose
-from ...storage import JsonValue
 from ...workspace import ActionReply, ExportPlan
-from ..json_object import JsonObject
 
 
 class ReplyBuilder:
-    """
-    JSON answers to requests: the outcome of an action and what an export would write.
-    """
+    """JSON answers to requests: the outcome of an action and what an export would write."""
 
     @staticmethod
     def export_plan(plan: ExportPlan, default_directory: Path) -> JsonObject:
         """
-        What an export would write, with the choices of the export dialog.
+        Describe what an export would write, with the choices of the export dialog.
 
         Parameters
         ----------

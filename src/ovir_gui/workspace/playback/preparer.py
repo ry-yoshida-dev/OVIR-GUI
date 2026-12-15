@@ -11,8 +11,9 @@ from .state import PlaybackState
 
 class PlaybackPreparer:
     """
-    Encodes browser-playable copies of open videos the browser cannot decode, off the owning thread, and tells which
-    file to play.
+    Encodes browser-playable copies of open videos the browser cannot decode, off the owning thread.
+
+    It also tells which file to play.
 
     A copy is made once per video and cached in the data directory; a failed encoding is reported and can be retried.
     Copies are encoded one at a time on a thread of their own, so a long encoding never holds up the threads serving
@@ -23,6 +24,8 @@ class PlaybackPreparer:
         self, scheduler: TaskScheduler, store: PlaybackStore, working: WorkingState, notifier: StatusNotifier
     ) -> None:
         """
+        Start with no video to encode.
+
         Parameters
         ----------
         scheduler : TaskScheduler
@@ -120,9 +123,7 @@ class PlaybackPreparer:
         encoding.add_done_callback(lambda finished: self._scheduler.dispatch(lambda: self._on_finished(path, finished)))
 
     def stop(self) -> None:
-        """
-        Abort the encoding in progress and drop the queued ones, without waiting, e.g. when the server quits.
-        """
+        """Abort the encoding in progress and drop the queued ones, without waiting, e.g. when the server quits."""
         self._writer.stop()
         self._encoder.shutdown(wait=False, cancel_futures=True)
 

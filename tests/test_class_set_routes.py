@@ -1,0 +1,110 @@
+import io
+import threading
+import time
+from collections.abc import Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
+from pathlib import Path
+
+import pytest
+from fake_recognizer_session import FakeRecognizerSession
+from fastapi.testclient import TestClient
+from httpx2 import Response
+from PIL import Image
+
+from ovir_gui.inference import DeviceAvailability, ModelSelector, PresetCatalog
+from ovir_gui.storage import ClassSet, ClassSetStore
+from ovir_gui.web import EmbeddingPolicy, WebApplication
+from ovir_gui.workspace import WorkspaceStores
+
+ACCESS_TOKEN = "test-token"
+WAIT_SECONDS = 30.0
+
+
+class TestClassSetRoutes:
+    """
+    Class sets are written and read while the server answers other requests, and edits made meanwhile are not lost.
+    """
+
+    @pytest.fixture
+    def client(self, tmp_path: Path) -> Iterator[TestClient]:
+        availability: DeviceAvailability = DeviceAvailability(is_cuda_available=False, is_mps_available=False)
+        application: WebApplication = WebApplication(
+            ModelSelector(PresetCatalog.from_packages(), availability),
+            WorkspaceStores.in_directory(tmp_path / "data"),
+            [],
+            tmp_path,
+            ACCESS_TOKEN,
+            "ovir_gui_test",
+            EmbeddingPolicy(),
+            session=FakeRecognizerSession(),
+        )
+        with TestClient(application.build()) as client:
+            _ = client.get(f"/?token={ACCESS_TOKEN}")
+            yield client
+
+    @staticmethod
+    def _names(client: TestClient) -> list[str]:
+        return [entry["name"] for entry in client.get("/api/state").json()["classes"]]
+
+    def _add_reference(self, client: TestClient, color: str) -> None:
+        content: io.BytesIO = io.BytesIO()
+        Image.new("RGB", (40, 30), color).save(content, "PNG")
+        files: dict[str, tuple[str, bytes]] = {"file": (f"{color}.png", content.getvalue())}
+        draft: Response = client.post("/api/references/drafts", files=files)
+        body: dict[str, object] = {"draft_id": draft.json()["draft_id"], "class_index": 0, "boxes": []}
+        assert client.post("/api/references", json=body).is_success
+
+    def test_saved_set_is_loaded_again_with_its_images(self, client: TestClient) -> None:
+        self._add_reference(client, "red")
+        self._add_reference(client, "blue")
+        assert client.post("/api/class-sets/save", json={"name": "street"}).is_success
+        state: dict[str, object] = client.get("/api/state").json()["class_set"]
+        assert (state["name"], state["is_edited"], state["names"]) == ("street", False, ["street"])
+        assert client.post("/api/classes/clear").is_success
+        assert client.post("/api/class-sets/load", json={"name": "street"}).is_success
+        classes: list[dict[str, list[dict[str, str]]]] = client.get("/api/state").json()["classes"]
+        assert [reference["name"] for reference in classes[0]["references"]] == ["red.png", "blue.png"]
+        image: Response = client.get(
+            "/api/class-sets/street/image", params={"digest": classes[0]["references"][1]["digest"]}
+        )
+        assert Image.open(io.BytesIO(image.content)).convert("RGB").getpixel((5, 5)) == (0, 0, 254)
+
+    def test_classes_edited_while_saving_stay_edited(self, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+        is_writing: threading.Event = threading.Event()
+        may_finish: threading.Event = threading.Event()
+        write: object = ClassSetStore.write_class_set
+
+        def slow_write(store: ClassSetStore, name: str, class_set: ClassSet) -> None:
+            is_writing.set()
+            assert may_finish.wait(WAIT_SECONDS)
+            assert callable(write)
+            write(store, name, class_set)
+
+        monkeypatch.setattr(ClassSetStore, "write_class_set", slow_write)
+        with ThreadPoolExecutor(1) as executor:
+            saving: Future[Response] = executor.submit(client.post, "/api/class-sets/save", json={"name": "street"})
+            assert is_writing.wait(WAIT_SECONDS)
+            started: float = time.monotonic()
+            assert client.put("/api/classes/text", json={"text": "tree"}).is_success
+            assert time.monotonic() - started < WAIT_SECONDS / 2
+            may_finish.set()
+            assert saving.result().is_success
+        state: dict[str, object] = client.get("/api/state").json()["class_set"]
+        assert (state["name"], state["is_edited"]) == ("street", True)
+        assert self._names(client) == ["tree"]
+
+    def test_class_list_file_replaces_the_classes(self, client: TestClient) -> None:
+        files: dict[str, tuple[str, bytes]] = {"file": ("classes.txt", b"tree\nhouse: home, cabin\n")}
+        assert client.post("/api/classes/file", files=files).is_success
+        assert self._names(client) == ["tree", "house"]
+        empty: Response = client.post("/api/classes/file", files={"file": ("empty.txt", b"\n")})
+        assert empty.status_code == 400
+
+    def test_exported_set_is_imported_under_its_file_name(self, client: TestClient) -> None:
+        self._add_reference(client, "red")
+        assert client.post("/api/class-sets/save", json={"name": "street"}).is_success
+        content: bytes = client.get("/api/class-sets/street/file").content
+        assert client.post("/api/class-sets/import", files={"file": ("copy.ovirset", content)}).is_success
+        assert client.get("/api/state").json()["class_set"]["names"] == ["copy", "street"]
+        assert client.post("/api/classes/file", files={"file": ("copy.ovirset", content)}).is_success
+        assert client.get("/api/state").json()["class_set"]["name"] == ""

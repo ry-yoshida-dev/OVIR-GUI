@@ -3,10 +3,11 @@ from typing import ClassVar
 
 from open_vocabulary_classification import AggregationStep, PromptAggregation
 
+from ...data_types import JsonValue
 from ...inference import ComputeDevice, ComputePrecision, ModelSelection
 from ...media import InferenceMode
 from ...results import RecognitionTask
-from ..files.json_fields import JsonFields, JsonValue
+from ..files.json_fields import JsonFields
 from ..files.json_object import JsonFile
 from .media import SessionMedia
 from .state import Session
@@ -15,37 +16,26 @@ from .task_settings import SessionTaskSettings
 
 class SessionStore:
     """
-    Open media, shown picture, sampling, inference and model choices of each task and the chosen task, remembered in
-    ``session.json`` of a data directory.
+    Open media, shown picture, sampling, inference and model choices of each task and the chosen task.
 
-    Parts that cannot be read are dropped one by one, so a preset removed from a library loses only its selection.
-    A file of the earlier format, holding one media list for all tasks, gives that list to its stored task; one holding
-    a single sampling and inference choice gives it to every task.
-    The directory is created only when written to.
+    They are remembered in ``session.json`` of a data directory. Parts that cannot be read are dropped one by one, so a
+    preset removed from a library loses only its selection. A file of the earlier format, holding one media list for all
+    tasks, gives that list to its stored task; one holding a single sampling and inference choice gives it to every
+    task. The directory is created only when written to.
     """
 
     FILE_NAME: ClassVar[str] = "session.json"
 
     def __init__(self, root_directory: Path) -> None:
         """
+        Keep the session of a data directory.
+
         Parameters
         ----------
         root_directory : Path
             Data directory holding the file.
         """
         self._file: JsonFile = JsonFile(root_directory / self.FILE_NAME)
-
-    @property
-    def path(self) -> Path:
-        """
-        File holding the session.
-
-        Returns
-        -------
-        Path
-            ``session.json`` in the data directory, whether or not it exists.
-        """
-        return self._file.path
 
     def load(self) -> Session:
         """

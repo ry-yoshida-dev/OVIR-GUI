@@ -2,25 +2,27 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
+from ...data_types import JsonValue
 from ...results import RecognitionTask
 from ...review import DuplicateSuppression
-from ..files.json_fields import JsonFields, JsonValue
+from ..files.json_fields import JsonFields
 from ..files.task_settings import TaskSettingsFile
 
 
 class DuplicateSuppressionStore:
     """
-    Review suppression of duplicates per task, remembered between runs in ``duplicate_suppression.json`` of a data
-    directory.
+    Review suppression of duplicates per task, remembered between runs.
 
-    The file looks like ``{"detection": {"enabled": true, "overlap": 0.5, "classes": {"car": 0.7}}}``. The directory
-    is created only when written to.
+    ``duplicate_suppression.json`` of a data directory looks like ``{"detection": {"enabled": true, "overlap": 0.5,
+    "classes": {"car": 0.7}}}``. The directory is created only when written to.
     """
 
     FILE_NAME: ClassVar[str] = "duplicate_suppression.json"
 
     def __init__(self, root_directory: Path) -> None:
         """
+        Keep the suppressions of a data directory.
+
         Parameters
         ----------
         root_directory : Path
@@ -29,18 +31,6 @@ class DuplicateSuppressionStore:
         self._file: TaskSettingsFile[DuplicateSuppression] = TaskSettingsFile(
             root_directory / self.FILE_NAME, "suppressions", self._suppression_of, self._content_of
         )
-
-    @property
-    def path(self) -> Path:
-        """
-        File holding the suppressions.
-
-        Returns
-        -------
-        Path
-            ``duplicate_suppression.json`` in the data directory, whether or not it exists.
-        """
-        return self._file.path
 
     def load(self) -> dict[RecognitionTask, DuplicateSuppression]:
         """

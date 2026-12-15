@@ -13,6 +13,7 @@ from ..presets.model import ModelPreset
 from ..presets.selection import ModelSelection
 from ..profiles.model import ModelProfile
 from ..profiles.option import ProfileOption
+from .engine_settings import EngineSettings
 from .threshold_controls import ThresholdControls
 
 if TYPE_CHECKING:
@@ -32,6 +33,8 @@ class RecognitionModel(ABC):
 
     def __init__(self, preset: ModelPreset) -> None:
         """
+        Keep the preset and its settings.
+
         Parameters
         ----------
         preset : ModelPreset
@@ -84,6 +87,10 @@ class RecognitionModel(ABC):
 
     @property
     @abstractmethod
+    def _engine_settings(self) -> EngineSettings:
+        """Library settings holding the checkpoint, device and precision."""
+
+    @property
     def weights_path(self) -> str:
         """
         Checkpoint the model loads.
@@ -93,6 +100,7 @@ class RecognitionModel(ABC):
         str
             Hub id or local path.
         """
+        return self._engine_settings.weights_path
 
     @property
     def downloaded_weights_paths(self) -> tuple[str, ...]:
@@ -107,7 +115,6 @@ class RecognitionModel(ABC):
         return (self.weights_path,)
 
     @property
-    @abstractmethod
     def device(self) -> ComputeDevice:
         """
         Device the model runs on.
@@ -117,9 +124,9 @@ class RecognitionModel(ABC):
         ComputeDevice
             Requested device.
         """
+        return ComputeDevice(self._engine_settings.device.value)
 
     @property
-    @abstractmethod
     def precision(self) -> ComputePrecision:
         """
         Floating-point type the model runs in.
@@ -129,9 +136,9 @@ class RecognitionModel(ABC):
         ComputePrecision
             Requested precision.
         """
+        return ComputePrecision(self._engine_settings.precision.value)
 
     @property
-    @abstractmethod
     def supported_precisions(self) -> tuple[ComputePrecision, ...]:
         """
         Precisions the model library offers.
@@ -139,11 +146,11 @@ class RecognitionModel(ABC):
         Returns
         -------
         tuple[ComputePrecision, ...]
-            Precisions in display order.
+            Every precision in display order, unless a subclass lacks some.
         """
+        return tuple(ComputePrecision)
 
     @property
-    @abstractmethod
     def batch_size(self) -> int:
         """
         Images per forward pass.
@@ -151,8 +158,9 @@ class RecognitionModel(ABC):
         Returns
         -------
         int
-            Mini-batch size.
+            One unless a subclass recognizes mini-batches.
         """
+        return 1
 
     @property
     @abstractmethod
@@ -287,31 +295,37 @@ class RecognitionModel(ABC):
             Task-specific options.
         """
 
-    @abstractmethod
     def loading_signature(self) -> tuple[str, ...]:
         """
-        What a loaded model depends on; models with equal signatures share loaded weights.
+        Tell what a loaded model depends on; models with equal signatures share loaded weights.
 
         Returns
         -------
         tuple[str, ...]
-            Values that require reloading when they change.
+            Task, backend, checkpoint, device and precision; a subclass adds what else requires reloading.
         """
+        return (self.TASK.value, self.backend, self.weights_path, self.device.value, self.precision.value)
 
-    @abstractmethod
     def as_selection(self) -> ModelSelection:
         """
-        Selection reproducing these settings.
+        Build the selection reproducing these settings.
 
         Returns
         -------
         ModelSelection
-            Preset with every override set to the current value.
+            Preset with its device and precision; a subclass sets the other overrides it takes.
         """
+        return ModelSelection(
+            task=self.TASK,
+            backend=self.backend,
+            preset_name=self._preset.name,
+            device=self.device,
+            precision=self.precision,
+        )
 
     def fitted(self, selection: ModelSelection) -> ModelSelection:
         """
-        Selection of this model with the options it does not take cleared.
+        Clear the options of a selection this model does not take.
 
         Parameters
         ----------
@@ -335,7 +349,7 @@ class RecognitionModel(ABC):
         self, selection: ModelSelection, box_detector_of: Callable[[str], "DetectionModel"]
     ) -> "RecognitionModel":
         """
-        Same preset with the overrides of a selection.
+        Apply the overrides of a selection to the preset.
 
         Parameters
         ----------

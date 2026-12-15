@@ -5,7 +5,7 @@ from pathlib import Path
 from ...export import ExportItem, ExportReport, ExportSelection, ResultExporter
 from ...inference import ModelProfile
 from ...media import FrameKey, MediaKind
-from ...results.in_memory import ResultCatalog, ResultLibrary, StoredResult
+from ...result_library import ResultCatalog, ResultLibrary, StoredResult
 from ..classes.workbench import ClassWorkbench
 from ..messages.action_reply import ActionReply
 from ..messages.status_notifier import StatusNotifier
@@ -41,6 +41,8 @@ class ExportCoordinator:
         resume_background: Callable[[], None],
     ) -> None:
         """
+        Connect the coordinator to the results it exports.
+
         Parameters
         ----------
         scheduler : TaskScheduler
@@ -132,8 +134,9 @@ class ExportCoordinator:
 
     def plan(self, media_kind: MediaKind) -> ExportPlan:
         """
-        What an export of the images or the videos of the shown profile, or of the chosen model without one, would
-        write now.
+        Plan what an export of the images or the videos would write now.
+
+        The export covers the shown profile, or the chosen model when none is shown.
 
         Parameters
         ----------
@@ -176,7 +179,7 @@ class ExportCoordinator:
         self, media_kind: MediaKind, listed_indices: Mapping[FrameKey, frozenset[int]] | None
     ) -> ExportPreviewSource:
         """
-        What a label preview of the stored results of the planned profile is written from now.
+        Collect what a label preview of the stored results of the planned profile is written from now.
 
         Parameters
         ----------
@@ -276,9 +279,11 @@ class ExportCoordinator:
         self._activity_message = ""
         self._last_export = report
         annotated_note: str = "" if report.annotated_count is None else f", {report.annotated_count} annotated"
+        skipped_note: str = f" ({report.skipped_count} unreadable skipped)" if report.skipped_count else ""
         self._notifier.inform(
-            f"Exported {report.format_name}: {report.picture_count} pictures, {report.finding_count} findings, "
-            + f"{report.file_count} files{annotated_note} to {report.output_directory}."
+            f"Exported {report.format_name}: {report.picture_count} pictures{skipped_note}, "
+            + f"{report.finding_count} findings, {report.file_count} files{annotated_note} "
+            + f"to {report.output_directory}."
         )
         on_ended()
 

@@ -24,6 +24,8 @@ class FFmpegInstallation:
 
     def __init__(self, directory: Path) -> None:
         """
+        Use a folder, whether or not a build is in it yet.
+
         Parameters
         ----------
         directory : Path
@@ -33,13 +35,13 @@ class FFmpegInstallation:
 
     @classmethod
     def of_user(cls) -> "FFmpegInstallation":
-        """
+        r"""
         Folder in the local application data of the user, or in the user cache outside Windows.
 
         Returns
         -------
         FFmpegInstallation
-            ``%LOCALAPPDATA%\\ovir-gui\\ffmpeg`` on Windows.
+            ``%LOCALAPPDATA%\ovir-gui\ffmpeg`` on Windows.
         """
         local_application_data: str | None = os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CACHE_HOME")
         base: Path = Path.home() / ".cache" if local_application_data is None else Path(local_application_data)
@@ -94,9 +96,7 @@ class FFmpegInstallation:
         return (self._directory / self.DECLINED_MARKER_NAME).is_file()
 
     def remember_declined(self) -> None:
-        """
-        Remember that the user declined the download.
-        """
+        """Remember that the user declined the download."""
         self._directory.mkdir(parents=True, exist_ok=True)
         (self._directory / self.DECLINED_MARKER_NAME).touch()
 
@@ -126,8 +126,6 @@ class FFmpegInstallation:
         (self._directory / self.DECLINED_MARKER_NAME).unlink(missing_ok=True)
 
     def expose(self) -> None:
-        """
-        Put the downloaded build first on ``PATH``, where torchcodec looks for the FFmpeg DLLs when imported.
-        """
+        """Put the downloaded build first on ``PATH``, where torchcodec looks for the FFmpeg DLLs when imported."""
         search_path: str = os.environ.get("PATH", "")
         os.environ["PATH"] = os.pathsep.join(part for part in (str(self.bin_directory), search_path) if part != "")

@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 from time_series_iterator import IndexBase, VideoBackend, VideoIterationParameters, VideoIterator
 
-from ...results.array_types import UInt8Array
+from ...data_types import UInt8Array
 from .info import VideoInfo
 
 
@@ -22,6 +22,8 @@ class VideoFrameReader:
 
     def __init__(self, path: Path, video: VideoInfo) -> None:
         """
+        Read from a file opened for every call.
+
         Parameters
         ----------
         path : Path

@@ -1,7 +1,9 @@
+import asyncio
 from collections.abc import Iterable
 from typing import ClassVar
 
 from ...analysis import (
+    AnalysisSnapshot,
     ClassComparison,
     ClassMatrix,
     ClassStatistics,
@@ -14,24 +16,23 @@ from ...analysis import (
     SizeDistribution,
     ThresholdCurve,
 )
+from ...data_types import JsonObject, JsonValue
 from ...inference import ModelProfile
-from ...storage import JsonValue
 from ...workspace import Workspace
-from ..json_object import JsonObject
 
 
 class StatisticsViewBuilder:
-    """
-    JSON document of the statistics of the shown results and their comparison with another profile.
-    """
+    """JSON document of the statistics of the shown results and their comparison with another profile."""
 
     PICTURE_LIST_LIMIT: ClassVar[int] = 40
     KEPT_COUNT_BUCKETS: ClassVar[int] = 11
 
     @classmethod
-    def statistics(cls, workspace: Workspace) -> JsonObject:
+    async def statistics(cls, workspace: Workspace) -> JsonObject:
         """
-        Statistics of the shown results and the comparison with another profile.
+        Compute the statistics of the shown results and the comparison with another profile.
+
+        They are computed on another thread from the results as they are now, so the workspace stays responsive.
 
         Parameters
         ----------
@@ -45,13 +46,23 @@ class StatisticsViewBuilder:
         """
         shown: ModelProfile | None = workspace.shown_profile
         compared: ModelProfile | None = workspace.compared_profile
-        statistics: ResultStatistics | None = workspace.read_model.statistics()
-        comparison: ProfileComparison | None = workspace.read_model.comparison()
-        return {
+        snapshot: AnalysisSnapshot | None = workspace.read_model.analysis_snapshot()
+        document: JsonObject = {
             "model": None if shown is None else shown.label,
             "compared_model": None if compared is None else compared.label,
             "task": workspace.task.value,
-            "statistics": None if statistics is None else cls._result_statistics(statistics),
+            "statistics": None,
+            "comparison": None,
+        }
+        if snapshot is None:
+            return document
+        return document | await asyncio.to_thread(cls._analyzed, snapshot)
+
+    @classmethod
+    def _analyzed(cls, snapshot: AnalysisSnapshot) -> JsonObject:
+        comparison: ProfileComparison | None = snapshot.comparison()
+        return {
+            "statistics": cls._result_statistics(snapshot.statistics()),
             "comparison": None if comparison is None else cls._comparison(comparison),
         }
 
@@ -60,7 +71,7 @@ class StatisticsViewBuilder:
         limit: int = cls.PICTURE_LIST_LIMIT
         return {
             "picture_count": statistics.picture_count,
-            "recognized_count": statistics.recognized_count,
+            "recognized_count": statistics.picture_count,
             "finding_count": statistics.finding_count,
             "kept_count": statistics.kept_count,
             "rejected_count": statistics.rejected_count,

@@ -3,12 +3,13 @@ from collections.abc import Callable
 from ...inference import ModelProfile, RecognitionModel
 from ...media import FrameKey, MediaItem
 from ...prompting import LabeledPrompt, PromptMode
-from ...results.in_memory import ResultCatalog
+from ...result_library import ResultCatalog
 from ..classes.prompt_assembler import PromptAssembler
 from ..classes.prompt_preparation import PromptPreparation
 from ..classes.workbench import ClassWorkbench
 from ..exporting.coordinator import ExportCoordinator
 from ..messages.action_reply import ActionReply
+from ..messages.action_status import ActionStatus
 from ..messages.status_notifier import StatusNotifier
 from ..messages.topic import WorkspaceTopic
 from ..recognition.settings import RecognitionSettings
@@ -26,8 +27,10 @@ from .purpose import JobPurpose
 
 class InferenceRunner:
     """
-    Starts recognition jobs on the ``InferenceEngine``: the foreground jobs the user asks for, and background jobs
-    recognizing what the inference mode covers whenever the engine is idle.
+    Starts recognition jobs on the ``InferenceEngine``.
+
+    Foreground jobs recognize what the user asks for; background jobs recognize what the inference mode covers whenever
+    the engine is idle.
 
     A foreground job runs one at a time and refuses to start while another one or an export runs. Background jobs
     follow the ``BackgroundPlanner``: a picture redrawn by the user first, then the pictures of the mode with the shown
@@ -53,6 +56,8 @@ class InferenceRunner:
         current_model: Callable[[], RecognitionModel],
     ) -> None:
         """
+        Connect the runner to the worker and to what the jobs are built from.
+
         Parameters
         ----------
         engine : InferenceEngine
@@ -293,34 +298,31 @@ class InferenceRunner:
 
     def resume_after_access(self) -> None:
         """
-        Go on once the user logged in to Hugging Face: run the job they asked for again and resume the background.
+        Go on once the user logged in to Hugging Face: start the job they asked for again, or else the background.
+
+        The job is built again from the shown picture, classes, media and model settings of now, as they may have
+        changed since it stopped.
         """
-        job: InferenceJob | None = self._access_wait.release()
+        purpose: JobPurpose | None = self._access_wait.release()
         self._planner.resume()
-        if job is not None and not self.is_busy:
-            again: InferenceJob = InferenceJob(
-                purpose=job.purpose, model=job.model, prompt=job.prompt, frame_keys=job.frame_keys, media=job.media
-            )
-            self._profiles.switch_to(again.profile)
-            self._working.progress = RunProgress(
-                title=again.purpose.title, processed_count=0, total_count=len(again.frame_keys)
-            )
-            self._engine.submit(again)
-        else:
-            self.continue_background()
+        match None if self.is_busy else purpose:
+            case None | JobPurpose.BACKGROUND:
+                self.continue_background()
+            case JobPurpose.RUN_CURRENT:
+                self._report_unstarted(self.run_current(False))
+            case JobPurpose.RUN_ALL:
+                self._report_unstarted(self.run_all(False))
+            case JobPurpose.UPDATE_OUTDATED:
+                self._report_unstarted(self.update_outdated(False))
         self._notifier.changed(WorkspaceTopic.STATE)
 
     def decline_access(self) -> None:
-        """
-        Leave the background paused without asking to log in again, until the user retries or switches models.
-        """
+        """Leave the background paused without asking to log in again, until the user retries or switches models."""
         self._access_wait.decline()
         self._notifier.changed(WorkspaceTopic.STATE)
 
     def retry_background(self) -> None:
-        """
-        Resume automatic inference paused by a model error, retrying failed pictures.
-        """
+        """Resume automatic inference paused by a model error, retrying failed pictures."""
         _ = self._access_wait.release()
         self._planner.forget_failures()
         self.resume_background()
@@ -379,22 +381,19 @@ class InferenceRunner:
         return ActionReply.done()
 
     def interrupt_background(self) -> None:
-        """
-        Ask a running background job to yield after its current mini-batch.
-        """
+        """Ask a running background job to yield after its current mini-batch."""
         self._engine.interrupt_background()
 
     def restart_background(self) -> None:
-        """
-        Interrupt the running background job and plan the background again, e.g. after the settings changed.
-        """
+        """Interrupt the running background job and plan the background again, e.g. after the settings changed."""
         self._engine.interrupt_background()
         self.resume_background()
 
     def resume_background(self) -> None:
         """
-        Resume the background and start its next job, if any; a pause waiting for a Hugging Face login lasts while
-        the chosen model still needs those weights.
+        Resume the background and start its next job, if any.
+
+        A pause waiting for a Hugging Face login lasts while the chosen model still needs those weights.
         """
         repository: str | None = self._access_wait.repository
         if repository is not None and repository in self._current_model().downloaded_weights_paths:
@@ -405,8 +404,9 @@ class InferenceRunner:
 
     def prioritize_shown(self) -> None:
         """
-        Make the running background job yield when the shown picture needs recognition and is not coming soon, then
-        continue in the background.
+        Let the shown picture be recognized soon, then continue in the background.
+
+        The running background job yields when the shown picture needs recognition and is not coming soon.
         """
         job: InferenceJob | None = self._running_background_job()
         current: FrameKey | None = self._working.current_key
@@ -419,9 +419,7 @@ class InferenceRunner:
         self.resume_background()
 
     def continue_background(self) -> None:
-        """
-        Start the next background job when the engine is idle and something needs recognition.
-        """
+        """Start the next background job when the engine is idle and something needs recognition."""
         if self.is_busy or not self._engine.is_idle:
             return
         model: RecognitionModel = self._current_model()
@@ -454,9 +452,7 @@ class InferenceRunner:
             self._profiles.switch_to(profile)
 
     def stop(self) -> None:
-        """
-        Cancel every job and ask the worker to quit after the current mini-batch, without waiting.
-        """
+        """Cancel every job and ask the worker to quit after the current mini-batch, without waiting."""
         self._engine.stop()
 
     def join(self, timeout_seconds: float) -> bool:
@@ -474,6 +470,12 @@ class InferenceRunner:
             Whether the worker has quit.
         """
         return self._engine.join(timeout_seconds)
+
+    def _report_unstarted(self, reply: ActionReply) -> None:
+        if reply.status is ActionStatus.DONE:
+            return
+        self._notifier.inform(reply.message)
+        self.continue_background()
 
     def _running_background_job(self) -> InferenceJob | None:
         job: InferenceJob | None = self._engine.running_job

@@ -1,12 +1,14 @@
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from ovir_gui.analysis import ConfidenceSummary, ProfileComparison, ResultStatistics, SizeBand, ThresholdCurve
-from ovir_gui.media import FrameKey
+from ovir_gui.analysis import ConfidenceSummary, ProfileComparison, ResultStatistics, SizeDistribution, ThresholdCurve
+from ovir_gui.data_types import ImageSize
+from ovir_gui.media import FrameKey, MediaStamp
 from ovir_gui.prompting import PromptSignature
-from ovir_gui.results import ClassScore, FrameResult, ImageSize, PixelBox, RecognitionTask, RecognizedInstance
-from ovir_gui.results.in_memory import ResultCatalog
+from ovir_gui.result_library import StoredResult
+from ovir_gui.results import ClassScore, FrameResult, PixelBox, RecognitionTask, RecognizedInstance
 from ovir_gui.review import ClassThresholds, DuplicateSuppression, ReviewFilter
 
 FIRST: FrameKey = FrameKey(Path("/media/first.png"))
@@ -41,11 +43,11 @@ def classification_of(*scores: tuple[str, float]) -> FrameResult:
     )
 
 
-def catalog_of(results: dict[FrameKey, FrameResult]) -> ResultCatalog:
-    catalog: ResultCatalog = ResultCatalog()
-    for frame_key, result in results.items():
-        catalog.record(frame_key, result, PromptSignature(()))
-    return catalog
+def stored_of(results: dict[FrameKey, FrameResult]) -> dict[FrameKey, StoredResult]:
+    return {
+        frame_key: StoredResult(result=result, signature=PromptSignature(()), media_stamp=MediaStamp(0, 0))
+        for frame_key, result in results.items()
+    }
 
 
 class TestThresholdCurve:
@@ -54,7 +56,7 @@ class TestThresholdCurve:
     """
 
     def test_counts_reach_each_step(self) -> None:
-        curve: ThresholdCurve = ThresholdCurve.of([[0.3, 0.8], [0.5]])
+        curve: ThresholdCurve = ThresholdCurve.of(np.array([0.3, 0.8, 0.5]), np.array([0, 0, 3]))
         assert curve.finding_counts[0] == 3
         assert curve.finding_counts[30] == 3
         assert curve.finding_counts[31] == 2
@@ -66,7 +68,7 @@ class TestThresholdCurve:
         assert curve.picture_counts[81] == 0
 
     def test_full_confidence_reaches_the_last_step(self) -> None:
-        assert ThresholdCurve.of([[1.0]]).finding_counts[100] == 1
+        assert ThresholdCurve.of(np.array([1.0]), np.array([0])).finding_counts[100] == 1
 
 
 class TestConfidenceSummary:
@@ -75,7 +77,7 @@ class TestConfidenceSummary:
     """
 
     def test_quantiles(self) -> None:
-        summary: ConfidenceSummary | None = ConfidenceSummary.of([0.4, 0.0, 0.2, 0.1, 0.3])
+        summary: ConfidenceSummary | None = ConfidenceSummary.of(np.array([0.4, 0.0, 0.2, 0.1, 0.3]))
         assert summary is not None
         assert summary.median == pytest.approx(0.2)
         assert summary.lower_quartile == pytest.approx(0.1)
@@ -83,18 +85,19 @@ class TestConfidenceSummary:
         assert summary.mean == pytest.approx(0.2)
 
     def test_no_confidences(self) -> None:
-        assert ConfidenceSummary.of([]) is None
+        assert ConfidenceSummary.of(np.empty(0)) is None
 
 
-class TestSizeBand:
+class TestSizeDistribution:
     """
     Sizes follow the COCO bounds.
     """
 
     def test_bounds(self) -> None:
-        assert SizeBand.of_area(32.0**2 - 1.0) is SizeBand.SMALL
-        assert SizeBand.of_area(32.0**2) is SizeBand.MEDIUM
-        assert SizeBand.of_area(96.0**2) is SizeBand.LARGE
+        areas = np.array([32.0**2 - 1.0, 32.0**2, 96.0**2, 96.0**2 + 1.0])
+        sizes: SizeDistribution = SizeDistribution.of(areas, np.array([0.1, 0.2, 0.4, 0.5]))
+        assert (sizes.small_count, sizes.medium_count, sizes.large_count) == (1, 1, 2)
+        assert sizes.median_area_share == pytest.approx(0.3)
 
 
 class TestResultStatistics:
@@ -103,7 +106,7 @@ class TestResultStatistics:
     """
 
     def test_detection(self) -> None:
-        catalog: ResultCatalog = catalog_of(
+        results: dict[FrameKey, StoredResult] = stored_of(
             {
                 FIRST: detection_of(
                     instance_of("car", 0.9, 0.0),
@@ -115,11 +118,10 @@ class TestResultStatistics:
                 THIRD: detection_of(instance_of("car", 0.1, 0.0)),
             }
         )
-        catalog.set_accepted(SECOND, [0], False)
+        results[SECOND] = results[SECOND].with_accepted(frozenset({0}), False)
         statistics: ResultStatistics = ResultStatistics.of(
             RecognitionTask.DETECTION,
-            catalog,
-            (FIRST, SECOND, THIRD),
+            results,
             ("car", "dog", "bus"),
             ReviewFilter(ClassThresholds(0.6), DuplicateSuppression()),
         )
@@ -134,7 +136,7 @@ class TestResultStatistics:
         assert statistics.co_occurrence.counts[0] == (1, 0, 1)
         assert statistics.overlaps is not None
         assert statistics.overlaps.counts[0][2] == 1
-        assert statistics.overlaps.off_diagonal_count == 2
+        assert sum(map(sum, statistics.overlaps.counts)) == 2
         assert statistics.runner_ups is None
         assert statistics.empty_picture_count == 2
         assert statistics.kept_count_distribution(3) == (2, 0, 1)
@@ -144,7 +146,7 @@ class TestResultStatistics:
         assert [picture.frame_key for picture in statistics.borderline_pictures(5)] == [FIRST]
 
     def test_classification(self) -> None:
-        catalog: ResultCatalog = catalog_of(
+        results: dict[FrameKey, StoredResult] = stored_of(
             {
                 FIRST: classification_of(("indoor", 0.55), ("outdoor", 0.45)),
                 SECOND: classification_of(("indoor", 0.1), ("outdoor", 0.9)),
@@ -152,8 +154,7 @@ class TestResultStatistics:
         )
         statistics: ResultStatistics = ResultStatistics.of(
             RecognitionTask.CLASSIFICATION,
-            catalog,
-            (FIRST, SECOND),
+            results,
             ("indoor", "outdoor"),
             ReviewFilter(ClassThresholds(), DuplicateSuppression()),
         )
@@ -161,7 +162,7 @@ class TestResultStatistics:
         assert statistics.runner_ups is not None
         assert statistics.runner_ups.counts == ((0, 1), (1, 0))
         assert statistics.margins is not None
-        assert statistics.margins.total_count == 2
+        assert sum(statistics.margins.bin_counts) == 2
         assert statistics.classes[0].sizes is None
         assert [picture.frame_key for picture in statistics.ambiguous_pictures(1)] == [FIRST]
 
@@ -172,14 +173,14 @@ class TestProfileComparison:
     """
 
     def test_detection_pairs_kept_instances(self) -> None:
-        shown: ResultCatalog = catalog_of(
+        shown: dict[FrameKey, StoredResult] = stored_of(
             {FIRST: detection_of(instance_of("car", 0.9, 0.0), instance_of("car", 0.2, 100.0))}
         )
-        compared: ResultCatalog = catalog_of(
+        compared: dict[FrameKey, StoredResult] = stored_of(
             {FIRST: detection_of(instance_of("car", 0.8, 4.0), instance_of("car", 0.7, 150.0))}
         )
         comparison: ProfileComparison = ProfileComparison.between(
-            shown, compared, (FIRST,), ("car",), ReviewFilter(ClassThresholds(0.5), DuplicateSuppression())
+            shown, compared, ("car",), ReviewFilter(ClassThresholds(0.5), DuplicateSuppression())
         )
         car = comparison.classes[0]
         assert (car.shown_count, car.compared_count, car.matched_count) == (1, 2, 1)
@@ -189,13 +190,13 @@ class TestProfileComparison:
         assert comparison.most_disagreeing_pictures(5)[0].compared_only_count == 1
 
     def test_classification_confusion(self) -> None:
-        shown: ResultCatalog = catalog_of(
+        shown: dict[FrameKey, StoredResult] = stored_of(
             {
                 FIRST: classification_of(("indoor", 0.8), ("outdoor", 0.2)),
                 SECOND: classification_of(("indoor", 0.3), ("outdoor", 0.7)),
             }
         )
-        compared: ResultCatalog = catalog_of(
+        compared: dict[FrameKey, StoredResult] = stored_of(
             {
                 FIRST: classification_of(("indoor", 0.4), ("outdoor", 0.6)),
                 SECOND: classification_of(("indoor", 0.2), ("outdoor", 0.8)),
@@ -204,7 +205,6 @@ class TestProfileComparison:
         comparison: ProfileComparison = ProfileComparison.between(
             shown,
             compared,
-            (FIRST, SECOND),
             ("indoor", "outdoor"),
             ReviewFilter(ClassThresholds(0.5), DuplicateSuppression()),
         )

@@ -12,16 +12,19 @@ def main() -> None:
     """
     options: LaunchOptions = CommandLine().parse(sys.argv[1:])
     FFmpegStartupCheck.of_current_process().run(options.is_ffmpeg_download_requested)
-    from .web import WebLauncher
+    from .web import LaunchError, WebLauncher
 
-    WebLauncher(
-        options.host,
-        options.port,
-        options.is_browser_opened,
-        options.data_directory,
-        options.embed_origins,
-        options.access_token,
-    ).run(options.paths)
+    try:
+        WebLauncher(
+            options.host,
+            options.port,
+            options.is_browser_opened,
+            options.data_directory,
+            options.embed_origins,
+            options.access_token,
+        ).run(options.paths)
+    except LaunchError as error:
+        sys.exit(f"ovir-gui: error: {error}")
 
 
 if __name__ == "__main__":

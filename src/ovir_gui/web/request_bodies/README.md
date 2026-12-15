@@ -9,6 +9,7 @@ Request bodies of the JSON API, validated by FastAPI before a route handler of t
 | Component | Description |
 | --- | --- |
 | [classes/](./classes/README.md) | Request bodies of `ClassRoutes`: classes, phrases, reference images and class sets. |
+| [embedding/](./embedding/README.md) | Request bodies of `EmbeddingRoutes`: the result documents handed to embedding applications. |
 | [export/](./export/README.md) | Request bodies of `ExportRoutes`: the export settings and their label-file preview. |
 | [media/](./media/README.md) | Request bodies of `MediaRoutes`: opening and showing media, sampling and background inference. |
 | [model_hub/](./model_hub/README.md) | Request bodies of `ModelHubRoutes`: logging in to Hugging Face. |

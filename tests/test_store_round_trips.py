@@ -11,26 +11,28 @@ from open_vocabulary_classification import (
     PromptAggregation,
 )
 
+from ovir_gui.data_types import ImageSize
 from ovir_gui.inference import ComputeDevice, ComputePrecision, ModelProfile, ModelSelection, ProfileOption
-from ovir_gui.media import FrameKey, InferenceMode
+from ovir_gui.media import FrameKey, InferenceMode, MediaStamp
 from ovir_gui.prompting import PromptSignature, QueriedClass
+from ovir_gui.result_library import ResultLibrary
 from ovir_gui.results import (
     ClassifierLogits,
     ClassScore,
-    EmbeddingLogit,
+    EmbeddingLabel,
     FrameResult,
-    ImageSize,
     InstanceMask,
     LabelMode,
+    LogitLayout,
     PixelBox,
     RecognitionTask,
     RecognizedInstance,
 )
-from ovir_gui.results.in_memory import ResultLibrary
 from ovir_gui.review import ClassThresholds, DuplicateSuppression
 from ovir_gui.storage import (
     ClassThresholdStore,
     DuplicateSuppressionStore,
+    ResultsArchive,
     ResultsSnapshot,
     ResultsStore,
     Session,
@@ -104,7 +106,7 @@ class TestStoreRoundTrips:
         content: str = json.dumps(
             {"media": [str(media_path)], "current": str(media_path), "frame": None, "task": "segmentation"}
         )
-        _ = store.path.write_text(content, "utf-8")
+        _ = (tmp_path / SessionStore.FILE_NAME).write_text(content, "utf-8")
         loaded: Session = store.load()
         assert loaded.media == {
             RecognitionTask.SEGMENTATION: SessionMedia(paths=(media_path,), current_path=media_path),
@@ -119,15 +121,15 @@ class TestStoreRoundTrips:
                 }
             )
         )
-        content: str = store.path.read_text("utf-8").replace('"shown"', '"everything"')
-        _ = store.path.write_text(content, "utf-8")
+        content: str = (tmp_path / SessionStore.FILE_NAME).read_text("utf-8").replace('"shown"', '"everything"')
+        _ = (tmp_path / SessionStore.FILE_NAME).write_text(content, "utf-8")
         loaded: Session = store.load()
         assert loaded.task_settings == {RecognitionTask.DETECTION: SessionTaskSettings(frame_step=3)}
 
     def test_shared_choices_of_earlier_sessions_go_to_every_task(self, tmp_path: Path) -> None:
         store: SessionStore = SessionStore(tmp_path)
         content: str = json.dumps({"frame_step": 5, "inference_mode": "all", "is_auto_inference": False})
-        _ = store.path.write_text(content, "utf-8")
+        _ = (tmp_path / SessionStore.FILE_NAME).write_text(content, "utf-8")
         loaded: Session = store.load()
         shared: SessionTaskSettings = SessionTaskSettings(
             frame_step=5, inference_mode=InferenceMode.ALL, is_auto_inference=False
@@ -186,7 +188,7 @@ class TestStoreRoundTrips:
             (QueriedClass(name="car", phrases=frozenset({"car", "suv"}), reference_boxes=frozenset()),)
         )
         library: ResultLibrary = ResultLibrary()
-        library.record(profile, FrameKey(image_path), result, signature)
+        library.record(profile, FrameKey(image_path), result, signature, MediaStamp.of(image_path))
         library.catalog_of(profile).set_accepted(FrameKey(image_path), [1], False)
         store: ResultsStore = ResultsStore(tmp_path / "data")
         written: ResultsSnapshot = store.snapshot(library)
@@ -204,7 +206,7 @@ class TestStoreRoundTrips:
         _ = cv2.imwrite(str(image_path), np.zeros((16, 24, 3), dtype=np.uint8))
         profile: ModelProfile = self._detection_profile()
         library: ResultLibrary = ResultLibrary()
-        library.record(profile, FrameKey(image_path), self._detection_result(), PromptSignature(()))
+        self._record_detection(library, profile, image_path)
         ResultsStore(tmp_path / "data").write(ResultsStore(tmp_path / "data").snapshot(library))
         image_path.parent.rename(tmp_path / "unplugged")
         disconnected: ResultsStore = ResultsStore(tmp_path / "data")
@@ -217,11 +219,77 @@ class TestStoreRoundTrips:
         _ = cv2.imwrite(str(image_path), np.zeros((16, 24, 3), dtype=np.uint8))
         profile: ModelProfile = self._detection_profile()
         library: ResultLibrary = ResultLibrary()
-        library.record(profile, FrameKey(image_path), self._detection_result(), PromptSignature(()))
+        self._record_detection(library, profile, image_path)
         store: ResultsStore = ResultsStore(tmp_path / "data")
         store.write(store.snapshot(library))
         _ = cv2.imwrite(str(image_path), np.zeros((32, 48, 3), dtype=np.uint8))
         assert ResultsStore(tmp_path / "data").load().catalog_of(profile).stored_of(FrameKey(image_path)) is None
+
+    def test_results_survive_a_drive_unplugged_while_the_application_runs(self, tmp_path: Path) -> None:
+        image_path: Path = tmp_path / "drive" / "picture.png"
+        image_path.parent.mkdir()
+        _ = cv2.imwrite(str(image_path), np.zeros((16, 24, 3), dtype=np.uint8))
+        profile: ModelProfile = self._detection_profile()
+        library: ResultLibrary = ResultLibrary()
+        self._record_detection(library, profile, image_path)
+        image_path.parent.rename(tmp_path / "unplugged")
+        store: ResultsStore = ResultsStore(tmp_path / "data")
+        store.write(store.snapshot(library))
+        (tmp_path / "unplugged").rename(image_path.parent)
+        assert FrameKey(image_path) in ResultsStore(tmp_path / "data").load().catalog_of(profile)
+
+    def test_result_of_media_changed_before_the_save_is_dropped(self, tmp_path: Path) -> None:
+        image_path: Path = tmp_path / "picture.png"
+        _ = cv2.imwrite(str(image_path), np.zeros((16, 24, 3), dtype=np.uint8))
+        profile: ModelProfile = self._detection_profile()
+        library: ResultLibrary = ResultLibrary()
+        self._record_detection(library, profile, image_path)
+        _ = cv2.imwrite(str(image_path), np.zeros((32, 48, 3), dtype=np.uint8))
+        store: ResultsStore = ResultsStore(tmp_path / "data")
+        store.write(store.snapshot(library))
+        assert FrameKey(image_path) not in ResultsStore(tmp_path / "data").load().catalog_of(profile)
+
+    def test_media_changed_while_unreachable_keeps_its_new_result(self, tmp_path: Path) -> None:
+        image_path: Path = tmp_path / "drive" / "picture.png"
+        image_path.parent.mkdir()
+        _ = cv2.imwrite(str(image_path), np.zeros((16, 24, 3), dtype=np.uint8))
+        profile: ModelProfile = self._detection_profile()
+        library: ResultLibrary = ResultLibrary()
+        self._record_detection(library, profile, image_path)
+        store: ResultsStore = ResultsStore(tmp_path / "data")
+        store.write(store.snapshot(library))
+        image_path.parent.rename(tmp_path / "unplugged")
+        restored: ResultLibrary = store.load()
+        (tmp_path / "unplugged").rename(image_path.parent)
+        _ = cv2.imwrite(str(image_path), np.zeros((32, 48, 3), dtype=np.uint8))
+        self._record_detection(restored, profile, image_path)
+        store.write(store.snapshot(restored))
+        assert FrameKey(image_path) in ResultsStore(tmp_path / "data").load().catalog_of(profile)
+
+    def test_damaged_archive_is_reported_as_invalid(self, tmp_path: Path) -> None:
+        image_path: Path = tmp_path / "picture.png"
+        _ = cv2.imwrite(str(image_path), np.zeros((16, 24, 3), dtype=np.uint8))
+        library: ResultLibrary = ResultLibrary()
+        profile: ModelProfile = self._detection_profile()
+        self._record_detection(library, profile, image_path)
+        store: ResultsStore = ResultsStore(tmp_path / "data")
+        store.write(store.snapshot(library))
+        reported_count: int = 0
+        intact: bytes = store.path.read_bytes()
+        compressed_start: int = 30 + len(ResultsArchive.MANIFEST_NAME)
+        for position in range(compressed_start, intact.index(b"PK\x01\x02")):
+            damaged: bytearray = bytearray(intact)
+            damaged[position] ^= 0xFF
+            _ = store.path.write_bytes(damaged)
+            try:
+                restored: ResultLibrary = store.load()
+            except ValueError as error:
+                assert store.path.name in str(error)
+                reported_count += 1
+            else:
+                # Damage behind the last compressed character leaves the content whole.
+                assert FrameKey(image_path) in restored.catalog_of(profile)
+        assert reported_count > 0
 
     def test_unreadable_results_archive_is_set_aside(self, tmp_path: Path) -> None:
         store: ResultsStore = ResultsStore(tmp_path / "data")
@@ -241,6 +309,12 @@ class TestStoreRoundTrips:
             device="cpu",
             precision="fp32",
             options=(),
+        )
+
+    @classmethod
+    def _record_detection(cls, library: ResultLibrary, profile: ModelProfile, image_path: Path) -> None:
+        library.record(
+            profile, FrameKey(image_path), cls._detection_result(), PromptSignature(()), MediaStamp.of(image_path)
         )
 
     @staticmethod
@@ -264,15 +338,18 @@ class TestStoreRoundTrips:
             options=(ProfileOption("Pooling", "cls"),),
         )
         logits: ClassifierLogits = ClassifierLogits(
-            class_names=("dog", "cat"),
-            prompt_labels=("dog", "cat"),
-            embeddings=(
-                EmbeddingLogit(0, 0, "{}", 0.0),
-                EmbeddingLogit(0, 0, "a photo of a {}.", 4.0),
-                EmbeddingLogit(1, None, None, 3.0),
+            layout=LogitLayout(
+                class_names=("dog", "cat"),
+                prompt_labels=("dog", "cat"),
+                embeddings=(
+                    EmbeddingLabel(0, 0, "{}"),
+                    EmbeddingLabel(0, 0, "a photo of a {}."),
+                    EmbeddingLabel(1, None, None),
+                ),
+                logit_scale=100.0,
+                logit_bias=0.0,
             ),
-            logit_scale=100.0,
-            logit_bias=0.0,
+            values=np.array([0.0, 4.0, 3.0]),
         )
         result: FrameResult = FrameResult(
             task=RecognitionTask.CLASSIFICATION,
@@ -289,7 +366,7 @@ class TestStoreRoundTrips:
         )
         library: ResultLibrary = ResultLibrary()
         library.apply_aggregation(self._similarity_aggregation(AggregationMethod.MAX))
-        library.record(profile, FrameKey(image_path), result, signature)
+        library.record(profile, FrameKey(image_path), result, signature, MediaStamp.of(image_path))
         library.catalog_of(profile).set_accepted(FrameKey(image_path), [1], False)
         store: ResultsStore = ResultsStore(tmp_path / "data")
         store.write(store.snapshot(library))

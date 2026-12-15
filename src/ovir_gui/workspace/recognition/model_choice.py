@@ -46,6 +46,8 @@ class ModelChoice:
         on_chosen: Callable[[], None],
     ) -> None:
         """
+        Connect the choice to the settings and to what depends on the model.
+
         Parameters
         ----------
         model_selector : ModelSelector
@@ -59,7 +61,7 @@ class ModelChoice:
         settings : RecognitionSettings
             Current task and the model chosen for each task.
         planner : BackgroundPlanner
-            Background resumed for a newly chosen model.
+            Background no longer pinned to another profile once a model is chosen.
         notifier : StatusNotifier
             Views told about accepted licenses and failed saves.
         is_busy : Callable[[], bool]
@@ -170,7 +172,6 @@ class ModelChoice:
         self._settings.selections[validated.task] = validated
         self._remember_tracking()
         self._planner.unpin()
-        self._planner.resume()
         self._on_chosen()
 
     @property
@@ -269,9 +270,10 @@ class ModelChoice:
 
     def select_preset(self, family: str, preset_name: str) -> None:
         """
-        Choose a preset of the current task with its own values, keeping the aggregation, whose steps on similarities
-        score the stored classifications of every model, and the usage of a segmentation model when the new one
-        offers it.
+        Choose a preset of the current task with its own values.
+
+        The aggregation is kept, as its steps on similarities score the stored classifications of every model, and so is
+        the usage of a segmentation model when the new one offers it.
 
         Parameters
         ----------
@@ -324,7 +326,7 @@ class ModelChoice:
 
     def stored_weights(self) -> tuple[StoredWeights, ...]:
         """
-        Downloaded weights of the presets of the current task.
+        List the downloaded weights of the presets of the current task.
 
         Returns
         -------
@@ -351,8 +353,9 @@ class ModelChoice:
 
     def delete_weights(self, weights_path: str) -> None:
         """
-        Delete the downloaded weights of a preset of the current task; its results are kept, and the weights are
-        downloaded again when a model needing them loads.
+        Delete the downloaded weights of a preset of the current task.
+
+        Its results are kept, and the weights are downloaded again when a model needing them loads.
 
         Parameters
         ----------

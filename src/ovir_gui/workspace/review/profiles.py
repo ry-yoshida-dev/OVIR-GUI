@@ -2,7 +2,7 @@ from collections.abc import Callable, Iterable, Mapping
 
 from ...inference import ModelProfile, RecognitionModel
 from ...media import FrameKey
-from ...results.in_memory import ResultCatalog, ResultLibrary
+from ...result_library import ResultCatalog, ResultLibrary
 from ...storage import ResultsSnapshot
 from ..jobs.background_planner import BackgroundPlanner
 from ..messages.status_notifier import StatusNotifier
@@ -35,6 +35,8 @@ class ResultProfiles:
         resume_background: Callable[[], None],
     ) -> None:
         """
+        Connect the profiles to the results and to what follows a switch.
+
         Parameters
         ----------
         working : WorkingState
@@ -76,16 +78,18 @@ class ResultProfiles:
         Parameters
         ----------
         profile : ModelProfile
-            Stored profile.
+            Stored profile of the current task.
 
         Raises
         ------
         KeyError
             If the profile is not stored.
+        ValueError
+            If the profile belongs to another task.
         """
         self._library.catalog_of(profile)
         if profile.task is not self._settings.task:
-            self._settings.task = profile.task
+            raise ValueError(f"These are {profile.task.value} results; choose that task to show them.")
         if profile == self._current_model().profile():
             self._planner.unpin()
         else:
@@ -117,18 +121,6 @@ class ResultProfiles:
             self._resume_background()
             return
         self._notifier.changed(WorkspaceTopic.STATE)
-
-    def clear(self) -> None:
-        """
-        Forget every stored result of the current task.
-        """
-        for profile in self._read_model.task_profiles():
-            self._library.remove(profile)
-        self._working.compared_profile = None
-        self._planner.unpin()
-        self.display(None)
-        self._results_save.schedule()
-        self._resume_background()
 
     def compare_with(self, profile: ModelProfile | None) -> None:
         """
@@ -186,9 +178,7 @@ class ResultProfiles:
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
 
     def show_profile_of_task(self) -> None:
-        """
-        Show the chosen model's results of the current task, else its latest stored profile, else nothing.
-        """
+        """Show the chosen model's results of the current task, else its latest stored profile, else nothing."""
         profiles: tuple[ModelProfile, ...] = self._read_model.task_profiles()
         if not profiles:
             self._working.shown_profile = None

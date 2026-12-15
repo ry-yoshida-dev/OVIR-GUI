@@ -1,18 +1,20 @@
 import json
 import zipfile
+import zlib
 from collections.abc import Callable
 from pathlib import Path
 
-from .json_fields import JsonFields, JsonValue
+from ...data_types import JsonValue
+from .json_fields import JsonFields
 
 
 class ZipManifest:
-    """
-    ZIP file described by a JSON manifest entry, read with every failure to parse it reported as ``ValueError``.
-    """
+    """ZIP file described by a JSON manifest entry, read with every failure to parse it reported as ``ValueError``."""
 
     def __init__(self, path: Path, manifest_name: str, archive_kind: str) -> None:
         """
+        Name the archive and its manifest entry; the file is not opened.
+
         Parameters
         ----------
         path : Path
@@ -46,7 +48,8 @@ class ZipManifest:
         OSError
             If the file cannot be read.
         ValueError
-            If the file is not a ZIP file, lacks an entry, or its manifest is not UTF-8 JSON of the expected form.
+            If the file is not a ZIP file, is damaged or encrypted, lacks an entry, or its manifest is not UTF-8 JSON
+            of the expected form.
         """
         name: str = self._path.name
         try:
@@ -57,6 +60,8 @@ class ZipManifest:
                 return reader(archive, manifest)
         except zipfile.BadZipFile as error:
             raise ValueError(f"{name} is not a {self._archive_kind}: {error}") from error
+        except (zlib.error, EOFError, RuntimeError) as error:
+            raise ValueError(f"{name} is damaged or encrypted: {error}") from error
         except KeyError as error:
             raise ValueError(f"{name} lacks an entry: {error}") from error
         except UnicodeDecodeError as error:

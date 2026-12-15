@@ -19,6 +19,8 @@ class FramingHeaders:
 
     def __init__(self, application: ASGIApp, policy: EmbeddingPolicy) -> None:
         """
+        Add the policy to the responses of an application.
+
         Parameters
         ----------
         application : ASGIApp

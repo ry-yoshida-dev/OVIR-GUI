@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from pathlib import Path
+from typing import ClassVar
 
 from .snapshot import PicturePrompts
 
@@ -12,7 +13,7 @@ class EditHistory:
     the edits of all its frames.
     """
 
-    STEP_LIMIT: int = 200
+    STEP_LIMIT: ClassVar[int] = 200
 
     def __init__(self) -> None:
         self._earlier: dict[Path, list[PicturePrompts]] = {}
@@ -120,8 +121,9 @@ class EditHistory:
 
     def revise(self, change: Callable[[PicturePrompts], PicturePrompts]) -> None:
         """
-        Apply a change made outside the drawing edits, such as a class rename, to every remembered state, so stepping
-        back never brings back a class name that no longer exists.
+        Apply a change made outside the drawing edits, such as a class rename, to every remembered state.
+
+        Stepping back then never brings back a class name that no longer exists.
 
         Parameters
         ----------
@@ -132,8 +134,6 @@ class EditHistory:
             states[:] = [change(state) for state in states]
 
     def clear(self) -> None:
-        """
-        Forget every step, e.g. when the drawings are replaced by those of another session.
-        """
+        """Forget every step, e.g. when the drawings are replaced by those of another session."""
         self._earlier.clear()
         self._undone.clear()

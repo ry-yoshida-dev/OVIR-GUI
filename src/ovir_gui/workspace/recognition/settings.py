@@ -7,8 +7,10 @@ from ...results import RecognitionTask
 
 class RecognitionSettings:
     """
-    How the user chose to recognize: the task, and for each task its model, the sampled video frames and which
-    pictures are inferred automatically. Remembered in the session.
+    How the user chose to recognize, remembered in the session.
+
+    It holds the task, and for each task its model, the sampled video frames and which pictures are inferred
+    automatically.
 
     The sampling and inference choices read and written through the properties are those of the current task; a task
     the user has not changed keeps the defaults.
@@ -32,6 +34,8 @@ class RecognitionSettings:
 
     def __init__(self, task: RecognitionTask) -> None:
         """
+        Start every task with its default choices.
+
         Parameters
         ----------
         task : RecognitionTask
@@ -78,8 +82,9 @@ class RecognitionSettings:
     @property
     def is_auto_inference(self) -> bool:
         """
-        Whether the pictures of the inference mode of the current task are inferred automatically while the user
-        works.
+        Whether pictures of the current task are inferred automatically while the user works.
+
+        The inference mode decides which ones.
 
         Returns
         -------

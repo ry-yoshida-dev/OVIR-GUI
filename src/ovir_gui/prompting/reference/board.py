@@ -39,18 +39,6 @@ class ReferenceBoard:
         return tuple(self._boxes)
 
     @property
-    def is_empty(self) -> bool:
-        """
-        Whether no reference box exists.
-
-        Returns
-        -------
-        bool
-            True without any box.
-        """
-        return not self._boxes
-
-    @property
     def reference_images(self) -> tuple[ReferenceImage, ...]:
         """
         Every image holding a box.
@@ -64,7 +52,7 @@ class ReferenceBoard:
 
     def reference_images_of(self, class_name: str) -> tuple[ReferenceImage, ...]:
         """
-        Reference images of one class, each one visual query.
+        Return the reference images of one class, each one visual query.
 
         Parameters
         ----------
@@ -204,13 +192,6 @@ class ReferenceBoard:
             for box in self._boxes
         ]
 
-    def clear(self) -> None:
-        """
-        Remove every box.
-        """
-        self._boxes = []
-        self._forget_unused_images()
-
     def rename_class(self, old_name: str, new_name: str) -> None:
         """
         Move the boxes of a renamed class to its new name.
@@ -273,7 +254,7 @@ class ReferenceBoard:
 
     def signature_of(self, definitions: Sequence[ClassDefinition]) -> PromptSignature:
         """
-        What the classes query with their phrases and every reference box, whatever the model.
+        Return what the classes query with their phrases and every reference box, whatever the model.
 
         Parameters
         ----------
@@ -325,16 +306,16 @@ class ReferenceBoard:
             return "Add at least one class before running inference."
         is_visual_supported: bool = QueryKind.VISUAL in supported_kinds
         for definition in definitions:
-            has_references: bool = bool(self.reference_images_of(definition.name))
+            is_referenced: bool = bool(self.reference_images_of(definition.name))
             if (
                 definition.text_queries
-                or (is_visual_supported and has_references)
+                or (is_visual_supported and is_referenced)
                 or self._is_exemplar_queried(definition.name, supported_kinds, exemplar_class_names)
             ):
                 continue
             return self._describe_missing_queries(
                 definition.name,
-                has_references=has_references,
+                is_referenced=is_referenced,
                 is_exemplar_supported=QueryKind.EXEMPLAR in supported_kinds,
             )
         return None
@@ -404,8 +385,8 @@ class ReferenceBoard:
         return QueryKind.EXEMPLAR in supported_kinds and class_name in exemplar_class_names
 
     @staticmethod
-    def _describe_missing_queries(class_name: str, has_references: bool, is_exemplar_supported: bool) -> str:
-        if has_references:
+    def _describe_missing_queries(class_name: str, is_referenced: bool, is_exemplar_supported: bool) -> str:
+        if is_referenced:
             return (
                 f"'{class_name}' is queried only by reference images, which the selected model does not take. "
                 + "Add a text prompt to the class or choose a model that takes image prompts."

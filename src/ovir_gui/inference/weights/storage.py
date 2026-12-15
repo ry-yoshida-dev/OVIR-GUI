@@ -6,10 +6,11 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import ClassVar
 
-from huggingface_hub import CachedRepoInfo, HFCacheInfo, scan_cache_dir
+from huggingface_hub import CachedRepoInfo, HFCacheInfo, scan_cache_dir, try_to_load_from_cache
 from huggingface_hub.constants import HF_HUB_CACHE
 from pydantic import TypeAdapter, ValidationError
 
+from .hub_snapshot import HubSnapshot
 from .stored import StoredWeights
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
@@ -33,6 +34,8 @@ class WeightsStorage:
 
     def __init__(self, hub_cache_directory: Path, ultralytics_directories: Sequence[Path]) -> None:
         """
+        Keep where weights are searched.
+
         Parameters
         ----------
         hub_cache_directory : Path
@@ -81,10 +84,32 @@ class WeightsStorage:
                 stored_weights.append(StoredWeights(weights_path, size_bytes))
         return tuple(stored_weights)
 
+    def is_complete(self, weights_path: str) -> bool:
+        """
+        Whether a checkpoint loads without downloading another file.
+
+        Parameters
+        ----------
+        weights_path : str
+            Weights path of the checkpoint.
+
+        Returns
+        -------
+        bool
+            False when nothing or only a part of it was downloaded.
+        """
+        if weights_path.endswith(self.ULTRALYTICS_SUFFIX):
+            return self._ultralytics_file_of(weights_path) is not None
+        config_file: object = try_to_load_from_cache(
+            weights_path, HubSnapshot.CONFIG_NAME, cache_dir=self._hub_cache_directory
+        )
+        return isinstance(config_file, str) and HubSnapshot(Path(config_file).parent).is_complete
+
     def delete(self, weights_path: str) -> None:
         """
-        Delete the downloaded weights of a checkpoint from this computer; only the cache folder of its own Hugging
-        Face repository is removed, so other repositories are never touched.
+        Delete the downloaded weights of a checkpoint from this computer.
+
+        Only the cache folder of its own Hugging Face repository is removed, so other repositories are never touched.
 
         Parameters
         ----------
@@ -160,9 +185,9 @@ class WeightsStorage:
 
     @classmethod
     def _ultralytics_config_directory(cls) -> Path:
-        configured: str | None = os.environ.get("YOLO_CONFIG_DIR")
-        if configured is not None:
-            return Path(configured)
+        configured: str = os.environ.get("YOLO_CONFIG_DIR", "")
+        if configured != "":
+            return Path(configured).expanduser() / cls.ULTRALYTICS_FOLDER_NAME
         home: Path = Path.home()
         match sys.platform:
             case "win32":

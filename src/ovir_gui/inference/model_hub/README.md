@@ -13,3 +13,4 @@ The Hugging Face account this computer downloads weights with: whether a reposit
 | [access_request.py](./access_request.py) | `AccessRequest` tells whether the account asked the owner for access, and whether the owner declined. |
 | [account.py](./account.py) | `ModelHubAccount` checks access to repositories and where a request for access stands, logs in with the browser or a token, and logs out; a hub found unreachable is not asked again for a while. |
 | [browser_login.py](./browser_login.py) | `BrowserLogin` holds the code a browser login waits on and the page approving it, and stops the wait when cancelled. |
+| [offline.py](./offline.py) | `hub_offline` loads a model from the files on this computer alone, where the hub refuses the account. |

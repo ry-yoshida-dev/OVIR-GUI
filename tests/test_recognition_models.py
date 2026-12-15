@@ -1,0 +1,52 @@
+from dataclasses import replace
+from unittest.mock import MagicMock
+
+import pytest
+from open_vocabulary_segmentation import SegmenterSettings
+from open_vocabulary_segmentation.backends.box_prompted import BoxPromptedSegmenter
+
+from ovir_gui.inference import (
+    DeviceAvailability,
+    ModelSelection,
+    ModelSelector,
+    ObjectTrackingModel,
+    PresetCatalog,
+    RecognitionModel,
+    SegmentationModel,
+)
+from ovir_gui.inference.models.segmentation.recognizer import SegmentationRecognizer
+from ovir_gui.results import RecognitionTask
+
+
+class TestRecognitionModels:
+    """
+    Settings reach every part of a loaded model, and a setting a model does not read is not offered.
+    """
+
+    @pytest.fixture
+    def selector(self) -> ModelSelector:
+        return ModelSelector(PresetCatalog.from_packages(), DeviceAvailability.detect())
+
+    def test_batch_size_reaches_the_segmenter_masking_the_boxes(
+        self, selector: ModelSelector, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        segmenter: MagicMock = MagicMock(spec=BoxPromptedSegmenter)
+        monkeypatch.setattr(SegmenterSettings, "build", lambda settings: segmenter)
+        selection: ModelSelection = selector.selection_of(RecognitionTask.SEGMENTATION, "sam2", "hiera_tiny")
+        model: RecognitionModel = selector.model_of(replace(selection, batch_size=2))
+        assert isinstance(model, SegmentationModel)
+        recognizer: SegmentationRecognizer = SegmentationRecognizer(model)
+        recognizer.adopt(selector.model_of(replace(selection, batch_size=8)))
+        assert segmenter.settings.batch_size == 8
+        assert segmenter.box_detector.settings.batch_size == 8
+        assert segmenter.mask_segmenter.settings.batch_size == 8
+
+    def test_mask_generation_offers_no_batch_size(self, selector: ModelSelector) -> None:
+        usages = selector.usages_of("sam2", "hiera_tiny")
+        backend: str = next(backend for usage, backend in usages.items() if usage.target.value == "everything")
+        selection: ModelSelection = selector.selection_of(RecognitionTask.SEGMENTATION, backend, "hiera_tiny")
+        assert selector.validated(replace(selection, batch_size=8)).batch_size is None
+
+    def test_presence_is_checked_before_the_preset(self) -> None:
+        with pytest.raises(ValueError, match="minimum_presence"):
+            _ = ObjectTrackingModel(MagicMock(), MagicMock(), 1.5)

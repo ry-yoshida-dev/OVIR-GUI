@@ -12,8 +12,9 @@ from .installation import FFmpegInstallation
 
 class FFmpegDownloader:
     """
-    Downloads a Windows build of the FFmpeg shared libraries, checks it against its published SHA-256 and installs its
-    ``bin`` folder and license.
+    Downloads and installs a Windows build of the FFmpeg shared libraries.
+
+    The archive is checked against its published SHA-256 before its ``bin`` folder and license are installed.
 
     The default build is the ``full_build-shared`` archive of gyan.dev, published at
     https://github.com/GyanD/codexffmpeg; it is a GPL build, which includes the H.264 encoder playable copies need.
@@ -33,6 +34,8 @@ class FFmpegDownloader:
 
     def __init__(self, url: str = URL, sha256: str = SHA256) -> None:
         """
+        Choose the build to download.
+
         Parameters
         ----------
         url : str, optional
@@ -74,17 +77,17 @@ class FFmpegDownloader:
             shutil.rmtree(staging, ignore_errors=True)
 
     def _fetch(self, archive: Path, on_progress: Callable[[int, int], None]) -> None:
-        digest = hashlib.sha256()
         response: HTTPResponse = urlopen(self._url, timeout=self.TIMEOUT_SECONDS)
         with response, archive.open("wb") as file:
             total_bytes: int = int(response.headers.get("Content-Length", self.SIZE_BYTES))
             received_bytes: int = 0
             while chunk := response.read(self.CHUNK_BYTES):
                 file.write(chunk)
-                digest.update(chunk)
                 received_bytes += len(chunk)
                 on_progress(received_bytes, total_bytes)
-        if digest.hexdigest() != self._sha256:
+        with archive.open("rb") as file:
+            digest: str = hashlib.file_digest(file, "sha256").hexdigest()
+        if digest != self._sha256:
             raise ValueError(f"The downloaded FFmpeg does not match its SHA-256 {self._sha256}.")
 
     def _extract(self, archive: Path, staging: Path) -> Path | None:

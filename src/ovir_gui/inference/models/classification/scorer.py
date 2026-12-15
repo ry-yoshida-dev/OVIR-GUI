@@ -1,7 +1,5 @@
 from dataclasses import replace
 
-import numpy as np
-from numpy.typing import NDArray
 from open_vocabulary_classification import (
     ClassScores,
     EntryLabel,
@@ -10,7 +8,7 @@ from open_vocabulary_classification import (
     ScoreActivation,
 )
 
-from ....results import ClassifierLogits, ClassScore, EmbeddingLogit, FrameResult
+from ....results import ClassifierLogits, ClassScore, EmbeddingLabel, FrameResult, LogitLayout
 
 
 class ClassificationScorer:
@@ -25,6 +23,8 @@ class ClassificationScorer:
 
     def __init__(self, aggregation: PromptAggregation, activation: ScoreActivation) -> None:
         """
+        Keep how logits become scores.
+
         Parameters
         ----------
         aggregation : PromptAggregation
@@ -34,7 +34,7 @@ class ClassificationScorer:
         """
         self._aggregation: PromptAggregation = aggregation
         self._activation: ScoreActivation = activation
-        self._prepared: dict[tuple[EntryLabel, ...], LogitAggregation] = {}
+        self._prepared: dict[LogitLayout, LogitAggregation] = {}
 
     def class_scores(self, logits: ClassifierLogits) -> tuple[ClassScore, ...]:
         """
@@ -50,29 +50,52 @@ class ClassificationScorer:
         tuple[ClassScore, ...]
             Scores in class order.
         """
-        embeddings: tuple[EmbeddingLogit, ...] = logits.embeddings
-        labels: tuple[EntryLabel, ...] = tuple(
-            EntryLabel(embedding.class_index, embedding.prompt_index, embedding.template) for embedding in embeddings
-        )
-        aggregation: LogitAggregation | None = self._prepared.get(labels)
+        aggregation: LogitAggregation | None = self._prepared.get(logits.layout)
         if aggregation is None:
-            aggregation = LogitAggregation(labels, self._aggregation)
-            self._prepared[labels] = aggregation
-        embedding_logits: NDArray[np.float64] = np.asarray(
-            [embedding.logit for embedding in embeddings], dtype=np.float64
-        )
-        scores: ClassScores = ClassScores.of(aggregation, embedding_logits, self._activation)
+            aggregation = LogitAggregation(
+                tuple(
+                    EntryLabel(embedding.class_index, embedding.prompt_index, embedding.template)
+                    for embedding in logits.layout.embeddings
+                ),
+                self._aggregation,
+            )
+            self._prepared[logits.layout] = aggregation
+        return self.labeled_scores(logits.layout, ClassScores.of(aggregation, logits.values, self._activation))
+
+    @staticmethod
+    def labeled_scores(layout: LogitLayout, scores: ClassScores) -> tuple[ClassScore, ...]:
+        """
+        Scores computed by the library with the prompt and template each class matched.
+
+        Parameters
+        ----------
+        layout : LogitLayout
+            Text vectors the scores were computed from.
+        scores : ClassScores
+            Score, logit and matched vector of every class.
+
+        Returns
+        -------
+        tuple[ClassScore, ...]
+            Scores in class order.
+        """
         class_scores: list[ClassScore] = []
-        for class_index, class_name in enumerate(logits.class_names):
-            matched: EmbeddingLogit = embeddings[int(scores.matched_entry_ids[class_index])]
-            logit: float = float(scores.class_logits[class_index])
+        embedding_indices: list[int] = [int(index) for index in scores.matched_entry_ids]
+        for class_name, score, logit, embedding_index in zip(
+            layout.class_names,
+            scores.scores.tolist(),
+            scores.class_logits.tolist(),
+            embedding_indices,
+            strict=True,
+        ):
+            matched: EmbeddingLabel = layout.embeddings[embedding_index]
             class_scores.append(
                 ClassScore(
                     class_name=class_name,
-                    score=float(scores.scores[class_index]),
+                    score=score,
                     logit=logit,
-                    matched_prompt=logits.prompt_label_of(matched),
-                    similarity=logits.similarity_of(logit),
+                    matched_prompt=layout.prompt_label_of(matched),
+                    similarity=layout.similarity_of(logit),
                     matched_template=matched.template,
                 )
             )
@@ -80,7 +103,7 @@ class ClassificationScorer:
 
     def rescored(self, result: FrameResult) -> FrameResult:
         """
-        Same result scored with the steps on similarities of this scorer.
+        Score a result again with the steps on similarities of this scorer.
 
         Parameters
         ----------
@@ -94,4 +117,8 @@ class ClassificationScorer:
         """
         if result.embedding_logits is None:
             return result
-        return replace(result, class_scores=self.class_scores(result.embedding_logits))
+        return replace(
+            result,
+            class_scores=self.class_scores(result.embedding_logits),
+            score_aggregation=self._aggregation,
+        )

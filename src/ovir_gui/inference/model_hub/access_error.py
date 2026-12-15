@@ -3,8 +3,9 @@ from .access import WeightsAccess
 
 class WeightsAccessError(PermissionError):
     """
-    Weights of a model cannot be downloaded until the user logs in to Hugging Face or the owner approves the account;
-    raised before the model loads, so nothing is downloaded.
+    Weights of a model need a Hugging Face login or the approval of their owner before they can be downloaded.
+
+    Raised before the model loads, so nothing is downloaded.
 
     Attributes
     ----------
@@ -16,6 +17,8 @@ class WeightsAccessError(PermissionError):
 
     def __init__(self, repository: str, access: WeightsAccess) -> None:
         """
+        Build the error of one checkpoint.
+
         Parameters
         ----------
         repository : str

@@ -1,41 +1,76 @@
-from collections.abc import Mapping, Sequence
+import shutil
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import ClassVar
 
 from PIL import Image
 
 from ...media import FrameKey, MediaItem, PictureLoader
+from .identity import PictureIdentity
+from .item import ExportItem
+from .names import PictureNames
+from .targets import ExportTargets
 
 
 class PictureFiles:
     """
-    Image file of every exported picture: the image itself, or a JPEG written for a video frame.
+    Image file of every exported picture: the image itself, or a file written for the export.
 
-    Frames are written to ``frames/<video stem>/<video stem>_f<frame>.jpg`` under the output directory, read in one
-    pass per video.
+    Video frames are written to ``frames/<video>/<video>_f<frame>.jpg``, read in one pass per video. An image clashing
+    with another one in the exported format is copied to ``images/`` under its unique name, so the format can refer to
+    it. Pictures that cannot be read are remembered as skipped.
     """
 
     FRAME_DIRECTORY_NAME: ClassVar[str] = "frames"
+    IMAGE_DIRECTORY_NAME: ClassVar[str] = "images"
     JPEG_QUALITY: ClassVar[int] = 92
 
-    def __init__(self, output_directory: Path, media: Mapping[Path, MediaItem]) -> None:
+    def __init__(self, media: Mapping[Path, MediaItem], names: PictureNames) -> None:
         """
+        Prepare for pictures of the open media; no file is written yet.
+
         Parameters
         ----------
-        output_directory : Path
-            Directory of the export.
         media : Mapping[Path, MediaItem]
             Open media, telling videos apart.
+        names : PictureNames
+            Unique name of every exported picture.
         """
-        self._output_directory: Path = output_directory
-        self._media: Mapping[Path, MediaItem] = media
+        self._media: dict[Path, MediaItem] = dict(media)
+        self._names: PictureNames = names
+        self._targets: ExportTargets = ExportTargets(self._media)
         self._paths: dict[FrameKey, Path] = {}
         self._written_paths: list[Path] = []
+        self._skipped_keys: dict[FrameKey, None] = {}
+
+    @property
+    def names(self) -> PictureNames:
+        """
+        Names of the exported pictures.
+
+        Returns
+        -------
+        PictureNames
+            Names given at construction.
+        """
+        return self._names
+
+    @property
+    def targets(self) -> ExportTargets:
+        """
+        Files the export writes.
+
+        Returns
+        -------
+        ExportTargets
+            Reservations shared by every writer of the export.
+        """
+        return self._targets
 
     @property
     def written_paths(self) -> tuple[Path, ...]:
         """
-        Frame images written so far.
+        Picture files written so far.
 
         Returns
         -------
@@ -44,32 +79,110 @@ class PictureFiles:
         """
         return tuple(self._written_paths)
 
-    def prepare(self, frame_keys: Sequence[FrameKey]) -> None:
+    @property
+    def skipped_keys(self) -> frozenset[FrameKey]:
         """
-        Write the frames of videos among some pictures.
+        Pictures left out so far because they could not be read.
+
+        Returns
+        -------
+        frozenset[FrameKey]
+            Unreadable pictures.
+        """
+        return frozenset(self._skipped_keys)
+
+    def skip(self, frame_key: FrameKey) -> None:
+        """
+        Remember that a picture is left out because it cannot be read.
+
+        Parameters
+        ----------
+        frame_key : FrameKey
+            Exported picture.
+        """
+        self._skipped_keys[frame_key] = None
+
+    def prepare(self, frame_keys: Sequence[FrameKey], identity: PictureIdentity, directory: Path) -> None:
+        """
+        Write the files of the pictures that need one of their own.
 
         Parameters
         ----------
         frame_keys : Sequence[FrameKey]
             Exported pictures.
+        identity : PictureIdentity
+            What the format refers to a picture by.
+        directory : Path
+            Directory receiving ``frames/`` and ``images/``.
 
         Raises
         ------
         OSError
-            If a frame cannot be written.
+            If a file cannot be written.
         """
-        frames: list[FrameKey] = sorted(
-            (key for key in frame_keys if key.frame_index is not None and key not in self._paths),
-            key=FrameKey.sort_key,
-        )
-        for frame_key in frame_keys:
-            if frame_key.frame_index is None:
-                self._paths[frame_key] = frame_key.path
-        for loaded in PictureLoader(dict(self._media)).load(frames):
-            picture: Image.Image | Exception = loaded.image_or_error
-            if isinstance(picture, Exception):
+        self.plan(frame_keys, identity, directory)
+        for frame_key, target in self._paths.items():
+            if frame_key.frame_index is not None or target == frame_key.path:
                 continue
-            self._paths[loaded.frame_key] = self._write_frame(loaded.frame_key, picture)
+            if not frame_key.path.is_file():
+                self.skip(frame_key)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(frame_key.path, target)
+            self._written_paths.append(target)
+        frames: list[FrameKey] = sorted(
+            (key for key in self._paths if key.frame_index is not None), key=FrameKey.sort_key
+        )
+        for frame_key, picture in self._loaded(frames):
+            frame_target: Path = self._paths[frame_key]
+            frame_target.parent.mkdir(parents=True, exist_ok=True)
+            picture.save(frame_target, quality=self.JPEG_QUALITY)
+            self._written_paths.append(frame_target)
+
+    def skip_missing(self) -> None:
+        """Leave out the pictures whose file does not exist, for a format that copies the files."""
+        for frame_key, path in self._paths.items():
+            if not path.is_file():
+                self.skip(frame_key)
+
+    def plan(self, frame_keys: Sequence[FrameKey], identity: PictureIdentity, directory: Path) -> None:
+        """
+        Decide the file of every picture without writing any, e.g. for a preview of the labels referring to them.
+
+        Parameters
+        ----------
+        frame_keys : Sequence[FrameKey]
+            Exported pictures.
+        identity : PictureIdentity
+            What the format refers to a picture by.
+        directory : Path
+            Directory that would receive ``frames/`` and ``images/``.
+        """
+        file_names: set[str] = {
+            PictureNames.folded(f"{self._names.name_of(key)}.jpg") for key in frame_keys if key.frame_index is not None
+        }
+        for frame_key in frame_keys:
+            path: Path = frame_key.path
+            name: str = self._names.name_of(frame_key)
+            if frame_key.frame_index is not None:
+                frame_directory: Path = directory / self.FRAME_DIRECTORY_NAME / self._names.stem_of(path)
+                self._paths[frame_key] = self._targets.claim(frame_directory / f"{name}.jpg")
+                continue
+            is_clashing: bool
+            match identity:
+                case PictureIdentity.PATH:
+                    is_clashing = False
+                case PictureIdentity.FILE_NAME:
+                    folded_name: str = PictureNames.folded(path.name)
+                    is_clashing = folded_name in file_names
+                    file_names.add(folded_name)
+                case PictureIdentity.STEM:
+                    is_clashing = name != path.stem
+            self._paths[frame_key] = (
+                self._targets.claim(directory / self.IMAGE_DIRECTORY_NAME / f"{name}{path.suffix}")
+                if is_clashing
+                else path
+            )
 
     def path_of(self, frame_key: FrameKey) -> Path | None:
         """
@@ -83,31 +196,32 @@ class PictureFiles:
         Returns
         -------
         Path | None
-            ``None`` when a frame could not be read.
+            ``None`` when the picture could not be read.
         """
-        return self._paths.get(frame_key)
+        return None if frame_key in self._skipped_keys else self._paths.get(frame_key)
 
-    def frame_path_of(self, frame_key: FrameKey) -> Path:
+    def loaded(self, items: Sequence[ExportItem]) -> Iterator[tuple[ExportItem, Image.Image]]:
         """
-        Where the image of a video frame is written.
+        Read the pixels of exported pictures, leaving out the unreadable ones.
 
         Parameters
         ----------
-        frame_key : FrameKey
-            Video frame.
+        items : Sequence[ExportItem]
+            Exported pictures.
 
-        Returns
-        -------
-        Path
-            ``frames/<stem>/<stem>_f<frame>.jpg`` under the output directory.
+        Yields
+        ------
+        tuple[ExportItem, Image.Image]
+            Each readable picture with its RGB pixels, ordered by path and frame.
         """
-        stem: str = frame_key.path.stem
-        frame_index: int = frame_key.frame_index or 0
-        return self._output_directory / self.FRAME_DIRECTORY_NAME / stem / f"{stem}_f{frame_index:06d}.jpg"
+        by_key: dict[FrameKey, ExportItem] = {item.frame_key: item for item in items}
+        for frame_key, picture in self._loaded(sorted(by_key, key=FrameKey.sort_key)):
+            yield by_key[frame_key], picture
 
-    def _write_frame(self, frame_key: FrameKey, picture: Image.Image) -> Path:
-        target: Path = self.frame_path_of(frame_key)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        picture.save(target, quality=self.JPEG_QUALITY)
-        self._written_paths.append(target)
-        return target
+    def _loaded(self, frame_keys: Sequence[FrameKey]) -> Iterator[tuple[FrameKey, Image.Image]]:
+        for loaded in PictureLoader(self._media).load(frame_keys):
+            picture: Image.Image | Exception = loaded.image_or_error
+            if isinstance(picture, Exception):
+                self.skip(loaded.frame_key)
+                continue
+            yield loaded.frame_key, picture

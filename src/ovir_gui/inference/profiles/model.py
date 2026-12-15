@@ -10,9 +10,9 @@ from .option import ProfileOption
 @dataclass(frozen=True)
 class ModelProfile:
     """
-    Model and options a result was recognized with; results of equal profiles replace each other, results of other
-    profiles are kept side by side for comparison.
+    Model and options a result was recognized with.
 
+    Results of equal profiles replace each other, results of other profiles are kept side by side for comparison.
     Batch size is not part of the profile, since it does not change results.
 
     Attributes
@@ -108,19 +108,3 @@ class ModelProfile:
             True when both accept the same query kinds and follow objects through a video alike.
         """
         return self.query_kinds == other.query_kinds and self.is_sequential == other.is_sequential
-
-    def option_value(self, name: str) -> str:
-        """
-        Value of one option.
-
-        Parameters
-        ----------
-        name : str
-            Option name.
-
-        Returns
-        -------
-        str
-            Its value, or an empty string when the profile has no such option.
-        """
-        return next((option.value for option in self.options if option.name == name), "")

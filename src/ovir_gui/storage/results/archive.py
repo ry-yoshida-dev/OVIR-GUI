@@ -7,12 +7,11 @@ from typing import ClassVar
 
 import numpy as np
 
-from ...results.array_types import UInt8Array
+from ...data_types import JsonValue, UInt8Array
+from ...result_library import ResultLibrary
 from ..files.atomic import AtomicFile
-from ..files.json_fields import JsonValue
 from ..files.zip_manifest import ZipManifest
 from .manifest_reader import ResultsManifestReader
-from .restored import RestoredResults
 from .snapshot import ResultsSnapshot
 
 
@@ -30,6 +29,8 @@ class ResultsArchive:
 
     def __init__(self, path: Path) -> None:
         """
+        Name the archive; the file is not opened.
+
         Parameters
         ----------
         path : Path
@@ -49,13 +50,13 @@ class ResultsArchive:
         """
         return self._path
 
-    def read(self) -> RestoredResults:
+    def read(self) -> ResultLibrary:
         """
         Read every stored result.
 
         Returns
         -------
-        RestoredResults
+        ResultLibrary
             Results of unchanged and unreachable media files.
 
         Raises
@@ -67,7 +68,7 @@ class ResultsArchive:
         """
         return ZipManifest(self._path, self.MANIFEST_NAME, "results archive").read_with(self._library_from)
 
-    def _library_from(self, archive: zipfile.ZipFile, manifest: dict[str, JsonValue]) -> RestoredResults:
+    def _library_from(self, archive: zipfile.ZipFile, manifest: dict[str, JsonValue]) -> ResultLibrary:
         mask_bits: list[UInt8Array] = (
             self._read_masks(archive.read(self.MASKS_NAME)) if self.MASKS_NAME in archive.namelist() else []
         )
@@ -93,7 +94,9 @@ class ResultsArchive:
         ):
             archive.writestr(self.MANIFEST_NAME, json.dumps(snapshot.manifest, ensure_ascii=False))
             if snapshot.mask_bits:
-                archive.writestr(self.MASKS_NAME, self._masks_bytes(snapshot.mask_bits))
+                archive.writestr(
+                    self.MASKS_NAME, self._masks_bytes(snapshot.mask_bits), compress_type=zipfile.ZIP_STORED
+                )
 
     @staticmethod
     def _masks_bytes(mask_bits: tuple[UInt8Array, ...]) -> bytes:

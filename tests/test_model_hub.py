@@ -86,6 +86,12 @@ class FakeHub:
         return Response(status_code, request=Request("GET", "https://huggingface.co"))
 
 
+@pytest.fixture(autouse=True)
+def empty_hub_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Weights downloaded on the computer running the tests do not count as stored."""
+    monkeypatch.setattr("ovir_gui.inference.weights.storage.HF_HUB_CACHE", str(tmp_path / "hub"))
+
+
 class TestModelHubAccount:
     """
     Access to weights shared on request asks for a login without a valid token and for the owner's approval with one;

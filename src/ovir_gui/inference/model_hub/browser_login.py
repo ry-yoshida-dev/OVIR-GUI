@@ -25,14 +25,12 @@ class BrowserLogin:
     _cancellation: Event = field(default_factory=Event, init=False, repr=False, compare=False)
 
     def cancel(self) -> None:
-        """
-        Stop waiting for the approval at the next poll.
-        """
+        """Stop waiting for the approval at the next poll."""
         self._cancellation.set()
 
     def stop_if_cancelled(self) -> None:
         """
-        Called between polls of the hub to end a cancelled wait.
+        End a cancelled wait; called between polls of the hub.
 
         Raises
         ------

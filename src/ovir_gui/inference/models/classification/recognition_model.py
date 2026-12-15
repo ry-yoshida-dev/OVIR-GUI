@@ -20,11 +20,10 @@ from open_vocabulary_classification import (
 
 from ....prompting import QueryKind
 from ....results import LabelMode, RecognitionTask
-from ...compute.device import ComputeDevice
-from ...compute.precision import ComputePrecision
 from ...presets.model import ModelPreset
 from ...presets.selection import ModelSelection
 from ...profiles.option import ProfileOption
+from ..engine_settings import EngineSettings
 from ..recognition_model import RecognitionModel
 from ..threshold_controls import ThresholdControls
 
@@ -55,6 +54,8 @@ class ClassificationModel(RecognitionModel):
         tiling: ImageTiling | None = None,
     ) -> None:
         """
+        Keep the preset and its settings.
+
         Parameters
         ----------
         preset : ModelPreset
@@ -99,8 +100,7 @@ class ClassificationModel(RecognitionModel):
             for key, value in section.items_ex(resolve=True)
         }
         settings: ClassifierSettings = ClassifierSettings.from_mapping(values)
-        if settings.backend.value != preset.backend:
-            raise ValueError(f"{preset.label}: preset declares backend {settings.backend.value}")
+        preset.require_backend(settings.backend.value)
         return cls(preset, settings)
 
     @staticmethod
@@ -181,27 +181,17 @@ class ClassificationModel(RecognitionModel):
         return self._settings
 
     @property
-    def weights_path(self) -> str:
-        return self._settings.weights_path
-
-    @property
-    def device(self) -> ComputeDevice:
-        return ComputeDevice(self._settings.device.value)
-
-    @property
-    def precision(self) -> ComputePrecision:
-        return ComputePrecision(self._settings.precision.value)
-
-    @property
-    def supported_precisions(self) -> tuple[ComputePrecision, ...]:
-        return tuple(ComputePrecision(precision.value) for precision in Precision)
+    def _engine_settings(self) -> EngineSettings:
+        return self._settings
 
     @property
     def batch_size(self) -> int:
+        """Images per forward pass of the settings."""
         return self._settings.batch_size
 
     @property
     def supported_query_kinds(self) -> frozenset[QueryKind]:
+        """Phrases and reference images."""
         return frozenset({QueryKind.TEXT, QueryKind.VISUAL})
 
     @property
@@ -218,6 +208,7 @@ class ClassificationModel(RecognitionModel):
 
     @property
     def options(self) -> tuple[ProfileOption, ...]:
+        """Pooling, text templates, tiling and the steps on text vectors."""
         return (
             ProfileOption("Pooling", self._settings.image_pooling.value),
             ProfileOption("Templates", " | ".join(self._settings.text_templates)),
@@ -332,22 +323,13 @@ class ClassificationModel(RecognitionModel):
         return self._settings.aggregation
 
     def loading_signature(self) -> tuple[str, ...]:
-        return (
-            self.TASK.value,
-            self._settings.backend.value,
-            self._settings.weights_path,
-            self._settings.image_pooling.value,
-            self._settings.device.value,
-            self._settings.precision.value,
-        )
+        """Add the image pooling, which is part of the loaded model."""
+        return (*super().loading_signature(), self._settings.image_pooling.value)
 
     def as_selection(self) -> ModelSelection:
-        return ModelSelection(
-            task=self.TASK,
-            backend=self.backend,
-            preset_name=self.preset.name,
-            device=self.device,
-            precision=self.precision,
+        """Add the pooling, tiling, text templates, aggregation and batch size."""
+        return replace(
+            super().as_selection(),
             image_pooling=self._settings.image_pooling.value,
             tiling_grid_size=None if self._tiling is None else self._tiling.grid_size,
             text_templates=self._settings.text_templates,
@@ -356,6 +338,7 @@ class ClassificationModel(RecognitionModel):
         )
 
     def fitted(self, selection: ModelSelection) -> ModelSelection:
+        """Return the selection unchanged once its pooling is one the family offers."""
         poolings: tuple[str, ...] = self.image_poolings_of(self.backend)
         if selection.image_pooling is not None and selection.image_pooling not in poolings:
             raise ValueError(f"{self.backend} offers the poolings {', '.join(poolings)}.")
@@ -365,7 +348,7 @@ class ClassificationModel(RecognitionModel):
         self, selection: ModelSelection, box_detector_of: Callable[[str], "DetectionModel"]
     ) -> "ClassificationModel":
         """
-        Same preset with the overrides of a selection.
+        Apply the overrides of a selection to the preset.
 
         Parameters
         ----------
@@ -404,6 +387,7 @@ class ClassificationModel(RecognitionModel):
         )
 
     def build_recognizer(self) -> "Recognizer[ClassificationModel]":
+        """Load the classifier."""
         from .recognizer import ClassificationRecognizer
 
         return ClassificationRecognizer(self)

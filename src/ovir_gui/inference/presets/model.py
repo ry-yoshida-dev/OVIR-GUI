@@ -68,3 +68,20 @@ class ModelPreset:
         if not isinstance(section, DictConfig):
             raise TypeError(f"{self.label}: '{section_key}' must be a mapping")
         return section
+
+    def require_backend(self, declared: str) -> None:
+        """
+        Check that the settings in the file are of the family the file is stored under.
+
+        Parameters
+        ----------
+        declared : str
+            Backend the settings name, with the prefix of its segmentation interface.
+
+        Raises
+        ------
+        ValueError
+            If the preset belongs to another backend.
+        """
+        if declared != self.backend:
+            raise ValueError(f"{self.label}: preset declares backend {declared}")

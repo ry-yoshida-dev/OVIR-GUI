@@ -19,6 +19,8 @@ class ClassThresholds:
         prompt_minimums: Mapping[str, Mapping[str, float]] | None = None,
     ) -> None:
         """
+        Set the minimums.
+
         Parameters
         ----------
         default_minimum : float, optional
@@ -164,6 +166,35 @@ class ClassThresholds:
             True when ``confidence`` is at least the minimum of the prompt of ``class_name``.
         """
         return confidence >= self.minimum_of(class_name, matched_prompt)
+
+    def with_class_renamed(self, old_name: str, new_name: str, renamed_prompts: Mapping[str, str]) -> "ClassThresholds":
+        """
+        Minimums with one class name replaced, so a renamed class keeps its own ones.
+
+        Parameters
+        ----------
+        old_name : str
+            Previous class name.
+        new_name : str
+            Current class name; a minimum left over from an earlier class of this name is replaced.
+        renamed_prompts : Mapping[str, str]
+            Current prompt of each prompt renamed along with the class.
+
+        Returns
+        -------
+        ClassThresholds
+            Copy whose minimums of ``old_name`` belong to ``new_name``.
+        """
+        class_minimums: dict[str, float] = dict(self._class_minimums)
+        if old_name in class_minimums:
+            class_minimums[new_name] = class_minimums.pop(old_name)
+        prompt_minimums: dict[str, dict[str, float]] = self._plain_prompt_minimums()
+        if old_name in prompt_minimums:
+            prompt_minimums[new_name] = {
+                renamed_prompts.get(prompt, prompt): minimum
+                for prompt, minimum in prompt_minimums.pop(old_name).items()
+            }
+        return ClassThresholds(self._default_minimum, class_minimums, prompt_minimums)
 
     def _plain_prompt_minimums(self) -> dict[str, dict[str, float]]:
         return {class_name: dict(by_prompt) for class_name, by_prompt in self._prompt_minimums.items()}

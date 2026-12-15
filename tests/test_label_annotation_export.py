@@ -4,9 +4,10 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from ovir_gui.data_types import ImageSize
 from ovir_gui.export import ExportFormat, ExportItem, ExportOptions, ExportReport, ResultExporter
 from ovir_gui.media import FrameKey
-from ovir_gui.results import ClassScore, FrameResult, ImageSize, LabelMode, RecognitionTask
+from ovir_gui.results import ClassScore, FrameResult, LabelMode, RecognitionTask
 
 CLASS_NAMES: tuple[str, ...] = ("cat", "dog", "bird")
 

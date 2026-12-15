@@ -8,12 +8,11 @@ from open_vocabulary_segmentation import ConceptTrackerSettings, Device, Precisi
 
 from ....prompting import QueryKind
 from ....results import RecognitionTask
-from ...compute.device import ComputeDevice
-from ...compute.precision import ComputePrecision
 from ...presets.model import ModelPreset
 from ...presets.segmentation_mode import SegmentationMode
 from ...presets.selection import ModelSelection
 from ...profiles.option import ProfileOption
+from ..engine_settings import EngineSettings
 from ..object_tracking.recognition_model import ObjectTrackingModel
 from ..recognition_model import RecognitionModel
 from ..threshold_controls import ThresholdControls
@@ -41,6 +40,8 @@ class ConceptTrackingModel(RecognitionModel):
         self, preset: ModelPreset, settings: ConceptTrackerSettings, mark_model: ObjectTrackingModel | None = None
     ) -> None:
         """
+        Keep the preset and its settings.
+
         Parameters
         ----------
         preset : ModelPreset
@@ -84,7 +85,7 @@ class ConceptTrackingModel(RecognitionModel):
 
     def with_mark_model(self, mark_model: ObjectTrackingModel) -> "ConceptTrackingModel":
         """
-        Same model also following the objects marked on the frames.
+        Build the same model also following the objects marked on the frames.
 
         Parameters
         ----------
@@ -123,62 +124,38 @@ class ConceptTrackingModel(RecognitionModel):
         return self._settings
 
     @property
-    def weights_path(self) -> str:
-        return self._settings.weights_path
-
-    @property
-    def device(self) -> ComputeDevice:
-        return ComputeDevice(self._settings.device.value)
-
-    @property
-    def precision(self) -> ComputePrecision:
-        return ComputePrecision(self._settings.precision.value)
-
-    @property
-    def supported_precisions(self) -> tuple[ComputePrecision, ...]:
-        return tuple(ComputePrecision(precision.value) for precision in Precision)
-
-    @property
-    def batch_size(self) -> int:
-        return 1
+    def _engine_settings(self) -> EngineSettings:
+        return self._settings
 
     @property
     def supported_query_kinds(self) -> frozenset[QueryKind]:
+        """Phrases and reference images, and object marks with an object tracker."""
         mark_kinds: frozenset[QueryKind] = frozenset() if self._mark_model is None else frozenset({QueryKind.MARK})
         return frozenset({QueryKind.TEXT, QueryKind.VISUAL}) | mark_kinds
 
     @property
     def is_sequential(self) -> bool:
+        """Always true: the frames of a video are followed in order."""
         return True
 
     @property
     def options(self) -> tuple[ProfileOption, ...]:
+        """Thresholds of the detections and of the tracks."""
         return (
             ProfileOption("Conf", self.format_threshold(self._settings.confidence_threshold)),
             ProfileOption("Track score", self.format_threshold(self._settings.tracker_score_threshold)),
         )
 
-    def loading_signature(self) -> tuple[str, ...]:
-        return (
-            self.TASK.value,
-            self.MODE.value,
-            self._settings.weights_path,
-            self._settings.device.value,
-            self._settings.precision.value,
-        )
-
     def as_selection(self) -> ModelSelection:
-        return ModelSelection(
-            task=self.TASK,
-            backend=self.backend,
-            preset_name=self.preset.name,
-            device=self.device,
-            precision=self.precision,
+        """Add the detection confidence threshold."""
+        return replace(
+            super().as_selection(),
             confidence_threshold=self._settings.confidence_threshold,
         )
 
     @property
     def usage_description(self) -> str:
+        """What is followed, and whether marked objects are too."""
         description: str = "Detects every instance of the prompts and follows it through the video."
         if self._mark_model is None:
             return description
@@ -186,16 +163,18 @@ class ConceptTrackingModel(RecognitionModel):
 
     @property
     def threshold_controls(self) -> ThresholdControls:
+        """Confidence threshold read while tracking."""
         return ThresholdControls(confidence_label="Conf.", is_nms_shown=False, is_minimum_confidence_shown=False)
 
     def fitted(self, selection: ModelSelection) -> ModelSelection:
+        """Clear the NMS threshold, the box detector and the batch size."""
         return replace(selection, nms_iou_threshold=None, box_detector_label=None, batch_size=None)
 
     def customized(
         self, selection: ModelSelection, box_detector_of: Callable[[str], "DetectionModel"]
     ) -> "ConceptTrackingModel":
         """
-        Same preset with the overrides of a selection.
+        Apply the overrides of a selection to the preset.
 
         Parameters
         ----------
@@ -227,6 +206,7 @@ class ConceptTrackingModel(RecognitionModel):
         return ConceptTrackingModel(self.preset, settings, mark_model)
 
     def build_recognizer(self) -> "Recognizer[ConceptTrackingModel]":
+        """Load the concept tracker."""
         from .recognizer import ConceptTrackingRecognizer
 
         return ConceptTrackingRecognizer(self)

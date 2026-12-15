@@ -1,9 +1,9 @@
 from collections.abc import Callable
 
 from ...inference import ModelProfile, RecognitionOutcome, WeightsAccessError
-from ...media import FrameKey
+from ...media import FrameKey, MediaStamp
+from ...result_library import ResultLibrary
 from ...results import FrameResult
-from ...results.in_memory import ResultLibrary
 from ...storage import ResultsSnapshot
 from ..messages.status_notifier import StatusNotifier
 from ..messages.topic import WorkspaceTopic
@@ -19,8 +19,10 @@ from .summary import JobSummary
 
 class InferenceOutcomeHandler:
     """
-    ``InferenceListener`` of the workspace: stores what the ``InferenceEngine`` recognized, reports the progress and
-    the end of every job, and continues in the background once a job ended.
+    ``InferenceListener`` of the workspace.
+
+    It stores what the ``InferenceEngine`` recognized, reports the progress and the end of every job, and continues in
+    the background once a job ended.
     """
 
     def __init__(
@@ -35,6 +37,8 @@ class InferenceOutcomeHandler:
         continue_background: Callable[[], None],
     ) -> None:
         """
+        Connect the handler to what the outcomes change.
+
         Parameters
         ----------
         working : WorkingState
@@ -89,7 +93,13 @@ class InferenceOutcomeHandler:
         self._notifier.show_activity(message)
         self._notifier.changed(WorkspaceTopic.STATE)
 
-    def on_recognized(self, job: InferenceJob, frame_keys: tuple[FrameKey, ...], outcome: RecognitionOutcome) -> None:
+    def on_recognized(
+        self,
+        job: InferenceJob,
+        frame_keys: tuple[FrameKey, ...],
+        media_stamps: tuple[MediaStamp, ...],
+        outcome: RecognitionOutcome,
+    ) -> None:
         """
         Store the results of one mini-batch.
 
@@ -99,12 +109,14 @@ class InferenceOutcomeHandler:
             Job of the mini-batch.
         frame_keys : tuple[FrameKey, ...]
             Pictures in the order of the results.
+        media_stamps : tuple[MediaStamp, ...]
+            Stamp the media file of each picture had when the picture was read.
         outcome : RecognitionOutcome
             Results and timing.
         """
         profile: ModelProfile = job.profile
-        for frame_key, result in zip(frame_keys, outcome.results, strict=True):
-            self._library.record(profile, frame_key, result, job.prompt.signature_of(frame_key))
+        for frame_key, result, media_stamp in zip(frame_keys, outcome.results, media_stamps, strict=True):
+            self._library.record(profile, frame_key, result, job.prompt.signature_of(frame_key), media_stamp)
         self._results_save.schedule()
         if self._working.current_key in frame_keys:
             self._summarize(job, outcome, frame_keys)
@@ -165,7 +177,10 @@ class InferenceOutcomeHandler:
 
     def on_failed(self, job: InferenceJob, message: str) -> None:
         """
-        Report a job stopped by a model error; a failed background job pauses the background.
+        Report a job stopped by a model error and pause the background, which would fail likewise.
+
+        The failure of a background job asked to stop is left out: the user has moved on, e.g. to another model, whose
+        recognition goes on.
 
         Parameters
         ----------
@@ -176,8 +191,9 @@ class InferenceOutcomeHandler:
         """
         self._clear_activity_when_idle()
         if job.purpose.is_foreground:
+            self._planner.pause(message)
             self._notifier.alert(f"{job.purpose.title} failed", message)
-        else:
+        elif not job.control.is_stop_requested:
             self._planner.pause(message)
             self._notifier.inform(f"Background inference paused: {message}")
         self._notifier.changed(WorkspaceTopic.STATE)
@@ -185,7 +201,9 @@ class InferenceOutcomeHandler:
 
     def on_access_needed(self, job: InferenceJob, error: WeightsAccessError) -> None:
         """
-        Pause the background and ask the user to log in to Hugging Face, keeping a job they asked for to run again.
+        Pause the background and ask the user to log in to Hugging Face, keeping what they asked for to run it again.
+
+        A job asked to stop needs no login any more.
 
         Parameters
         ----------
@@ -195,8 +213,11 @@ class InferenceOutcomeHandler:
             Repository whose weights need a login or the owner's approval, and what they need.
         """
         self._clear_activity_when_idle()
-        self._planner.pause(str(error))
-        self._access_wait.hold(error.repository, job if job.purpose.is_foreground else None)
+        if job.control.is_stop_requested:
+            self._continue_background()
+        else:
+            self._planner.pause(str(error))
+            self._access_wait.hold(error.repository, job.purpose if job.purpose.is_foreground else None)
         self._notifier.changed(WorkspaceTopic.STATE)
 
     def _clear_activity_when_idle(self) -> None:

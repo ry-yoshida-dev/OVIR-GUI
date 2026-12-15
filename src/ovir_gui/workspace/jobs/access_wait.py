@@ -1,18 +1,18 @@
-from .inference import InferenceJob
+from .purpose import JobPurpose
 
 
 class WeightsAccessWait:
     """
     Recognition held back because its model needs weights the Hugging Face account may not download yet.
 
-    While it waits, the background is paused and the job the user asked for, if any, is kept to run again once the
-    user logs in. The user is asked to log in until they decline; a declined wait keeps the background paused without
-    asking again.
+    While it waits, the background is paused and the purpose of the job the user asked for, if any, is kept to start
+    it again once the user logs in, with the classes, media and model settings of that moment. The user is asked to
+    log in until they decline; a declined wait keeps the background paused without asking again.
     """
 
     def __init__(self) -> None:
         self._repository: str | None = None
-        self._job: InferenceJob | None = None
+        self._purpose: JobPurpose | None = None
         self._is_asking: bool = False
 
     @property
@@ -39,41 +39,39 @@ class WeightsAccessWait:
         """
         return self._repository if self._is_asking else None
 
-    def hold(self, repository: str, job: InferenceJob | None) -> None:
+    def hold(self, repository: str, purpose: JobPurpose | None) -> None:
         """
-        Wait for access to a repository, keeping a job the user asked for.
+        Wait for access to a repository, keeping what the user asked for.
 
         Parameters
         ----------
         repository : str
             Repository id on the hub.
-        job : InferenceJob | None
-            Foreground job to run again; ``None`` for the background, which resumes by itself. A job already kept is
+        purpose : JobPurpose | None
+            Foreground job to start again; ``None`` for the background, which resumes by itself. A job already kept is
             not replaced by ``None``.
         """
         self._repository = repository
         self._is_asking = True
-        if job is not None:
-            self._job = job
+        if purpose is not None:
+            self._purpose = purpose
 
     def decline(self) -> None:
-        """
-        Keep waiting without asking the user again, dropping the kept job.
-        """
+        """Keep waiting without asking the user again, dropping the kept job."""
         self._is_asking = False
-        self._job = None
+        self._purpose = None
 
-    def release(self) -> InferenceJob | None:
+    def release(self) -> JobPurpose | None:
         """
         Stop waiting.
 
         Returns
         -------
-        InferenceJob | None
-            The kept foreground job, if any.
+        JobPurpose | None
+            Purpose of the kept foreground job, if any.
         """
-        job: InferenceJob | None = self._job
+        purpose: JobPurpose | None = self._purpose
         self._repository = None
-        self._job = None
+        self._purpose = None
         self._is_asking = False
-        return job
+        return purpose

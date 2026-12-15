@@ -3,18 +3,17 @@ from collections.abc import Sequence
 import numpy as np
 from open_vocabulary_detector import DetectionResult, OpenVocabularyDetector, Prompt
 
+from ....data_types import ImageSize
 from ....media import KeyedPicture
 from ....prompting import LabeledPrompt
-from ....results import FrameResult, ImageSize, PixelBox, RecognitionTask, RecognizedInstance
+from ....results import FrameResult, PixelBox, RecognitionTask, RecognizedInstance
 from ..recognizer import Recognizer
 from .prompt_builder import DetectorPromptBuilder
 from .recognition_model import DetectionModel
 
 
 class DetectionRecognizer(Recognizer[DetectionModel]):
-    """
-    Loaded ``open_vocabulary_detector`` detector.
-    """
+    """Loaded ``open_vocabulary_detector`` detector."""
 
     def __init__(self, model: DetectionModel) -> None:
         """
@@ -33,6 +32,7 @@ class DetectionRecognizer(Recognizer[DetectionModel]):
         self._detector.settings = self._model.settings
 
     def recognize(self, pictures: Sequence[KeyedPicture], prompt: LabeledPrompt) -> list[FrameResult]:
+        """Detect the classes of the prompt in some pictures."""
         library_prompt: Prompt = self._prompts.build(prompt)
         prompt_labels: tuple[str, ...] = prompt.prompt_labels
         results: list[DetectionResult] = self._detector.detect_images(

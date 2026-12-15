@@ -8,9 +8,7 @@ from .draft import ReferenceDraft
 
 
 class ReferenceDraftStore:
-    """
-    Reference images opened for boxing, kept until they are added to a class or pushed out by newer ones.
-    """
+    """Reference images opened for boxing, kept until they are added to a class or pushed out by newer ones."""
 
     CAPACITY: ClassVar[int] = 16
 

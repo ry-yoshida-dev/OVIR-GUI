@@ -73,18 +73,6 @@ class MediaCollection:
             unsupported_count=unsupported_count,
         )
 
-    @property
-    def is_empty(self) -> bool:
-        """
-        Whether no new file was found.
-
-        Returns
-        -------
-        bool
-            True when ``media_paths`` is empty.
-        """
-        return not self.media_paths
-
     def describe(self, headline: str) -> str:
         """
         Status message naming the paths that added nothing.

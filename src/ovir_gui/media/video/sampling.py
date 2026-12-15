@@ -30,7 +30,7 @@ class VideoSampling:
 
     def frame_indices(self, video: VideoInfo) -> tuple[int, ...]:
         """
-        Sampled frames of a video.
+        List the sampled frames of a video.
 
         Parameters
         ----------
@@ -59,21 +59,3 @@ class VideoSampling:
             True for multiples of the step.
         """
         return frame_index % self.frame_step == 0
-
-    def describe(self, video: VideoInfo) -> str:
-        """
-        The sampling interval in frames and seconds.
-
-        Parameters
-        ----------
-        video : VideoInfo
-            Stream properties giving the frame rate.
-
-        Returns
-        -------
-        str
-            E.g. ``"every 30 frames (1.00 s)"``.
-        """
-        if self.frame_step == 1:
-            return "every frame"
-        return f"every {self.frame_step} frames ({self.frame_step / video.fps:.2f} s)"

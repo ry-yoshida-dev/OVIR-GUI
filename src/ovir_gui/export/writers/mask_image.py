@@ -5,7 +5,7 @@ from typing import ClassVar
 import numpy as np
 from PIL import Image
 
-from ...results.array_types import BoolArray
+from ...data_types import BoolArray
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
 
@@ -14,8 +14,8 @@ class MaskImageWriter:
     """
     Writes label maps of exported instances as PNG images.
 
-    ``masks/<stem>_classes.png`` holds the class of every pixel (class id + 1, 0 for background, 8-bit) and
-    ``masks/<stem>_instances.png`` the instance (1-based, 0 for background, 16-bit); where instances overlap, the
+    ``masks/<picture>_classes.png`` holds the class of every pixel (class id + 1, 0 for background, 8-bit) and
+    ``masks/<picture>_instances.png`` the instance (1-based, 0 for background, 16-bit); where instances overlap, the
     more confident one wins. ``classes.txt`` lists the classes in id order.
     """
 
@@ -60,8 +60,7 @@ class MaskImageWriter:
         mask_directory.mkdir(parents=True, exist_ok=True)
         written: list[Path] = []
         for item in items:
-            picture_path: Path | None = pictures.path_of(item.frame_key)
-            if picture_path is None:
+            if pictures.path_of(item.frame_key) is None:
                 continue
             width: int = item.result.image_size.width
             height: int = item.result.image_size.height
@@ -77,8 +76,9 @@ class MaskImageWriter:
                 region: BoolArray = instance.mask.dense(width, height)
                 class_map[region] = names.index(instance.class_name) + 1
                 instance_map[region] = index + 1
-            class_path: Path = mask_directory / f"{picture_path.stem}_classes.png"
-            instance_path: Path = mask_directory / f"{picture_path.stem}_instances.png"
+            name: str = pictures.names.name_of(item.frame_key)
+            class_path: Path = pictures.targets.claim(mask_directory / f"{name}_classes.png")
+            instance_path: Path = pictures.targets.claim(mask_directory / f"{name}_instances.png")
             Image.fromarray(class_map, mode="L").save(class_path)
             Image.fromarray(instance_map).save(instance_path)
             written.extend((class_path, instance_path))

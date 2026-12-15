@@ -8,12 +8,12 @@ from open_vocabulary_detector import DetectionThresholds, DetectorBackend, Detec
 
 from ....prompting import QueryKind
 from ....results import RecognitionTask
-from ...compute.device import ComputeDevice
 from ...compute.precision import ComputePrecision
 from ...licensing.dependency import LicensedDependency
 from ...presets.model import ModelPreset
 from ...presets.selection import ModelSelection
 from ...profiles.option import ProfileOption
+from ..engine_settings import EngineSettings
 from ..recognition_model import RecognitionModel
 from ..threshold_controls import ThresholdControls
 
@@ -36,6 +36,8 @@ class DetectionModel(RecognitionModel):
 
     def __init__(self, preset: ModelPreset, settings: DetectorSettings) -> None:
         """
+        Keep the preset and its settings.
+
         Parameters
         ----------
         preset : ModelPreset
@@ -70,8 +72,7 @@ class DetectionModel(RecognitionModel):
         """
         section: DictConfig = preset.read_section(cls.SECTION_KEY)
         settings: DetectorSettings = DataclassInitializer.build(DetectorSettings, section)
-        if settings.backend.value != preset.backend:
-            raise ValueError(f"{preset.label}: preset declares backend {settings.backend.value}")
+        preset.require_backend(settings.backend.value)
         return cls(preset, settings)
 
     @staticmethod
@@ -110,7 +111,7 @@ class DetectionModel(RecognitionModel):
             case DetectorBackend.YOLO_WORLD | DetectorBackend.YOLOE:
                 return (ComputePrecision.FLOAT32, ComputePrecision.FLOAT16)
             case _:
-                return tuple(ComputePrecision(precision.value) for precision in Precision)
+                return tuple(ComputePrecision)
 
     @property
     def settings(self) -> DetectorSettings:
@@ -125,70 +126,57 @@ class DetectionModel(RecognitionModel):
         return self._settings
 
     @property
-    def weights_path(self) -> str:
-        return self._settings.weights_path
-
-    @property
-    def device(self) -> ComputeDevice:
-        return ComputeDevice(self._settings.device.value)
-
-    @property
-    def precision(self) -> ComputePrecision:
-        return ComputePrecision(self._settings.precision.value)
+    def _engine_settings(self) -> EngineSettings:
+        return self._settings
 
     @property
     def supported_precisions(self) -> tuple[ComputePrecision, ...]:
+        """Precisions of the detector family."""
         return self.precisions_of(self._settings.backend)
 
     @property
     def batch_size(self) -> int:
+        """Images per forward pass of the settings."""
         return self._settings.batch_size
 
     @property
     def supported_query_kinds(self) -> frozenset[QueryKind]:
+        """Query kinds of the detector family."""
         return self.query_kinds_of(self._settings.backend)
 
     @property
     def licensed_dependencies(self) -> frozenset[LicensedDependency]:
+        """Ultralytics for YOLO-World and YOLOE."""
         dependency: LicensedDependency | None = LicensedDependency.of_detector_backend(self._settings.backend)
         return frozenset() if dependency is None else frozenset({dependency})
 
     @property
     def options(self) -> tuple[ProfileOption, ...]:
+        """NMS threshold of the detections."""
         return (ProfileOption("NMS", self.format_threshold(self._settings.thresholds.nms_iou_threshold)),)
 
-    def loading_signature(self) -> tuple[str, ...]:
-        return (
-            self.TASK.value,
-            self._settings.backend.value,
-            self._settings.weights_path,
-            self._settings.device.value,
-            self._settings.precision.value,
-        )
-
     def as_selection(self) -> ModelSelection:
-        return ModelSelection(
-            task=self.TASK,
-            backend=self.backend,
-            preset_name=self.preset.name,
-            device=self.device,
-            precision=self.precision,
+        """Add the NMS threshold and batch size."""
+        return replace(
+            super().as_selection(),
             nms_iou_threshold=self._settings.thresholds.nms_iou_threshold,
             batch_size=self._settings.batch_size,
         )
 
     @property
     def threshold_controls(self) -> ThresholdControls:
+        """NMS, and the minimum confidence applied by the review."""
         return ThresholdControls(confidence_label=None, is_nms_shown=True, is_minimum_confidence_shown=True)
 
     def fitted(self, selection: ModelSelection) -> ModelSelection:
+        """Clear the confidence threshold, which the minimums of the review replace."""
         return replace(selection, confidence_threshold=None)
 
     def customized(
         self, selection: ModelSelection, box_detector_of: Callable[[str], "DetectionModel"]
     ) -> "DetectionModel":
         """
-        Same preset with the overrides of a selection, keeping detections down to the confidence floor.
+        Apply the overrides of a selection to the preset, keeping detections down to the confidence floor.
 
         Parameters
         ----------
@@ -218,6 +206,7 @@ class DetectionModel(RecognitionModel):
         )
 
     def build_recognizer(self) -> "Recognizer[DetectionModel]":
+        """Load the detector."""
         from .recognizer import DetectionRecognizer
 
         return DetectionRecognizer(self)

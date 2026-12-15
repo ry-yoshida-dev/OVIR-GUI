@@ -10,8 +10,10 @@ from ..reference.box import ReferenceBox
 @dataclass(frozen=True)
 class QueriedClass:
     """
-    One class as a prompt queries it on one picture: its phrases, the reference boxes of its visual queries, and the
-    exemplar boxes and object marks drawn for it.
+    One class as a prompt queries it on one picture.
+
+    It holds the phrases, the reference boxes of the visual queries, and the exemplar boxes and object marks drawn for
+    the class.
 
     Two queried classes are equal when they query the same phrases, boxes and marks, regardless of order, so a result
     can tell whether the class it was recognized with has been edited since.
@@ -55,7 +57,7 @@ class QueriedClass:
 
     def narrowed_to(self, supported_kinds: frozenset[QueryKind]) -> "QueriedClass":
         """
-        Same class as a model accepting some query kinds reads it.
+        Return the same class as a model accepting some query kinds reads it.
 
         Parameters
         ----------
@@ -77,7 +79,7 @@ class QueriedClass:
 
     def with_drawings(self, frame_prompt: FramePrompt) -> "QueriedClass":
         """
-        Same class with the exemplar boxes and object marks drawn for it.
+        Return the same class with the exemplar boxes and object marks drawn for it.
 
         Parameters
         ----------

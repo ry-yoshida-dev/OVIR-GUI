@@ -6,7 +6,6 @@ from geometry import Box2D, Box2DFormat
 from object_detection_format import (
     AnnotationDataset,
     AnnotationFormat,
-    AnnotationWriter,
     CocoWriter,
     ImageAnnotation,
     ImageSize,
@@ -19,12 +18,12 @@ from ..pictures.item import ExportItem
 
 
 class BoxAnnotationWriter:
-    """
-    Writes the boxes of exported instances in a box format of ``object_detection_format``.
-    """
+    """Writes the boxes of exported instances in a box format of ``object_detection_format``."""
 
     def __init__(self, annotation_format: AnnotationFormat, is_confidence_included: bool) -> None:
         """
+        Write one box format.
+
         Parameters
         ----------
         annotation_format : AnnotationFormat
@@ -60,7 +59,7 @@ class BoxAnnotationWriter:
         Raises
         ------
         ValueError
-            If the format writes one file per picture and two pictures share a file stem.
+            If a picture is named like the class list YOLO writes.
         """
         annotations: list[ImageAnnotation] = []
         for item in items:
@@ -83,13 +82,29 @@ class BoxAnnotationWriter:
                     ),
                 )
             )
-        return self._writer().write(AnnotationDataset.from_images(annotations, class_names=class_names), directory)
-
-    def _writer(self) -> AnnotationWriter:
+        dataset: AnnotationDataset = AnnotationDataset.from_images(annotations, class_names=class_names)
         match self._annotation_format:
             case AnnotationFormat.COCO:
-                return CocoWriter(is_confidence_included=self._is_confidence_included)
+                return CocoWriter(is_confidence_included=self._is_confidence_included).write(dataset, directory)
             case AnnotationFormat.YOLO:
-                return YoloWriter(is_confidence_included=self._is_confidence_included)
+                return self._write_yolo(dataset, directory)
             case _:
-                return self._annotation_format.create_writer()
+                return self._annotation_format.create_writer().write(dataset, directory)
+
+    def _write_yolo(self, dataset: AnnotationDataset, directory: Path) -> tuple[Path, ...]:
+        # YoloWriter.write uses the encoding of the system, which cannot hold every class name on Windows.
+        writer: YoloWriter = YoloWriter(is_confidence_included=self._is_confidence_included)
+        class_path: Path = directory / writer.class_file_name
+        written: list[Path] = []
+        for image in dataset.images:
+            label_path: Path = writer.label_path(image, directory)
+            if label_path.name.casefold() == writer.class_file_name.casefold():
+                raise ValueError(f"the labels of {image.image_path.name} would replace {writer.class_file_name}.")
+            self._write_lines(writer.build_lines(image, dataset), label_path)
+            written.append(label_path)
+        self._write_lines(dataset.class_names, class_path)
+        return (*written, class_path)
+
+    @staticmethod
+    def _write_lines(lines: Sequence[str], path: Path) -> None:
+        path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8", newline="\n")

@@ -1,21 +1,22 @@
+import asyncio
 from collections.abc import Iterable
 from pathlib import Path
 from typing import ClassVar
 
+from ...data_types import JsonObject, JsonValue
 from ...inference import ModelProfile
-from ...media import FrameKey
+from ...result_library import ResultCatalog, StoredResult
 from ...results import FrameResult, RecognizedInstance
-from ...results.in_memory import ResultCatalog, StoredResult
 from ...review import ReviewFilter
-from ...storage import JsonValue
 from ...workspace import Workspace
-from ..json_object import JsonObject
+from .described_picture import DescribedPicture
 
 
 class ObjectDocumentBuilder:
     """
-    Self-describing JSON documents of the recognized objects of pictures, handed to applications embedding the user
-    interface, such as a GIS that places the outlines on a map.
+    Self-describing JSON documents of the recognized objects of pictures.
+
+    They are handed to applications embedding the user interface, such as a GIS that places the outlines on a map.
 
     Coordinates are pixels of the upright picture (EXIF orientation applied) with the origin at the top-left corner,
     so the embedding application maps them onto its own coordinate system.
@@ -25,9 +26,11 @@ class ObjectDocumentBuilder:
     FORMAT_VERSION: ClassVar[int] = 1
     COORDINATE_SPACE: ClassVar[str] = "pixels of the upright picture (EXIF orientation applied), origin at top-left"
 
-    def results(self, workspace: Workspace, paths: Iterable[Path] | None) -> JsonObject:
+    async def results(self, workspace: Workspace, paths: Iterable[Path] | None) -> JsonObject:
         """
         Kept findings of the shown model on open media files: neither rejected nor below their class minimum.
+
+        The results are gathered on the event loop and their outlines traced on another thread.
 
         Parameters
         ----------
@@ -50,17 +53,18 @@ class ObjectDocumentBuilder:
         catalog: ResultCatalog | None = workspace.read_model.shown_catalog()
         profile: ModelProfile | None = workspace.shown_profile
         review_filter: ReviewFilter = workspace.review.review_filter
-        pictures: list[JsonValue] = []
         open_paths: list[Path] = self._paths_of(workspace, paths)
         if catalog is None or profile is None:
-            return self._document(None, pictures)
+            return self._document(None, [])
+        described: list[DescribedPicture] = []
         for path in open_paths:
             for frame_key in catalog.keys_of(path):
                 stored: StoredResult | None = catalog.stored_of(frame_key)
                 if stored is None or stored.result.class_scores:
                     continue
-                kept: list[int] = sorted(stored.kept_indices(review_filter))
-                pictures.append(self._picture(frame_key, stored.result, kept))
+                kept: tuple[int, ...] = tuple(sorted(stored.kept_indices(review_filter)))
+                described.append(DescribedPicture(frame_key, stored.result, kept))
+        pictures: list[JsonValue] = await asyncio.to_thread(lambda: [self._picture(picture) for picture in described])
         return self._document(profile.label, pictures)
 
     @staticmethod
@@ -78,13 +82,14 @@ class ObjectDocumentBuilder:
             "pictures": pictures,
         }
 
-    def _picture(self, frame_key: FrameKey, result: FrameResult, indices: Iterable[int]) -> JsonObject:
+    def _picture(self, picture: DescribedPicture) -> JsonObject:
+        result: FrameResult = picture.result
         return {
-            "path": str(frame_key.path),
-            "frame": frame_key.frame_index,
+            "path": str(picture.frame_key.path),
+            "frame": picture.frame_key.frame_index,
             "width": result.image_size.width,
             "height": result.image_size.height,
-            "objects": [self._object(index, result.instances[index]) for index in indices],
+            "objects": [self._object(index, result.instances[index]) for index in picture.kept_indices],
         }
 
     @staticmethod

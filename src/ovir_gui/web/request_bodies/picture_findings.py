@@ -39,7 +39,7 @@ class PictureFindings(BaseModel):
     @staticmethod
     def grouped(groups: Iterable["PictureFindings"]) -> dict[FrameKey, list[int]]:
         """
-        Findings of some groups gathered by picture.
+        Gather the findings of some groups by picture.
 
         Parameters
         ----------

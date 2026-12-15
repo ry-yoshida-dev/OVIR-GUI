@@ -4,7 +4,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class PictureInfo:
     """
-    Version and upright size of an image file, read without decoding its pixels.
+    Version and upright size of an image file.
 
     Attributes
     ----------

@@ -42,6 +42,18 @@ class FrameKey:
         return self.path.name if self.frame_index is None else f"{self.path.name}#{self.frame_index}"
 
     @property
+    def frame_suffix(self) -> str:
+        """
+        Part telling the frames of one video apart in file names.
+
+        Returns
+        -------
+        str
+            ``_f<frame>`` with six digits for a video frame, empty for an image.
+        """
+        return "" if self.frame_index is None else f"_f{self.frame_index:06d}"
+
+    @property
     def media_kind(self) -> MediaKind:
         """
         Kind of the media file of the picture.

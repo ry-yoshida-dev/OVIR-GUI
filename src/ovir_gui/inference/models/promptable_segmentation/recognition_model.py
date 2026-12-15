@@ -8,12 +8,11 @@ from open_vocabulary_segmentation import Device, Precision, PromptableSegmenterS
 
 from ....prompting import PromptMode, QueryKind
 from ....results import RecognitionTask
-from ...compute.device import ComputeDevice
-from ...compute.precision import ComputePrecision
 from ...presets.model import ModelPreset
 from ...presets.segmentation_mode import SegmentationMode
 from ...presets.selection import ModelSelection
 from ...profiles.option import ProfileOption
+from ..engine_settings import EngineSettings
 from ..recognition_model import RecognitionModel
 from ..threshold_controls import ThresholdControls
 
@@ -36,6 +35,8 @@ class PromptableSegmentationModel(RecognitionModel):
 
     def __init__(self, preset: ModelPreset, settings: PromptableSegmenterSettings) -> None:
         """
+        Keep the preset and its settings.
+
         Parameters
         ----------
         preset : ModelPreset
@@ -70,8 +71,7 @@ class PromptableSegmentationModel(RecognitionModel):
         """
         section: DictConfig = preset.read_section(cls.MODE.section_key)
         settings: PromptableSegmenterSettings = DataclassInitializer.build(PromptableSegmenterSettings, section)
-        if f"{cls.MODE.backend_prefix}{settings.backend.value}" != preset.backend:
-            raise ValueError(f"{preset.label}: preset declares backend {settings.backend.value}")
+        preset.require_backend(f"{cls.MODE.backend_prefix}{settings.backend.value}")
         return cls(preset, settings)
 
     @property
@@ -111,75 +111,57 @@ class PromptableSegmentationModel(RecognitionModel):
         return PromptElement.POINT in self.supported_elements
 
     @property
-    def weights_path(self) -> str:
-        return self._settings.weights_path
-
-    @property
-    def device(self) -> ComputeDevice:
-        return ComputeDevice(self._settings.device.value)
-
-    @property
-    def precision(self) -> ComputePrecision:
-        return ComputePrecision(self._settings.precision.value)
-
-    @property
-    def supported_precisions(self) -> tuple[ComputePrecision, ...]:
-        return tuple(ComputePrecision(precision.value) for precision in Precision)
+    def _engine_settings(self) -> EngineSettings:
+        return self._settings
 
     @property
     def batch_size(self) -> int:
+        """Images per forward pass of the settings."""
         return self._settings.batch_size
 
     @property
     def supported_query_kinds(self) -> frozenset[QueryKind]:
+        """Object marks."""
         return frozenset({QueryKind.MARK})
 
     @property
     def prompt_mode(self) -> PromptMode:
+        """Objects marked on the pictures."""
         return PromptMode.MARKS
 
     @property
     def options(self) -> tuple[ProfileOption, ...]:
+        """None, as every mask is kept and filtered by the review."""
         return ()
 
-    def loading_signature(self) -> tuple[str, ...]:
-        return (
-            self.TASK.value,
-            self.MODE.value,
-            self._settings.backend.value,
-            self._settings.weights_path,
-            self._settings.device.value,
-            self._settings.precision.value,
-        )
-
     def as_selection(self) -> ModelSelection:
-        return ModelSelection(
-            task=self.TASK,
-            backend=self.backend,
-            preset_name=self.preset.name,
-            device=self.device,
-            precision=self.precision,
+        """Add the batch size."""
+        return replace(
+            super().as_selection(),
             batch_size=self._settings.batch_size,
         )
 
     @property
     def usage_description(self) -> str:
+        """How objects are marked, by points or by boxes only."""
         if self.is_point_supported:
             return "Click on an object (Exclude removes a spot) or drag a box around it."
         return "Drag a box around each object; this model takes boxes only."
 
     @property
     def threshold_controls(self) -> ThresholdControls:
+        """Minimum confidence applied by the review."""
         return ThresholdControls(confidence_label=None, is_nms_shown=False, is_minimum_confidence_shown=True)
 
     def fitted(self, selection: ModelSelection) -> ModelSelection:
+        """Clear the thresholds and the box detector."""
         return replace(selection, confidence_threshold=None, nms_iou_threshold=None, box_detector_label=None)
 
     def customized(
         self, selection: ModelSelection, box_detector_of: Callable[[str], "DetectionModel"]
     ) -> "PromptableSegmentationModel":
         """
-        Same preset with the overrides of a selection.
+        Apply the overrides of a selection to the preset.
 
         Parameters
         ----------
@@ -202,6 +184,7 @@ class PromptableSegmentationModel(RecognitionModel):
         return PromptableSegmentationModel(self.preset, settings)
 
     def build_recognizer(self) -> "Recognizer[PromptableSegmentationModel]":
+        """Load the promptable segmenter."""
         from .recognizer import PromptableSegmentationRecognizer
 
         return PromptableSegmentationRecognizer(self)

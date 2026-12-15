@@ -1,4 +1,5 @@
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from ...media import FrameKey
@@ -18,8 +19,7 @@ class PicturePromptBoard:
     """
 
     def __init__(self) -> None:
-        self._exemplars: list[ExemplarBox] = []
-        self._marks: dict[tuple[FrameKey, int], ObjectMark] = {}
+        self._prompts: PicturePrompts = PicturePrompts()
         self._history: EditHistory = EditHistory()
 
     @property
@@ -32,7 +32,7 @@ class PicturePromptBoard:
         PicturePrompts
             Exemplars and marks.
         """
-        return PicturePrompts(exemplars=tuple(self._exemplars), marks=tuple(self._marks.values()))
+        return self._prompts
 
     def drawings_of(self, path: Path) -> PicturePrompts:
         """
@@ -132,7 +132,7 @@ class PicturePromptBoard:
 
     def next_object_id(self, path: Path) -> int:
         """
-        Identifier of a new object on a media file.
+        Return the identifier of a new object on a media file.
 
         Parameters
         ----------
@@ -144,8 +144,7 @@ class PicturePromptBoard:
         int
             One more than the largest identifier marked on the file, or 1.
         """
-        identifiers: list[int] = [object_id for frame_key, object_id in self._marks if frame_key.path == path]
-        return max(identifiers, default=0) + 1
+        return max((mark.object_id for mark in self._prompts.of_media(path).marks), default=0) + 1
 
     def add_exemplar(self, box: ExemplarBox) -> None:
         """
@@ -156,7 +155,7 @@ class PicturePromptBoard:
         box : ExemplarBox
             Box to add.
         """
-        self._exemplars.append(box)
+        self._prompts = replace(self._prompts, exemplars=(*self._prompts.exemplars, box))
 
     def remove_exemplar(self, frame_key: FrameKey, index: int) -> None:
         """
@@ -174,12 +173,7 @@ class PicturePromptBoard:
         IndexError
             If the picture has no such box.
         """
-        on_picture: list[ExemplarBox] = [box for box in self._exemplars if box.frame_key == frame_key]
-        if not 0 <= index < len(on_picture):
-            raise IndexError(f"exemplar index must be in [0, {len(on_picture)}). got {index}")
-        removed: ExemplarBox = on_picture[index]
-        position: int = next(position for position, box in enumerate(self._exemplars) if box is removed)
-        del self._exemplars[position]
+        self.remove_drawings(frame_key, (index,), ())
 
     def remove_drawings(self, frame_key: FrameKey, exemplar_indices: Sequence[int], object_ids: Sequence[int]) -> None:
         """
@@ -199,14 +193,19 @@ class PicturePromptBoard:
         IndexError
             If the picture has no box at one of the positions; nothing is removed then.
         """
-        on_picture: list[ExemplarBox] = [box for box in self._exemplars if box.frame_key == frame_key]
+        on_picture: tuple[ExemplarBox, ...] = self._prompts.of(frame_key).exemplars
         for index in exemplar_indices:
             if not 0 <= index < len(on_picture):
                 raise IndexError(f"exemplar index must be in [0, {len(on_picture)}). got {index}")
         removed: set[int] = {id(on_picture[index]) for index in exemplar_indices}
-        self._exemplars = [box for box in self._exemplars if id(box) not in removed]
-        for object_id in object_ids:
-            self._marks.pop((frame_key, object_id), None)
+        self._prompts = PicturePrompts(
+            exemplars=tuple(box for box in self._prompts.exemplars if id(box) not in removed),
+            marks=tuple(
+                mark
+                for mark in self._prompts.marks
+                if not (mark.frame_key == frame_key and mark.object_id in object_ids)
+            ),
+        )
 
     def set_mark(self, mark: ObjectMark) -> None:
         """
@@ -219,10 +218,15 @@ class PicturePromptBoard:
         mark : ObjectMark
             Mark to store.
         """
-        for identity, existing in list(self._marks.items()):
+        marks: dict[FrameKey, ObjectMark] = {}
+        others: list[ObjectMark] = []
+        for existing in self._prompts.marks:
             if existing.frame_key.path == mark.frame_key.path and existing.object_id == mark.object_id:
-                self._marks[identity] = existing.renamed(mark.class_name)
-        self._marks[(mark.frame_key, mark.object_id)] = mark
+                marks[existing.frame_key] = existing.renamed(mark.class_name)
+            else:
+                others.append(existing)
+        marks[mark.frame_key] = mark
+        self._prompts = replace(self._prompts, marks=(*others, *marks.values()))
 
     def remove_mark(self, frame_key: FrameKey, object_id: int) -> None:
         """
@@ -235,7 +239,7 @@ class PicturePromptBoard:
         object_id : int
             Object to unmark; nothing happens when it is not marked there.
         """
-        self._marks.pop((frame_key, object_id), None)
+        self.remove_drawings(frame_key, (), (object_id,))
 
     def remove_object(self, path: Path, object_id: int) -> None:
         """
@@ -248,11 +252,14 @@ class PicturePromptBoard:
         object_id : int
             Object to forget.
         """
-        self._marks = {
-            identity: mark
-            for identity, mark in self._marks.items()
-            if not (mark.frame_key.path == path and mark.object_id == object_id)
-        }
+        self._prompts = replace(
+            self._prompts,
+            marks=tuple(
+                mark
+                for mark in self._prompts.marks
+                if not (mark.frame_key.path == path and mark.object_id == object_id)
+            ),
+        )
 
     def clear_picture(self, frame_key: FrameKey) -> None:
         """
@@ -263,8 +270,10 @@ class PicturePromptBoard:
         frame_key : FrameKey
             Image or video frame.
         """
-        self._exemplars = [box for box in self._exemplars if box.frame_key != frame_key]
-        self._marks = {identity: mark for identity, mark in self._marks.items() if mark.frame_key != frame_key}
+        self._prompts = PicturePrompts(
+            exemplars=tuple(box for box in self._prompts.exemplars if box.frame_key != frame_key),
+            marks=tuple(mark for mark in self._prompts.marks if mark.frame_key != frame_key),
+        )
 
     def replace(self, prompts: PicturePrompts) -> None:
         """
@@ -275,7 +284,7 @@ class PicturePromptBoard:
         prompts : PicturePrompts
             New drawings.
         """
-        self._load(prompts)
+        self._prompts = prompts
         self._history.clear()
 
     def rename_class(self, old_name: str, new_name: str) -> None:
@@ -289,7 +298,7 @@ class PicturePromptBoard:
         new_name : str
             Current class name.
         """
-        self._load(self.prompts.with_class_renamed(old_name, new_name))
+        self._prompts = self._prompts.with_class_renamed(old_name, new_name)
         self._history.revise(lambda state: state.with_class_renamed(old_name, new_name))
 
     def retain_classes(self, class_names: Sequence[str]) -> None:
@@ -302,14 +311,14 @@ class PicturePromptBoard:
             Current class names.
         """
         kept: tuple[str, ...] = tuple(class_names)
-        self._load(self.prompts.with_classes(kept))
+        self._prompts = self._prompts.with_classes(kept)
         self._history.revise(lambda state: state.with_classes(kept))
 
-    def _load(self, prompts: PicturePrompts) -> None:
-        self._exemplars = list(prompts.exemplars)
-        self._marks = {(mark.frame_key, mark.object_id): mark for mark in prompts.marks}
-
     def _restore(self, path: Path, drawings: PicturePrompts) -> None:
-        self._exemplars = [box for box in self._exemplars if box.frame_key.path != path] + list(drawings.exemplars)
-        self._marks = {identity: mark for identity, mark in self._marks.items() if mark.frame_key.path != path}
-        self._marks.update({(mark.frame_key, mark.object_id): mark for mark in drawings.marks})
+        self._prompts = PicturePrompts(
+            exemplars=(
+                *(box for box in self._prompts.exemplars if box.frame_key.path != path),
+                *drawings.exemplars,
+            ),
+            marks=(*(mark for mark in self._prompts.marks if mark.frame_key.path != path), *drawings.marks),
+        )

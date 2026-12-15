@@ -70,7 +70,7 @@ class PromptSignature:
 
     def for_query_kinds(self, supported_kinds: frozenset[QueryKind]) -> "PromptSignature":
         """
-        What a model accepting some query kinds would be queried with.
+        Return what a model accepting some query kinds would be queried with.
 
         Parameters
         ----------

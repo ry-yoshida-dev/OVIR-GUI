@@ -4,7 +4,7 @@ from typing import ClassVar
 import cv2
 import numpy as np
 
-from .array_types import BoolArray, Int32Array, UInt8Array
+from ..data_types import BoolArray, Int32Array, UInt8Array
 from .pixel_box import PixelBox
 
 

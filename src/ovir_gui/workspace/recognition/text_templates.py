@@ -21,6 +21,8 @@ class TextTemplateLibrary:
 
     def __init__(self, store: TextTemplateStore, model_selector: ModelSelector, notifier: StatusNotifier) -> None:
         """
+        Read the saved templates, or collect those of the presets on the first run.
+
         Parameters
         ----------
         store : TextTemplateStore

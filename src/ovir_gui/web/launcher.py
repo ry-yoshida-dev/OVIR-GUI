@@ -1,8 +1,12 @@
+import contextlib
+import socket
+import sys
 import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
 from threading import Timer
 from typing import ClassVar
+from urllib.parse import quote
 
 import uvicorn
 
@@ -10,7 +14,9 @@ from ..inference import DeviceAvailability, ModelSelector, PresetCatalog
 from ..workspace import WorkspaceStores
 from .application import WebApplication
 from .embedding.policy import EmbeddingPolicy
+from .launch_error import LaunchError
 from .middleware.access_guard import AccessGuard
+from .server_files.data_directory_lock import DataDirectoryLock
 
 
 class WebLauncher:
@@ -22,8 +28,14 @@ class WebLauncher:
     printed address carries an access token, created for this run unless one is given; only browsers that opened it can
     use the server. Pages of the embedding origins may show the interface in a frame, e.g. a GIS application opening
     pictures in a window of its own page.
+
+    The data directory is locked and the port taken before anything is loaded, so a second start never touches the data
+    of a running server. Responses still being sent when the server is stopped, such as a video the browser buffers,
+    are given ``SHUTDOWN_GRACE_SECONDS``.
     """
 
+    SHUTDOWN_GRACE_SECONDS: ClassVar[int] = 3
+    LISTEN_BACKLOG: ClassVar[int] = 2048
     BROWSER_DELAY_SECONDS: ClassVar[float] = 1.0
     COOKIE_NAME_PREFIX: ClassVar[str] = "ovir_gui_token_"
 
@@ -37,6 +49,8 @@ class WebLauncher:
         access_token: str | None,
     ) -> None:
         """
+        Check the embedding origins and choose the access token.
+
         Parameters
         ----------
         host : str
@@ -54,14 +68,17 @@ class WebLauncher:
 
         Raises
         ------
-        ValueError
+        LaunchError
             If an embedding origin is not an ``http`` or ``https`` origin.
         """
         self._host: str = host
         self._port: int = port
         self._is_browser_opened: bool = is_browser_opened
         self._data_directory: Path = data_directory
-        self._embedding_policy: EmbeddingPolicy = EmbeddingPolicy.of(embed_origins)
+        try:
+            self._embedding_policy: EmbeddingPolicy = EmbeddingPolicy.of(embed_origins)
+        except ValueError as error:
+            raise LaunchError(str(error)) from error
         self._access_token: str = AccessGuard.new_token() if access_token is None else access_token
 
     @property
@@ -75,7 +92,8 @@ class WebLauncher:
             ``http://<host>:<port>/?token=<access token>``, naming ``localhost`` when listening on every interface.
         """
         shown_host: str = "localhost" if self._host in {"0.0.0.0", "::"} else self._host
-        return f"http://{shown_host}:{self._port}/?{AccessGuard.TOKEN_PARAMETER}={self._access_token}"
+        token: str = quote(self._access_token, safe="")
+        return f"{self._origin_of(shown_host)}/?{AccessGuard.TOKEN_PARAMETER}={token}"
 
     def run(self, initial_paths: Sequence[Path]) -> None:
         """
@@ -85,7 +103,16 @@ class WebLauncher:
         ----------
         initial_paths : Sequence[Path]
             Images, videos or directories opened at start; without any, the media of the last session are opened again.
+
+        Raises
+        ------
+        LaunchError
+            If another server uses the data directory or the address.
         """
+        with DataDirectoryLock(self._data_directory).held():
+            self._serve(self._listening_sockets(), initial_paths)
+
+    def _serve(self, listening_sockets: list[socket.socket], initial_paths: Sequence[Path]) -> None:
         print("Probing devices and model presets ...", flush=True)
         application: WebApplication = WebApplication(
             ModelSelector(PresetCatalog.from_packages(), DeviceAvailability.detect()),
@@ -101,4 +128,38 @@ class WebLauncher:
             print(f"Pages of {', '.join(self._embedding_policy.parent_origins)} may embed it.", flush=True)
         if self._is_browser_opened:
             Timer(self.BROWSER_DELAY_SECONDS, webbrowser.open, args=(self.url,)).start()
-        uvicorn.run(application.build(), host=self._host, port=self._port, log_level="warning")
+        server: uvicorn.Server = uvicorn.Server(
+            uvicorn.Config(
+                application.build(), log_level="warning", timeout_graceful_shutdown=self.SHUTDOWN_GRACE_SECONDS
+            )
+        )
+        with contextlib.suppress(KeyboardInterrupt):
+            server.run(listening_sockets)
+        if not server.started:
+            sys.exit(1)
+
+    def _listening_sockets(self) -> list[socket.socket]:
+        """One socket per address of the host, e.g. of both IP versions for ``localhost``."""
+        listening: list[socket.socket] = []
+        try:
+            addresses: set[tuple[socket.AddressFamily, str]] = {
+                (family, str(address[0]))
+                for family, _, _, _, address in socket.getaddrinfo(
+                    self._host, self._port, type=socket.SOCK_STREAM, flags=socket.AI_PASSIVE
+                )
+            }
+            for family, address in addresses:
+                listening.append(
+                    socket.create_server((address, self._port), family=family, backlog=self.LISTEN_BACKLOG)
+                )
+        except OSError as error:
+            for opened in listening:
+                opened.close()
+            raise LaunchError(
+                f"Cannot listen on {self._origin_of(self._host)}: {error.strerror}. "
+                + "If another program uses the port, choose another one with --port."
+            ) from error
+        return listening
+
+    def _origin_of(self, host: str) -> str:
+        return f"http://[{host}]:{self._port}" if ":" in host else f"http://{host}:{self._port}"

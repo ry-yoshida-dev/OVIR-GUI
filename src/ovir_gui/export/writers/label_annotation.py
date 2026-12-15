@@ -29,6 +29,8 @@ class LabelAnnotationWriter:
         self, annotation_format: AnnotationFormat, csv_layout: CsvLayout | None, is_confidence_included: bool
     ) -> None:
         """
+        Write one classification format.
+
         Parameters
         ----------
         annotation_format : AnnotationFormat
@@ -74,8 +76,7 @@ class LabelAnnotationWriter:
         Raises
         ------
         ValueError
-            If the format names files after pictures and two pictures share a name, or a written image would replace
-            a source.
+            If the format cannot hold a name, or a written image would replace a source.
         """
         annotations: list[ImageAnnotation] = []
         for item in items:

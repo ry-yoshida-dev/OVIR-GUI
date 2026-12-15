@@ -1,17 +1,18 @@
 from pathlib import Path
 from typing import ClassVar
 
+from ...data_types import JsonValue
 from ...results import LabelMode
-from ..files.json_fields import JsonFields, JsonValue
+from ..files.json_fields import JsonFields
 from ..files.json_object import JsonFile
 
 
 class LabelModeStore:
     """
-    Label mode chosen for the review of classifications, remembered between runs in ``label_mode.json`` of a data
-    directory.
+    Label mode chosen for the review of classifications, remembered between runs.
 
-    The file looks like ``{"classification": "multi_label"}``. The directory is created only when written to.
+    ``label_mode.json`` of a data directory looks like ``{"classification": "multi_label"}``. The directory is created
+    only when written to.
     """
 
     FILE_NAME: ClassVar[str] = "label_mode.json"
@@ -19,24 +20,14 @@ class LabelModeStore:
 
     def __init__(self, root_directory: Path) -> None:
         """
+        Keep the label mode of a data directory.
+
         Parameters
         ----------
         root_directory : Path
             Data directory holding the file.
         """
         self._file: JsonFile = JsonFile(root_directory / self.FILE_NAME)
-
-    @property
-    def path(self) -> Path:
-        """
-        File holding the label mode.
-
-        Returns
-        -------
-        Path
-            ``label_mode.json`` in the data directory, whether or not it exists.
-        """
-        return self._file.path
 
     def load(self) -> LabelMode | None:
         """

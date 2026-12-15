@@ -163,9 +163,7 @@ class StatusNotifier:
         self._activity_message = message
 
     def clear_activity(self) -> None:
-        """
-        Show that the worker does nothing.
-        """
+        """Show that the worker does nothing."""
         self._activity_message = ""
 
     def save_reporting_failure(self, save: Callable[[], None], failure_text: str) -> None:

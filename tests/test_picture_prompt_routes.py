@@ -255,12 +255,13 @@ class TestPicturePromptRoutes:
         self.choose_segmenter(client, "sam2", "hiera_tiny")
         assert self.batch_size(client) == 4
         assert self.use(client, "everything", None).status_code == 200
-        assert self.batch_size(client) == 1
+        assert self.batch_size(client) is None
         assert self.use(client, "all_matches", None).status_code == 200
         assert self.batch_size(client) == 4
         selection: JsonDict = cast(JsonDict, self.segmentation_model(client)["selection"])
         assert client.put("/api/model", json={**selection, "batch_size": 8}).status_code == 200
         assert self.use(client, "everything", None).status_code == 200
+        assert self.use(client, "all_matches", None).status_code == 200
         assert self.batch_size(client) == 8
 
     def test_detection_offers_no_drawing(self, client: TestClient) -> None:

@@ -2,6 +2,10 @@ import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+import numpy as np
+
+from ....data_types import FloatArray
+
 
 @dataclass(frozen=True)
 class ConfidenceSummary:
@@ -41,23 +45,23 @@ class ConfidenceSummary:
     mean: float
 
     @classmethod
-    def of(cls, confidences: Sequence[float]) -> "ConfidenceSummary | None":
+    def of(cls, confidences: FloatArray) -> "ConfidenceSummary | None":
         """
         Summarize confidences, interpolating quantiles between the closest values.
 
         Parameters
         ----------
-        confidences : Sequence[float]
-            Confidences in any order.
+        confidences : FloatArray
+            Confidences in any order, shape (N,).
 
         Returns
         -------
         ConfidenceSummary | None
             ``None`` without confidences.
         """
-        if not confidences:
+        if confidences.size == 0:
             return None
-        ordered: list[float] = sorted(confidences)
+        ordered: list[float] = np.sort(confidences).tolist()
         return cls(
             count=len(ordered),
             minimum=ordered[0],

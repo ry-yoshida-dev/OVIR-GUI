@@ -1,5 +1,6 @@
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 
 from ..media import FrameKey
 from ..wording import CountedNoun
@@ -13,8 +14,10 @@ from .staleness.signature import PromptSignature
 @dataclass(frozen=True, eq=False)
 class LabeledPrompt:
     """
-    What a run recognizes, independent of the model library: the classes with their queries, the exemplar boxes and
-    object marks drawn on the pictures, and how to tell later whether a result is still current.
+    What a run recognizes, independent of the model library.
+
+    It holds the classes with their queries, the exemplar boxes and object marks drawn on the pictures, and tells later
+    whether a result is still current.
 
     Model adapters turn it into the prompt type of their library; class queries keep the order of ``prompt_labels``
     (every class in order, its phrases first, then its reference images), so a matched query index names its label.
@@ -67,7 +70,7 @@ class LabeledPrompt:
         return tuple(label for prompt_class in self.classes for label in prompt_class.prompt_labels)
 
     @property
-    def has_exemplars(self) -> bool:
+    def is_exemplar_queried(self) -> bool:
         """
         Whether exemplar boxes take part in the run.
 
@@ -131,7 +134,7 @@ class LabeledPrompt:
 
     def signature_of(self, frame_key: FrameKey) -> PromptSignature:
         """
-        What the result of one picture is recognized with.
+        Return what the result of one picture is recognized with.
 
         Parameters
         ----------
@@ -144,11 +147,15 @@ class LabeledPrompt:
             Classes with the drawings the picture depends on, narrowed to the query kinds of the model.
         """
         drawings: FramePrompt = self.picture_prompts.relevant_to(frame_key, self.is_sequential)
-        return self.class_signature.with_drawings(drawings).for_query_kinds(self.query_kinds)
+        signature: PromptSignature | None = self._signatures.get(drawings)
+        if signature is None:
+            signature = self.class_signature.with_drawings(drawings).for_query_kinds(self.query_kinds)
+            self._signatures[drawings] = signature
+        return signature
 
     def restricted_to(self, class_names: Iterable[str]) -> "LabeledPrompt":
         """
-        Same prompt querying some of its classes only.
+        Return the same prompt querying some of its classes only.
 
         Parameters
         ----------
@@ -162,3 +169,8 @@ class LabeledPrompt:
         """
         kept: frozenset[str] = frozenset(class_names)
         return replace(self, classes=tuple(prompt_class for prompt_class in self.classes if prompt_class.name in kept))
+
+    @cached_property
+    def _signatures(self) -> dict[FramePrompt, PromptSignature]:
+        # The pictures drawn alike share one signature, however many results of a run keep it.
+        return {}

@@ -1,13 +1,11 @@
 import json
 from typing import cast
 
-type JsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValue] | None
+from ...data_types import JsonValue
 
 
 class JsonFields:
-    """
-    Typed access to the values of parsed JSON, raising ``TypeError`` naming the field when a value has another type.
-    """
+    """Typed access to parsed JSON values, raising ``TypeError`` naming the field when a value has another type."""
 
     @staticmethod
     def parse(text: str) -> JsonValue:
@@ -134,6 +132,39 @@ class JsonFields:
         if isinstance(value, bool) or not isinstance(value, int | float):
             raise TypeError(f"{description} must be a number. got {value!r}")
         return float(value)
+
+    @classmethod
+    def numbers_of(cls, value: JsonValue, description: str, count: int) -> tuple[float, ...]:
+        """
+        Read a JSON array holding a fixed count of numbers, e.g. the corners of a box.
+
+        Parameters
+        ----------
+        value : JsonValue
+            Parsed value.
+        description : str
+            Name of the field, used in the error message.
+        count : int
+            Numbers the array must hold.
+
+        Returns
+        -------
+        tuple[float, ...]
+            The numbers.
+
+        Raises
+        ------
+        TypeError
+            If ``value`` is not an array of numbers.
+        ValueError
+            If the array holds another count of numbers.
+        """
+        numbers: tuple[float, ...] = tuple(
+            cls.number_of(number, description) for number in cls.list_of(value, description)
+        )
+        if len(numbers) != count:
+            raise ValueError(f"{description} needs {count} numbers. got {list(numbers)}")
+        return numbers
 
     @staticmethod
     def integer_of(value: JsonValue, description: str) -> int:

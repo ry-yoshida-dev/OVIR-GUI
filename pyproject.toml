@@ -80,8 +80,15 @@ line-length = 120
 target-version = "py313"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "ANN", "ERA", "BLE", "RUF", "C4", "PIE", "PERF", "ISC"]
-ignore = ["ISC003"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "D", "ANN", "ERA", "BLE", "RUF", "C4", "PIE", "PERF", "ISC", "PGH003"]
+# Modules, packages and magic methods are described by the README files and their classes.
+ignore = ["D100", "D104", "D105", "ISC003"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["ovir_gui"]

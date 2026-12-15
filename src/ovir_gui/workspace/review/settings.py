@@ -1,6 +1,7 @@
 from ...results import LabelMode, RecognitionTask
 from ...review import ClassThresholds, DuplicateSuppression, ReviewFilter
 from ...storage import ClassThresholdStore, DuplicateSuppressionStore, LabelModeStore
+from ...vocabulary import ClassDefinition
 from ..messages.status_notifier import StatusNotifier
 from ..messages.topic import WorkspaceTopic
 from ..recognition.settings import RecognitionSettings
@@ -8,8 +9,10 @@ from ..recognition.settings import RecognitionSettings
 
 class ReviewSettings:
     """
-    Which stored findings pass the review for each task: the label mode of classifications, the minimum confidence of
-    the classes and the suppression of overlapping boxes, remembered in the data directory whenever they change.
+    Which stored findings pass the review for each task, remembered in the data directory.
+
+    It holds the label mode of classifications, the minimum confidence of the classes and the suppression of overlapping
+    boxes, and writes them whenever they change.
     """
 
     def __init__(
@@ -21,6 +24,8 @@ class ReviewSettings:
         notifier: StatusNotifier,
     ) -> None:
         """
+        Read the remembered criteria of every task.
+
         Parameters
         ----------
         threshold_store : ClassThresholdStore
@@ -155,3 +160,24 @@ class ReviewSettings:
             lambda: self._label_mode_store.save(label_mode), "Could not save the label mode"
         )
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
+
+    def rename_class(self, previous: ClassDefinition, renamed: ClassDefinition) -> None:
+        """
+        Let the own minimums and overlap of a class of the current task follow its new name and remember them.
+
+        Parameters
+        ----------
+        previous : ClassDefinition
+            The class before renaming.
+        renamed : ClassDefinition
+            The class now; a class queried by its name is queried by the new name.
+        """
+        renamed_prompts: dict[str, str] = dict(zip(previous.text_queries, renamed.text_queries, strict=True))
+        thresholds: ClassThresholds = self.class_thresholds.with_class_renamed(
+            previous.name, renamed.name, renamed_prompts
+        )
+        if thresholds != self.class_thresholds:
+            self.set_class_thresholds(thresholds)
+        suppression: DuplicateSuppression = self.duplicate_suppression.with_class_renamed(previous.name, renamed.name)
+        if suppression != self.duplicate_suppression:
+            self.set_duplicate_suppression(suppression)

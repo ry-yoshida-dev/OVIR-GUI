@@ -1,18 +1,18 @@
 from collections.abc import Sequence
 
-from open_vocabulary_segmentation import AutomaticMaskGenerator, GeneratedMask, MaskGenerationResult
+from open_vocabulary_segmentation import AutomaticMaskGenerator, MaskGenerationResult
 
+from ....data_types import ImageSize
 from ....media import KeyedPicture
 from ....prompting import LabeledPrompt
-from ....results import FrameResult, ImageSize, InstanceMask, RecognitionTask, RecognizedInstance
+from ....results import FrameResult
+from ..mask_instances import MaskInstances
 from ..recognizer import Recognizer
 from .recognition_model import MaskGenerationModel
 
 
 class MaskGenerationRecognizer(Recognizer[MaskGenerationModel]):
-    """
-    Loaded automatic mask generator; every region becomes an instance of ``MaskGenerationModel.REGION_CLASS_NAME``.
-    """
+    """Loaded automatic mask generator; each region becomes an instance of ``MaskGenerationModel.REGION_CLASS_NAME``."""
 
     def __init__(self, model: MaskGenerationModel) -> None:
         """
@@ -30,31 +30,20 @@ class MaskGenerationRecognizer(Recognizer[MaskGenerationModel]):
         self._generator.options = self._model.settings.options
 
     def recognize(self, pictures: Sequence[KeyedPicture], prompt: LabeledPrompt) -> list[FrameResult]:
+        """Segment every region of some pictures, whatever the prompt."""
         results: list[MaskGenerationResult] = self._generator.generate_images([picture.image for picture in pictures])
         return [self._convert(result) for result in results]
 
     @staticmethod
     def _convert(result: MaskGenerationResult) -> FrameResult:
-        instances: list[RecognizedInstance] = []
+        instances: MaskInstances = MaskInstances(
+            ImageSize(width=result.image_size.width, height=result.image_size.height)
+        )
         for region in result.sort_by_score():
-            instance: RecognizedInstance | None = MaskGenerationRecognizer._instance_of(region)
-            if instance is not None:
-                instances.append(instance)
-        return FrameResult(
-            task=RecognitionTask.SEGMENTATION,
-            image_size=ImageSize(width=result.image_size.width, height=result.image_size.height),
-            instances=tuple(instances),
-        )
-
-    @staticmethod
-    def _instance_of(region: GeneratedMask) -> RecognizedInstance | None:
-        mask: InstanceMask | None = InstanceMask.from_dense(region.mask)
-        if mask is None:
-            return None
-        return RecognizedInstance(
-            class_name=MaskGenerationModel.REGION_CLASS_NAME,
-            matched_prompt=MaskGenerationModel.PROMPT_LABEL,
-            confidence=float(region.score),
-            box=mask.box,
-            mask=mask,
-        )
+            instances.add(
+                region.mask,
+                MaskGenerationModel.REGION_CLASS_NAME,
+                MaskGenerationModel.PROMPT_LABEL,
+                float(region.score),
+            )
+        return instances.result()

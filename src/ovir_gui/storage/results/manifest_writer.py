@@ -1,16 +1,13 @@
-from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
+from ...data_types import JsonValue, UInt8Array
 from ...inference import ModelProfile
-from ...media import FrameKey
+from ...media import FrameKey, MediaStamp
 from ...prompting import PromptSignature, QueriedClass, ReferenceBox
+from ...result_library import ResultCatalog, ResultLibrary, StoredResult
 from ...results import ClassifierLogits, FrameResult, InstanceMask, RecognizedInstance
-from ...results.array_types import UInt8Array
-from ...results.in_memory import ResultCatalog, ResultLibrary, StoredResult
-from ..files.json_fields import JsonValue
 from ..picture_prompts.codec import PicturePromptCodec
-from .media_stamp import MediaStamp
 from .snapshot import ResultsSnapshot
 
 
@@ -19,7 +16,8 @@ class ResultsManifestWriter:
     Converts a ``ResultLibrary`` into a ``ResultsSnapshot``: a JSON manifest and the packed bits of every mask.
 
     Prompt signatures shared by many pictures are written once and referenced by index. Each media file is recorded
-    with its modification time and size, so results of files changed since are dropped when read back.
+    with the modification time and size it had when its pictures were read, so results of files changed since are
+    dropped when read back; a file changed between two recognitions is listed once per stamp.
 
     The manifest looks like::
 
@@ -49,16 +47,8 @@ class ResultsManifestWriter:
     FORMAT_NAME: ClassVar[str] = "ovir-gui-results"
     FORMAT_VERSION: ClassVar[int] = 4
 
-    def __init__(self, unreachable_media: Mapping[Path, MediaStamp] | None = None) -> None:
-        """
-        Parameters
-        ----------
-        unreachable_media : Mapping[Path, MediaStamp] | None
-            Stored stamps of media files that could not be reached when the results were read; their results are
-            written with these stamps instead of being left out.
-        """
-        self._unreachable_media: Mapping[Path, MediaStamp] = {} if unreachable_media is None else unreachable_media
-        self._media_indices: dict[Path, int] = {}
+    def __init__(self) -> None:
+        self._media_indices: dict[tuple[Path, MediaStamp], int] = {}
         self._media_entries: list[JsonValue] = []
         self._signature_indices: dict[PromptSignature, int] = {}
         self._signature_entries: list[JsonValue] = []
@@ -76,8 +66,7 @@ class ResultsManifestWriter:
         Returns
         -------
         ResultsSnapshot
-            Manifest and mask bits; results of files that cannot be reached now are left out, unless their stamp was
-            given at construction.
+            Manifest and mask bits.
         """
         profiles: list[JsonValue] = [
             self._profile_entry(profile, library.catalog_of(profile)) for profile in library.profiles
@@ -97,10 +86,8 @@ class ResultsManifestWriter:
         frames: list[JsonValue] = []
         for frame_key in catalog.frame_keys:
             stored: StoredResult | None = catalog.stored_of(frame_key)
-            media_index: int | None = self._media_index_of(frame_key.path)
-            if stored is None or media_index is None:
-                continue
-            frames.append(self._frame_entry(frame_key, media_index, stored))
+            if stored is not None:
+                frames.append(self._frame_entry(frame_key, stored))
         return {
             "task": profile.task.value,
             "backend": profile.backend,
@@ -114,10 +101,10 @@ class ResultsManifestWriter:
             "frames": frames,
         }
 
-    def _frame_entry(self, frame_key: FrameKey, media_index: int, stored: StoredResult) -> JsonValue:
+    def _frame_entry(self, frame_key: FrameKey, stored: StoredResult) -> JsonValue:
         result: FrameResult = stored.result
         entry: dict[str, JsonValue] = {
-            "media": media_index,
+            "media": self._media_index_of(frame_key.path, stored.media_stamp),
             "frame": frame_key.frame_index,
             "size": [result.image_size.width, result.image_size.height],
             "signature": self._signature_index_of(stored.signature),
@@ -144,12 +131,12 @@ class ResultsManifestWriter:
     @staticmethod
     def _logits_entry(logits: ClassifierLogits) -> JsonValue:
         return {
-            "scale": logits.logit_scale,
-            "bias": logits.logit_bias,
-            "prompts": list[JsonValue](logits.prompt_labels),
+            "scale": logits.layout.logit_scale,
+            "bias": logits.layout.logit_bias,
+            "prompts": list[JsonValue](logits.layout.prompt_labels),
             "embeddings": [
-                [embedding.class_index, embedding.prompt_index, embedding.template, embedding.logit]
-                for embedding in logits.embeddings
+                [embedding.class_index, embedding.prompt_index, embedding.template, logit]
+                for embedding, logit in zip(logits.layout.embeddings, logits.values.tolist(), strict=True)
             ],
         }
 
@@ -169,17 +156,11 @@ class ResultsManifestWriter:
         self._mask_bits.append(mask.packed_bits)
         return fields
 
-    def _media_index_of(self, path: Path) -> int | None:
-        if path in self._media_indices:
-            return self._media_indices[path]
-        stamp: MediaStamp | None = (
-            self._unreachable_media[path] if path in self._unreachable_media else MediaStamp.of(path)
-        )
-        if stamp is None:
-            return None
-        self._media_indices[path] = len(self._media_entries)
-        self._media_entries.append({"path": str(path), "mtime_ns": stamp.mtime_ns, "size": stamp.size})
-        return self._media_indices[path]
+    def _media_index_of(self, path: Path, stamp: MediaStamp) -> int:
+        if (path, stamp) not in self._media_indices:
+            self._media_indices[path, stamp] = len(self._media_entries)
+            self._media_entries.append({"path": str(path), "mtime_ns": stamp.mtime_ns, "size": stamp.size})
+        return self._media_indices[path, stamp]
 
     def _signature_index_of(self, signature: PromptSignature) -> int:
         if signature not in self._signature_indices:

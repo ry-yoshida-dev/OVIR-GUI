@@ -1,11 +1,12 @@
 from collections.abc import Sequence
 
-from open_vocabulary_classification import ClassificationResult, OpenVocabularyClassifier
+from open_vocabulary_classification import ClassificationResult, ClassScores, OpenVocabularyClassifier
 from PIL import Image
 
+from ....data_types import ImageSize
 from ....media import KeyedPicture
 from ....prompting import LabeledPrompt
-from ....results import ClassifierLogits, FrameResult, ImageSize, LabelMode, RecognitionTask
+from ....results import ClassifierLogits, FrameResult, LabelMode, LogitLayout, RecognitionTask
 from ..recognizer import Recognizer
 from .prompt_builder import ClassifierPromptBuilder
 from .query_layout import ClassifierQueryLayout
@@ -14,9 +15,7 @@ from .scorer import ClassificationScorer
 
 
 class ClassificationRecognizer(Recognizer[ClassificationModel]):
-    """
-    Loaded ``open_vocabulary_classification`` classifier.
-    """
+    """Loaded ``open_vocabulary_classification`` classifier."""
 
     def __init__(self, model: ClassificationModel) -> None:
         """
@@ -31,29 +30,54 @@ class ClassificationRecognizer(Recognizer[ClassificationModel]):
         self._classifier: OpenVocabularyClassifier = model.settings.build()
         self._prompts: ClassifierPromptBuilder = ClassifierPromptBuilder()
         self._native_label_mode: LabelMode = ClassificationModel.native_label_mode_of(model.backend)
+        self._logit_layout: LogitLayout | None = None
 
     def _apply_model(self) -> None:
         self._classifier.settings = self._model.settings
 
     def recognize(self, pictures: Sequence[KeyedPicture], prompt: LabeledPrompt) -> list[FrameResult]:
+        """
+        Score the classes of the prompt on every picture, keeping the logit of every text vector.
+
+        Parameters
+        ----------
+        pictures : Sequence[KeyedPicture]
+            At least one RGB picture.
+        prompt : LabeledPrompt
+            Classes with their phrases and reference images.
+
+        Returns
+        -------
+        list[FrameResult]
+            One classification per picture, in input order.
+        """
         images: list[Image.Image] = [picture.image for picture in pictures]
-        layout: ClassifierQueryLayout = self._prompts.build(prompt)
+        query_layout: ClassifierQueryLayout = self._prompts.build(prompt)
         results: list[ClassificationResult] = self._classifier.classify_images(
-            images, layout.prompt, self._model.tiling
+            images, query_layout.prompt, self._model.tiling
         )
-        scorer: ClassificationScorer = ClassificationScorer(self._model.aggregation, self._classifier.score_activation)
-        frame_results: list[FrameResult] = []
-        for image, result in zip(images, results, strict=True):
-            logits: ClassifierLogits = layout.logits_of(
-                result, prompt, self._classifier.logit_scale, self._classifier.logit_bias
+        logit_layout: LogitLayout = query_layout.logit_layout_of(
+            results[0].layout, prompt, self._classifier.logit_scale, self._classifier.logit_bias
+        )
+        # Every batch of a run compares with the same text vectors, so its results share one layout.
+        if self._logit_layout is not None and self._logit_layout == logit_layout:
+            logit_layout = self._logit_layout
+        self._logit_layout = logit_layout
+        return [
+            FrameResult(
+                task=RecognitionTask.CLASSIFICATION,
+                image_size=ImageSize(width=image.width, height=image.height),
+                class_scores=ClassificationScorer.labeled_scores(
+                    logit_layout,
+                    ClassScores(
+                        class_logits=result.class_logits,
+                        matched_entry_ids=result.matched_entry_ids,
+                        scores=result.scores,
+                    ),
+                ),
+                native_label_mode=self._native_label_mode,
+                embedding_logits=ClassifierLogits(layout=logit_layout, values=result.embedding_logits),
+                score_aggregation=self._model.aggregation,
             )
-            frame_results.append(
-                FrameResult(
-                    task=RecognitionTask.CLASSIFICATION,
-                    image_size=ImageSize(width=image.width, height=image.height),
-                    class_scores=scorer.class_scores(logits),
-                    native_label_mode=self._native_label_mode,
-                    embedding_logits=logits,
-                )
-            )
-        return frame_results
+            for image, result in zip(images, results, strict=True)
+        ]

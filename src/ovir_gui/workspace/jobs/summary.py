@@ -15,12 +15,9 @@ class JobSummary:
     unreadable_keys : tuple[FrameKey, ...]
         Pictures that could not be read.
     is_cancelled : bool
-        Whether the user cancelled the job.
-    is_interrupted : bool
-        Whether the job yielded to other work before its end.
+        Whether the user cancelled the job before its end.
     """
 
     recognized_count: int
     unreadable_keys: tuple[FrameKey, ...]
     is_cancelled: bool
-    is_interrupted: bool

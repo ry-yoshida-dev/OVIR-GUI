@@ -1,5 +1,5 @@
 import bisect
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import ClassVar
 
@@ -9,6 +9,7 @@ from video_handler import OpenCVVideoWriter, OpenCVWriteOptions, VideoCodec, Vid
 
 from ...media import MediaItem, VideoFrameReader
 from ..overlay_renderer import OverlayRenderer
+from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
 
 
@@ -24,6 +25,8 @@ class AnnotatedVideoWriter:
 
     def __init__(self, renderer: OverlayRenderer) -> None:
         """
+        Save videos drawn by a renderer.
+
         Parameters
         ----------
         renderer : OverlayRenderer
@@ -31,7 +34,13 @@ class AnnotatedVideoWriter:
         """
         self._renderer: OverlayRenderer = renderer
 
-    def write(self, items: Sequence[ExportItem], media: dict[Path, MediaItem], directory: Path) -> tuple[Path, ...]:
+    def write(
+        self,
+        items: Sequence[ExportItem],
+        media: Mapping[Path, MediaItem],
+        pictures: PictureFiles,
+        directory: Path,
+    ) -> tuple[Path, ...]:
         """
         Draw and encode the videos.
 
@@ -39,8 +48,10 @@ class AnnotatedVideoWriter:
         ----------
         items : Sequence[ExportItem]
             Exported pictures; frames of videos are grouped per video.
-        media : dict[Path, MediaItem]
+        media : Mapping[Path, MediaItem]
             Open media with their stream properties.
+        pictures : PictureFiles
+            Names of the pictures, told about the videos that are missing.
         directory : Path
             Output directory.
 
@@ -59,8 +70,13 @@ class AnnotatedVideoWriter:
             media_item: MediaItem | None = media.get(path)
             if media_item is None or media_item.video is None:
                 continue
+            if not path.is_file():
+                for item in frame_items.values():
+                    pictures.skip(item.frame_key)
+                continue
             target_directory.mkdir(parents=True, exist_ok=True)
-            written.append(self._write_video(media_item, frame_items, target_directory / f"{path.stem}_annotated.mp4"))
+            target: Path = pictures.targets.claim(target_directory / f"{pictures.names.stem_of(path)}_annotated.mp4")
+            written.append(self._write_video(media_item, frame_items, target))
         return tuple(written)
 
     def _write_video(self, media_item: MediaItem, frame_items: dict[int, ExportItem], target: Path) -> Path:

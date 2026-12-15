@@ -14,9 +14,9 @@ class LabelPreview:
     text : str
         Contents of the file, JSON indented for reading; the written files one per line without a text file.
     is_shown_picture_only : bool
-        Whether the file covers only the shown picture because the format writes one file per picture.
+        Whether the file covers only the shown picture because the format writes one file per picture or copies them.
     is_truncated : bool
-        Whether the text was cut to its first characters.
+        Whether the text covers only the first pictures or was cut to its first characters.
     """
 
     file_name: str

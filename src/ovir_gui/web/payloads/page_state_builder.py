@@ -1,28 +1,30 @@
-import contextlib
+import asyncio
 from pathlib import Path
 
+from ...data_types import ImageSize, JsonObject, JsonValue
 from ...export import ExportReport
 from ...inference import ClassificationModel, ModelProfile, RecognitionModel
 from ...media import FrameKey, InferenceMode, MediaItem, MediaKind
 from ...prompting import FramePrompt, ObjectMark, PicturePrompts
 from ...results import LabelMode, RecognitionTask
 from ...review import DuplicateSuppression
-from ...storage import ClassThresholdStore, JsonValue
-from ...vocabulary import ClassColors
+from ...storage import ClassThresholdStore
 from ...workspace import MediaStatus, RunProgress, Workspace
-from ..json_object import JsonObject
 from ..previews.cache import PicturePreviewCache
 from ..previews.picture_info import PictureInfo
 from .class_view_builder import ClassViewBuilder
 from .marked_object import MarkedObject
 from .model_panel_builder import ModelPanelBuilder
 from .result_view_builder import ResultViewBuilder
+from .shown_file import ShownFile
 
 
 class PageStateBuilder:
     """
-    JSON document of everything the page shows except result lists: open media, the shown picture with its drawings,
-    task and model settings, profiles, classes, review settings, progress and status.
+    JSON document of everything the page shows except result lists.
+
+    It holds the open media, the shown picture with its drawings, task and model settings, profiles, classes, review
+    settings, progress and status.
     """
 
     def __init__(
@@ -33,6 +35,8 @@ class PageStateBuilder:
         result_views: ResultViewBuilder,
     ) -> None:
         """
+        Combine the builders of the parts of the page.
+
         Parameters
         ----------
         preview_cache : PicturePreviewCache
@@ -49,9 +53,12 @@ class PageStateBuilder:
         self._class_views: ClassViewBuilder = class_views
         self._result_views: ResultViewBuilder = result_views
 
-    def state(self, workspace: Workspace) -> JsonObject:
+    async def state(self, workspace: Workspace) -> JsonObject:
         """
-        Everything the page shows except result lists.
+        Describe everything the page shows except result lists.
+
+        The workspace is read at one moment on the event loop, once the file of the shown picture has been inspected on
+        another thread.
 
         Parameters
         ----------
@@ -63,14 +70,14 @@ class PageStateBuilder:
         JsonObject
             Media, shown picture, task, model settings, profiles, classes, minimums and status.
         """
+        shown_file: ShownFile | None = await self._inspected_shown_file(workspace)
         statuses: dict[Path, MediaStatus] = workspace.read_model.media_statuses()
         background_key: FrameKey | None = workspace.jobs.background_key
         compared: ModelProfile | None = workspace.compared_profile
         shown: ModelProfile | None = workspace.shown_profile
-        palette: list[JsonValue] = list(ClassColors.HEX_COLORS)
         return {
             "media": [self._media_entry(item, statuses[item.path]) for item in workspace.media],
-            "current": self._current(workspace),
+            "current": None if shown_file is None else self._current(workspace, shown_file),
             "picture_prompt": self._picture_prompt(workspace),
             "background_key": None if background_key is None else self._key(background_key),
             "task": self._task(workspace),
@@ -102,7 +109,6 @@ class PageStateBuilder:
             },
             "sampling": {"frame_step": workspace.sampling.frame_step},
             "last_export": self._export_report(workspace.exports.last_export),
-            "palette": palette,
             "upload_directory": str(workspace.stores.upload_store.directory),
             "accepted_suffixes": list(MediaKind.accepted_suffixes()),
         }
@@ -126,32 +132,38 @@ class PageStateBuilder:
             "fps": None if item.video is None else item.video.fps,
         }
 
-    def _current(self, workspace: Workspace) -> JsonValue:
+    async def _inspected_shown_file(self, workspace: Workspace) -> ShownFile | None:
+        # Another picture may be shown while the file is inspected; the state then needs that one.
+        while (item := workspace.current_item) is not None:
+            shown_file: ShownFile = await asyncio.to_thread(self._inspected, item)
+            if workspace.current_item is item:
+                return shown_file
+        return None
+
+    def _inspected(self, item: MediaItem) -> ShownFile:
+        try:
+            if item.video is not None:
+                return ShownFile(item, self._preview_cache.version_of(item.path), item.video.size)
+            info: PictureInfo = self._preview_cache.info_of(item.path)
+        except (OSError, ValueError) as error:
+            return ShownFile(item, None, None if item.video is None else item.video.size, str(error))
+        return ShownFile(item, info.version, ImageSize(info.width, info.height))
+
+    @staticmethod
+    def _current(workspace: Workspace, shown_file: ShownFile) -> JsonValue:
+        item: MediaItem = shown_file.item
         frame_key: FrameKey | None = workspace.current_key
-        item: MediaItem | None = workspace.current_item
-        if frame_key is None or item is None:
+        if frame_key is None:
             return None
-        width: int | None = None
-        height: int | None = None
-        version: str | None = None
-        if item.video is None:
-            try:
-                info: PictureInfo = self._preview_cache.info_of(item.path)
-                width, height, version = info.width, info.height, info.version
-            except OSError:
-                pass
-        else:
-            width, height = item.video.size.width, item.video.size.height
-            with contextlib.suppress(OSError):
-                version = self._preview_cache.version_of(item.path)
         return {
             "path": str(item.path),
             "name": item.path.name,
             "kind": item.kind.value,
             "frame": frame_key.frame_index,
-            "version": version,
-            "width": width,
-            "height": height,
+            "version": shown_file.version,
+            "width": None if shown_file.size is None else shown_file.size.width,
+            "height": None if shown_file.size is None else shown_file.size.height,
+            "error": shown_file.error,
             "frame_count": None if item.video is None else item.video.frame_count,
             "fps": None if item.video is None else item.video.fps,
             "playback": workspace.playback.state_of(item.path).value,

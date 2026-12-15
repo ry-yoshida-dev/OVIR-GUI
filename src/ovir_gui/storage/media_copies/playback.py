@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 from typing import ClassVar
 
+from ..files.name import FileName
+
 
 class PlaybackStore:
     """
@@ -17,6 +19,8 @@ class PlaybackStore:
 
     def __init__(self, root_directory: Path) -> None:
         """
+        Keep the playable copies of a data directory.
+
         Parameters
         ----------
         root_directory : Path
@@ -46,7 +50,7 @@ class PlaybackStore:
         status: os.stat_result = source.stat()
         identity: str = f"{source.resolve()}|{status.st_size}|{status.st_mtime_ns}"
         digest: str = hashlib.sha256(identity.encode()).hexdigest()[:24]
-        return self._directory / f"{source.stem}-{digest}{self.SUFFIX}"
+        return self._directory / f"{FileName.shortened(source.stem)}-{digest}{self.SUFFIX}"
 
     def existing(self, source: Path) -> Path | None:
         """

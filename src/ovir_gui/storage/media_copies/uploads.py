@@ -23,6 +23,8 @@ class UploadStore:
 
     def __init__(self, root_directory: Path) -> None:
         """
+        Keep the uploads of a data directory.
+
         Parameters
         ----------
         root_directory : Path
@@ -49,7 +51,8 @@ class UploadStore:
         Parameters
         ----------
         relative_name : str
-            File name sent by the browser, possibly with the folders it was dropped in, separated by ``/`` or ``\\``.
+            File name sent by the browser, possibly with the folders it was dropped in, separated by slashes or
+            backslashes.
             Parts leading outside the folder are dropped.
         content : BinaryIO
             File content, read from its current position to its end.

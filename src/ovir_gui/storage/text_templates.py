@@ -1,17 +1,17 @@
 from pathlib import Path
 from typing import ClassVar
 
-from .files.json_fields import JsonFields, JsonValue
+from ..data_types import JsonValue
+from .files.json_fields import JsonFields
 from .files.json_object import JsonFile
 
 
 class TextTemplateStore:
     """
-    Text templates saved for reuse by classifiers, remembered between runs in ``text_templates.json`` of a data
-    directory.
+    Text templates saved for reuse by classifiers, remembered between runs.
 
-    The file looks like ``{"templates": ["a photo of a {}.", "a CCTV image of a {}."]}``. The directory is created
-    only when written to.
+    ``text_templates.json`` of a data directory looks like ``{"templates": ["a photo of a {}.", "a CCTV image of a
+    {}."]}``. The directory is created only when written to.
     """
 
     FILE_NAME: ClassVar[str] = "text_templates.json"
@@ -19,24 +19,14 @@ class TextTemplateStore:
 
     def __init__(self, root_directory: Path) -> None:
         """
+        Keep the templates of a data directory.
+
         Parameters
         ----------
         root_directory : Path
             Data directory holding the file.
         """
         self._file: JsonFile = JsonFile(root_directory / self.FILE_NAME)
-
-    @property
-    def path(self) -> Path:
-        """
-        File holding the templates.
-
-        Returns
-        -------
-        Path
-            ``text_templates.json`` in the data directory, whether or not it exists.
-        """
-        return self._file.path
 
     def load(self) -> tuple[str, ...] | None:
         """

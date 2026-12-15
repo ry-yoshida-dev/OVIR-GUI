@@ -2,10 +2,11 @@ from typing import ClassVar
 
 import numpy as np
 
+from ovir_gui.data_types import ImageSize
 from ovir_gui.inference.models.object_tracking.recognition_model import ObjectTrackingModel
 from ovir_gui.media import KeyedPicture
 from ovir_gui.prompting import LabeledPrompt
-from ovir_gui.results import FrameResult, ImageSize, InstanceMask, RecognitionTask, RecognizedInstance
+from ovir_gui.results import FrameResult, InstanceMask, RecognitionTask, RecognizedInstance
 
 
 class FakeObjectTrackingRecognizer:

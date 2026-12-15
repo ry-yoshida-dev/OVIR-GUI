@@ -287,7 +287,7 @@ class TestWorkspaceFlow:
         )
         golden.assert_matches(f"{name}_timeline", client.get("/api/timeline", params={"path": video_path}).json())
         golden.assert_matches(f"{name}_statistics", client.get("/api/statistics").json())
-        golden.assert_matches(f"{name}_objects", client.get("/api/results/document").json())
+        golden.assert_matches(f"{name}_objects", client.post("/api/results/document", json={"paths": None}).json())
 
     @staticmethod
     def _listed_images(client: TestClient, minimum_confidence: float = 0.0) -> JsonDict:

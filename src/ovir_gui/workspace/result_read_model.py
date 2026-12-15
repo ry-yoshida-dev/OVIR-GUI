@@ -1,13 +1,17 @@
+from collections import defaultdict
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from ..analysis import ProfileComparison, ResultStatistics
+from ..analysis import AnalysisSnapshot
 from ..inference import ModelProfile
-from ..media import FrameKey, MediaItem
+from ..media import FrameKey, MediaItem, VideoSampling
 from ..prompting import FramePrompt, PicturePrompts, PromptChange, PromptSignature, QueryKind
-from ..results.in_memory import ProfileSummary, ResultCatalog, ResultLibrary, StoredResult
-from ..review import ReviewFilter
+from ..result_library import ProfileSummary, ResultCatalog, ResultLibrary, StoredResult
+from ..review import ClassThresholds, DuplicateSuppression, ReviewFilter
 from .classes.workbench import ClassWorkbench
+from .counting.coverage import FileCoverage
+from .counting.file_cache import FileCache
+from .counting.finding_tally import FindingTally
 from .jobs.background_planner import BackgroundPlanner
 from .recognition.media_state import MediaState
 from .recognition.media_status import MediaStatus
@@ -15,14 +19,22 @@ from .recognition.settings import RecognitionSettings
 from .review.settings import ReviewSettings
 from .working_state import WorkingState
 
+type CoverageContext = tuple[
+    ResultCatalog, VideoSampling, PromptSignature, frozenset[QueryKind], bool, frozenset[FrameKey]
+]
+type CoverageVersion = tuple[MediaItem, int, FramePrompt]
+
 
 class ResultReadModel:
     """
-    Answers what the stored results say about the open media: which pictures are recognized, which are up to date
-    with the current classes and drawings, and the statistics and comparisons of the shown results.
+    Answers what the stored results say about the open media.
+
+    It tells which pictures are recognized, which are up to date with the current classes and drawings, and the
+    statistics and comparisons of the shown results.
 
     A result is up to date while what the classes and drawings query on its picture, narrowed to the query kinds of
-    its profile, is what it was recognized with. Nothing is cached: every answer reads the current state.
+    its profile, is what it was recognized with. The counts of every file are kept until something they depend on
+    changes, so asking again while results arrive counts only the changed files.
     """
 
     def __init__(
@@ -35,6 +47,8 @@ class ResultReadModel:
         planner: BackgroundPlanner,
     ) -> None:
         """
+        Connect the read model to the state it reads; nothing is counted yet.
+
         Parameters
         ----------
         working : WorkingState
@@ -56,6 +70,16 @@ class ResultReadModel:
         self._workbench: ClassWorkbench = workbench
         self._review: ReviewSettings = review
         self._planner: BackgroundPlanner = planner
+        self._expected_keys: FileCache[VideoSampling, MediaItem, tuple[FrameKey, ...]] = FileCache()
+        self._coverages: defaultdict[ModelProfile, FileCache[CoverageContext, CoverageVersion, FileCoverage]] = (
+            defaultdict(FileCache)
+        )
+        self._kept_tallies: defaultdict[ModelProfile, FindingTally] = defaultdict(
+            lambda: FindingTally(lambda review_filter, stored: len(stored.kept_indices(review_filter)))
+        )
+        self._listed_tallies: defaultdict[ModelProfile, FindingTally] = defaultdict(
+            lambda: FindingTally(lambda review_filter, stored: len(review_filter.findings_of(stored.result)))
+        )
 
     def shown_catalog(self) -> ResultCatalog | None:
         """
@@ -81,7 +105,7 @@ class ResultReadModel:
 
     def task_profiles(self) -> tuple[ModelProfile, ...]:
         """
-        Stored profiles of the current task.
+        List the stored profiles of the current task.
 
         Returns
         -------
@@ -92,7 +116,7 @@ class ResultReadModel:
 
     def signature_for(self, profile: ModelProfile) -> Callable[[FrameKey], PromptSignature]:
         """
-        What the current classes and drawings query on each picture, as results of a profile depend on them.
+        Return what the current classes and drawings query on each picture, as results of a profile depend on them.
 
         Parameters
         ----------
@@ -104,7 +128,7 @@ class ResultReadModel:
         Callable[[FrameKey], PromptSignature]
             Signature of a picture with every query kind, before narrowing to the profile.
         """
-        class_signature: PromptSignature = self._workbench.reference_board.signature_of(self._workbench.classes)
+        class_signature: PromptSignature = self._workbench.class_signature
         prompts: PicturePrompts = self._workbench.picture_board.prompts
 
         signatures: dict[FramePrompt, PromptSignature] = {}
@@ -133,7 +157,9 @@ class ResultReadModel:
         tuple[FrameKey, ...]
             The image, or the sampled frames of the video.
         """
-        return item.frame_keys(self._settings.sampling)
+        sampling: VideoSampling = self._settings.sampling
+        self._expected_keys.use(sampling)
+        return self._expected_keys.value_of(item.path, item, lambda: item.frame_keys(sampling))
 
     def recognized_keys(self, catalog: ResultCatalog) -> tuple[FrameKey, ...]:
         """
@@ -153,8 +179,9 @@ class ResultReadModel:
 
     def change_check(self) -> Callable[[FrameKey], PromptChange | None]:
         """
-        How the classes changed since pictures were recognized with the shown profile, reading what the classes
-        query now once for every picture looked up.
+        Tell how the classes changed since pictures were recognized with the shown profile.
+
+        What the classes query now is read once for every picture looked up.
 
         Returns
         -------
@@ -182,37 +209,16 @@ class ResultReadModel:
         """
         catalog: ResultCatalog | None = self.shown_catalog()
         profile: ModelProfile | None = self._working.shown_profile
-        is_up_to_date: Callable[[FrameKey], bool] = self.up_to_date_check(profile)
-        review_filter: ReviewFilter = self._review.review_filter
-        statuses: dict[Path, MediaStatus] = {}
-        for path, item in self._working.media.items():
-            expected: tuple[FrameKey, ...] = self.expected_keys(item)
-            recognized_count: int = 0
-            outdated_count: int = 0
-            failed_count: int = 0
-            kept_count: int = 0
-            if catalog is not None and profile is not None:
-                for key in expected:
-                    if key in catalog:
-                        if is_up_to_date(key):
-                            recognized_count += 1
-                        else:
-                            outdated_count += 1
-                    elif self._planner.is_failed(profile, key):
-                        failed_count += 1
-                for key in catalog.keys_of(path):
-                    stored: StoredResult | None = catalog.stored_of(key)
-                    if stored is not None:
-                        kept_count += len(stored.kept_indices(review_filter))
-            statuses[path] = MediaStatus(
-                state=MediaState.of_counts(len(expected), recognized_count, outdated_count, failed_count),
-                expected_count=len(expected),
-                recognized_count=recognized_count,
-                outdated_count=outdated_count,
-                failed_count=failed_count,
-                kept_count=kept_count,
-            )
-        return statuses
+        if catalog is None or profile is None:
+            return {
+                path: self._status_of(FileCoverage(len(self.expected_keys(item)), 0, 0, 0), 0)
+                for path, item in self._working.media.items()
+            }
+        coverage_of: Callable[[MediaItem], FileCoverage] = self._coverage_counter(profile, catalog)
+        kept_count_of: Callable[[Path], int] = self._kept_tallies[profile].counter(catalog, self._review.review_filter)
+        return {
+            path: self._status_of(coverage_of(item), kept_count_of(path)) for path, item in self._working.media.items()
+        }
 
     def profile_summaries(self) -> tuple[ProfileSummary, ...]:
         """
@@ -223,76 +229,29 @@ class ResultReadModel:
         tuple[ProfileSummary, ...]
             Summaries in the order the profiles were added.
         """
-        expected_by_path: dict[Path, tuple[FrameKey, ...]] = {
-            path: self.expected_keys(item) for path, item in self._working.media.items()
-        }
-        expected_frame_count: int = sum(len(expected) for expected in expected_by_path.values())
-        summaries: list[ProfileSummary] = []
-        for profile in self.task_profiles():
-            catalog: ResultCatalog = self._library.catalog_of(profile)
-            done_file_count: int = 0
-            recognized: list[FrameKey] = []
-            for expected in expected_by_path.values():
-                recognized_of_file: list[FrameKey] = [key for key in expected if key in catalog]
-                recognized.extend(recognized_of_file)
-                if len(recognized_of_file) == len(expected):
-                    done_file_count += 1
-            finding_count: int = 0
-            review_filter: ReviewFilter = self._review.filter_of(profile.task)
-            for key in self.recognized_keys(catalog):
-                stored: StoredResult | None = catalog.stored_of(key)
-                if stored is not None:
-                    finding_count += len(review_filter.findings_of(stored.result))
-            summaries.append(
-                ProfileSummary(
-                    profile=profile,
-                    file_count=len(expected_by_path),
-                    done_file_count=done_file_count,
-                    expected_frame_count=expected_frame_count,
-                    recognized_frame_count=len(recognized),
-                    outdated_count=len(
-                        self._library.outdated_keys(profile, self.signature_for(profile), tuple(recognized))
-                    ),
-                    finding_count=finding_count,
-                )
-            )
-        return tuple(summaries)
+        self._forget_removed_profiles()
+        return tuple(self._summary_of(profile) for profile in self.task_profiles())
 
-    def statistics(self) -> ResultStatistics | None:
+    def analysis_snapshot(self) -> AnalysisSnapshot | None:
         """
-        Per-class statistics of the shown results over the open media.
+        Take what the statistics of the shown results and their comparison are computed from, as it is now.
 
         Returns
         -------
-        ResultStatistics | None
-            ``None`` while no results are shown.
-        """
-        catalog: ResultCatalog | None = self.shown_catalog()
-        if catalog is None:
-            return None
-        return ResultStatistics.of(
-            self._settings.task,
-            catalog,
-            self.recognized_keys(catalog),
-            self._workbench.class_names,
-            self._review.review_filter,
-        )
-
-    def comparison(self) -> ProfileComparison | None:
-        """
-        Class-by-class comparison of the kept findings of the shown and the compared results over the open media.
-
-        Returns
-        -------
-        ProfileComparison | None
-            ``None`` unless a profile is shown and another is compared.
+        AnalysisSnapshot | None
+            Results over the open media, to be analyzed on another thread; ``None`` while no results are shown.
         """
         shown: ResultCatalog | None = self.shown_catalog()
-        compared: ResultCatalog | None = self.compared_catalog()
-        if shown is None or compared is None:
+        if shown is None:
             return None
-        return ProfileComparison.between(
-            shown, compared, self.recognized_keys(shown), self._workbench.class_names, self._review.review_filter
+        compared: ResultCatalog | None = self.compared_catalog()
+        frame_keys: tuple[FrameKey, ...] = self.recognized_keys(shown)
+        return AnalysisSnapshot(
+            task=self._settings.task,
+            shown=self._stored_results(shown, frame_keys),
+            compared=None if compared is None else self._stored_results(compared, frame_keys),
+            class_names=self._workbench.class_names,
+            review_filter=self._review.review_filter,
         )
 
     def outdated_keys(self, profile: ModelProfile, frame_keys: tuple[FrameKey, ...]) -> dict[FrameKey, PromptChange]:
@@ -384,7 +343,7 @@ class ResultReadModel:
 
     def pending_keys(self, profile: ModelProfile, media: Iterable[MediaItem]) -> tuple[FrameKey, ...]:
         """
-        Expected pictures of some files that need recognition with a profile.
+        List the expected pictures of some files that need recognition with a profile.
 
         Parameters
         ----------
@@ -405,3 +364,73 @@ class ResultReadModel:
         if profile is None or profile not in self._library:
             return None
         return self._library.catalog_of(profile)
+
+    @staticmethod
+    def _stored_results(catalog: ResultCatalog, frame_keys: Iterable[FrameKey]) -> dict[FrameKey, StoredResult]:
+        return {key: stored for key in frame_keys if (stored := catalog.stored_of(key)) is not None}
+
+    def _summary_of(self, profile: ModelProfile) -> ProfileSummary:
+        catalog: ResultCatalog = self._library.catalog_of(profile)
+        coverage_of: Callable[[MediaItem], FileCoverage] = self._coverage_counter(profile, catalog)
+        coverages: list[FileCoverage] = [coverage_of(item) for item in self._working.media.values()]
+        # Only the label mode decides which findings are listed, so moving a minimum keeps these counts.
+        listing: ReviewFilter = ReviewFilter(
+            ClassThresholds(), DuplicateSuppression(), self._review.filter_of(profile.task).label_mode
+        )
+        finding_count_of: Callable[[Path], int] = self._listed_tallies[profile].counter(catalog, listing)
+        return ProfileSummary(
+            profile=profile,
+            file_count=len(coverages),
+            done_file_count=sum(1 for coverage in coverages if coverage.stored_count == coverage.expected_count),
+            expected_frame_count=sum(coverage.expected_count for coverage in coverages),
+            recognized_frame_count=sum(coverage.stored_count for coverage in coverages),
+            outdated_count=sum(coverage.outdated_count for coverage in coverages),
+            finding_count=sum(map(finding_count_of, self._working.media)),
+        )
+
+    def _coverage_counter(self, profile: ModelProfile, catalog: ResultCatalog) -> Callable[[MediaItem], FileCoverage]:
+        prompts: PicturePrompts = self._workbench.picture_board.prompts
+        failures: frozenset[FrameKey] = self._planner.failures_of(profile)
+        is_up_to_date: Callable[[FrameKey], bool] = self.up_to_date_check(profile)
+        coverages: FileCache[CoverageContext, CoverageVersion, FileCoverage] = self._coverages[profile]
+        coverages.use(
+            (
+                catalog,
+                self._settings.sampling,
+                self._workbench.class_signature,
+                profile.query_kinds,
+                profile.is_sequential,
+                failures,
+            )
+        )
+
+        def count(item: MediaItem) -> FileCoverage:
+            expected: tuple[FrameKey, ...] = self.expected_keys(item)
+            stored: list[FrameKey] = [key for key in expected if key in catalog]
+            recognized_count: int = sum(map(is_up_to_date, stored))
+            failed_count: int = sum(1 for key in expected if key in failures and key not in catalog) if failures else 0
+            return FileCoverage(len(expected), recognized_count, len(stored) - recognized_count, failed_count)
+
+        def coverage_of(item: MediaItem) -> FileCoverage:
+            version: CoverageVersion = (item, catalog.revision_of(item.path), prompts.of_media(item.path))
+            return coverages.value_of(item.path, version, lambda: count(item))
+
+        return coverage_of
+
+    def _forget_removed_profiles(self) -> None:
+        for caches in (self._coverages, self._kept_tallies, self._listed_tallies):
+            for profile in [profile for profile in caches if profile not in self._library]:
+                del caches[profile]
+
+    @staticmethod
+    def _status_of(coverage: FileCoverage, kept_count: int) -> MediaStatus:
+        return MediaStatus(
+            state=MediaState.of_counts(
+                coverage.expected_count, coverage.recognized_count, coverage.outdated_count, coverage.failed_count
+            ),
+            expected_count=coverage.expected_count,
+            recognized_count=coverage.recognized_count,
+            outdated_count=coverage.outdated_count,
+            failed_count=coverage.failed_count,
+            kept_count=kept_count,
+        )

@@ -2,22 +2,25 @@ import asyncio
 
 from fastapi import APIRouter
 
+from ...data_types import JsonObject
 from ...inference import AccessRequest, BrowserLogin, ModelHubAccount, WeightsAccess
 from ..context import WebContext
-from ..json_object import JsonObject
 from ..request_bodies.model_hub.browser_login import BrowserLoginBody
 from ..request_bodies.model_hub.token import TokenBody
 
 
 class ModelHubRoutes:
     """
-    Requests about the Hugging Face account: whether the weights of a model can be downloaded, logging in with the
-    browser or an access token, logging out, and going on with or leaving the recognition waiting for a login.
-    Requests asking the hub run off the event loop.
+    Requests about the Hugging Face account.
+
+    They tell whether the weights of a model can be downloaded, log in with the browser or an access token, log out, and
+    go on with or leave the recognition waiting for a login. Requests asking the hub run off the event loop.
     """
 
     def __init__(self, context: WebContext) -> None:
         """
+        Handle requests on the shared account and workspace.
+
         Parameters
         ----------
         context : WebContext

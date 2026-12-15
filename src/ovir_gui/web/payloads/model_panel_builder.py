@@ -1,5 +1,6 @@
 from open_vocabulary_classification import AggregationMethod, PromptAggregation
 
+from ...data_types import JsonObject, JsonValue
 from ...inference import (
     BackendTraits,
     BenchmarkCatalog,
@@ -19,16 +20,16 @@ from ...inference import (
 )
 from ...prompting import PromptMode, QueryKind
 from ...results import RecognitionTask
-from ...storage import JsonValue
 from ...workspace import Workspace
-from ..json_object import JsonObject
 
 
 class ModelPanelBuilder:
     """
-    JSON document of the model settings: the presets of every model family of the current task, the chosen model with
-    its overrides, the devices and precisions this machine runs, and the licenses of optional modules. Each preset
-    carries what it takes and, for listed detection checkpoints, its accuracy and compute.
+    JSON document of the model settings.
+
+    It holds the presets of every model family of the current task, the chosen model with its overrides, the devices and
+    precisions this machine runs, and the licenses of optional modules. Each preset carries what it takes and, for
+    listed detection checkpoints, its accuracy and compute.
 
     Drawings are offered whenever some preset of the task reads them, whatever the chosen model, so the user draws
     the queries of a class once and every model reads those it takes.
@@ -36,6 +37,8 @@ class ModelPanelBuilder:
 
     def __init__(self, benchmarks: BenchmarkCatalog) -> None:
         """
+        Show the benchmarks of a catalog with the presets.
+
         Parameters
         ----------
         benchmarks : BenchmarkCatalog

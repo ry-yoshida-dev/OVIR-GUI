@@ -2,8 +2,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from ...media import FrameKey
+from ...result_library import StoredResult
 from ...results import FrameResult, RecognitionTask
-from ...results.in_memory import StoredResult
 from ...review import ReviewFilter
 from .item import ExportItem
 
@@ -29,7 +29,7 @@ class ExportSelection:
 
     def exported_indices(self, frame_key: FrameKey, stored: StoredResult) -> tuple[int, ...]:
         """
-        Findings of a stored result that are exported.
+        Find the exported findings of a stored result.
 
         Parameters
         ----------
@@ -55,7 +55,7 @@ class ExportSelection:
 
     def item_of(self, frame_key: FrameKey, stored: StoredResult, seconds: float | None) -> ExportItem:
         """
-        Exported part of a stored result.
+        Reduce a stored result to its exported part.
 
         Parameters
         ----------

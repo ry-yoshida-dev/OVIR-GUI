@@ -4,28 +4,27 @@ from typing import ClassVar
 
 import numpy as np
 
+from ...data_types import ImageSize, JsonValue, UInt8Array
 from ...inference import ClassificationModel, ModelProfile, ProfileOption
-from ...media import FrameKey
+from ...media import FrameKey, MediaStamp
 from ...prompting import PromptSignature, QueriedClass, QueryKind, ReferenceBox, ReferenceImage
+from ...result_library import ResultLibrary, StoredResult
 from ...results import (
     ClassifierLogits,
     ClassScore,
-    EmbeddingLogit,
+    EmbeddingLabel,
     FrameResult,
-    ImageSize,
     InstanceMask,
     LabelMode,
+    LogitLayout,
     PixelBox,
     RecognitionTask,
     RecognizedInstance,
 )
-from ...results.array_types import UInt8Array
-from ...results.in_memory import ResultLibrary, StoredResult
-from ..files.json_fields import JsonFields, JsonValue
+from ..files.json_fields import JsonFields
 from ..picture_prompts.codec import PicturePromptCodec
 from .manifest_writer import ResultsManifestWriter
-from .media_stamp import MediaStamp
-from .restored import RestoredResults
+from .recorded_media import RecordedMedia
 
 
 class ResultsManifestReader:
@@ -33,7 +32,7 @@ class ResultsManifestReader:
     Rebuilds a ``ResultLibrary`` from a manifest written by ``ResultsManifestWriter`` and its mask bits.
 
     Results of media files that changed since (other modification time or size) are dropped; results of media files
-    that cannot be reached now, such as ones on a disconnected drive, are kept with their stored stamp.
+    that cannot be reached now, such as ones on a disconnected drive, are kept.
     Rejections of classifications in a version 1 manifest, which indexed the best class by 0, are moved to the
     position of that class. Classifications of a manifest before version 3 have no logits, so they keep the scores
     they were stored with; version 3 named the logits of the sentences ``"sentences"``.
@@ -44,14 +43,17 @@ class ResultsManifestReader:
 
     def __init__(self, mask_bits: Sequence[UInt8Array]) -> None:
         """
+        Read manifests referring to masks.
+
         Parameters
         ----------
         mask_bits : Sequence[UInt8Array]
             Packed bits of every mask, indexed by the instances.
         """
         self._mask_bits: Sequence[UInt8Array] = mask_bits
+        self._layouts: dict[LogitLayout, LogitLayout] = {}
 
-    def read(self, manifest: dict[str, JsonValue]) -> RestoredResults:
+    def read(self, manifest: dict[str, JsonValue]) -> ResultLibrary:
         """
         Rebuild the stored results.
 
@@ -62,9 +64,8 @@ class ResultsManifestReader:
 
         Returns
         -------
-        RestoredResults
-            Results of every profile for the unchanged and unreachable media files, with the stamps of the
-            unreachable ones.
+        ResultLibrary
+            Results of every profile for the unchanged and unreachable media files.
 
         Raises
         ------
@@ -78,9 +79,8 @@ class ResultsManifestReader:
         version: JsonValue = manifest.get("version")
         if not isinstance(version, int) or version > ResultsManifestWriter.FORMAT_VERSION:
             raise ValueError(f"unsupported results archive version {version!r}.")
-        unreachable_media: dict[Path, MediaStamp] = {}
-        media_paths: list[Path | None] = [
-            self._valid_media_path(JsonFields.object_of(entry, "media"), unreachable_media)
+        media: list[RecordedMedia] = [
+            self._media_of(JsonFields.object_of(entry, "media"))
             for entry in JsonFields.list_of(manifest.get("media"), "media")
         ]
         signatures: list[PromptSignature] = [
@@ -95,14 +95,14 @@ class ResultsManifestReader:
             for frame_value in JsonFields.list_of(profile_entry.get("frames"), "frames"):
                 frame_entry: dict[str, JsonValue] = JsonFields.object_of(frame_value, "frame")
                 media_index: int = JsonFields.integer_of(frame_entry.get("media"), "media")
-                if not 0 <= media_index < len(media_paths):
+                if not 0 <= media_index < len(media):
                     raise ValueError(f"frame media must index media. got {media_index}")
-                path: Path | None = media_paths[media_index]
-                if path is None:
+                recorded: RecordedMedia = media[media_index]
+                if recorded.is_changed:
                     continue
                 frame_value_index: JsonValue = frame_entry.get("frame")
                 frame_key: FrameKey = FrameKey(
-                    path,
+                    recorded.path,
                     None if frame_value_index is None else JsonFields.integer_of(frame_value_index, "frame"),
                 )
                 signature_index: int = JsonFields.integer_of(frame_entry.get("signature"), "signature")
@@ -117,22 +117,27 @@ class ResultsManifestReader:
                     rejected = self._class_indexed(result, rejected)
                 catalog.restore(
                     frame_key,
-                    StoredResult(result=result, signature=signatures[signature_index], rejected_indices=rejected),
+                    StoredResult(
+                        result=result,
+                        signature=signatures[signature_index],
+                        media_stamp=recorded.stamp,
+                        rejected_indices=rejected,
+                    ),
                 )
-        return RestoredResults(library=library, unreachable_media=unreachable_media)
+        return library
 
     @staticmethod
-    def _valid_media_path(entry: dict[str, JsonValue], unreachable_media: dict[Path, MediaStamp]) -> Path | None:
+    def _media_of(entry: dict[str, JsonValue]) -> RecordedMedia:
         path: Path = Path(JsonFields.string_of(entry.get("path"), "media path"))
-        stored: MediaStamp = MediaStamp(
+        stamp: MediaStamp = MediaStamp(
             mtime_ns=JsonFields.integer_of(entry.get("mtime_ns"), "mtime_ns"),
             size=JsonFields.integer_of(entry.get("size"), "size"),
         )
-        current: MediaStamp | None = MediaStamp.of(path)
-        if current is None:
-            unreachable_media[path] = stored
-            return path
-        return path if current == stored else None
+        try:
+            is_changed: bool = MediaStamp.of(path) != stamp
+        except OSError:
+            is_changed = False
+        return RecordedMedia(path=path, stamp=stamp, is_changed=is_changed)
 
     @staticmethod
     def _profile_of(entry: dict[str, JsonValue]) -> ModelProfile:
@@ -168,12 +173,7 @@ class ResultsManifestReader:
             boxes: list[ReferenceBox] = []
             for box_value in JsonFields.list_of(class_entry.get("boxes", []), "boxes"):
                 box_entry: dict[str, JsonValue] = JsonFields.object_of(box_value, "box")
-                corners: list[float] = [
-                    JsonFields.number_of(corner, "corner")
-                    for corner in JsonFields.list_of(box_entry.get("xyxy"), "xyxy")
-                ]
-                if len(corners) != 4:
-                    raise ValueError(f"a reference box needs 4 corners. got {corners}")
+                left, top, right, bottom = JsonFields.numbers_of(box_entry.get("xyxy"), "reference box xyxy", 4)
                 boxes.append(
                     ReferenceBox(
                         reference_image=ReferenceImage(
@@ -181,10 +181,10 @@ class ResultsManifestReader:
                             digest=JsonFields.string_of(box_entry.get("digest"), "digest"),
                         ),
                         class_name=name,
-                        left=corners[0],
-                        top=corners[1],
-                        right=corners[2],
-                        bottom=corners[3],
+                        left=left,
+                        top=top,
+                        right=right,
+                        bottom=bottom,
                     )
                 )
             classes.append(
@@ -260,23 +260,23 @@ class ResultsManifestReader:
             ),
         )
 
-    @classmethod
-    def _logits_of(cls, entry: dict[str, JsonValue], class_names: tuple[str, ...]) -> ClassifierLogits:
-        embeddings_value: JsonValue = entry.get("embeddings", entry.get(cls.SENTENCES_KEY))
-        embeddings: list[EmbeddingLogit] = []
+    def _logits_of(self, entry: dict[str, JsonValue], class_names: tuple[str, ...]) -> ClassifierLogits:
+        embeddings_value: JsonValue = entry.get("embeddings", entry.get(self.SENTENCES_KEY))
+        embeddings: list[EmbeddingLabel] = []
+        values: list[float] = []
         for embedding_value in JsonFields.list_of(embeddings_value, "embeddings"):
             fields: list[JsonValue] = JsonFields.list_of(embedding_value, "embedding")
             if len(fields) != 4:
                 raise ValueError(f"a text vector needs 4 fields. got {fields}")
             embeddings.append(
-                EmbeddingLogit(
+                EmbeddingLabel(
                     class_index=JsonFields.integer_of(fields[0], "vector class"),
                     prompt_index=None if fields[1] is None else JsonFields.integer_of(fields[1], "vector prompt"),
                     template=None if fields[2] is None else JsonFields.string_of(fields[2], "template"),
-                    logit=JsonFields.number_of(fields[3], "logit"),
                 )
             )
-        return ClassifierLogits(
+            values.append(JsonFields.number_of(fields[3], "logit"))
+        layout: LogitLayout = LogitLayout(
             class_names=class_names,
             prompt_labels=tuple(
                 JsonFields.string_of(label, "prompt") for label in JsonFields.list_of(entry.get("prompts"), "prompts")
@@ -285,13 +285,14 @@ class ResultsManifestReader:
             logit_scale=JsonFields.number_of(entry.get("scale"), "scale"),
             logit_bias=JsonFields.number_of(entry.get("bias"), "bias"),
         )
+        # The pictures of a run share one layout instead of keeping thousands of equal labels each.
+        return ClassifierLogits(
+            layout=self._layouts.setdefault(layout, layout), values=np.array(values, dtype=np.float64)
+        )
 
     def _instance_of(self, fields: list[JsonValue]) -> RecognizedInstance:
         if len(fields) < 5:
             raise ValueError(f"an instance needs at least 5 fields. got {fields}")
-        corners: list[float] = [
-            JsonFields.number_of(corner, "corner") for corner in JsonFields.list_of(fields[3], "box")
-        ]
         mask_index: int = JsonFields.integer_of(fields[4], "mask")
         mask: InstanceMask | None = None
         if mask_index >= 0:
@@ -314,6 +315,6 @@ class ResultsManifestReader:
             class_name=JsonFields.string_of(fields[0], "class"),
             matched_prompt=JsonFields.string_of(fields[1], "matched prompt"),
             confidence=JsonFields.number_of(fields[2], "confidence"),
-            box=PixelBox.of(corners),
+            box=PixelBox.of(JsonFields.numbers_of(fields[3], "box", 4)),
             mask=mask,
         )

@@ -1,14 +1,13 @@
 from pathlib import Path
 from typing import ClassVar
 
+from ...data_types import JsonObject, JsonValue
 from ...media import MediaKind
-from ...storage import JsonValue
-from ..json_object import JsonObject
 
 
 class DirectoryBrowser:
     """
-    Folders and image files on the server, listed so that the browser can choose what to open.
+    Folders, images and videos on the server, listed so that the browser can choose what to open.
 
     The browser cannot see the file system of the server, e.g. of a remote machine reached over SSH, so the user
     picks server paths from these listings. Hidden entries are left out.
@@ -18,6 +17,8 @@ class DirectoryBrowser:
 
     def __init__(self, start_directory: Path, shortcuts: dict[str, Path]) -> None:
         """
+        Choose the directories the user starts from.
+
         Parameters
         ----------
         start_directory : Path
@@ -35,7 +36,7 @@ class DirectoryBrowser:
         Parameters
         ----------
         directory : Path | None
-            Directory to list; the start directory when ``None``. ``~`` is expanded.
+            Directory to list; the start directory when ``None``.
 
         Returns
         -------
@@ -49,7 +50,7 @@ class DirectoryBrowser:
         OSError
             If the directory cannot be read.
         """
-        resolved: Path = (directory or self._start_directory).expanduser().resolve()
+        resolved: Path = (directory or self._start_directory).resolve()
         if not resolved.is_dir():
             raise NotADirectoryError(f"Not a directory: {resolved}")
         directory_names: list[str] = []
@@ -64,7 +65,7 @@ class DirectoryBrowser:
                 if kind is not None:
                     files.append((entry.name, kind))
         shortcuts: list[JsonValue] = [
-            {"name": name, "path": str(path.expanduser().resolve())} for name, path in self._shortcuts.items()
+            {"name": name, "path": str(path.resolve())} for name, path in self._shortcuts.items()
         ]
         directory_names_by_case: list[str] = sorted(directory_names, key=str.casefold)
         sorted_directory_names: list[JsonValue] = list[JsonValue](directory_names_by_case)

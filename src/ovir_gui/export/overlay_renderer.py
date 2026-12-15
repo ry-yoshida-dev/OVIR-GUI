@@ -4,8 +4,9 @@ from typing import ClassVar
 import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
+from ..data_types import BoolArray
 from ..results import ClassScore, FrameResult, RecognizedInstance
-from ..results.array_types import BoolArray
+from .label_fonts import LabelFonts
 
 
 class OverlayRenderer:
@@ -26,6 +27,8 @@ class OverlayRenderer:
 
     def __init__(self, class_colors: Mapping[str, str], is_confidence_shown: bool = True) -> None:
         """
+        Draw with the colors of the classes.
+
         Parameters
         ----------
         class_colors : Mapping[str, str]
@@ -77,7 +80,6 @@ class OverlayRenderer:
     def _draw_boxes(self, canvas: Image.Image, instances: tuple[RecognizedInstance, ...]) -> Image.Image:
         scale: float = max(canvas.size) / self.REFERENCE_SIDE
         line_width: int = max(1, round(self.BASE_LINE_WIDTH * scale))
-        font: ImageFont.FreeTypeFont | ImageFont.ImageFont = self._font(scale)
         draw: ImageDraw.ImageDraw = ImageDraw.Draw(canvas)
         padding: int = max(1, line_width)
         for instance in instances:
@@ -87,6 +89,7 @@ class OverlayRenderer:
             text: str = (
                 f"{instance.class_name} {instance.confidence:.2f}" if self._is_confidence_shown else instance.class_name
             )
+            font: ImageFont.FreeTypeFont | ImageFont.ImageFont = self._font_for(text, scale)
             text_left, text_top, text_right, text_bottom = draw.textbbox((0, 0), text, font=font)
             label_height: float = text_bottom - text_top + 2 * padding
             label_top: float = top - label_height if top >= label_height else top
@@ -103,7 +106,6 @@ class OverlayRenderer:
 
     def _draw_scores(self, canvas: Image.Image, result: FrameResult, labels: tuple[str, ...]) -> Image.Image:
         scale: float = max(canvas.size) / self.REFERENCE_SIDE
-        font: ImageFont.FreeTypeFont | ImageFont.ImageFont = self._font(scale * 1.2)
         draw: ImageDraw.ImageDraw = ImageDraw.Draw(canvas)
         labelled: list[ClassScore] = [score for score in result.ranked_scores if score.class_name in labels]
         unlabelled: list[ClassScore] = [score for score in result.ranked_scores if score.class_name not in labels]
@@ -113,6 +115,7 @@ class OverlayRenderer:
         for score in ranked:
             color: tuple[int, int, int] = self._color_of(score.class_name)
             text: str = f"{score.class_name} {score.score:.2f}" if self._is_confidence_shown else score.class_name
+            font: ImageFont.FreeTypeFont | ImageFont.ImageFont = self._font_for(text, scale * 1.2)
             text_left, text_top, text_right, text_bottom = draw.textbbox((0, 0), text, font=font)
             height: float = text_bottom - text_top + 2 * padding
             draw.rectangle((padding, top, padding + text_right - text_left + 2 * padding, top + height), fill=color)
@@ -122,8 +125,8 @@ class OverlayRenderer:
             top += height + padding
         return canvas
 
-    def _font(self, scale: float) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-        return ImageFont.load_default(size=max(self.MINIMUM_FONT_SIZE, self.BASE_FONT_SIZE * scale))
+    def _font_for(self, text: str, scale: float) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+        return LabelFonts.font_for(text, max(self.MINIMUM_FONT_SIZE, self.BASE_FONT_SIZE * scale))
 
     def _color_of(self, class_name: str) -> tuple[int, int, int]:
         return self._class_colors.get(class_name, self._rgb_of(self.FALLBACK_COLOR))

@@ -51,16 +51,12 @@ class JobControl:
         return self._processed_count
 
     def cancel(self) -> None:
-        """
-        Stop the job at the user's request.
-        """
+        """Stop the job at the user's request."""
         self._is_cancelled = True
         self._stop_event.set()
 
     def interrupt(self) -> None:
-        """
-        Stop the job so that other work can run.
-        """
+        """Stop the job so that other work can run."""
         self._stop_event.set()
 
     def advance(self, count: int) -> None:

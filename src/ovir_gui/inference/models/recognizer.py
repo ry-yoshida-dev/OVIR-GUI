@@ -18,6 +18,8 @@ class Recognizer[ModelT: RecognitionModel](ABC):
 
     def __init__(self, model: ModelT, model_type: type[ModelT]) -> None:
         """
+        Keep the settings the recognizer was loaded with.
+
         Parameters
         ----------
         model : ModelT
@@ -100,6 +102,4 @@ class Recognizer[ModelT: RecognitionModel](ABC):
 
     @abstractmethod
     def _apply_model(self) -> None:
-        """
-        Pass the settings just adopted, ``model``, on to the loaded library model.
-        """
+        """Pass the settings just adopted, ``model``, on to the loaded library model."""

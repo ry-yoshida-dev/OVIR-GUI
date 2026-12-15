@@ -6,8 +6,9 @@ from .pixel_box import PixelBox
 @dataclass(frozen=True)
 class Finding:
     """
-    One reviewable answer of a result, listed as one row: one class of a classified image or one detected or
-    segmented instance.
+    One reviewable answer of a result, listed as one row.
+
+    It is one class of a classified image or one detected or segmented instance.
 
     Attributes
     ----------

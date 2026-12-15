@@ -4,9 +4,8 @@ from typing import ClassVar
 from fastapi import WebSocket
 from starlette.websockets import WebSocketDisconnect
 
-from ...storage import JsonValue
+from ...data_types import JsonObject, JsonValue
 from ...workspace import Notice, WorkspaceTopic
-from ..json_object import JsonObject
 
 
 class EventHub:

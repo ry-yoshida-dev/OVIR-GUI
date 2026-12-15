@@ -1,13 +1,17 @@
-from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import ClassVar
+
+import numpy as np
+
+from ....data_types import FloatArray, IntArray
 
 
 @dataclass(frozen=True)
 class ThresholdCurve:
     """
-    How many accepted findings of one class, and how many pictures with one, a minimum confidence would keep, for
-    every minimum from 0 to 1 in equal steps; duplicate suppression is not applied.
+    Accepted findings of one class, and pictures with one, that each minimum confidence would keep.
+
+    The minimums run from 0 to 1 in equal steps; duplicate suppression is not applied.
 
     Attributes
     ----------
@@ -33,45 +37,33 @@ class ThresholdCurve:
             raise ValueError(f"a threshold curve needs {expected} counts per series")
 
     @classmethod
-    def of(cls, picture_confidences: Sequence[Sequence[float]]) -> "ThresholdCurve":
+    def of(cls, confidences: FloatArray, picture_indices: IntArray) -> "ThresholdCurve":
         """
         Count what every minimum keeps.
 
         Parameters
         ----------
-        picture_confidences : Sequence[Sequence[float]]
-            Confidences of the accepted findings of the class, one sequence per picture with any.
+        confidences : FloatArray
+            Confidences of the accepted findings of the class, shape (N,).
+        picture_indices : IntArray
+            Picture of every finding in ascending order, shape (N,).
 
         Returns
         -------
         ThresholdCurve
             Counts per step.
         """
-        finding_steps: list[int] = [0] * (cls.STEP_COUNT + 2)
-        picture_steps: list[int] = [0] * (cls.STEP_COUNT + 2)
-        for confidences in picture_confidences:
-            if not confidences:
-                continue
-            for confidence in confidences:
-                finding_steps[cls._reached_step(confidence) + 1] -= 1
-                finding_steps[0] += 1
-            picture_steps[cls._reached_step(max(confidences)) + 1] -= 1
-            picture_steps[0] += 1
+        picture_starts: IntArray = np.flatnonzero(np.diff(picture_indices, prepend=-1))
+        best_confidences: FloatArray = (
+            np.maximum.reduceat(confidences, picture_starts) if picture_starts.size > 0 else confidences
+        )
         return cls(
-            finding_counts=cls._accumulated(finding_steps),
-            picture_counts=cls._accumulated(picture_steps),
+            finding_counts=cls._counts_reaching_steps(confidences),
+            picture_counts=cls._counts_reaching_steps(best_confidences),
         )
 
     @classmethod
-    def _reached_step(cls, confidence: float) -> int:
-        step: int = min(int(confidence * cls.STEP_COUNT + 1e-9), cls.STEP_COUNT)
-        return max(step, 0)
-
-    @classmethod
-    def _accumulated(cls, differences: Sequence[int]) -> tuple[int, ...]:
-        counts: list[int] = []
-        running: int = 0
-        for step in range(cls.STEP_COUNT + 1):
-            running += differences[step]
-            counts.append(running)
-        return tuple(counts)
+    def _counts_reaching_steps(cls, confidences: FloatArray) -> tuple[int, ...]:
+        reached_steps: IntArray = np.clip((confidences * cls.STEP_COUNT + 1e-9).astype(np.int64), 0, cls.STEP_COUNT)
+        counts: IntArray = np.bincount(reached_steps, minlength=cls.STEP_COUNT + 1)
+        return tuple(np.cumsum(counts[::-1])[::-1].tolist())

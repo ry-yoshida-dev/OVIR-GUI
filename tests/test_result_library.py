@@ -3,11 +3,12 @@ from pathlib import Path
 from typing import ClassVar
 from unittest.mock import MagicMock
 
+from ovir_gui.data_types import ImageSize
 from ovir_gui.inference import ModelProfile
-from ovir_gui.media import FrameKey
+from ovir_gui.media import FrameKey, MediaStamp
 from ovir_gui.prompting import PromptSignature, QueriedClass, QueryKind
-from ovir_gui.results import FrameResult, ImageSize, RecognitionTask
-from ovir_gui.results.in_memory import ResultCatalog, ResultLibrary
+from ovir_gui.result_library import ResultCatalog, ResultLibrary
+from ovir_gui.results import FrameResult, RecognitionTask
 from ovir_gui.workspace.review.profiles import ResultProfiles
 from ovir_gui.workspace.working_state import WorkingState
 
@@ -43,7 +44,7 @@ class TestResultLibrary:
             (QueriedClass(name="car", phrases=frozenset({"car"}), reference_boxes=frozenset()),)
         )
         result: FrameResult = FrameResult(task=RecognitionTask.SEGMENTATION, image_size=ImageSize(width=4, height=4))
-        library.record(stored, self.FRAME_KEY, result, signature)
+        library.record(stored, self.FRAME_KEY, result, signature, MediaStamp(0, 0))
 
         current: ModelProfile = replace(stored, query_kinds=frozenset({QueryKind.TEXT, QueryKind.MARK}))
         assert library.add(current) is catalog

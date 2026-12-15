@@ -9,8 +9,10 @@ from .probe import FFmpegProbe
 
 class FFmpegStartupCheck:
     """
-    Makes FFmpeg available at start, before torchcodec is imported: uses the build downloaded earlier, else checks the
-    FFmpeg of the computer and, on Windows, offers to download one in the terminal.
+    Makes FFmpeg available at start, before torchcodec is imported.
+
+    The build downloaded earlier is used, else the FFmpeg of the computer is checked and, on Windows, a download is
+    offered in the terminal.
 
     FFmpeg only encodes the browser-playable copies of videos; without it they are shown as frames decoded by the
     server and inference works as before. A declined download is not offered again until asked for with
@@ -29,6 +31,8 @@ class FFmpegStartupCheck:
         is_interactive: bool,
     ) -> None:
         """
+        Combine the parts of the check; ``of_current_process`` gives the usual ones.
+
         Parameters
         ----------
         installation : FFmpegInstallation

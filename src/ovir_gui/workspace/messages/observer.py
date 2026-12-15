@@ -5,9 +5,7 @@ from .topic import WorkspaceTopic
 
 
 class WorkspaceObserver(Protocol):
-    """
-    View following the workspace, always called on the thread owning the workspace.
-    """
+    """View following the workspace, always called on the thread owning the workspace."""
 
     def on_changed(self, topics: frozenset[WorkspaceTopic]) -> None:
         """

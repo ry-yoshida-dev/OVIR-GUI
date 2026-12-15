@@ -3,8 +3,8 @@ from pathlib import Path
 from time import monotonic
 from typing import ClassVar, cast
 
-from httpx2 import HTTPError, TransportError
-from huggingface_hub import HfApi, constants, get_token, login, logout
+from httpx2 import Client, HTTPError, Timeout, TransportError
+from huggingface_hub import HfApi, constants, get_token, login, logout, set_client_factory
 from huggingface_hub._login import _save_oauth_token  # pyright: ignore[reportPrivateUsage]
 from huggingface_hub.constants import HF_TOKEN_PATH
 from huggingface_hub.errors import (
@@ -15,6 +15,7 @@ from huggingface_hub.errors import (
     OAuthErrorCode,
 )
 from huggingface_hub.utils._auth import get_stored_tokens
+from huggingface_hub.utils._http import default_client_factory
 from huggingface_hub.utils._oauth_device import DeviceCodeInfo, poll_device_token, request_device_code
 
 from ..weights.storage import WeightsStorage
@@ -32,9 +33,10 @@ class ModelHubAccount:
     it too. Logging in with the browser follows the device code flow of ``hf auth login``: the hub gives a code, the
     user approves it on the website, and the server waits for the token. That flow is not public in
     ``huggingface_hub`` and is reached through its private modules, which the locked version pins. Repositories found
-    downloadable are remembered until the account changes, so choosing a model asks the hub once per repository. A hub
-    that cannot be reached is not asked again for ``UNREACHABLE_RETRY_SECONDS``, so loading models offline does not
-    wait for a timeout each time.
+    downloadable are remembered until the account changes, so choosing a model asks the hub once per repository.
+    Weights completely on this computer stay usable whatever the hub answers. Every request gives up after
+    ``REQUEST_TIMEOUT_SECONDS`` without an answer, where ``huggingface_hub`` would wait forever, and a hub that cannot
+    be reached is not asked again for ``UNREACHABLE_RETRY_SECONDS``.
     """
 
     UNAUTHORIZED_STATUS: ClassVar[int] = 401
@@ -45,8 +47,10 @@ class ModelHubAccount:
     )
     MANUAL_REVIEW: ClassVar[str] = "manual"
     UNREACHABLE_RETRY_SECONDS: ClassVar[float] = 60.0
+    REQUEST_TIMEOUT_SECONDS: ClassVar[float] = 10.0
 
     def __init__(self) -> None:
+        set_client_factory(self._bounded_client)
         self._api: HfApi = HfApi()
         self._granted_repositories: set[str] = set()
         self._browser_logins: dict[str, BrowserLogin] = {}
@@ -93,9 +97,7 @@ class ModelHubAccount:
         try:
             self._api.auth_check(repository, token=token if token is not None else False)
         except GatedRepoError:
-            if token is None or self.user_name() is None:
-                return WeightsAccess.LOGIN_NEEDED
-            return WeightsAccess.APPROVAL_NEEDED
+            return WeightsAccess.LOGIN_NEEDED if token is None else self._refused_access_of(token)
         except TransportError:
             self._unreachable_until = monotonic() + self.UNREACHABLE_RETRY_SECONDS
             return WeightsAccess.UNKNOWN
@@ -160,7 +162,7 @@ class ModelHubAccount:
 
     def access_to_weights(self, weights_path: str) -> WeightsAccess:
         """
-        Whether the weights of a checkpoint can be downloaded; Ultralytics files do not come from the hub.
+        Whether the weights of a checkpoint can be loaded; Ultralytics files do not come from the hub.
 
         Parameters
         ----------
@@ -170,33 +172,46 @@ class ModelHubAccount:
         Returns
         -------
         WeightsAccess
-            ``GRANTED`` for Ultralytics files, otherwise as ``access_to``.
+            ``GRANTED`` for Ultralytics files and for refused weights completely on this computer, otherwise as
+            ``access_to``.
         """
         if weights_path.endswith(WeightsStorage.ULTRALYTICS_SUFFIX):
             return WeightsAccess.GRANTED
-        return self.access_to(weights_path)
+        access: WeightsAccess = self.access_to(weights_path)
+        if access.is_refused and WeightsStorage.on_this_computer().is_complete(weights_path):
+            return WeightsAccess.GRANTED
+        return access
 
-    def require_access(self, weights_paths: Sequence[str]) -> None:
+    def require_access(self, weights_paths: Sequence[str]) -> bool:
         """
-        Make sure every checkpoint can be downloaded before a model loads them.
+        Make sure every checkpoint can be loaded before a model loads them.
 
         Parameters
         ----------
         weights_paths : Sequence[str]
             Weights paths the model loads.
 
+        Returns
+        -------
+        bool
+            True when the hub refuses a checkpoint but all of them are completely on this computer, so the model must
+            load with the hub offline.
+
         Raises
         ------
         WeightsAccessError
-            For the first checkpoint needing a login or the owner's approval.
+            For the first checkpoint needing a login or the owner's approval to be downloaded.
         """
+        storage: WeightsStorage = WeightsStorage.on_this_computer()
         for weights_path in weights_paths:
-            access: WeightsAccess = self.access_to_weights(weights_path)
-            match access:
-                case WeightsAccess.LOGIN_NEEDED | WeightsAccess.APPROVAL_NEEDED:
-                    raise WeightsAccessError(weights_path, access)
-                case WeightsAccess.GRANTED | WeightsAccess.UNKNOWN:
-                    pass
+            if weights_path.endswith(WeightsStorage.ULTRALYTICS_SUFFIX):
+                continue
+            access: WeightsAccess = self.access_to(weights_path)
+            if access.is_refused:
+                if all(storage.is_complete(path) for path in weights_paths):
+                    return True
+                raise WeightsAccessError(weights_path, access)
+        return False
 
     def log_in_with_token(self, token: str) -> str:
         """
@@ -316,6 +331,11 @@ class ModelHubAccount:
         if browser_login is not None:
             browser_login.cancel()
 
+    def cancel_browser_logins(self) -> None:
+        """Stop waiting for every browser login, e.g. when the server quits; safe to call from any thread."""
+        for browser_login in tuple(self._browser_logins.values()):
+            browser_login.cancel()
+
     def log_out(self) -> None:
         """
         Remove the login of this computer, as ``hf auth logout`` does for the active token.
@@ -338,6 +358,21 @@ class ModelHubAccount:
         else:
             token_file.unlink()
         self._granted_repositories.clear()
+
+    @classmethod
+    def _bounded_client(cls) -> Client:
+        client: Client = default_client_factory()
+        client.timeout = Timeout(cls.REQUEST_TIMEOUT_SECONDS)
+        return client
+
+    def _refused_access_of(self, token: str) -> WeightsAccess:
+        try:
+            _ = self._name_of(token)
+        except TransportError:
+            return WeightsAccess.UNKNOWN
+        except HTTPError:
+            return WeightsAccess.LOGIN_NEEDED
+        return WeightsAccess.APPROVAL_NEEDED
 
     def _name_of(self, token: str) -> str:
         account: dict[str, object] = cast(dict[str, object], self._api.whoami(token=token, cache=True))

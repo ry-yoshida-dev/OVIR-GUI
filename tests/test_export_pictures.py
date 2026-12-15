@@ -1,0 +1,255 @@
+import json
+from collections.abc import Sequence
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
+from PIL import Image
+
+from ovir_gui.data_types import ImageSize
+from ovir_gui.export import (
+    CropOptions,
+    ExportFormat,
+    ExportItem,
+    ExportOptions,
+    ExportReport,
+    LabelPreview,
+    LabelPreviewer,
+    ResultExporter,
+)
+from ovir_gui.export.pictures.files import PictureFiles
+from ovir_gui.export.pictures.names import PictureNames
+from ovir_gui.media import FrameKey, MediaItem
+from ovir_gui.results import (
+    ClassScore,
+    FrameResult,
+    InstanceMask,
+    LabelMode,
+    PixelBox,
+    RecognitionTask,
+    RecognizedInstance,
+)
+
+WIDTH: int = 32
+HEIGHT: int = 24
+CLASS_NAMES: tuple[str, ...] = ("車", "dog")
+
+
+class TestExportPictures:
+    """
+    Every format writes every picture under a name of its own, reports the unreadable ones and keeps foreign files.
+    """
+
+    @staticmethod
+    def _image(path: Path) -> Path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (WIDTH, HEIGHT), (40, 80, 120)).save(path)
+        return path
+
+    @staticmethod
+    def _video(path: Path) -> Path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        writer: cv2.VideoWriter = cv2.VideoWriter(str(path), cv2.VideoWriter.fourcc(*"mp4v"), 10.0, (WIDTH, HEIGHT))
+        for index in range(3):
+            writer.write(np.full((HEIGHT, WIDTH, 3), index * 60, dtype=np.uint8))
+        writer.release()
+        return path
+
+    @staticmethod
+    def _item(frame_key: FrameKey, task: RecognitionTask) -> ExportItem:
+        size: ImageSize = ImageSize(WIDTH, HEIGHT)
+        if task is RecognitionTask.CLASSIFICATION:
+            scores: tuple[ClassScore, ...] = tuple(
+                ClassScore(
+                    class_name=name, score=score, logit=0.0, matched_prompt=name, similarity=None, matched_template=None
+                )
+                for name, score in zip(CLASS_NAMES, (0.9, 0.2), strict=True)
+            )
+            return ExportItem(
+                frame_key=frame_key,
+                result=FrameResult(
+                    task=task, image_size=size, class_scores=scores, native_label_mode=LabelMode.SINGLE_LABEL
+                ),
+                labels=("車",),
+                seconds=None,
+            )
+        mask: InstanceMask | None = None
+        if task is RecognitionTask.SEGMENTATION:
+            dense: np.ndarray = np.zeros((HEIGHT, WIDTH), dtype=np.bool_)
+            dense[4:16, 6:20] = True
+            mask = InstanceMask.from_dense(dense)
+        instance: RecognizedInstance = RecognizedInstance("車", "car", 0.8, PixelBox(6.0, 4.0, 20.0, 16.0), mask)
+        return ExportItem(
+            frame_key=frame_key,
+            result=FrameResult(task=task, image_size=size, instances=(instance,)),
+            labels=(),
+            seconds=None,
+        )
+
+    @classmethod
+    def _export(
+        cls,
+        keys: Sequence[FrameKey],
+        export_format: ExportFormat,
+        task: RecognitionTask,
+        directory: Path,
+        is_annotated: bool = False,
+    ) -> ExportReport:
+        media: dict[Path, MediaItem] = {
+            key.path: MediaItem.open(key.path) if key.frame_index is not None else MediaItem.image(key.path)
+            for key in keys
+        }
+        options: ExportOptions = ExportOptions(
+            export_format=export_format,
+            output_directory=directory,
+            is_annotated_image_saved=is_annotated,
+            is_annotated_video_saved=is_annotated and any(key.frame_index is not None for key in keys),
+        )
+        return ResultExporter(media, {"車": "#ff0000"}, True).write(
+            [cls._item(key, task) for key in keys], task, options, CLASS_NAMES
+        )
+
+    @staticmethod
+    def _contents(directory: Path) -> dict[str, bytes]:
+        return {
+            path.relative_to(directory).as_posix(): path.read_bytes() for path in directory.rglob("*") if path.is_file()
+        }
+
+    @pytest.mark.parametrize(
+        ("export_format", "task"),
+        [(export_format, task) for export_format in ExportFormat for task in sorted(export_format.tasks, key=str)],
+    )
+    def test_pictures_sharing_a_name_are_all_written(
+        self, export_format: ExportFormat, task: RecognitionTask, tmp_path: Path
+    ) -> None:
+        keys: list[FrameKey] = [
+            FrameKey(self._image(tmp_path / "cam1" / "道1.jpg")),
+            FrameKey(self._image(tmp_path / "cam2" / "道1.jpg")),
+            FrameKey(self._image(tmp_path / "cam3" / "道1.png")),
+            FrameKey(self._video(tmp_path / "cam1" / "clip.mp4"), 0),
+            FrameKey(self._video(tmp_path / "cam2" / "clip.mp4"), 0),
+        ]
+        sources: dict[str, bytes] = {
+            name: content for name, content in self._contents(tmp_path).items() if name.startswith("cam")
+        }
+        directory: Path = tmp_path / "out"
+        report: ExportReport = self._export(keys, export_format, task, directory, is_annotated=True)
+        assert report.picture_count == len(keys)
+        assert report.skipped_count == 0
+        assert report.annotated_count == len(keys) + 2
+        assert len(set(report.written_paths)) == len(report.written_paths)
+        written: dict[str, bytes] = self._contents(directory)
+        assert set(written) == {path.relative_to(directory).as_posix() for path in report.written_paths}
+        assert len([name for name in written if name.startswith("annotated/") and name.endswith(".jpg")]) == len(keys)
+        for name, content in sources.items():
+            assert (tmp_path / name).read_bytes() == content
+
+        _ = (directory / "notes.txt").write_text("mine", encoding="utf-8")
+        repeated: ExportReport = self._export(keys, export_format, task, directory, is_annotated=True)
+        assert repeated.written_paths == report.written_paths
+        assert set(self._contents(directory)) == {*written, "notes.txt"}
+
+    @pytest.mark.parametrize(
+        ("export_format", "task", "expected"),
+        [
+            (ExportFormat.YOLO, RecognitionTask.DETECTION, {"0001.txt", "0001_2.txt"}),
+            (ExportFormat.PASCAL_VOC, RecognitionTask.DETECTION, {"0001.xml", "0001_2.xml"}),
+            (ExportFormat.LABELME, RecognitionTask.DETECTION, {"0001.json", "0001_2.json"}),
+            (ExportFormat.YOLO_SEGMENTATION, RecognitionTask.SEGMENTATION, {"0001.txt", "0001_2.txt"}),
+            (ExportFormat.LABELME_SEGMENTATION, RecognitionTask.SEGMENTATION, {"0001.json", "0001_2.json"}),
+            (
+                ExportFormat.MASK_PNG,
+                RecognitionTask.SEGMENTATION,
+                {"masks/0001_classes.png", "masks/0001_2_classes.png"},
+            ),
+            (ExportFormat.CLASS_FOLDERS, RecognitionTask.CLASSIFICATION, {"車/0001.jpg", "車/0001_2.jpg"}),
+            (ExportFormat.HUGGING_FACE, RecognitionTask.CLASSIFICATION, {"0001.jpg", "0001_2.jpg"}),
+        ],
+    )
+    def test_second_picture_of_a_name_is_numbered(
+        self, export_format: ExportFormat, task: RecognitionTask, expected: set[str], tmp_path: Path
+    ) -> None:
+        keys: list[FrameKey] = [FrameKey(self._image(tmp_path / name / "0001.jpg")) for name in ("cam1", "cam2")]
+        _ = self._export(keys, export_format, task, tmp_path / "out")
+        assert expected <= set(self._contents(tmp_path / "out"))
+
+    def test_names_avoid_every_other_picture(self) -> None:
+        keys: list[FrameKey] = [
+            FrameKey(Path("a/x.jpg")),
+            FrameKey(Path("b/X.jpg")),
+            FrameKey(Path("c/x_2.jpg")),
+            FrameKey(Path("d/clip.mp4"), 1),
+            FrameKey(Path("e/clip_f000001.jpg")),
+        ]
+        names: PictureNames = PictureNames(keys)
+        assert [names.name_of(key) for key in keys] == ["x", "X_3", "x_2", "clip_f000001", "clip_f000001_2"]
+
+    def test_yolo_class_names_are_utf_8(self, tmp_path: Path) -> None:
+        key: FrameKey = FrameKey(self._image(tmp_path / "a.jpg"))
+        _ = self._export([key], ExportFormat.YOLO, RecognitionTask.DETECTION, tmp_path / "out")
+        assert (tmp_path / "out" / "classes.txt").read_bytes() == "車\ndog\n".encode()
+
+    def test_yolo_labels_never_replace_the_class_list(self, tmp_path: Path) -> None:
+        key: FrameKey = FrameKey(self._image(tmp_path / "Classes.jpg"))
+        with pytest.raises(ValueError, match=r"classes\.txt"):
+            _ = self._export([key], ExportFormat.YOLO, RecognitionTask.DETECTION, tmp_path / "out")
+
+    @pytest.mark.parametrize(
+        ("export_format", "task"),
+        [
+            (ExportFormat.CLASS_FOLDERS, RecognitionTask.CLASSIFICATION),
+            (ExportFormat.HUGGING_FACE, RecognitionTask.CLASSIFICATION),
+            (ExportFormat.CROPPED_OBJECTS, RecognitionTask.DETECTION),
+        ],
+    )
+    def test_missing_pictures_are_reported(
+        self, export_format: ExportFormat, task: RecognitionTask, tmp_path: Path
+    ) -> None:
+        keys: list[FrameKey] = [FrameKey(self._image(tmp_path / "a.jpg")), FrameKey(tmp_path / "gone.jpg")]
+        report: ExportReport = self._export(keys, export_format, task, tmp_path / "out")
+        assert (report.picture_count, report.skipped_count) == (1, 1)
+
+    def test_pictures_missing_from_the_annotated_images_only_are_reported(self, tmp_path: Path) -> None:
+        keys: list[FrameKey] = [FrameKey(self._image(tmp_path / "a.jpg")), FrameKey(tmp_path / "gone.jpg")]
+        report: ExportReport = self._export(
+            keys, ExportFormat.CSV, RecognitionTask.DETECTION, tmp_path / "out", is_annotated=True
+        )
+        assert (report.picture_count, report.skipped_count, report.annotated_count) == (2, 1, 1)
+
+    def test_sources_below_the_output_are_kept(self, tmp_path: Path) -> None:
+        source: Path = self._image(tmp_path / "annotated" / "a.jpg")
+        content: bytes = source.read_bytes()
+        report: ExportReport = self._export(
+            [FrameKey(source)], ExportFormat.CSV, RecognitionTask.DETECTION, tmp_path, is_annotated=True
+        )
+        assert source.read_bytes() == content
+        assert tmp_path / "annotated" / "a_2.jpg" in report.written_paths
+
+    def test_preview_names_pictures_as_the_export_does(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        keys: list[FrameKey] = [FrameKey(self._image(tmp_path / name / "0001.jpg")) for name in ("cam1", "cam2")]
+        preview: LabelPreview = self._preview(keys, ExportFormat.YOLO, keys[1])
+        assert preview.file_name == "0001_2.txt"
+
+        def refuse(*_: object) -> None:
+            raise AssertionError("the preview wrote picture files")
+
+        monkeypatch.setattr(PictureFiles, "prepare", refuse)
+        document: object = json.loads(self._preview(keys, ExportFormat.COCO, None).text)
+        assert isinstance(document, dict)
+        assert len(document["images"]) == 2
+
+    def test_preview_of_many_pictures_shows_the_first(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(LabelPreviewer, "MAXIMUM_PICTURES", 1)
+        keys: list[FrameKey] = [FrameKey(self._image(tmp_path / name)) for name in ("a.jpg", "b.jpg")]
+        preview: LabelPreview = self._preview(keys, ExportFormat.COCO, None)
+        assert preview.is_truncated
+        assert "b.jpg" not in preview.text
+
+    @classmethod
+    def _preview(cls, keys: Sequence[FrameKey], export_format: ExportFormat, shown: FrameKey | None) -> LabelPreview:
+        task: RecognitionTask = RecognitionTask.DETECTION
+        media: dict[Path, MediaItem] = {key.path: MediaItem.image(key.path) for key in keys}
+        return LabelPreviewer(media).preview(
+            [cls._item(key, task) for key in keys], task, shown, export_format, True, CropOptions(), CLASS_NAMES
+        )

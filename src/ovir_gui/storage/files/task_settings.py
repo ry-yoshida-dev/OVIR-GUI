@@ -1,8 +1,9 @@
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from ...data_types import JsonValue
 from ...results import RecognitionTask
-from .json_fields import JsonFields, JsonValue
+from .json_fields import JsonFields
 from .json_object import JsonFile
 
 
@@ -21,6 +22,8 @@ class TaskSettingsFile[SettingsT]:
         content_of: Callable[[SettingsT], JsonValue],
     ) -> None:
         """
+        Name the file and how the settings of one task are converted.
+
         Parameters
         ----------
         path : Path
@@ -36,18 +39,6 @@ class TaskSettingsFile[SettingsT]:
         self._description: str = description
         self._settings_of: Callable[[dict[str, JsonValue]], SettingsT] = settings_of
         self._content_of: Callable[[SettingsT], JsonValue] = content_of
-
-    @property
-    def path(self) -> Path:
-        """
-        Location of the file.
-
-        Returns
-        -------
-        Path
-            Path given at construction, whether or not it exists.
-        """
-        return self._file.path
 
     def load(self, defaults: Mapping[RecognitionTask, SettingsT]) -> dict[RecognitionTask, SettingsT]:
         """

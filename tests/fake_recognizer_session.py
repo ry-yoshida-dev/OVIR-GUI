@@ -2,10 +2,11 @@ from collections.abc import Sequence
 from threading import Lock
 from typing import ClassVar
 
+from ovir_gui.data_types import ImageSize
 from ovir_gui.inference import RecognitionModel, RecognitionOutcome, RecognizerSession
 from ovir_gui.media import KeyedPicture
 from ovir_gui.prompting import LabeledPrompt
-from ovir_gui.results import ClassScore, FrameResult, ImageSize, PixelBox, RecognitionTask, RecognizedInstance
+from ovir_gui.results import ClassScore, FrameResult, PixelBox, RecognitionTask, RecognizedInstance
 
 
 class FakeRecognizerSession(RecognizerSession):

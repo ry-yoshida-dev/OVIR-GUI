@@ -2,11 +2,11 @@ from pathlib import Path
 
 from fastapi import APIRouter
 
+from ...data_types import JsonObject
 from ...media import FrameKey
 from ...prompting import ExemplarBox, ObjectMark
 from ...workspace import Workspace
 from ..context import WebContext
-from ..json_object import JsonObject
 from ..request_bodies.box_corners import BoxCorners
 from ..request_bodies.path import PathBody
 from ..request_bodies.picture_prompts.drawings_removal import DrawingsRemovalBody
@@ -19,12 +19,15 @@ from ..request_bodies.picture_prompts.picture import PictureBody
 
 class PicturePromptRoutes:
     """
-    Requests drawing exemplar boxes and object marks on the open pictures, and undoing and redoing those edits per
-    media file.
+    Requests drawing exemplar boxes and object marks on the open pictures.
+
+    Those edits are undone and redone per media file.
     """
 
     def __init__(self, context: WebContext) -> None:
         """
+        Handle requests on the shared workspace.
+
         Parameters
         ----------
         context : WebContext

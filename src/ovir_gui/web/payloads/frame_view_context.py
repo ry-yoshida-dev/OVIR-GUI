@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from ...inference import ModelProfile
 from ...media import FrameKey
 from ...prompting import PromptChange
+from ...result_library import ResultCatalog
 from ...results import RecognitionTask
-from ...results.in_memory import ResultCatalog
 from ...review import ReviewFilter
 from ...workspace import Workspace
+from .frame_view import FrameView
 
 
 @dataclass(frozen=True)
@@ -60,4 +61,43 @@ class FrameViewContext:
             compared_catalog=workspace.read_model.compared_catalog(),
             compared_profile=workspace.compared_profile,
             change_of=workspace.read_model.change_check(),
+        )
+
+    def view_of(self, frame_key: FrameKey) -> FrameView:
+        """
+        Gather what is shown over one picture.
+
+        Parameters
+        ----------
+        frame_key : FrameKey
+            Image or video frame.
+
+        Returns
+        -------
+        FrameView
+            Results of the shown and the compared profile displayed on the picture, as they are now.
+        """
+        displayed_key: FrameKey | None = (
+            None if self.shown_catalog is None else self.shown_catalog.displayed_key(frame_key)
+        )
+        compared_key: FrameKey | None = (
+            None if self.compared_catalog is None else self.compared_catalog.displayed_key(frame_key)
+        )
+        return FrameView(
+            frame_key=frame_key,
+            displayed_key=displayed_key,
+            stored=(
+                None
+                if self.shown_catalog is None or displayed_key is None
+                else self.shown_catalog.stored_of(displayed_key)
+            ),
+            change=None if displayed_key is None else self.change_of(displayed_key),
+            compared_result=(
+                None
+                if self.compared_catalog is None or compared_key is None
+                else self.compared_catalog.result_of(compared_key)
+            ),
+            compared_profile=self.compared_profile,
+            task=self.task,
+            review_filter=self.review_filter,
         )

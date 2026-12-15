@@ -1,22 +1,25 @@
 from pathlib import Path
-from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter
 
-from ...storage import JsonValue
+from ...data_types import JsonObject, JsonValue
 from ..context import WebContext
 from ..embedding.policy import EmbeddingPolicy
-from ..json_object import JsonObject
+from ..json_response import JsonResponse
+from ..request_bodies.embedding.result_document import ResultDocumentBody
 
 
 class EmbeddingRoutes:
     """
-    Requests of the user interface shown inside another application: which parent pages it may talk to, and the
-    documents of recognized objects it hands to them.
+    Requests of the user interface shown inside another application.
+
+    They tell which parent pages it may talk to, and build the documents of recognized objects it hands to them.
     """
 
     def __init__(self, context: WebContext, policy: EmbeddingPolicy) -> None:
         """
+        Handle requests on the shared workspace for the pages of a policy.
+
         Parameters
         ----------
         context : WebContext
@@ -45,12 +48,9 @@ class EmbeddingRoutes:
             origins: list[JsonValue] = list(policy.parent_origins)
             return {"parent_origins": origins}
 
-        @router.get("/results/document")
-        async def result_document(path: Annotated[list[str] | None, Query()] = None) -> JsonObject:
-            return context.documents.results(context.workspace, self._paths_of(path))
+        @router.post("/results/document")
+        async def result_document(body: ResultDocumentBody) -> JsonResponse:
+            paths: list[Path] | None = None if body.paths is None else context.open_paths_of(body.paths)
+            return JsonResponse(await context.documents.results(context.workspace, paths))
 
         return router
-
-    @staticmethod
-    def _paths_of(paths: list[str] | None) -> list[Path] | None:
-        return None if paths is None else [Path(path) for path in paths]

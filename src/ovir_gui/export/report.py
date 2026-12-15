@@ -15,6 +15,8 @@ class ExportReport:
         Directory written to.
     picture_count : int
         Exported pictures.
+    skipped_count : int
+        Pictures left out of the format or of the annotated media because they could not be read.
     finding_count : int
         Exported findings.
     written_paths : tuple[Path, ...]
@@ -26,6 +28,7 @@ class ExportReport:
     format_name: str
     output_directory: Path
     picture_count: int
+    skipped_count: int
     finding_count: int
     written_paths: tuple[Path, ...]
     annotated_count: int | None

@@ -10,16 +10,17 @@ class ClassifierPromptBuilder:
 
     Every class keeps its phrases and visual examples; the classifier fills the phrases into its text templates and
     aggregates them. Phrases of a class equal but for case are one query. A visual example becomes one visual query
-    averaging the crops of its boxes. The query of an unchanged example is reused, so the classifier finds the
-    embeddings of its references in its cache; queries of examples no longer prompted are forgotten.
+    averaging the crops of its boxes. The query of an unchanged example of a class is reused, so the classifier finds
+    the embeddings of its references in its cache; queries of examples no longer prompted are forgotten. Equal
+    examples of two classes stay two queries, since the library takes a query object once.
     """
 
     def __init__(self) -> None:
-        self._queries: dict[VisualExample, VisualQuery] = {}
+        self._queries: dict[tuple[str, VisualExample], VisualQuery] = {}
 
     def build(self, prompt: LabeledPrompt) -> ClassifierQueryLayout:
         """
-        Queries of the classes.
+        Build the queries of the classes.
 
         Parameters
         ----------
@@ -36,7 +37,7 @@ class ClassifierPromptBuilder:
         ValueError
             If a phrase is a prompt of two classes.
         """
-        used_queries: dict[VisualExample, VisualQuery] = {}
+        used_queries: dict[tuple[str, VisualExample], VisualQuery] = {}
         class_queries: dict[str, tuple[PromptQuery, ...]] = {}
         query_prompt_indices: list[int] = []
         prompt_index: int = 0
@@ -51,10 +52,10 @@ class ClassifierPromptBuilder:
                     query_prompt_indices.append(prompt_index)
                 prompt_index += 1
             for example in prompt_class.visual_examples:
-                visual_query: VisualQuery = self._queries.get(example) or VisualQuery(
+                visual_query: VisualQuery = self._queries.get((prompt_class.name, example)) or VisualQuery(
                     tuple(VisualReference(crop) for crop in example.crops())
                 )
-                used_queries[example] = visual_query
+                used_queries[prompt_class.name, example] = visual_query
                 queries.append(visual_query)
                 query_prompt_indices.append(prompt_index)
                 prompt_index += 1

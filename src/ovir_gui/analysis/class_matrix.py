@@ -1,12 +1,20 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import ClassVar
+
+import numpy as np
+
+from ..data_types import FloatArray, IntArray
+from .finding_table import FindingTable
 
 
 @dataclass(frozen=True)
 class ClassMatrix:
     """
-    Counts of every ordered pair of classes, such as pictures two classes share or findings one model gives one
-    class and the other model another.
+    Counts of every ordered pair of classes.
+
+    It counts, for example, pictures two classes share, or findings one model gives one class and the other model
+    another.
 
     Attributes
     ----------
@@ -21,6 +29,8 @@ class ClassMatrix:
         If the counts are not square over the classes or a count is negative.
     """
 
+    PICTURE_CHUNK: ClassVar[int] = 2048
+
     class_names: tuple[str, ...]
     counts: tuple[tuple[int, ...], ...]
 
@@ -28,52 +38,65 @@ class ClassMatrix:
         size: int = len(self.class_names)
         if len(self.counts) != size or any(len(row) != size for row in self.counts):
             raise ValueError(f"counts must be {size} by {size}")
-        if any(count < 0 for row in self.counts for count in row):
+        if any(min(row) < 0 for row in self.counts):
             raise ValueError("counts must not be negative")
 
     @classmethod
-    def of(cls, class_names: Sequence[str], pair_counts: Mapping[tuple[str, str], int]) -> "ClassMatrix":
+    def of(cls, class_names: Sequence[str], rows: IntArray, columns: IntArray) -> "ClassMatrix":
         """
-        Matrix of counted pairs.
+        Count pairs of classes.
 
         Parameters
         ----------
         class_names : Sequence[str]
             Classes of the rows and columns.
-        pair_counts : Mapping[tuple[str, str], int]
-            Count of each ``(row class, column class)``; missing pairs count zero.
+        rows : IntArray
+            Position of the row class of every pair, shape (N,).
+        columns : IntArray
+            Position of the column class of every pair, shape (N,).
 
         Returns
         -------
         ClassMatrix
             Counts in class order.
         """
-        names: tuple[str, ...] = tuple(class_names)
-        return cls(
-            class_names=names,
-            counts=tuple(tuple(pair_counts.get((row, column), 0) for column in names) for row in names),
+        size: int = len(class_names)
+        return cls._of_counts(
+            class_names, np.bincount(rows * size + columns, minlength=size * size).reshape(size, size)
         )
 
-    @property
-    def total_count(self) -> int:
+    @classmethod
+    def of_shared_pictures(cls, rows: FindingTable, columns: FindingTable) -> "ClassMatrix":
         """
-        Sum of every cell.
+        Count the pictures holding a finding of the row class and one of the column class.
+
+        Parameters
+        ----------
+        rows : FindingTable
+            Findings of the row classes.
+        columns : FindingTable
+            Findings of the column classes on the same pictures, with the same classes.
 
         Returns
         -------
-        int
-            Total count.
+        ClassMatrix
+            Counts in class order.
         """
-        return sum(sum(row) for row in self.counts)
+        size: int = len(rows.class_names)
+        counts: IntArray = np.zeros((size, size), dtype=np.int64)
+        for start in range(0, len(rows.frame_keys), cls.PICTURE_CHUNK):
+            row_presence: FloatArray = cls._presence(rows, start)
+            column_presence: FloatArray = row_presence if columns is rows else cls._presence(columns, start)
+            counts += (row_presence.T @ column_presence).astype(np.int64)
+        return cls._of_counts(rows.class_names, counts)
 
-    @property
-    def off_diagonal_count(self) -> int:
-        """
-        Sum of the cells pairing two different classes.
+    @classmethod
+    def _presence(cls, findings: FindingTable, start: int) -> FloatArray:
+        first, last = np.searchsorted(findings.picture_indices, (start, start + cls.PICTURE_CHUNK)).tolist()
+        presence: FloatArray = np.zeros((cls.PICTURE_CHUNK, len(findings.class_names)), dtype=np.float64)
+        presence[findings.picture_indices[first:last] - start, findings.class_indices[first:last]] = 1.0
+        return presence
 
-        Returns
-        -------
-        int
-            Total minus the diagonal.
-        """
-        return self.total_count - sum(self.counts[index][index] for index in range(len(self.class_names)))
+    @classmethod
+    def _of_counts(cls, class_names: Sequence[str], counts: IntArray) -> "ClassMatrix":
+        return cls(class_names=tuple(class_names), counts=tuple(map(tuple, counts.tolist())))

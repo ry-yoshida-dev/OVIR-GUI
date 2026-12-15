@@ -9,9 +9,10 @@ from .open_media.task import TaskMedia
 
 class WorkingState:
     """
-    What the user works on right now, shared by the parts of the workspace: the open media and shown picture of the
-    current task, the media and compared profiles left in the other tasks, the shown and compared result profiles, and
-    the latest run of the shown picture.
+    What the user works on right now, shared by the parts of the workspace.
+
+    It holds the open media and shown picture of the current task, the media and compared profiles left in the other
+    tasks, the shown and compared result profiles, and the latest run of the shown picture.
 
     The state is owned by the thread of the workspace and changed only by its parts; it holds no rules of its own.
     """
@@ -149,8 +150,10 @@ class WorkingState:
 
     def ordered_from_shown(self, frame_keys: tuple[FrameKey, ...], start_frame: int | None) -> tuple[FrameKey, ...]:
         """
-        Pictures ordered for a run: the shown media first from a start frame on, then its earlier frames, then the
-        other media in list order after it.
+        Order pictures for a run.
+
+        The shown media comes first from a start frame on, then its earlier frames, then the other media in list order
+        after it.
 
         Parameters
         ----------

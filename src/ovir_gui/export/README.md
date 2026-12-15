@@ -12,6 +12,7 @@ Writing reviewed results to disk in the chosen format, optionally with annotated
 | [pictures/](./pictures/README.md) | The pictures an export writes: each exported picture, which of its findings are exported and its image file. |
 | [preview/](./preview/README.md) | The label file an export would write for the shown picture, shown before exporting. |
 | [writers/](./writers/README.md) | Writers of every export output: annotations, masks, crops, class folders, tables and annotated media. |
+| [label_fonts.py](./label_fonts.py) | `LabelFonts` finds a font holding the characters of a drawn label. |
 | [listed_findings.py](./listed_findings.py) | `ListedFindingsWriter` writes the findings a result table lists, in display order, as CSV text. |
 | [options.py](./options.py) | `ExportOptions` holds how and where results are written. |
 | [overlay_renderer.py](./overlay_renderer.py) | `OverlayRenderer` draws a result over its picture as tinted masks, labeled boxes or top classes. |

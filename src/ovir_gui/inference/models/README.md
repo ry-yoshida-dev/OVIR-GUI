@@ -15,6 +15,9 @@ The models a preset builds: settings of one model and the loaded recognizer turn
 | [object_tracking/](./object_tracking/README.md) | Video object tracker settings and recognizer. |
 | [promptable_segmentation/](./promptable_segmentation/README.md) | Promptable segmenter settings, recognizer and the object prompt shared with the object trackers. |
 | [segmentation/](./segmentation/README.md) | Instance segmenter settings and recognizer. |
+| [engine_settings.py](./engine_settings.py) | `EngineSettings` is the part of the settings every model library shares: checkpoint, device and precision. |
+| [marked_objects.py](./marked_objects.py) | `MarkedObjects` reports the objects marked on the pictures together with the instances of the class queries, loading the model reading the marks when needed. |
+| [mask_instances.py](./mask_instances.py) | `MaskInstances` collects the masks found on one picture into its `FrameResult`. |
 | [recognition_model.py](./recognition_model.py) | `RecognitionModel` is the task-independent view of the settings of one model. |
 | [recognizer.py](./recognizer.py) | `Recognizer` is a loaded model turning keyed pictures and a prompt into library-independent `FrameResult`s. |
 | [threshold_controls.py](./threshold_controls.py) | `ThresholdControls` tells which threshold settings a model reads, shown with its settings. |

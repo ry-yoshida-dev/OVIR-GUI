@@ -19,6 +19,8 @@ class PromptAssembler:
 
     def __init__(self, working: WorkingState, workbench: ClassWorkbench) -> None:
         """
+        Connect the assembler to the classes and drawings it reads.
+
         Parameters
         ----------
         working : WorkingState
@@ -101,7 +103,7 @@ class PromptAssembler:
     def _labeled_prompt(self, model: RecognitionModel, classes: tuple[PromptClass, ...]) -> LabeledPrompt:
         return LabeledPrompt(
             classes=classes,
-            class_signature=self._workbench.reference_board.signature_of(self._workbench.classes),
+            class_signature=self._workbench.class_signature,
             query_kinds=model.supported_query_kinds,
             picture_prompts=self._workbench.picture_board.prompts.restricted_to(self._working.media),
             is_sequential=model.is_sequential,

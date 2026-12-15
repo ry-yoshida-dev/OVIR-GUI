@@ -1,11 +1,9 @@
 from collections.abc import Callable
 from pathlib import Path
-from typing import ClassVar
 
 from open_vocabulary_classification import PromptAggregation
 
 from ..inference import (
-    LicenseConsent,
     ModelProfile,
     ModelSelection,
     ModelSelector,
@@ -13,19 +11,15 @@ from ..inference import (
     WeightsStorage,
 )
 from ..media import FrameKey, InferenceMode, MediaItem, VideoSampling
-from ..prompting import PicturePrompts
+from ..result_library import ResultLibrary
 from ..results import RecognitionTask
-from ..results.in_memory import ResultLibrary
-from ..storage import ResultsSnapshot
-from ..vocabulary import ClassDefinition
+from ..storage import ClassSet, ResultsSnapshot
+from .assembly.builder import WorkspaceBuilder
+from .assembly.parts import WorkspaceParts
 from .classes.picture_prompt_editor import PicturePromptEditor
-from .classes.prompt_assembler import PromptAssembler
 from .classes.workbench import ClassWorkbench
 from .exporting.coordinator import ExportCoordinator
-from .jobs.access_wait import WeightsAccessWait
 from .jobs.background_planner import BackgroundPlanner
-from .jobs.engine import InferenceEngine
-from .jobs.outcome_handler import InferenceOutcomeHandler
 from .jobs.progress import RunProgress
 from .jobs.runner import InferenceRunner
 from .messages.status_notifier import StatusNotifier
@@ -47,8 +41,10 @@ from .working_state import WorkingState
 
 class Workspace:
     """
-    Everything the user works on, independent of any user interface: open images and videos, the shown picture,
-    classes, the model of every task, stored results and the recognition jobs of the worker thread.
+    Everything the user works on, independent of any user interface.
+
+    It covers the open images and videos, the shown picture, the classes, the model of every task, the stored results
+    and the recognition jobs of the worker thread.
 
     The workspace lives on one owning thread, like the GUI thread of a desktop application: every method is called
     there, and the worker hands its outcomes back through the ``TaskScheduler``. Views follow it through its
@@ -67,10 +63,6 @@ class Workspace:
     Results are saved shortly after every change, the session whenever it changes.
     """
 
-    DEFAULT_CLASS_NAMES: ClassVar[tuple[str, ...]] = ("person", "car", "dog")
-    SAVE_DELAY_SECONDS: ClassVar[float] = 2.0
-    DEFAULT_TASK: ClassVar[RecognitionTask] = RecognitionTask.DETECTION
-
     def __init__(
         self,
         model_selector: ModelSelector,
@@ -80,6 +72,8 @@ class Workspace:
         weights_storage: WeightsStorage | None = None,
     ) -> None:
         """
+        Build the parts and take over what the last run remembered.
+
         Parameters
         ----------
         model_selector : ModelSelector
@@ -94,142 +88,35 @@ class Workspace:
             Downloaded weights of the presets; the caches of this computer by default.
         """
         self._stores: WorkspaceStores = stores
-        self._notifier: StatusNotifier = StatusNotifier()
-        self._working: WorkingState = WorkingState()
-        self._settings: RecognitionSettings = RecognitionSettings(
-            task=self.DEFAULT_TASK if self.DEFAULT_TASK in model_selector.tasks else model_selector.tasks[0]
-        )
-        self._scheduler: TaskScheduler = scheduler
-        self._library: ResultLibrary = self._load_results()
-        self._results_save: DeferredSave[ResultsSnapshot] = DeferredSave(
-            scheduler,
-            self.SAVE_DELAY_SECONDS,
-            lambda: stores.results_store.snapshot(self._library),
-            stores.results_store.write,
-            lambda error: self._notifier.inform(f"Could not save the results: {error}"),
-        )
-        self._review: ReviewSettings = ReviewSettings(
-            stores.class_threshold_store,
-            stores.duplicate_suppression_store,
-            stores.label_mode_store,
-            self._settings,
-            self._notifier,
-        )
-        self._text_templates: TextTemplateLibrary = TextTemplateLibrary(
-            stores.text_template_store, model_selector, self._notifier
-        )
-        self._workbench: ClassWorkbench = ClassWorkbench(stores.class_set_store, self._settings)
-        remembered_prompts: dict[RecognitionTask, PicturePrompts] = stores.picture_prompt_store.load()
-        for task in RecognitionTask:
-            remembered_classes: tuple[ClassDefinition, ...] | None = stores.class_list_store.load(task)
-            self._workbench.restore(
-                task,
-                tuple(ClassDefinition.named(name) for name in self.DEFAULT_CLASS_NAMES)
-                if remembered_classes is None
-                else remembered_classes,
-                remembered_prompts[task],
-            )
-        self._planner: BackgroundPlanner = BackgroundPlanner()
-        self._models: ModelChoice = ModelChoice(
+        parts: WorkspaceParts = WorkspaceBuilder(
             model_selector,
-            LicenseConsent(stores.license_consent_store.load()),
-            stores.license_consent_store,
-            WeightsStorage.on_this_computer() if weights_storage is None else weights_storage,
-            self._settings,
-            self._planner,
-            self._notifier,
-            lambda: self._jobs.is_busy,
-            self._model_chosen,
-        )
-        self._read_model: ResultReadModel = ResultReadModel(
-            self._working, self._settings, self._library, self._workbench, self._review, self._planner
-        )
-        self._prompts: PromptAssembler = PromptAssembler(self._working, self._workbench)
-        self._playback: PlaybackPreparer = PlaybackPreparer(
-            scheduler, stores.playback_store, self._working, self._notifier
-        )
-        self._session: SessionMapper = SessionMapper(
-            model_selector,
-            self._models.license_consent,
-            stores.session_store,
-            self._notifier,
-            self._working,
-            self._settings,
-        )
-        self._exports: ExportCoordinator = ExportCoordinator(
+            stores,
             scheduler,
-            self._notifier,
-            self._working,
-            self._library,
-            self._read_model,
-            self._review,
-            self._workbench,
-            lambda: self._models.current_model().profile(),
-            lambda: self._jobs.is_busy,
-            lambda: self._jobs.resume_background(),
-        )
-        self._profiles: ResultProfiles = ResultProfiles(
-            self._working,
-            self._settings,
-            self._library,
-            self._read_model,
-            self._planner,
-            self._notifier,
-            self._results_save,
-            self._models.current_model,
-            lambda: self._jobs.interrupt_background(),
-            lambda: self._jobs.resume_background(),
-        )
-        access_wait: WeightsAccessWait = WeightsAccessWait()
-        engine: InferenceEngine = InferenceEngine(
-            scheduler,
-            InferenceOutcomeHandler(
-                self._working,
-                self._library,
-                self._planner,
-                access_wait,
-                self._notifier,
-                self._results_save,
-                lambda: self._jobs.is_worker_idle,
-                lambda: self._jobs.continue_background(),
-            ),
             session,
-        )
-        self._jobs: InferenceRunner = InferenceRunner(
-            engine,
-            self._planner,
-            access_wait,
-            self._working,
-            self._settings,
-            self._read_model,
-            self._prompts,
-            self._workbench,
-            self._notifier,
-            self._exports,
-            self._profiles,
-            self._session,
-            self._models.current_model,
-        )
-        self._media_list: MediaList = MediaList(
-            scheduler,
-            self._working,
-            self._settings,
-            self._session,
-            self._notifier,
+            weights_storage,
             self.show,
-            self._jobs.resume_background,
+            self._model_chosen,
             lambda: self._settings_changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS),
-        )
-        self._picture_prompts: PicturePromptEditor = PicturePromptEditor(
-            self._working,
-            self._settings,
-            self._workbench,
-            stores.picture_prompt_store,
-            self._planner,
-            self._notifier,
-            self._models.current_model,
-            self._jobs.restart_background,
-        )
+        ).build()
+        self._notifier: StatusNotifier = parts.notifier
+        self._working: WorkingState = parts.working
+        self._settings: RecognitionSettings = parts.settings
+        self._library: ResultLibrary = parts.library
+        self._results_save: DeferredSave[ResultsSnapshot] = parts.results_save
+        self._class_saves: dict[RecognitionTask, DeferredSave[ClassSet]] = parts.class_saves
+        self._review: ReviewSettings = parts.review
+        self._text_templates: TextTemplateLibrary = parts.text_templates
+        self._workbench: ClassWorkbench = parts.workbench
+        self._planner: BackgroundPlanner = parts.planner
+        self._models: ModelChoice = parts.models
+        self._read_model: ResultReadModel = parts.read_model
+        self._playback: PlaybackPreparer = parts.playback
+        self._session: SessionMapper = parts.session
+        self._exports: ExportCoordinator = parts.exports
+        self._profiles: ResultProfiles = parts.profiles
+        self._jobs: InferenceRunner = parts.jobs
+        self._media_list: MediaList = parts.media_list
+        self._picture_prompts: PicturePromptEditor = parts.picture_prompts
         self._session.apply_stored()
         self._library.apply_aggregation(self._aggregation())
         self._profiles.show_profile_of_task()
@@ -645,8 +532,9 @@ class Workspace:
 
     def select_task(self, task: RecognitionTask) -> None:
         """
-        Switch to another task; its model, classes, media, results, compared results, class minimums, sampling and
-        inference choices are shown.
+        Switch to another task.
+
+        Its model, classes, media, results, compared results, class minimums, sampling and inference choices are shown.
 
         Parameters
         ----------
@@ -676,8 +564,9 @@ class Workspace:
 
     def edit_classes(self, edit: Callable[[ClassWorkbench], object]) -> None:
         """
-        Change the classes, phrases or reference images of the current task, then remember them and recognize
-        outdated pictures again.
+        Change the classes, phrases or reference images of the current task.
+
+        They are remembered with their reference images, and outdated pictures are recognized again.
 
         Parameters
         ----------
@@ -685,12 +574,8 @@ class Workspace:
             Edit applied to the workbench; an error it raises is passed on and nothing else happens.
         """
         edit(self._workbench)
-        self._notifier.save_reporting_failure(
-            lambda: self._stores.class_list_store.save(self._settings.task, self._workbench.classes),
-            "Could not remember the classes",
-        )
+        self._class_saves[self._settings.task].save_soon()
         self._planner.forget_failures()
-        self._planner.resume()
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS, WorkspaceTopic.CLASS_SETS)
         self._jobs.restart_background()
 
@@ -707,27 +592,11 @@ class Workspace:
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.CLASS_SETS)
 
     def save_now(self) -> None:
-        """
-        Write the results and the session at once on the calling thread, e.g. when the application quits.
-        """
+        """Write unsaved results and classes and the session on the calling thread, e.g. when the application quits."""
         self._notifier.save_reporting_failure(self._results_save.save_now, "Could not save the results")
+        for class_save in self._class_saves.values():
+            self._notifier.save_reporting_failure(class_save.save_now, "Could not remember the classes")
         self._session.save()
-
-    def _load_results(self) -> ResultLibrary:
-        try:
-            return self._stores.results_store.load()
-        except (OSError, ValueError) as error:
-            try:
-                kept_path: Path = self._stores.results_store.set_aside()
-            except OSError as rename_error:
-                raise RuntimeError(
-                    f"The saved results {self._stores.results_store.path} cannot be read ({error}) "
-                    + f"nor set aside ({rename_error}); move the file away and start again."
-                ) from error
-            self._notifier.replace_status(
-                f"Could not restore the saved results: {error}. The file was kept as {kept_path.name}."
-            )
-            return ResultLibrary()
 
     def _aggregation(self) -> PromptAggregation:
         selection: ModelSelection | None = self._settings.selections.get(RecognitionTask.CLASSIFICATION)

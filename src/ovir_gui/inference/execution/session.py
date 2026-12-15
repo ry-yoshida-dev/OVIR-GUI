@@ -1,11 +1,13 @@
 import gc
 from collections.abc import Sequence
+from contextlib import nullcontext
 from time import perf_counter
 
 from ...media import KeyedPicture
 from ...prompting import LabeledPrompt
 from ...results import FrameResult
 from ..model_hub.account import ModelHubAccount
+from ..model_hub.offline import hub_offline
 from ..models.recognition_model import RecognitionModel
 from ..models.recognizer import Recognizer
 from .outcome import RecognitionOutcome
@@ -17,11 +19,14 @@ class RecognizerSession:
 
     Settings differing only in what is read at inference time, such as thresholds or batch size, reuse the loaded
     model. Switching releases the previous model before loading the next, so two models never share the device. With a
-    Hugging Face account, a model is loaded only once the account may download all of its weights.
+    Hugging Face account, a model is loaded only once the account may download all of its weights or they are completely
+    on this computer.
     """
 
     def __init__(self, model_hub_account: ModelHubAccount | None = None) -> None:
         """
+        Start without a loaded model.
+
         Parameters
         ----------
         model_hub_account : ModelHubAccount | None, optional
@@ -72,7 +77,7 @@ class RecognizerSession:
         Raises
         ------
         WeightsAccessError
-            If loading the model needs a Hugging Face login or the owner's approval; the loaded model is kept.
+            If downloading the model needs a Hugging Face login or the owner's approval; the loaded model is kept.
         """
         _ = self._prepare(model)
 
@@ -99,7 +104,7 @@ class RecognizerSession:
         Raises
         ------
         WeightsAccessError
-            If loading the model needs a Hugging Face login or the owner's approval; the loaded model is kept.
+            If downloading the model needs a Hugging Face login or the owner's approval; the loaded model is kept.
         """
         recognizer: Recognizer[RecognitionModel] = self._prepare(model)
         is_model_reloaded: bool = self._is_newly_loaded
@@ -113,9 +118,7 @@ class RecognizerSession:
         )
 
     def unload(self) -> None:
-        """
-        Release the loaded model.
-        """
+        """Release the loaded model."""
         self._recognizer = None
         gc.collect()
 
@@ -123,9 +126,11 @@ class RecognizerSession:
         if self._recognizer is not None and self.is_loaded_for(model):
             self._recognizer.adopt(model)
             return self._recognizer
-        if self._model_hub_account is not None:
-            self._model_hub_account.require_access(model.downloaded_weights_paths)
+        is_cache_needed: bool = self._model_hub_account is not None and self._model_hub_account.require_access(
+            model.downloaded_weights_paths
+        )
         self.unload()
-        self._recognizer = model.build_recognizer()
+        with hub_offline() if is_cache_needed else nullcontext():
+            self._recognizer = model.build_recognizer()
         self._is_newly_loaded = True
         return self._recognizer

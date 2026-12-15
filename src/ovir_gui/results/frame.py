@@ -1,10 +1,12 @@
 from dataclasses import dataclass
 
+from open_vocabulary_classification import PromptAggregation
+
+from ..data_types import ImageSize
 from .classification.class_score import ClassScore
 from .classification.label_mode import LabelMode
 from .classification.logits import ClassifierLogits
 from .finding import Finding
-from .image_size import ImageSize
 from .instance import RecognizedInstance
 from .task import RecognitionTask
 
@@ -35,6 +37,9 @@ class FrameResult:
     embedding_logits : ClassifierLogits | None
         Logit of every text vector the class scores were computed from; ``None`` unless classifying, and for
         classifications stored before it was recorded.
+    score_aggregation : PromptAggregation | None
+        Aggregation whose steps on similarities made the class scores from ``embedding_logits``; ``None`` when unknown,
+        e.g. for a result read from disk.
 
     Raises
     ------
@@ -48,6 +53,7 @@ class FrameResult:
     instances: tuple[RecognizedInstance, ...] = ()
     native_label_mode: LabelMode = LabelMode.MULTI_LABEL
     embedding_logits: ClassifierLogits | None = None
+    score_aggregation: PromptAggregation | None = None
 
     def __post_init__(self) -> None:
         match self.task:
@@ -56,7 +62,7 @@ class FrameResult:
                     raise ValueError("a classification holds no instances.")
                 if not self.class_scores:
                     raise ValueError("a classification needs the score of at least one class.")
-                if self.embedding_logits is not None and self.embedding_logits.class_names != tuple(
+                if self.embedding_logits is not None and self.embedding_logits.layout.class_names != tuple(
                     score.class_name for score in self.class_scores
                 ):
                     raise ValueError("the embedding logits must hold the classes of the scores.")

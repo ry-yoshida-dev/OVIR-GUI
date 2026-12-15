@@ -2,11 +2,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import ClassVar
 
-from ...results.in_memory import ResultLibrary
+from ...result_library import ResultLibrary
 from .archive import ResultsArchive
 from .manifest_writer import ResultsManifestWriter
-from .media_stamp import MediaStamp
-from .restored import RestoredResults
 from .snapshot import ResultsSnapshot
 
 
@@ -14,8 +12,8 @@ class ResultsStore:
     """
     Results archive of a data directory, ``results.ovirresults``.
 
-    Results of media files that cannot be reached when the archive is loaded, such as ones on a disconnected drive,
-    are written back with their stored stamp, so saving never drops them.
+    Every result is written with the stamp its media file had when the picture was read, so saving drops no result,
+    even while a drive is disconnected; loading leaves out the results of files changed since.
     """
 
     FILE_NAME: ClassVar[str] = "results.ovirresults"
@@ -23,13 +21,14 @@ class ResultsStore:
 
     def __init__(self, root_directory: Path) -> None:
         """
+        Keep the results of a data directory.
+
         Parameters
         ----------
         root_directory : Path
             Data directory holding the archive.
         """
         self._archive: ResultsArchive = ResultsArchive(root_directory / self.FILE_NAME)
-        self._unreachable_media: dict[Path, MediaStamp] = {}
 
     @property
     def path(self) -> Path:
@@ -61,9 +60,7 @@ class ResultsStore:
         """
         if not self._archive.path.is_file():
             return ResultLibrary()
-        restored: RestoredResults = self._archive.read()
-        self._unreachable_media = restored.unreachable_media
-        return restored.library
+        return self._archive.read()
 
     def set_aside(self) -> Path:
         """
@@ -98,7 +95,7 @@ class ResultsStore:
         ResultsSnapshot
             Detached copy ready for ``write``.
         """
-        return ResultsManifestWriter(self._unreachable_media).snapshot(library)
+        return ResultsManifestWriter().snapshot(library)
 
     def write(self, snapshot: ResultsSnapshot) -> None:
         """

@@ -5,6 +5,7 @@ from typing import ClassVar
 from fastapi import APIRouter, Response
 from open_vocabulary_classification import AggregationStep, PromptAggregation
 
+from ...data_types import JsonObject
 from ...export import ListedFindingsWriter
 from ...inference import (
     ComputeDevice,
@@ -15,12 +16,12 @@ from ...inference import (
     StoredWeights,
 )
 from ...media import FrameKey
+from ...result_library import ResultCatalog
 from ...results import RecognitionTask
-from ...results.in_memory import ResultCatalog
 from ...review import ClassThresholds, DuplicateSuppression
 from ...workspace import Workspace
 from ..context import WebContext
-from ..json_object import JsonObject
+from ..json_response import JsonResponse
 from ..request_bodies.picture_findings import PictureFindings
 from ..request_bodies.recognition.approval import ApprovalBody
 from ..request_bodies.recognition.model_settings.label_mode import LabelModeBody
@@ -42,14 +43,18 @@ from ..request_bodies.recognition.run_all import RunAllBody
 
 class RecognitionRoutes:
     """
-    Requests reading the state, choosing the task and model, accepting the licenses of optional modules, listing and
-    deleting downloaded weights, running recognitions, and reviewing and comparing the stored results.
+    Requests about the state, models and results.
+
+    They read the state, choose the task and model, accept the licenses of optional modules, list and delete downloaded
+    weights, run recognitions, and review and compare the stored results.
     """
 
     CSV_FILE_NAME: ClassVar[str] = "findings.csv"
 
     def __init__(self, context: WebContext) -> None:
         """
+        Handle requests on the shared workspace.
+
         Parameters
         ----------
         context : WebContext
@@ -70,28 +75,28 @@ class RecognitionRoutes:
         context: WebContext = self._context
 
         @router.get("/state")
-        async def state() -> JsonObject:
-            return context.page_state.state(context.workspace)
+        async def state() -> JsonResponse:
+            return JsonResponse(await context.page_state.state(context.workspace))
 
         @router.get("/results")
-        async def results() -> JsonObject:
-            return context.result_views.results(context.workspace)
+        async def results() -> JsonResponse:
+            return JsonResponse(await context.result_views.results(context.workspace))
 
         @router.get("/frame")
-        async def frame(path: str, frame: int | None = None) -> JsonObject:
-            return context.result_views.frame(context.workspace, Path(path), frame)
+        async def frame(path: str, frame: int | None = None) -> JsonResponse:
+            return JsonResponse(await context.result_views.frame(context.workspace, Path(path), frame))
 
         @router.get("/video-frames")
-        async def video_frames(path: str, after: int | None = None, until: int | None = None) -> JsonObject:
-            return context.result_views.video_frames(context.workspace, Path(path), after, until)
+        async def video_frames(path: str, after: int | None = None, until: int | None = None) -> JsonResponse:
+            return JsonResponse(await context.result_views.video_frames(context.workspace, Path(path), after, until))
 
         @router.get("/timeline")
-        async def timeline(path: str) -> JsonObject:
-            return context.result_views.timeline(context.workspace, Path(path))
+        async def timeline(path: str) -> JsonResponse:
+            return JsonResponse(context.result_views.timeline(context.workspace, Path(path)))
 
         @router.get("/statistics")
-        async def statistics() -> JsonObject:
-            return context.statistics_views.statistics(context.workspace)
+        async def statistics() -> JsonResponse:
+            return JsonResponse(await context.statistics_views.statistics(context.workspace))
 
         @router.put("/task")
         async def select_task(body: TaskBody) -> JsonObject:
@@ -188,11 +193,6 @@ class RecognitionRoutes:
         async def remove_profiles(body: ProfilesBody) -> JsonObject:
             workspace: Workspace = context.workspace
             workspace.profiles.remove(tuple(workspace.library.profile_of_key(key) for key in body.keys))
-            return {}
-
-        @router.post("/profiles/clear")
-        async def clear_results() -> JsonObject:
-            context.workspace.profiles.clear()
             return {}
 
         @router.put("/comparison")

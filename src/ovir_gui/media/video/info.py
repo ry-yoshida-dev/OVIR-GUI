@@ -3,7 +3,7 @@ from pathlib import Path
 
 from video_handler import VideoBackend, VideoMetadata, VideoReaderFactory
 
-from ...results import ImageSize
+from ...data_types import ImageSize
 
 
 @dataclass(frozen=True)

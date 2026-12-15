@@ -15,8 +15,9 @@ from .workbench import ClassWorkbench
 
 class PicturePromptEditor:
     """
-    Edits the exemplar boxes and object marks drawn on the pictures of the current task, with undo and redo per media
-    file.
+    Edits the exemplar boxes and object marks drawn on the pictures of the current task.
+
+    Every media file has its own undo and redo.
 
     Every change is remembered, and the shown picture is recognized again when automatic inference is on and the
     chosen model reads drawings on the picture it recognizes.
@@ -34,6 +35,8 @@ class PicturePromptEditor:
         restart_background: Callable[[], None],
     ) -> None:
         """
+        Connect the editor to the drawings and to what follows their changes.
+
         Parameters
         ----------
         working : WorkingState

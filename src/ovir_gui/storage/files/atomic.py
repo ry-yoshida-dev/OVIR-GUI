@@ -6,31 +6,22 @@ from pathlib import Path
 
 class AtomicFile:
     """
-    File replaced in one step: new content is written to a hidden partial file next to it, ``.<name>.partial``, which
-    is flushed to disk and then replaces the file, so a failed write or a power loss leaves the previous content
-    intact.
+    File replaced in one step.
+
+    New content is written to a hidden partial file next to it, ``.<name>.partial``, which is flushed to disk and then
+    replaces the file, so a failed write or a power loss leaves the previous content intact.
     """
 
     def __init__(self, path: Path) -> None:
         """
+        Name the file; nothing is written yet.
+
         Parameters
         ----------
         path : Path
             File to replace.
         """
         self._path: Path = path
-
-    @property
-    def path(self) -> Path:
-        """
-        File to replace.
-
-        Returns
-        -------
-        Path
-            Path given at construction.
-        """
-        return self._path
 
     @property
     def partial_path(self) -> Path:

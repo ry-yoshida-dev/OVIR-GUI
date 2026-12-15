@@ -5,13 +5,14 @@ import cv2
 import numpy as np
 
 from ovir_gui.analysis import ProfileComparison
+from ovir_gui.data_types import ImageSize, JsonValue
 from ovir_gui.inference import ModelProfile
-from ovir_gui.media import FrameKey
+from ovir_gui.media import FrameKey, MediaStamp
 from ovir_gui.prompting import PromptSignature, QueriedClass
-from ovir_gui.results import ClassScore, FrameResult, ImageSize, LabelMode, RecognitionTask
-from ovir_gui.results.in_memory import ResultCatalog, ResultLibrary, StoredResult
+from ovir_gui.result_library import ResultLibrary, StoredResult
+from ovir_gui.results import ClassScore, FrameResult, LabelMode, RecognitionTask
 from ovir_gui.review import ClassThresholds, DuplicateSuppression, ReviewFilter
-from ovir_gui.storage import JsonValue, LabelModeStore, ResultsSnapshot, ResultsStore
+from ovir_gui.storage import LabelModeStore, ResultsSnapshot, ResultsStore
 from ovir_gui.storage.results.manifest_reader import ResultsManifestReader
 
 CLASS_NAMES: tuple[str, ...] = ("cat", "dog", "bird")
@@ -72,22 +73,25 @@ class TestLabelModes:
 
     def test_rejection_is_kept_by_class_position(self) -> None:
         result: FrameResult = classification_of((0.2, 0.9, 0.6), LabelMode.MULTI_LABEL)
-        stored: StoredResult = StoredResult(result=result, signature=PromptSignature(())).with_accepted(
-            frozenset({2}), False
-        )
+        stored: StoredResult = StoredResult(
+            result=result, signature=PromptSignature(()), media_stamp=MediaStamp(0, 0)
+        ).with_accepted(frozenset({2}), False)
         assert stored.kept_indices(filter_of(LabelMode.MULTI_LABEL)) == frozenset({1})
         assert stored.kept_indices(filter_of(LabelMode.SINGLE_LABEL)) == frozenset({1})
 
     def test_comparison_matches_each_kept_class(self) -> None:
         frame_key: FrameKey = FrameKey(Path("picture.png"))
-        signature: PromptSignature = PromptSignature(())
-        shown: ResultCatalog = ResultCatalog()
-        compared: ResultCatalog = ResultCatalog()
-        shown.record(frame_key, classification_of((0.2, 0.9, 0.6), LabelMode.MULTI_LABEL), signature)
-        compared.record(frame_key, classification_of((0.7, 0.8, 0.1), LabelMode.MULTI_LABEL), signature)
-        comparison: ProfileComparison = ProfileComparison.between(
-            shown, compared, [frame_key], CLASS_NAMES, filter_of(None)
+        shown, compared = (
+            {
+                frame_key: StoredResult(
+                    result=classification_of(scores, LabelMode.MULTI_LABEL),
+                    signature=PromptSignature(()),
+                    media_stamp=MediaStamp(0, 0),
+                )
+            }
+            for scores in ((0.2, 0.9, 0.6), (0.7, 0.8, 0.1))
         )
+        comparison: ProfileComparison = ProfileComparison.between(shown, compared, CLASS_NAMES, filter_of(None))
         assert comparison.pictures[0].shown_count == 2
         assert comparison.pictures[0].compared_count == 2
         assert comparison.pictures[0].matched_count == 1
@@ -102,6 +106,7 @@ class TestLabelModes:
                 FrameKey(image_path),
                 classification_of((0.2, 0.9, 0.6), native_label_mode),
                 PromptSignature((QueriedClass(name="cat", phrases=frozenset({"cat"}), reference_boxes=frozenset()),)),
+                MediaStamp.of(image_path),
             )
         store: ResultsStore = ResultsStore(tmp_path / "data")
         store.write(store.snapshot(library))
@@ -123,6 +128,7 @@ class TestLabelModes:
             FrameKey(image_path),
             classification_of((0.2, 0.9, 0.6), LabelMode.MULTI_LABEL),
             PromptSignature(()),
+            MediaStamp.of(image_path),
         )
         snapshot: ResultsSnapshot = ResultsStore(tmp_path / "data").snapshot(library)
         manifest: dict[str, JsonValue] = json.loads(json.dumps(snapshot.manifest))
@@ -136,7 +142,7 @@ class TestLabelModes:
         frame_entry: JsonValue = frames[0]
         assert isinstance(frame_entry, dict)
         frame_entry["rejected"] = [0]
-        read_back: ResultLibrary = ResultsManifestReader(snapshot.mask_bits).read(manifest).library
+        read_back: ResultLibrary = ResultsManifestReader(snapshot.mask_bits).read(manifest)
         stored: StoredResult | None = read_back.catalog_of(profile).stored_of(FrameKey(image_path))
         assert stored is not None
         assert stored.rejected_indices == frozenset({1})

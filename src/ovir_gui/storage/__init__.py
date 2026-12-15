@@ -4,7 +4,8 @@ from .class_sets.classes import ClassSet
 from .class_sets.entry import ClassSetEntry
 from .class_sets.store import ClassSetStore
 from .class_sets.summary import ClassSetSummary
-from .files.json_fields import JsonFields, JsonValue
+from .files.json_fields import JsonFields
+from .files.name import FileName
 from .license_consent import LicenseConsentStore
 from .media_copies.playback import PlaybackStore
 from .media_copies.uploads import UploadStore
@@ -31,8 +32,8 @@ __all__ = [
     "ClassSetSummary",
     "ClassThresholdStore",
     "DuplicateSuppressionStore",
+    "FileName",
     "JsonFields",
-    "JsonValue",
     "LabelModeStore",
     "LicenseConsentStore",
     "PicturePromptCodec",

@@ -7,7 +7,7 @@ from threading import Thread
 from PIL import Image
 
 from ...inference import RecognitionOutcome, RecognizerSession, WeightsAccessError
-from ...media import FrameKey, KeyedPicture, LoadedPicture, PictureLoader
+from ...media import FrameKey, KeyedPicture, LoadedPicture, MediaStamp, PictureLoader
 from ..scheduling.task_scheduler import TaskScheduler
 from .inference import InferenceJob
 from .listener import InferenceListener
@@ -35,6 +35,8 @@ class InferenceEngine:
         self, scheduler: TaskScheduler, listener: InferenceListener, session: RecognizerSession | None = None
     ) -> None:
         """
+        Start the worker thread, which waits for jobs.
+
         Parameters
         ----------
         scheduler : TaskScheduler
@@ -90,18 +92,6 @@ class InferenceEngine:
         """
         return self._running_job
 
-    @property
-    def session(self) -> RecognizerSession:
-        """
-        Session keeping the loaded model; touch it only from the worker.
-
-        Returns
-        -------
-        RecognizerSession
-            Session of the worker.
-        """
-        return self._session
-
     def is_accepting(self, job: InferenceJob) -> bool:
         """
         Whether ``submit`` would start or queue a job.
@@ -153,25 +143,19 @@ class InferenceEngine:
             self._running_job.control.interrupt()
 
     def interrupt_background(self) -> None:
-        """
-        Ask a running background job to yield after its current mini-batch.
-        """
+        """Ask a running background job to yield after its current mini-batch."""
         if self._running_job is not None and not self._running_job.purpose.is_foreground:
             self._running_job.control.interrupt()
 
     def cancel(self) -> None:
-        """
-        Cancel the running and the waiting job, if any, after the current mini-batch.
-        """
+        """Cancel the running and the waiting job, if any, after the current mini-batch."""
         if self._running_job is not None:
             self._running_job.control.cancel()
         if self._foreground_job is not None:
             self._foreground_job.control.cancel()
 
     def stop(self) -> None:
-        """
-        Cancel every job and ask the worker to quit after the current mini-batch, without waiting.
-        """
+        """Cancel every job and ask the worker to quit after the current mini-batch, without waiting."""
         if self._is_stopped:
             return
         self._is_stopped = True
@@ -210,44 +194,40 @@ class InferenceEngine:
     def _on_activity(self, message: str) -> None:
         self._listener.on_activity(message)
 
-    def _on_recognized(self, job: InferenceJob, frame_keys: tuple[FrameKey, ...], outcome: RecognitionOutcome) -> None:
-        self._listener.on_recognized(job, frame_keys, outcome)
+    def _on_recognized(
+        self,
+        job: InferenceJob,
+        frame_keys: tuple[FrameKey, ...],
+        media_stamps: tuple[MediaStamp, ...],
+        outcome: RecognitionOutcome,
+    ) -> None:
+        self._listener.on_recognized(job, frame_keys, media_stamps, outcome)
 
     def _on_progressed(self, job: InferenceJob) -> None:
         self._listener.on_progressed(job)
 
     def _on_finished(self, job: InferenceJob, summary: JobSummary) -> None:
         self._end(job)
-        try:
-            self._listener.on_finished(job, summary)
-        finally:
-            self._after_end(job)
+        self._listener.on_finished(job, summary)
 
     def _on_failed(self, job: InferenceJob, message: str) -> None:
         self._end(job)
-        try:
-            self._listener.on_failed(job, message)
-        finally:
-            self._after_end(job)
+        self._listener.on_failed(job, message)
 
     def _on_access_needed(self, job: InferenceJob, error: WeightsAccessError) -> None:
         self._end(job)
-        try:
-            self._listener.on_access_needed(job, error)
-        finally:
-            self._after_end(job)
+        self._listener.on_access_needed(job, error)
 
     def _end(self, job: InferenceJob) -> None:
+        # The engine is free before the listener hears about the end, so the listener can start the next job.
         if self._running_job is job:
             self._running_job = None
         waiting_job: InferenceJob | None = self._foreground_job
-        if waiting_job is not None and waiting_job is not job and self._running_job is None:
-            self._send(waiting_job)
-
-    def _after_end(self, job: InferenceJob) -> None:
-        if self._foreground_job is job:
+        if waiting_job is job:
             self._foreground_job = None
             self._listener.on_busy_changed(False)
+        elif waiting_job is not None and self._running_job is None:
+            self._send(waiting_job)
 
     def _dispatch_activity(self, message: str) -> None:
         self._scheduler.dispatch(partial(self._on_activity, message))
@@ -262,6 +242,7 @@ class InferenceEngine:
         unreadable_keys: list[FrameKey] = []
         batch_keys: list[FrameKey] = []
         batch_images: list[Image.Image] = []
+        batch_stamps: list[MediaStamp] = []
         loader: PictureLoader = PictureLoader(dict(job.media))
         pictures: Generator[LoadedPicture] = loader.load(job.frame_keys)
         try:
@@ -269,19 +250,20 @@ class InferenceEngine:
                 if job.control.is_stop_requested:
                     break
                 picture: Image.Image | Exception = loaded.image_or_error
-                if isinstance(picture, Exception):
+                if isinstance(picture, Exception) or loaded.media_stamp is None:
                     unreadable_keys.append(loaded.frame_key)
                     job.control.advance(1)
                     continue
                 batch_keys.append(loaded.frame_key)
                 batch_images.append(picture)
+                batch_stamps.append(loaded.media_stamp)
                 if len(batch_images) >= job.model.batch_size:
-                    if not self._recognize(job, batch_keys, batch_images, total_count):
+                    if not self._recognize(job, batch_keys, batch_images, batch_stamps, total_count):
                         return
                     recognized_count += len(batch_keys)
-                    batch_keys, batch_images = [], []
+                    batch_keys, batch_images, batch_stamps = [], [], []
             if batch_images and not job.control.is_stop_requested:
-                if not self._recognize(job, batch_keys, batch_images, total_count):
+                if not self._recognize(job, batch_keys, batch_images, batch_stamps, total_count):
                     return
                 recognized_count += len(batch_keys)
         except Exception as error:
@@ -290,17 +272,20 @@ class InferenceEngine:
             return
         finally:
             pictures.close()
-        is_stopped: bool = job.control.processed_count < total_count
         summary: JobSummary = JobSummary(
             recognized_count=recognized_count,
             unreadable_keys=tuple(unreadable_keys),
-            is_cancelled=is_stopped and job.control.is_cancelled,
-            is_interrupted=is_stopped and not job.control.is_cancelled,
+            is_cancelled=job.control.is_cancelled and job.control.processed_count < total_count,
         )
         self._scheduler.dispatch(partial(self._on_finished, job, summary))
 
     def _recognize(
-        self, job: InferenceJob, frame_keys: list[FrameKey], images: list[Image.Image], total_count: int
+        self,
+        job: InferenceJob,
+        frame_keys: list[FrameKey],
+        images: list[Image.Image],
+        media_stamps: list[MediaStamp],
+        total_count: int,
     ) -> bool:
         first_number: int = job.control.processed_count + 1
         last_number: int = job.control.processed_count + len(frame_keys)
@@ -324,6 +309,6 @@ class InferenceEngine:
             self._scheduler.dispatch(partial(self._on_failed, job, message))
             return False
         job.control.advance(len(frame_keys))
-        self._scheduler.dispatch(partial(self._on_recognized, job, tuple(frame_keys), outcome))
+        self._scheduler.dispatch(partial(self._on_recognized, job, tuple(frame_keys), tuple(media_stamps), outcome))
         self._scheduler.dispatch(partial(self._on_progressed, job))
         return True

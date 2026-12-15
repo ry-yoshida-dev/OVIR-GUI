@@ -3,8 +3,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar
 
+from ..data_types import JsonValue
 from ..inference import LicensedDependency
-from .files.json_fields import JsonValue
 from .files.json_object import JsonFile
 
 
@@ -21,24 +21,14 @@ class LicenseConsentStore:
 
     def __init__(self, root_directory: Path) -> None:
         """
+        Keep the accepted licenses of a data directory.
+
         Parameters
         ----------
         root_directory : Path
             Data directory holding the file.
         """
         self._file: JsonFile = JsonFile(root_directory / self.FILE_NAME)
-
-    @property
-    def path(self) -> Path:
-        """
-        File holding the accepted licenses.
-
-        Returns
-        -------
-        Path
-            ``license_consent.json`` in the data directory, whether or not it exists.
-        """
-        return self._file.path
 
     def load(self) -> frozenset[LicensedDependency]:
         """

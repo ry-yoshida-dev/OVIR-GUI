@@ -64,7 +64,7 @@ class ObjectMark:
 
     def renamed(self, class_name: str) -> "ObjectMark":
         """
-        Same mark assigned to another class name.
+        Return the same mark assigned to another class name.
 
         Parameters
         ----------

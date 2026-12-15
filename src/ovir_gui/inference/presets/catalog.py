@@ -38,6 +38,8 @@ class PresetCatalog:
         nested_folders: Mapping[RecognitionTask, Sequence[str]] | None = None,
     ) -> None:
         """
+        Keep the presets of every task.
+
         Parameters
         ----------
         roots : Mapping[RecognitionTask, Traversable]

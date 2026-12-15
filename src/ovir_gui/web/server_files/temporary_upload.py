@@ -8,9 +8,7 @@ from fastapi import UploadFile
 
 
 class TemporaryUpload:
-    """
-    File uploaded with a request, written to a temporary directory that is removed after use.
-    """
+    """File uploaded with a request, written to a temporary directory that is removed after use."""
 
     @staticmethod
     @asynccontextmanager

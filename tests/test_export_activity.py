@@ -6,8 +6,8 @@ from manual_task_scheduler import ManualTaskScheduler
 from ovir_gui.export import ExportFormat, ExportOptions
 from ovir_gui.inference import ModelProfile
 from ovir_gui.media import MediaKind
+from ovir_gui.result_library import ResultLibrary
 from ovir_gui.results import RecognitionTask
-from ovir_gui.results.in_memory import ResultLibrary
 from ovir_gui.workspace.exporting.coordinator import ExportCoordinator
 from ovir_gui.workspace.exporting.request import ExportRequest
 from ovir_gui.workspace.messages.status_notifier import StatusNotifier

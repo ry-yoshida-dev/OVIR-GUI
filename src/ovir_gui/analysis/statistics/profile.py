@@ -1,20 +1,22 @@
-from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import ClassVar
 
+import numpy as np
+
+from ...data_types import BoolArray, IntArray
 from ...media import FrameKey
-from ...results import ClassScore, Finding, RecognitionTask, RecognizedInstance
-from ...results.in_memory import ResultCatalog, StoredResult
+from ...result_library import StoredResult
+from ...results import RecognitionTask, RecognizedInstance
 from ...review import ReviewFilter
 from ..class_matrix import ClassMatrix
+from ..finding_table import FindingTable
 from ..instance_matcher import InstanceMatcher
+from ..overlapping_pairs import OverlappingPairs
+from .class_ranking import ClassRanking
 from .confidence.histogram import ConfidenceHistogram
-from .confidence.summary import ConfidenceSummary
-from .confidence.threshold_curve import ThresholdCurve
 from .per_class import ClassStatistics
 from .per_picture import PictureStatistics
-from .size.distribution import SizeDistribution
 
 
 @dataclass(frozen=True)
@@ -25,15 +27,11 @@ class ResultStatistics:
     Attributes
     ----------
     picture_count : int
-        Pictures considered.
-    recognized_count : int
-        Considered pictures with a result.
-    task : RecognitionTask
-        Task of the profile.
+        Recognized pictures considered.
     classes : tuple[ClassStatistics, ...]
         Statistics of the current classes in class order, followed by classes only older results report.
     pictures : tuple[PictureStatistics, ...]
-        Statistics of every recognized picture in the order considered.
+        Statistics of every picture in the order considered.
     co_occurrence : ClassMatrix
         Pictures with kept findings of both classes; the diagonal counts pictures with the class at all.
     overlaps : ClassMatrix | None
@@ -49,8 +47,6 @@ class ResultStatistics:
     BORDERLINE_MARGIN: ClassVar[float] = 0.05
 
     picture_count: int
-    recognized_count: int
-    task: RecognitionTask
     classes: tuple[ClassStatistics, ...]
     pictures: tuple[PictureStatistics, ...]
     co_occurrence: ClassMatrix
@@ -62,8 +58,7 @@ class ResultStatistics:
     def of(
         cls,
         task: RecognitionTask,
-        catalog: ResultCatalog,
-        frame_keys: Sequence[FrameKey],
+        results: Mapping[FrameKey, StoredResult],
         class_names: Sequence[str],
         review_filter: ReviewFilter,
     ) -> "ResultStatistics":
@@ -74,10 +69,8 @@ class ResultStatistics:
         ----------
         task : RecognitionTask
             Task of the profile.
-        catalog : ResultCatalog
-            Results of the profile.
-        frame_keys : Sequence[FrameKey]
-            Pictures to consider.
+        results : Mapping[FrameKey, StoredResult]
+            Stored result of every picture to consider.
         class_names : Sequence[str]
             Current classes, listed first even without findings.
         review_filter : ReviewFilter
@@ -87,118 +80,26 @@ class ResultStatistics:
         Returns
         -------
         ResultStatistics
-            Statistics of the recognized pictures among ``frame_keys``.
+            Statistics of the pictures.
         """
-        names: dict[str, None] = dict.fromkeys(class_names)
-        confidences: defaultdict[str, list[float]] = defaultdict(list)
-        kept_confidences: defaultdict[str, list[float]] = defaultdict(list)
-        accepted_by_picture: defaultdict[str, list[list[float]]] = defaultdict(list)
-        rejected: Counter[str] = Counter()
-        below: Counter[str] = Counter()
-        pictures_with: Counter[str] = Counter()
-        peaks: Counter[str] = Counter()
-        areas: defaultdict[str, list[float]] = defaultdict(list)
-        area_shares: defaultdict[str, list[float]] = defaultdict(list)
-        co_occurrence: Counter[tuple[str, str]] = Counter()
-        overlaps: Counter[tuple[str, str]] = Counter()
-        runner_ups: Counter[tuple[str, str]] = Counter()
-        margins: list[float] = []
-        pictures: list[PictureStatistics] = []
+        findings: FindingTable = FindingTable.of(results, class_names, review_filter)
+        kept: FindingTable = findings.selected(findings.is_kept)
         is_classification: bool = task is RecognitionTask.CLASSIFICATION
-        for frame_key in frame_keys:
-            stored: StoredResult | None = catalog.stored_of(frame_key)
-            if stored is None:
-                continue
-            findings: tuple[Finding, ...] = review_filter.findings_of(stored.result)
-            kept: frozenset[int] = stored.kept_indices(review_filter)
-            picture_area: float = float(stored.result.image_size.width * stored.result.image_size.height)
-            accepted: defaultdict[str, list[float]] = defaultdict(list)
-            kept_classes: Counter[str] = Counter()
-            borderline_count: int = 0
-            for finding in findings:
-                names.setdefault(finding.class_name)
-                confidences[finding.class_name].append(finding.confidence)
-                if not stored.is_accepted(finding.index):
-                    rejected[finding.class_name] += 1
-                    continue
-                accepted[finding.class_name].append(finding.confidence)
-                minimum: float = review_filter.thresholds.minimum_of(finding.class_name, finding.matched_prompt)
-                if abs(finding.confidence - minimum) <= cls.BORDERLINE_MARGIN:
-                    borderline_count += 1
-                if finding.index not in kept:
-                    below[finding.class_name] += 1
-                    continue
-                kept_classes[finding.class_name] += 1
-                kept_confidences[finding.class_name].append(finding.confidence)
-                if finding.area is not None:
-                    areas[finding.class_name].append(finding.area)
-                    area_shares[finding.class_name].append(min(1.0, finding.area / picture_area))
-            for class_name, class_confidences in accepted.items():
-                accepted_by_picture[class_name].append(class_confidences)
-            for class_name, count in kept_classes.items():
-                pictures_with[class_name] += 1
-                peaks[class_name] = max(peaks[class_name], count)
-                for other_name in kept_classes:
-                    co_occurrence[class_name, other_name] += 1
-            top_margin: float | None = None
-            ranked: tuple[ClassScore, ...] = stored.result.ranked_scores
-            if len(ranked) >= 2:
-                top_margin = max(0.0, min(1.0, ranked[0].score - ranked[1].score))
-                margins.append(top_margin)
-                runner_ups[ranked[0].class_name, ranked[1].class_name] += 1
-            if not is_classification:
-                cls._count_overlaps(stored.result.instances, kept, overlaps)
-            best: float | None = max((value for values in accepted.values() for value in values), default=None)
-            pictures.append(
-                PictureStatistics(
-                    frame_key=frame_key,
-                    finding_count=len(findings),
-                    kept_count=kept_classes.total(),
-                    kept_class_names=tuple(name for name, _ in kept_classes.most_common()),
-                    best_confidence=best,
-                    borderline_count=borderline_count,
-                    top_margin=top_margin,
-                )
-            )
-        ordered_names: tuple[str, ...] = tuple(names)
+        ranking: ClassRanking = ClassRanking.of(findings.class_names, tuple(results.values()))
         return cls(
-            picture_count=len(frame_keys),
-            recognized_count=len(pictures),
-            task=task,
+            picture_count=len(results),
             classes=tuple(
-                ClassStatistics(
-                    class_name=name,
-                    picture_count=pictures_with[name],
-                    finding_count=len(confidences[name]),
-                    rejected_count=rejected[name],
-                    below_minimum_count=below[name],
-                    kept_count=len(kept_confidences[name]),
-                    peak_count=peaks[name],
-                    confidences=ConfidenceSummary.of(confidences[name]),
-                    kept_confidences=ConfidenceSummary.of(kept_confidences[name]),
-                    threshold_curve=ThresholdCurve.of(accepted_by_picture[name]),
-                    sizes=None if is_classification else SizeDistribution.of(areas[name], area_shares[name]),
-                )
-                for name in ordered_names
+                ClassStatistics.of(name, class_findings, has_sizes=not is_classification)
+                for name, class_findings in zip(findings.class_names, findings.by_class(), strict=True)
             ),
-            pictures=tuple(pictures),
-            co_occurrence=ClassMatrix.of(ordered_names, co_occurrence),
-            overlaps=None if is_classification else ClassMatrix.of(ordered_names, overlaps),
-            runner_ups=ClassMatrix.of(ordered_names, runner_ups) if is_classification else None,
-            margins=ConfidenceHistogram.of(margins) if is_classification else None,
+            pictures=PictureStatistics.of_pictures(findings, ranking.margins, cls.BORDERLINE_MARGIN),
+            co_occurrence=ClassMatrix.of_shared_pictures(kept, kept),
+            overlaps=None if is_classification else cls._overlaps_of(kept, tuple(results.values())),
+            runner_ups=ranking.runner_ups if is_classification else None,
+            margins=ConfidenceHistogram.of(margin for margin in ranking.margins if margin is not None)
+            if is_classification
+            else None,
         )
-
-    @property
-    def is_classification(self) -> bool:
-        """
-        Whether the results classify whole pictures rather than find instances.
-
-        Returns
-        -------
-        bool
-            True for a classification profile.
-        """
-        return self.task is RecognitionTask.CLASSIFICATION
 
     @property
     def kept_count(self) -> int:
@@ -378,19 +279,19 @@ class ResultStatistics:
         return tuple(buckets)
 
     @classmethod
-    def _count_overlaps(
-        cls,
-        instances: Sequence[RecognizedInstance],
-        kept: frozenset[int],
-        overlaps: Counter[tuple[str, str]],
-    ) -> None:
-        kept_instances: list[RecognizedInstance] = [
-            instance for index, instance in enumerate(instances) if index in kept
-        ]
-        for first_position, first in enumerate(kept_instances):
-            for second in kept_instances[first_position + 1 :]:
-                if first.class_name == second.class_name:
-                    continue
-                if InstanceMatcher.overlap(first, second) >= cls.OVERLAP_THRESHOLD:
-                    overlaps[first.class_name, second.class_name] += 1
-                    overlaps[second.class_name, first.class_name] += 1
+    def _overlaps_of(cls, kept: FindingTable, results: Sequence[StoredResult]) -> ClassMatrix:
+        matcher: InstanceMatcher = InstanceMatcher(cls.OVERLAP_THRESHOLD)
+        first_classes: list[IntArray] = [np.empty(0, dtype=np.int64)]
+        second_classes: list[IntArray] = [np.empty(0, dtype=np.int64)]
+        for stored, picture in zip(results, kept.by_picture(), strict=True):
+            classes: IntArray = picture.class_indices
+            instances: list[RecognizedInstance] = [
+                stored.result.instances[index] for index in picture.finding_indices.tolist()
+            ]
+            is_compared: BoolArray = np.triu(classes[:, None] != classes, k=1)
+            pairs: OverlappingPairs = matcher.overlapping(instances, instances, is_compared)
+            first_classes.append(classes[pairs.first_indices])
+            second_classes.append(classes[pairs.second_indices])
+        first: IntArray = np.concatenate(first_classes)
+        second: IntArray = np.concatenate(second_classes)
+        return ClassMatrix.of(kept.class_names, np.concatenate((first, second)), np.concatenate((second, first)))

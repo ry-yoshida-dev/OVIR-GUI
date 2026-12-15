@@ -8,6 +8,7 @@ from typing import ClassVar
 from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from PIL import Image
 
 from ..inference import ModelSelector, RecognizerSession
 from ..workspace import Workspace, WorkspaceStores
@@ -29,8 +30,10 @@ LOGGER: logging.Logger = logging.getLogger(__name__)
 
 class WebApplication:
     """
-    Web server of the application: a JSON API over the workspace, a WebSocket telling the browsers what changed, and
-    the single-page user interface built into ``static``.
+    Web server of the application.
+
+    It offers a JSON API over the workspace, a WebSocket telling the browsers what changed, and the single-page user
+    interface built into ``static``.
 
     The workspace is created when the server starts, on its event loop, and shut down with it: inference and the
     encoding of playable copies stop, the current mini-batch, outcomes and exports in flight are awaited for up to
@@ -42,6 +45,14 @@ class WebApplication:
 
     STATIC_DIRECTORY: ClassVar[Path] = Path(__file__).parent / "static"
     SHUTDOWN_WAIT_SECONDS: ClassVar[float] = 60.0
+    CLIENT_ERRORS: ClassVar[tuple[type[Exception], ...]] = (
+        ValueError,
+        KeyError,
+        IndexError,
+        OSError,
+        ModuleNotFoundError,
+        Image.DecompressionBombError,
+    )
     MISSING_FRONTEND_PAGE: ClassVar[str] = (
         "<!doctype html><title>OVIR GUI</title><h1>OVIR GUI</h1>"
         + "<p>The web interface has not been built. Run <code>npm install && npm run build</code> in "
@@ -60,6 +71,8 @@ class WebApplication:
         session: RecognizerSession | None = None,
     ) -> None:
         """
+        Prepare the application; the workspace is created when the server starts.
+
         Parameters
         ----------
         model_selector : ModelSelector
@@ -112,7 +125,7 @@ class WebApplication:
         application: FastAPI = FastAPI(title="OVIR GUI", lifespan=self._lifespan)
         application.add_middleware(AccessGuard, token=self._access_token, cookie_name=self._cookie_name)
         application.add_middleware(FramingHeaders, policy=self._embedding_policy)
-        for error_type in (ValueError, KeyError, IndexError, OSError, ModuleNotFoundError):
+        for error_type in self.CLIENT_ERRORS:
             application.add_exception_handler(error_type, self._client_error)
         for routes in (
             MediaRoutes(self._context),
@@ -157,6 +170,7 @@ class WebApplication:
             yield
         finally:
             self._context.detach()
+            self._context.model_hub_account.cancel_browser_logins()
             workspace.playback.stop()
             workspace.jobs.stop()
             is_worker_quit: bool = await asyncio.to_thread(workspace.jobs.join, self.SHUTDOWN_WAIT_SECONDS)
