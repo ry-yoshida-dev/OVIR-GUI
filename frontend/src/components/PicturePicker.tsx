@@ -18,7 +18,8 @@ interface PicturePickerProps<T extends string> {
   readonly chosen: T;
   readonly isDisabled: boolean;
   readonly title: string;
-  readonly unavailableTitle: string;
+  /** Tooltip of options that cannot be chosen. */
+  readonly unavailableTitle?: string;
   /** Headings of columns after the names, such as which choices use the prompts. */
   readonly columns?: readonly string[];
   readonly onChoose: (value: T) => void;
@@ -47,7 +48,7 @@ function PictureMenu<T extends string>({
   readonly options: readonly PictureOption<T>[];
   readonly chosen: T;
   readonly columns: readonly string[];
-  readonly unavailableTitle: string;
+  readonly unavailableTitle: string | undefined;
   readonly onChoose: (value: T) => void;
   readonly onClose: () => void;
 }) {

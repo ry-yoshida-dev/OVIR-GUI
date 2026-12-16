@@ -638,20 +638,12 @@ label {
 }
 
 .label-mode-row {
-  justify-content: space-between;
+  gap: 10px;
 }
 
-.label-mode-switch button {
-  padding: 1px 10px;
-  font-size: var(--font-size-caption);
-  white-space: nowrap;
-  color: var(--text-muted);
-}
-
-.label-mode-switch button.active {
-  background: var(--text);
-  color: var(--panel);
-  font-weight: 600;
+.label-mode-row button.picture-picker {
+  flex: 1;
+  width: auto;
 }
 
 .pane-canvas > .pane-header .segmented button.active {
@@ -4297,6 +4289,52 @@ button.picture-picker.open {
 
 .car-picture-time-head {
   fill: var(--text-muted);
+}
+
+.car-picture-score {
+  fill: oklch(0.87 0.006 260);
+}
+
+.car-picture-score.kept {
+  fill: var(--picture-finding);
+}
+
+.car-picture-score-name,
+.car-picture-minimum-name {
+  font: 600 7.5px var(--font);
+  fill: var(--text-muted);
+}
+
+.car-picture-score-name {
+  text-anchor: middle;
+}
+
+.car-picture-minimum-name {
+  text-anchor: end;
+  font-size: 7px;
+}
+
+.car-picture-axis {
+  stroke: var(--text-faint);
+}
+
+.car-picture-minimum {
+  stroke: var(--text-muted);
+  stroke-dasharray: 3 2;
+}
+
+.car-picture-output-name {
+  font: 500 8px var(--font);
+  fill: var(--text-muted);
+}
+
+.car-picture-output-icon {
+  fill: var(--text-muted);
+}
+
+.car-picture-output {
+  font: 700 12px var(--font);
+  fill: var(--picture-finding);
 }
 
 .car-picture-car {

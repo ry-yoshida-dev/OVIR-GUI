@@ -24,10 +24,10 @@ class LabelMode(Enum):
         Returns
         -------
         str
-            E.g. ``"Multi"``.
+            E.g. ``"Every class over its minimum"``.
         """
         match self:
             case LabelMode.SINGLE_LABEL:
-                return "Single"
+                return "Best class only"
             case LabelMode.MULTI_LABEL:
-                return "Multi"
+                return "Every class over its minimum"

@@ -35,7 +35,7 @@ import { ReferenceRow } from "@/features/classes/class-tree/ReferenceRow";
 import { useDialogs } from "@/components/DialogHost";
 import { SaveGlyph, TrashGlyph } from "@/components/Glyphs";
 import type { UnusedPromptKind } from "@/domain/unusedPrompt";
-import { LabelModeSwitch } from "./LabelModeSwitch";
+import { LabelModePicker } from "./LabelModePicker";
 import { type MenuEntry, useMenu } from "@/components/Menu";
 import { useClassSetLoader } from "./useClassSetLoader";
 
@@ -471,7 +471,7 @@ export function ClassEditor({
       {labelMode !== null && (
         <div className="row label-mode-row">
           <span className="muted small">Label type</span>
-          <LabelModeSwitch labelMode={labelMode} onChange={onLabelModeChange} />
+          <LabelModePicker labelMode={labelMode} onChange={onLabelModeChange} />
         </div>
       )}
       <div

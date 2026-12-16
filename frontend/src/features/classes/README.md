@@ -11,7 +11,7 @@ Class list editing and the dialogs around it.
 | [ClassEditor.tsx](ClassEditor.tsx) | Tree editor of classes and their prompts: text, reference images and drawings on pictures. |
 | [ClassSetDialog.tsx](ClassSetDialog.tsx) | Saves and loads class sets. |
 | [ClassTextDialog.tsx](ClassTextDialog.tsx) | Edits the class list as text. |
-| [LabelModeSwitch.tsx](LabelModeSwitch.tsx) | Chooses whether a classified picture gets one class or every class reaching its minimum. |
+| [LabelModePicker.tsx](LabelModePicker.tsx) | Field choosing whether a classified picture gets its best class or every class reaching its minimum, pictured on class scores. |
 | [ReferenceDialog.tsx](ReferenceDialog.tsx) | Adds reference images with boxes to a class. |
 | [useClassSetLoader.ts](useClassSetLoader.ts) | Loads a class set, asking first when that discards unsaved classes. |
 | [class-tree/](class-tree/README.md) | Rows and model of the class tree. |
