@@ -1,4 +1,5 @@
 import type { ObjectDocument } from "@/api/types";
+import { EditQueue } from "./editQueue";
 
 export const EMBED_PROTOCOL_VERSION = 1;
 
@@ -95,6 +96,8 @@ export class EmbedBridge {
   private readonly origins: readonly string[];
   private readonly handlers: EmbedHandlers;
   private parentOrigin: string | null = null;
+  /** Requests run in the order they were sent, so a picture shown right after opening it waits for the opening. */
+  private readonly requests = new EditQueue();
 
   constructor(
     parent: Window,
@@ -136,7 +139,8 @@ export class EmbedBridge {
       this.respond(event.origin, requestId, { ok: false, error: request });
       return;
     }
-    this.handle(request)
+    this.requests
+      .add(() => this.handle(request))
       .then((payload) =>
         this.respond(event.origin, requestId, { ok: true, payload }),
       )

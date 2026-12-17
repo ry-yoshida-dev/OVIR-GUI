@@ -2,6 +2,9 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import { api } from "@/api/client";
 import { EmbedBridge, type EmbedHandlers, type EmbedNotice } from "@/domain/embedBridge";
 
+const FIRST_RETRY_MILLISECONDS = 1000;
+const MAXIMUM_RETRY_MILLISECONDS = 10000;
+
 export function useEmbedBridge(handlers: EmbedHandlers) {
   const open = useEffectEvent((paths: readonly string[], shownPath: string | null) => handlers.open(paths, shownPath));
   const show = useEffectEvent((path: string, frame: number | null) => handlers.show(path, frame));
@@ -19,18 +22,30 @@ export function useEmbedBridge(handlers: EmbedHandlers) {
       close: (paths) => close(paths),
       results: (paths) => results(paths),
     };
-    api
-      .embedding()
-      .then(({ parent_origins: origins }) => {
-        if (isDisposed || origins.length === 0) return;
-        const started = new EmbedBridge(window.parent, origins, delegate);
-        started.start();
-        bridge.current = started;
-        setIsEmbedded(true);
-      })
-      .catch(() => undefined);
+    let retryTimer: number | undefined;
+    // The parent page waits for the bridge to announce itself, so a failed first request is tried again.
+    const begin = (delayMilliseconds: number) => {
+      api
+        .embedding()
+        .then(({ parent_origins: origins }) => {
+          if (isDisposed || origins.length === 0) return;
+          const started = new EmbedBridge(window.parent, origins, delegate);
+          started.start();
+          bridge.current = started;
+          setIsEmbedded(true);
+        })
+        .catch(() => {
+          if (isDisposed) return;
+          retryTimer = window.setTimeout(
+            () => begin(Math.min(delayMilliseconds * 2, MAXIMUM_RETRY_MILLISECONDS)),
+            delayMilliseconds,
+          );
+        });
+    };
+    begin(FIRST_RETRY_MILLISECONDS);
     return () => {
       isDisposed = true;
+      window.clearTimeout(retryTimer);
       bridge.current?.stop();
       bridge.current = null;
       setIsEmbedded(false);

@@ -277,6 +277,18 @@ describe("EmbedBridge", () => {
     });
   });
 
+  it("runs a request only after the ones sent before it have finished", async () => {
+    let finishOpening: () => void = () => undefined;
+    handlers.open.mockImplementation(() => new Promise<void>((resolve) => (finishOpening = resolve)));
+    send({ type: "ovir-gui:open", paths: ["/v.mp4"], show: null });
+    send({ type: "ovir-gui:show", path: "/v.mp4", frame: 4 });
+    await settle();
+    expect(handlers.show).not.toHaveBeenCalled();
+    finishOpening();
+    await settle();
+    expect(handlers.show).toHaveBeenCalledWith("/v.mp4", 4);
+  });
+
   it("ignores messages from an origin that is not allowed", async () => {
     send({ type: "ovir-gui:close", paths: [], request_id: "r1" }, { origin: "https://evil.example" });
     send({ type: "ovir-gui:close", paths: [] }, { origin: `${ORIGIN}/` });
