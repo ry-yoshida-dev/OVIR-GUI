@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { errorMessage } from "@/api/client";
 import type {
   CurrentPicture,
@@ -52,6 +52,9 @@ export function useShownResults({
   onReport,
 }: ShownResultsOptions): ShownResults {
   const [lastVideoPath, setLastVideoPath] = useState<string | null>(null);
+  // Marking every picture takes long with many results, so the table, the gallery and the statistics follow a dragged
+  // threshold when the browser has time, while the shown picture and video follow it at once.
+  const deferredFilter = useDeferredValue(draftFilter);
   const currentPath = current?.path ?? null;
   const isVideo = current?.kind === "video";
   if (isVideo && currentPath !== null && lastVideoPath !== currentPath)
@@ -99,10 +102,10 @@ export function useShownResults({
 
   const markedResults = useMemo(
     () =>
-      draftFilter === null || results === null
+      deferredFilter === null || results === null
         ? results
-        : draftFilter.markedResults(results),
-    [draftFilter, results],
+        : deferredFilter.markedResults(results),
+    [deferredFilter, results],
   );
   const markedFramePayload = useMemo(
     () =>
