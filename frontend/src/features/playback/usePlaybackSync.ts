@@ -172,7 +172,7 @@ export function usePlaybackSync({
       const send = () => {
         lastShowAt.current = Date.now();
         void call(async () => {
-          const reply = await api.show(path, frame, isPlaying);
+          const reply = await api.show(path, frame, isPlaying, !isFinal);
           if (!isPlaying) return;
           setFollowRequest((request) =>
             request !== null && request.path === path

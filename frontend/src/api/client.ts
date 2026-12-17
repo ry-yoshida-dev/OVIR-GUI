@@ -45,11 +45,19 @@ export const SHOW_URL = "/api/media/show";
 
 export class ApiError extends Error {}
 
+/** One problem the server found in a request body, e.g. "body.frame: Input should be a valid integer". */
+function problemText(problem: unknown): string {
+  if (!isRecord(problem) || typeof problem.msg !== "string")
+    return JSON.stringify(problem);
+  const location = Array.isArray(problem.loc) ? problem.loc.join(".") : "";
+  return location === "" ? problem.msg : `${location}: ${problem.msg}`;
+}
+
 async function detailOf(response: Response): Promise<string> {
   const payload: unknown = await response.json().catch(() => null);
   const detail = isRecord(payload) ? payload.detail : undefined;
   if (typeof detail === "string") return detail;
-  if (Array.isArray(detail)) return JSON.stringify(detail);
+  if (Array.isArray(detail)) return detail.map(problemText).join("; ");
   return `${response.status} ${response.statusText}`;
 }
 
@@ -57,6 +65,7 @@ async function send(
   method: string,
   url: string,
   body?: unknown,
+  isEditAnnounced = true,
 ): Promise<Response> {
   const init: RequestInit = { method };
   if (body instanceof FormData) {
@@ -67,7 +76,7 @@ async function send(
   }
   const response = await fetch(url, init);
   if (!response.ok) throw new ApiError(await detailOf(response));
-  if (method !== "GET") {
+  if (method !== "GET" && isEditAnnounced) {
     for (const listener of editListeners) listener(url);
   }
   return response;
@@ -79,7 +88,8 @@ const editListeners = new Set<EditListener>();
 
 /**
  * Calls the listener with the address of every request the server has carried out that can change its state, returning
- * what stops it.
+ * what stops it. Pictures passed over while seeking are left out: the browser already shows them, and the picture the
+ * seek ends on is announced.
  */
 export function onEdited(listener: EditListener): () => void {
   editListeners.add(listener);
@@ -93,8 +103,9 @@ async function request<T>(
   url: string,
   guard: Guard<T>,
   body?: unknown,
+  isEditAnnounced = true,
 ): Promise<T> {
-  const response = await send(method, url, body);
+  const response = await send(method, url, body, isEditAnnounced);
   const payload: unknown = await response.json();
   return checked(guard, payload, `${method} ${url.split("?", 1)[0] ?? url}`);
 }
@@ -158,8 +169,19 @@ export const api = {
 
   openPaths: (paths: readonly string[]) => post("/api/media/open", { paths }),
   closeMedia: (paths: readonly string[]) => post("/api/media/close", { paths }),
-  show: (path: string, frame: number | null, isPlaying = false) =>
-    ask(SHOW_URL, isShowReply, { path, frame, is_playing: isPlaying }),
+  show: (
+    path: string,
+    frame: number | null,
+    isPlaying = false,
+    isPassedOver = false,
+  ) =>
+    request(
+      "POST",
+      SHOW_URL,
+      isShowReply,
+      { path, frame, is_playing: isPlaying },
+      !isPassedOver,
+    ),
   setSampling: (frameStep: number) =>
     put("/api/sampling", { frame_step: frameStep }),
   setInference: (mode: InferenceModeValue, isAuto: boolean) =>
