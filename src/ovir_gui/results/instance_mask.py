@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from functools import cached_property
 from typing import ClassVar
 
 import cv2
@@ -169,18 +170,32 @@ class InstanceMask:
         """
         Outer outline of every connected region, simplified to within a pixel.
 
+        The outline depends only on the pixels, so it is traced once and kept for every later call.
+
         Returns
         -------
         list[list[tuple[float, float]]]
             Vertices ``(x, y)`` in pixels of the source image, one list per region with at least three vertices.
         """
+        return [list(outline) for outline in self._outlines]
+
+    @cached_property
+    def _outlines(self) -> tuple[tuple[tuple[float, float], ...], ...]:
+        """
+        Traced outlines that ``polygons`` copies out.
+
+        Returns
+        -------
+        tuple[tuple[tuple[float, float], ...], ...]
+            Vertices ``(x, y)`` in pixels of the source image, one tuple per region with at least three vertices.
+        """
         padded: UInt8Array = np.pad(self.crop.astype(np.uint8), 1)
         contours, _ = cv2.findContours(padded, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        polygons: list[list[tuple[float, float]]] = []
+        outlines: list[tuple[tuple[float, float], ...]] = []
         for contour in contours:
             simplified: Int32Array = cv2.approxPolyDP(contour, self.POLYGON_TOLERANCE_PIXELS, True).astype(np.int32)
             points: Int32Array = simplified.reshape(-1, 2)
             if len(points) < 3:
                 continue
-            polygons.append([(float(x + self.left - 1), float(y + self.top - 1)) for x, y in points.tolist()])
-        return polygons
+            outlines.append(tuple((float(x + self.left - 1), float(y + self.top - 1)) for x, y in points.tolist()))
+        return tuple(outlines)
