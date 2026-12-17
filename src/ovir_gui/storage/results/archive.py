@@ -81,7 +81,7 @@ class ResultsArchive:
         Parameters
         ----------
         snapshot : ResultsSnapshot
-            Results converted on the owning thread.
+            Results captured on the owning thread.
 
         Raises
         ------

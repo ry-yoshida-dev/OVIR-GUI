@@ -4,7 +4,6 @@ from typing import ClassVar
 
 from ...result_library import ResultLibrary
 from .archive import ResultsArchive
-from .manifest_writer import ResultsManifestWriter
 from .snapshot import ResultsSnapshot
 
 
@@ -83,7 +82,7 @@ class ResultsStore:
 
     def snapshot(self, library: ResultLibrary) -> ResultsSnapshot:
         """
-        Convert the results for writing; call on the thread owning them.
+        Capture the results for writing; call on the thread owning them.
 
         Parameters
         ----------
@@ -95,7 +94,7 @@ class ResultsStore:
         ResultsSnapshot
             Detached copy ready for ``write``.
         """
-        return ResultsManifestWriter().snapshot(library)
+        return ResultsSnapshot.captured(library)
 
     def write(self, snapshot: ResultsSnapshot) -> None:
         """
@@ -104,7 +103,7 @@ class ResultsStore:
         Parameters
         ----------
         snapshot : ResultsSnapshot
-            Converted results.
+            Captured results.
 
         Raises
         ------

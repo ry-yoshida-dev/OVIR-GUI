@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from pathlib import Path
 from typing import ClassVar
 
@@ -5,15 +6,14 @@ from ...data_types import JsonValue, UInt8Array
 from ...inference import ModelProfile
 from ...media import FrameKey, MediaStamp
 from ...prompting import PromptSignature, QueriedClass, ReferenceBox
-from ...result_library import ResultCatalog, ResultLibrary, StoredResult
+from ...result_library import StoredResult
 from ...results import ClassifierLogits, FrameResult, InstanceMask, RecognizedInstance
 from ..picture_prompts.codec import PicturePromptCodec
-from .snapshot import ResultsSnapshot
 
 
 class ResultsManifestWriter:
     """
-    Converts a ``ResultLibrary`` into a ``ResultsSnapshot``: a JSON manifest and the packed bits of every mask.
+    Converts the stored results of every profile into a JSON manifest and the packed bits of every mask.
 
     Prompt signatures shared by many pictures are written once and referenced by index. Each media file is recorded
     with the modification time and size it had when its pictures were read, so results of files changed since are
@@ -54,40 +54,34 @@ class ResultsManifestWriter:
         self._signature_entries: list[JsonValue] = []
         self._mask_bits: list[UInt8Array] = []
 
-    def snapshot(self, library: ResultLibrary) -> ResultsSnapshot:
+    def convert(
+        self, profiles: Sequence[tuple[ModelProfile, Sequence[tuple[FrameKey, StoredResult]]]]
+    ) -> tuple[dict[str, JsonValue], tuple[UInt8Array, ...]]:
         """
-        Convert every stored result.
+        Convert stored results.
 
         Parameters
         ----------
-        library : ResultLibrary
-            Results of every profile.
+        profiles : Sequence[tuple[ModelProfile, Sequence[tuple[FrameKey, StoredResult]]]]
+            Every profile with its pictures and their results, in order.
 
         Returns
         -------
-        ResultsSnapshot
+        tuple[dict[str, JsonValue], tuple[UInt8Array, ...]]
             Manifest and mask bits.
         """
-        profiles: list[JsonValue] = [
-            self._profile_entry(profile, library.catalog_of(profile)) for profile in library.profiles
-        ]
-        return ResultsSnapshot(
-            manifest={
-                "format": self.FORMAT_NAME,
-                "version": self.FORMAT_VERSION,
-                "media": self._media_entries,
-                "signatures": self._signature_entries,
-                "profiles": profiles,
-            },
-            mask_bits=tuple(self._mask_bits),
-        )
+        entries: list[JsonValue] = [self._profile_entry(profile, stored) for profile, stored in profiles]
+        manifest: dict[str, JsonValue] = {
+            "format": self.FORMAT_NAME,
+            "version": self.FORMAT_VERSION,
+            "media": self._media_entries,
+            "signatures": self._signature_entries,
+            "profiles": entries,
+        }
+        return manifest, tuple(self._mask_bits)
 
-    def _profile_entry(self, profile: ModelProfile, catalog: ResultCatalog) -> JsonValue:
-        frames: list[JsonValue] = []
-        for frame_key in catalog.frame_keys:
-            stored: StoredResult | None = catalog.stored_of(frame_key)
-            if stored is not None:
-                frames.append(self._frame_entry(frame_key, stored))
+    def _profile_entry(self, profile: ModelProfile, stored: Sequence[tuple[FrameKey, StoredResult]]) -> JsonValue:
+        frames: list[JsonValue] = [self._frame_entry(frame_key, result) for frame_key, result in stored]
         return {
             "task": profile.task.value,
             "backend": profile.backend,
