@@ -184,4 +184,7 @@ class WebApplication:
     @staticmethod
     async def _client_error(request: Request, error: Exception) -> JSONResponse:
         message: str = str(error.args[0]) if isinstance(error, KeyError) and error.args else str(error)
+        if not isinstance(error, ValueError):
+            # A missing key, a bad index or a full disk may be a bug rather than a mistake in the request.
+            LOGGER.warning("%s %s answered 400: %r", request.method, request.url.path, error, exc_info=error)
         return JSONResponse(status_code=400, content={"detail": message})
