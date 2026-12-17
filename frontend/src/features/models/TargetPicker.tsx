@@ -64,6 +64,7 @@ export function TargetPicker({ usage, isDisabled, onChoose }: TargetPickerProps)
   return (
     <PicturePicker
       label="Target"
+      description="Which objects get a mask: those matching the prompts, or every object in the picture."
       chosen={usage.target}
       options={usage.targets.map((entry) => ({
         value: entry.value,

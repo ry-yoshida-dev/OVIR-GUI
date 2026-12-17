@@ -92,6 +92,7 @@ export function LabelModePicker({ labelMode, onChange }: LabelModePickerProps) {
   return (
     <PicturePicker
       label="Label type"
+      description="Which classes a picture is labeled with, judged from its class scores. Switching needs no new inference."
       chosen={labelMode.value}
       options={labelMode.modes.map((mode) => ({
         value: mode.value,

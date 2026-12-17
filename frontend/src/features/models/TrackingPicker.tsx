@@ -58,6 +58,7 @@ export function TrackingPicker({ usage, isDisabled, onChoose }: TrackingPickerPr
   return (
     <PicturePicker<VideoMode>
       label="Video"
+      description="Whether an object found in one frame keeps its number in the next frames."
       chosen={usage.is_tracking ? "tracking" : "separately"}
       options={[
         {
