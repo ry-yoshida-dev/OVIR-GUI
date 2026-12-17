@@ -486,7 +486,8 @@ label {
   gap: 6px;
 }
 
-.infer-control button {
+.infer-button,
+.infer-settings {
   height: 36px;
   border: 0;
   border-radius: var(--radius-large);
@@ -497,8 +498,9 @@ label {
   justify-content: center;
 }
 
-.infer-control button:hover:not(:disabled),
-.infer-control button.open {
+.infer-button:hover:not(:disabled),
+.infer-settings:hover:not(:disabled),
+.infer-settings.open {
   filter: brightness(1.08);
 }
 
