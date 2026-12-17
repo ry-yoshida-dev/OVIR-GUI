@@ -4426,6 +4426,15 @@ button.picture-picker.open {
   fill-opacity: 0.08;
 }
 
+.car-picture-unit-hit.heavy {
+  fill-opacity: 0.6;
+}
+
+.car-picture-unit.car-picture-summary {
+  fill: var(--picture-finding);
+  fill-opacity: 0.6;
+}
+
 
 
 

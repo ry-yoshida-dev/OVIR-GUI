@@ -1,6 +1,7 @@
 import type { ModelSelection, ModelState, TaskValue } from "@/api/types";
 import { taskViewOf } from "@/domain/taskViews";
 import { NumberField } from "@/components/NumberField";
+import { PoolingPicker } from "@/features/inference/PoolingPicker";
 import { TilingPicker } from "@/features/inference/TilingPicker";
 
 interface InferenceSettingsProps {
@@ -74,18 +75,12 @@ export function InferenceSettings({
       {taskView.isEmbeddingTuningShown && (
         <>
           <span>Pooling</span>
-          <select
-            value={selection.image_pooling ?? ""}
-            disabled={isDisabled}
-            onChange={(event) => change({ image_pooling: event.target.value })}
-            title="How the image tokens are pooled into the embedding"
-          >
-            {model.image_poolings.map((pooling) => (
-              <option key={pooling} value={pooling}>
-                {pooling}
-              </option>
-            ))}
-          </select>
+          <PoolingPicker
+            poolings={model.image_poolings}
+            chosen={selection.image_pooling ?? model.image_poolings[0] ?? ""}
+            isDisabled={isDisabled}
+            onChoose={(pooling) => change({ image_pooling: pooling })}
+          />
           <span>Tiling</span>
           <TilingPicker
             gridSizes={selection.tiling_grid_sizes}
