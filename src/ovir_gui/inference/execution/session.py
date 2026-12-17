@@ -6,6 +6,7 @@ from time import perf_counter
 from ...media import KeyedPicture
 from ...prompting import LabeledPrompt
 from ...results import FrameResult
+from ..compute.device_availability import DeviceAvailability
 from ..model_hub.account import ModelHubAccount
 from ..model_hub.offline import hub_offline
 from ..models.recognition_model import RecognitionModel
@@ -118,9 +119,10 @@ class RecognizerSession:
         )
 
     def unload(self) -> None:
-        """Release the loaded model."""
+        """Release the loaded model and the GPU memory it held."""
         self._recognizer = None
         gc.collect()
+        DeviceAvailability.release_cached_memory()
 
     def _prepare(self, model: RecognitionModel) -> Recognizer[RecognitionModel]:
         if self._recognizer is not None and self.is_loaded_for(model):

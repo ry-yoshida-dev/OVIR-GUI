@@ -37,6 +37,18 @@ class DeviceAvailability:
             is_mps_available=torch.backends.mps.is_available(),
         )
 
+    @staticmethod
+    def release_cached_memory() -> None:
+        """
+        Hand the GPU memory PyTorch keeps cached after tensors are freed back to the driver.
+
+        Without it a released model still holds its memory for other programs sharing the GPU.
+        """
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        if torch.backends.mps.is_available():
+            torch.mps.empty_cache()
+
     def is_available(self, device: ComputeDevice) -> bool:
         """
         Whether a device can be requested on this machine.
