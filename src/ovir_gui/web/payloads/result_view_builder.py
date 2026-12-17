@@ -26,8 +26,13 @@ class ResultViewBuilder:
     full upright picture.
 
     Documents of findings are built on another thread from what is gathered on the event loop, since tracing the mask
-    outlines of a whole video or listing thousands of pictures takes long.
+    outlines of a whole video or listing thousands of pictures takes long. The entry of each picture in the result
+    table is kept and sent again while its stored result, its time, its prompt change and the review filter stay the
+    same, so a table reloaded after every mini-batch of a long recognition only builds the pictures that changed.
     """
+
+    def __init__(self) -> None:
+        self._listed_entries: dict[FrameKey, tuple[ListedPicture, ReviewFilter, JsonObject]] = {}
 
     async def frame(self, workspace: Workspace, path: Path, frame_index: int | None) -> JsonObject:
         """
@@ -132,9 +137,20 @@ class ResultViewBuilder:
                 continue
             seconds: float | None = workspace.media_item(frame_key.path).seconds_at(frame_key)
             listed.append(ListedPicture(frame_key, stored, seconds, outdated.get(frame_key)))
-        pictures: list[JsonValue] = await asyncio.to_thread(
-            lambda: [self._listed_picture(picture, review_filter) for picture in listed]
+        kept: dict[FrameKey, JsonObject] = {}
+        for picture in listed:
+            cached: tuple[ListedPicture, ReviewFilter, JsonObject] | None = self._listed_entries.get(picture.frame_key)
+            if cached is not None and cached[0] == picture and cached[1] == review_filter:
+                kept[picture.frame_key] = cached[2]
+        changed: list[ListedPicture] = [picture for picture in listed if picture.frame_key not in kept]
+        built: list[JsonObject] = await asyncio.to_thread(
+            lambda: [self._listed_picture(picture, review_filter) for picture in changed]
         )
+        kept.update((picture.frame_key, entry) for picture, entry in zip(changed, built, strict=True))
+        self._listed_entries = {
+            picture.frame_key: (picture, review_filter, kept[picture.frame_key]) for picture in listed
+        }
+        pictures: list[JsonValue] = [kept[picture.frame_key] for picture in listed]
         return {"profile_key": profile.key, "task": profile.task.value, "pictures": pictures}
 
     @staticmethod

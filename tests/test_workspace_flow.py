@@ -60,6 +60,7 @@ class TestWorkspaceFlow:
         self._assert_payloads(client, media_directory, golden, "recognized")
 
     def test_reviewed_payloads(self, client: TestClient, media_directory: Path, golden: GoldenSnapshot) -> None:
+        assert client.get("/api/results").is_success  # The table entries kept from here must follow the review.
         assert client.put(
             "/api/thresholds",
             json={"default_minimum": 0.6, "class_minimums": {"dog": 0.4}, "prompt_minimums": {}},
