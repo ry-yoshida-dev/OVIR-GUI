@@ -4095,6 +4095,24 @@ button.picture-picker.open {
   color: var(--text-muted);
 }
 
+.picture-menu-description {
+  /* Wraps within the width the options give the list instead of widening it. */
+  width: 0;
+  min-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 6px 4px;
+  font-size: var(--font-size-caption);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.picture-menu-preview {
+  display: flex;
+  justify-content: center;
+  padding: 0 6px 6px;
+}
+
 .picture-menu-option {
   cursor: pointer;
 }
@@ -4118,6 +4136,32 @@ button.picture-picker.open {
   flex-direction: column;
   gap: 2px;
   white-space: nowrap;
+}
+
+.picture-menu-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.picture-menu-check {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--panel);
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.picture-menu-check.checked {
+  background: var(--accent);
+  box-shadow: none;
 }
 
 .picture-menu-note {
@@ -4335,6 +4379,63 @@ button.picture-picker.open {
 .car-picture-output {
   font: 700 12px var(--font);
   fill: var(--picture-finding);
+}
+
+.car-picture-unit {
+  fill: none;
+  stroke: var(--picture-finding);
+  stroke-width: 1.2;
+}
+
+.car-picture-unit-grid {
+  stroke: var(--picture-finding);
+  stroke-width: 0.8;
+}
+
+.car-picture-unit-hit {
+  fill: var(--picture-finding);
+  fill-opacity: 0.18;
+}
+
+.car-picture-plus {
+  font: 600 12px var(--font);
+  fill: var(--text-muted);
+  text-anchor: middle;
+}
+
+.car-picture-unit.car-picture-card {
+  fill: var(--panel);
+}
+
+.car-picture-model {
+  fill: oklch(0.95 0.008 260);
+  stroke: var(--text-muted);
+}
+
+
+.car-picture-model-link {
+  stroke: var(--text-faint);
+  stroke-width: 0.6;
+}
+
+.car-picture-model-node {
+  fill: var(--text-muted);
+}
+
+.car-picture-unit-hit.faint {
+  fill-opacity: 0.08;
+}
+
+
+
+
+
+
+
+.car-picture-caption {
+  font: 500 7.5px var(--font);
+  fill: var(--text-muted);
+  text-anchor: middle;
 }
 
 .car-picture-car {

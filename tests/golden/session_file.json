@@ -24,7 +24,7 @@
       "preset": "original_tiny",
       "task": "detection",
       "templates": null,
-      "tiling": null
+      "tiling": []
     }
   ],
   "task": "detection",

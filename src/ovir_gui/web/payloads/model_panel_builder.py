@@ -232,7 +232,7 @@ class ModelPanelBuilder:
             "nms_iou_threshold": selection.nms_iou_threshold,
             "image_pooling": selection.image_pooling,
             "box_detector_label": selection.box_detector_label,
-            "tiling_grid_size": selection.tiling_grid_size,
+            "tiling_grid_sizes": list[JsonValue](selection.tiling_grid_sizes),
             "text_templates": None if selection.text_templates is None else list[JsonValue](selection.text_templates),
             "aggregation": None if selection.aggregation is None else ModelPanelBuilder._steps(selection.aggregation),
             "batch_size": selection.batch_size,

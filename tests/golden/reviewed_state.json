@@ -888,7 +888,7 @@
       "precision": "float32",
       "preset_name": "original_tiny",
       "text_templates": null,
-      "tiling_grid_size": null
+      "tiling_grid_sizes": []
     },
     "text_templates": null,
     "tuning": {

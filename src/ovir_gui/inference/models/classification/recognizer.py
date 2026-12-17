@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 
-from open_vocabulary_classification import ClassificationResult, ClassScores, OpenVocabularyClassifier
+import numpy as np
+from open_vocabulary_classification import ClassificationResult, ClassScores, ImageTiling, OpenVocabularyClassifier
 from PIL import Image
 
 from ....data_types import ImageSize
@@ -35,6 +36,21 @@ class ClassificationRecognizer(Recognizer[ClassificationModel]):
     def _apply_model(self) -> None:
         self._classifier.settings = self._model.settings
 
+    def _classify(self, images: list[Image.Image], query_layout: ClassifierQueryLayout) -> list[ClassificationResult]:
+        # With several grids, the whole picture and the tiles of every grid are views of one picture, and each class
+        # keeps its highest logit over all of them, so an object counts in whichever grid it fills a tile of.
+        grid_sizes: tuple[int, ...] = self._model.tiling_grid_sizes
+        if not grid_sizes:
+            return self._classifier.classify_images(images, query_layout.prompt)
+        views = np.concatenate(
+            [
+                self._classifier.embed_images(images, ImageTiling(grid_size=size, is_full_image_included=index == 0))
+                for index, size in enumerate(grid_sizes)
+            ],
+            axis=1,
+        )
+        return self._classifier.classify_embeddings(views, query_layout.prompt)
+
     def recognize(self, pictures: Sequence[KeyedPicture], prompt: LabeledPrompt) -> list[FrameResult]:
         """
         Score the classes of the prompt on every picture, keeping the logit of every text vector.
@@ -53,9 +69,7 @@ class ClassificationRecognizer(Recognizer[ClassificationModel]):
         """
         images: list[Image.Image] = [picture.image for picture in pictures]
         query_layout: ClassifierQueryLayout = self._prompts.build(prompt)
-        results: list[ClassificationResult] = self._classifier.classify_images(
-            images, query_layout.prompt, self._model.tiling
-        )
+        results: list[ClassificationResult] = self._classify(images, query_layout)
         logit_layout: LogitLayout = query_layout.logit_layout_of(
             results[0].layout, prompt, self._classifier.logit_scale, self._classifier.logit_bias
         )

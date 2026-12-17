@@ -1,6 +1,7 @@
 import type { ModelSelection, ModelState, TaskValue } from "@/api/types";
 import { taskViewOf } from "@/domain/taskViews";
 import { NumberField } from "@/components/NumberField";
+import { TilingPicker } from "@/features/inference/TilingPicker";
 
 interface InferenceSettingsProps {
   readonly model: ModelState;
@@ -8,8 +9,6 @@ interface InferenceSettingsProps {
   readonly isDisabled: boolean;
   readonly onChange: (update: Partial<ModelSelection>) => void;
 }
-
-const TILING_CHOICES = [null, 2, 3, 4];
 
 export function InferenceSettings({
   model,
@@ -88,20 +87,11 @@ export function InferenceSettings({
             ))}
           </select>
           <span>Tiling</span>
-          <select
-            value={selection.tiling_grid_size ?? ""}
-            disabled={isDisabled}
-            title="Also classify overlapping tiles of each picture, so small objects count"
-            onChange={(event) =>
-              change({ tiling_grid_size: event.target.value === "" ? null : Number(event.target.value) })
-            }
-          >
-            {TILING_CHOICES.map((choice) => (
-              <option key={choice ?? "off"} value={choice ?? ""}>
-                {choice === null ? "Off" : `${choice}×${choice} tiles + whole`}
-              </option>
-            ))}
-          </select>
+          <TilingPicker
+            gridSizes={selection.tiling_grid_sizes}
+            isDisabled={isDisabled}
+            onChange={(gridSizes) => change({ tiling_grid_sizes: gridSizes })}
+          />
         </>
       )}
       {confidenceLabel !== null && (

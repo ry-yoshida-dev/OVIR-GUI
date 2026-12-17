@@ -13,7 +13,7 @@ const SELECTION: ModelSelection = {
   nms_iou_threshold: null,
   image_pooling: null,
   box_detector_label: null,
-  tiling_grid_size: null,
+  tiling_grid_sizes: [],
   text_templates: null,
   aggregation: null,
   batch_size: 8,

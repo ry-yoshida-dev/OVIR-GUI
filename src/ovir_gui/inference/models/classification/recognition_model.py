@@ -12,7 +12,6 @@ from open_vocabulary_classification import (
     ClassifierSettings,
     Device,
     ImagePooling,
-    ImageTiling,
     Precision,
     PromptAggregation,
     ScoreActivation,
@@ -51,7 +50,7 @@ class ClassificationModel(RecognitionModel):
         self,
         preset: ModelPreset,
         settings: ClassifierSettings,
-        tiling: ImageTiling | None = None,
+        tiling_grid_sizes: tuple[int, ...] = (),
     ) -> None:
         """
         Keep the preset and its settings.
@@ -62,13 +61,13 @@ class ClassificationModel(RecognitionModel):
             Preset the settings were read from.
         settings : ClassifierSettings
             Library settings, possibly overridden.
-        tiling : ImageTiling | None, optional
-            Grid of tiles each picture is classified on besides the whole picture; ``None`` classifies the whole
-            picture only.
+        tiling_grid_sizes : tuple[int, ...], optional
+            Grids each picture is also classified on besides the whole picture, each by its tiles along a side in
+            increasing order; ``()`` classifies the whole picture only.
         """
         super().__init__(preset)
         self._settings: ClassifierSettings = settings
-        self._tiling: ImageTiling | None = tiling
+        self._tiling_grid_sizes: tuple[int, ...] = tiling_grid_sizes
 
     @classmethod
     def from_preset(cls, preset: ModelPreset) -> "ClassificationModel":
@@ -213,7 +212,8 @@ class ClassificationModel(RecognitionModel):
             ProfileOption("Pooling", self._settings.image_pooling.value),
             ProfileOption("Templates", " | ".join(self._settings.text_templates)),
             ProfileOption(
-                "Tiling", "off" if self._tiling is None else f"{self._tiling.grid_size}x{self._tiling.grid_size}"
+                "Tiling",
+                " + ".join(f"{size}x{size}" for size in self._tiling_grid_sizes) if self._tiling_grid_sizes else "off",
             ),
             *self._text_vector_options(),
         )
@@ -275,16 +275,16 @@ class ClassificationModel(RecognitionModel):
         return (ProfileOption("Text vectors", " → ".join(self.unit_title_of(step.unit) for step in steps)),)
 
     @property
-    def tiling(self) -> ImageTiling | None:
+    def tiling_grid_sizes(self) -> tuple[int, ...]:
         """
-        Grid of tiles each picture is classified on.
+        Grids each picture is also classified on, each by its tiles along a side.
 
         Returns
         -------
-        ImageTiling | None
-            ``None`` when only the whole picture is classified.
+        tuple[int, ...]
+            Increasing grid sizes; ``()`` when only the whole picture is classified.
         """
-        return self._tiling
+        return self._tiling_grid_sizes
 
     @property
     def text_templates(self) -> tuple[str, ...]:
@@ -331,7 +331,7 @@ class ClassificationModel(RecognitionModel):
         return replace(
             super().as_selection(),
             image_pooling=self._settings.image_pooling.value,
-            tiling_grid_size=None if self._tiling is None else self._tiling.grid_size,
+            tiling_grid_sizes=self._tiling_grid_sizes,
             text_templates=self._settings.text_templates,
             aggregation=self._settings.aggregation,
             batch_size=self._settings.batch_size,
@@ -383,7 +383,7 @@ class ClassificationModel(RecognitionModel):
                 aggregation=self._settings.aggregation if selection.aggregation is None else selection.aggregation,
                 batch_size=self._settings.batch_size if selection.batch_size is None else selection.batch_size,
             ),
-            None if selection.tiling_grid_size is None else ImageTiling(grid_size=selection.tiling_grid_size),
+            selection.tiling_grid_sizes,
         )
 
     def build_recognizer(self) -> "Recognizer[ClassificationModel]":

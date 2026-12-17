@@ -168,7 +168,7 @@ export interface ModelSelection {
   readonly nms_iou_threshold: number | null;
   readonly image_pooling: string | null;
   readonly box_detector_label: string | null;
-  readonly tiling_grid_size: number | null;
+  readonly tiling_grid_sizes: readonly number[];
   readonly text_templates: readonly string[] | null;
   readonly aggregation: readonly AggregationStep[] | null;
   readonly batch_size: number | null;

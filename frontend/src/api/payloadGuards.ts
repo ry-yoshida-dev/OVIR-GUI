@@ -92,7 +92,7 @@ const isModelSelection = objectOf<Api.ModelSelection>({
   nms_iou_threshold: isNullableNumber,
   image_pooling: isNullableString,
   box_detector_label: isNullableString,
-  tiling_grid_size: isNullableNumber,
+  tiling_grid_sizes: isNumbers,
   text_templates: nullable(isStrings),
   aggregation: nullable(isAggregationSteps),
   batch_size: isNullableNumber,

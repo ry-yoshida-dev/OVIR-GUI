@@ -119,7 +119,7 @@ class RecognitionRoutes:
                     nms_iou_threshold=body.nms_iou_threshold,
                     image_pooling=body.image_pooling,
                     box_detector_label=body.box_detector_label,
-                    tiling_grid_size=body.tiling_grid_size,
+                    tiling_grid_sizes=tuple(body.tiling_grid_sizes),
                     text_templates=None if body.text_templates is None else tuple(body.text_templates),
                     aggregation=None
                     if body.aggregation is None

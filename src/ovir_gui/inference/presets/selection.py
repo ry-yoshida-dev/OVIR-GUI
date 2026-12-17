@@ -36,8 +36,9 @@ class ModelSelection:
     box_detector_label : str | None
         Detection preset ``"<backend>/<name>"`` finding the boxes a segmenter masks; ``None`` keeps the box detector
         of the segmentation preset.
-    tiling_grid_size : int | None
-        Tiles along each side a classifier also scores every picture on; ``None`` scores the whole picture only.
+    tiling_grid_sizes : tuple[int, ...]
+        Grids a classifier also scores every picture on, each by its tiles along a side in increasing order, so that
+        objects of different sizes each fill a tile of one grid; ``()`` scores the whole picture only.
     text_templates : tuple[str, ...] | None
         Sentences with one ``{}`` every phrase of a classifier is filled into; ``("{}",)`` uses the phrase as it is
         and ``None`` keeps the templates of the preset.
@@ -50,8 +51,8 @@ class ModelSelection:
     Raises
     ------
     ValueError
-        If a threshold is outside ``[0, 1]``, the tiling grid is smaller than 2, no text template is given or the
-        batch size is not a positive power of two.
+        If a threshold is outside ``[0, 1]``, a tiling grid is smaller than 2, the grids are not increasing, no text
+        template is given or the batch size is not a positive power of two.
     """
 
     task: RecognitionTask
@@ -63,7 +64,7 @@ class ModelSelection:
     nms_iou_threshold: float | None = None
     image_pooling: str | None = None
     box_detector_label: str | None = None
-    tiling_grid_size: int | None = None
+    tiling_grid_sizes: tuple[int, ...] = ()
     text_templates: tuple[str, ...] | None = None
     aggregation: PromptAggregation | None = None
     batch_size: int | None = None
@@ -75,8 +76,10 @@ class ModelSelection:
         ):
             if value is not None and not 0.0 <= value <= 1.0:
                 raise ValueError(f"{name} must be in [0, 1]. got {value}")
-        if self.tiling_grid_size is not None and self.tiling_grid_size < 2:
-            raise ValueError(f"tiling_grid_size must be at least 2. got {self.tiling_grid_size}")
+        if any(size < 2 for size in self.tiling_grid_sizes):
+            raise ValueError(f"tiling_grid_sizes must be at least 2. got {self.tiling_grid_sizes}")
+        if list(self.tiling_grid_sizes) != sorted(set(self.tiling_grid_sizes)):
+            raise ValueError(f"tiling_grid_sizes must be increasing. got {self.tiling_grid_sizes}")
         if self.text_templates is not None and not self.text_templates:
             raise ValueError("text_templates must hold at least one template; use ('{}',) for the phrase as it is.")
         if self.batch_size is not None and (self.batch_size < 1 or self.batch_size & (self.batch_size - 1)):

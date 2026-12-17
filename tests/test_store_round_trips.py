@@ -84,6 +84,7 @@ class TestStoreRoundTrips:
                     preset_name="openai_vit_b16",
                     device=ComputeDevice.CPU,
                     precision=ComputePrecision.FLOAT32,
+                    tiling_grid_sizes=(2, 4),
                     aggregation=PromptAggregation.of(
                         [
                             AggregationStep(
@@ -135,6 +136,24 @@ class TestStoreRoundTrips:
             frame_step=5, inference_mode=InferenceMode.ALL, is_auto_inference=False
         )
         assert loaded.task_settings == dict.fromkeys(RecognitionTask, shared)
+
+    def test_one_tiling_grid_of_earlier_sessions_is_read_as_a_list(self, tmp_path: Path) -> None:
+        store: SessionStore = SessionStore(tmp_path)
+        selection: ModelSelection = ModelSelection(
+            task=RecognitionTask.CLASSIFICATION,
+            backend="clip",
+            preset_name="openai_vit_b16",
+            device=ComputeDevice.CPU,
+            precision=ComputePrecision.FLOAT32,
+            tiling_grid_sizes=(3,),
+        )
+        store.save(Session(selections={RecognitionTask.CLASSIFICATION: selection}))
+        path: Path = tmp_path / SessionStore.FILE_NAME
+        content = json.loads(path.read_text("utf-8"))
+        assert content["selections"][0]["tiling"] == [3]
+        content["selections"][0]["tiling"] = 3
+        _ = path.write_text(json.dumps(content), "utf-8")
+        assert store.load().selections == {RecognitionTask.CLASSIFICATION: selection}
 
     def test_class_thresholds_round_trip(self, tmp_path: Path) -> None:
         thresholds: dict[RecognitionTask, ClassThresholds] = {

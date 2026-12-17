@@ -182,7 +182,7 @@ class SessionStore:
             "nms": selection.nms_iou_threshold,
             "pooling": selection.image_pooling,
             "box_detector": selection.box_detector_label,
-            "tiling": selection.tiling_grid_size,
+            "tiling": list[JsonValue](selection.tiling_grid_sizes),
             "templates": None if selection.text_templates is None else list[JsonValue](selection.text_templates),
             "aggregation": None
             if selection.aggregation is None
@@ -202,7 +202,16 @@ class SessionStore:
         return selections
 
     @staticmethod
-    def _selection_of(content: dict[str, JsonValue]) -> ModelSelection:
+    def _tiling_grid_sizes_of(value: JsonValue) -> tuple[int, ...]:
+        # Sessions saved before several grids could be chosen hold one grid size or null.
+        if value is None:
+            return ()
+        if isinstance(value, int):
+            return (JsonFields.integer_of(value, "tiling"),)
+        return tuple(JsonFields.integer_of(size, "tiling") for size in JsonFields.list_of(value, "tiling"))
+
+    @classmethod
+    def _selection_of(cls, content: dict[str, JsonValue]) -> ModelSelection:
         def optional_number(key: str) -> float | None:
             raw: JsonValue = content.get(key)
             return None if raw is None else JsonFields.number_of(raw, key)
@@ -221,9 +230,7 @@ class SessionStore:
             nms_iou_threshold=optional_number("nms"),
             image_pooling=optional_string("pooling"),
             box_detector_label=optional_string("box_detector"),
-            tiling_grid_size=None
-            if content.get("tiling") is None
-            else JsonFields.integer_of(content.get("tiling"), "tiling"),
+            tiling_grid_sizes=cls._tiling_grid_sizes_of(content.get("tiling")),
             text_templates=None
             if content.get("templates") is None
             else tuple(
