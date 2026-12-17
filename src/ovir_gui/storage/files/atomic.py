@@ -73,7 +73,8 @@ class AtomicFile:
         """
         with self.staged() as partial_path:
             yield partial_path
-            with partial_path.open("rb") as written:
+            # Windows flushes only through a handle opened for writing.
+            with partial_path.open("r+b") as written:
                 os.fsync(written.fileno())
             partial_path.replace(self._path)
 
