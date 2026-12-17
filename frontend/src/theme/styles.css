@@ -5558,3 +5558,41 @@ table.grid td.spacer-cell {
 .score-bar.below .score-bar-fill {
   background: var(--text-faint);
 }
+
+.review-axis {
+  align-items: start;
+  padding-top: 0;
+}
+
+.review-axis.disabled .review-axis-ends {
+  opacity: 0.4;
+}
+
+.review-axis-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--font-size-caption);
+  color: var(--text-muted);
+}
+
+.review-axis-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.box-pair-glyph rect {
+  fill: none;
+  stroke-width: 1.4;
+}
+
+.box-pair-glyph .kept {
+  stroke: var(--text-muted);
+}
+
+.box-pair-glyph .removed {
+  fill: var(--border);
+  stroke: var(--text-faint);
+}

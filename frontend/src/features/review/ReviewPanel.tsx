@@ -20,6 +20,7 @@ import { toggledMembership } from "@/domain/sets";
 import { ResetGlyph } from "@/components/Glyphs";
 import { DistributionChartRow } from "./DistributionChartRow";
 import { ResultsHeading } from "@/features/findings/ResultsHeading";
+import { BoxPairGlyph, ReviewAxis } from "./ReviewAxis";
 import { ScoreChartRow } from "./ScoreChartRow";
 
 interface ReviewPanelProps {
@@ -517,7 +518,7 @@ export function ReviewPanel({
                 })
               }
             />
-            Remove duplicates
+            Apply NMS
           </label>
         )}
         {!isCollapsed && shownModeValue !== "similarity" && (
@@ -566,6 +567,26 @@ export function ReviewPanel({
               colorOf={colorOf}
               onToggleExpanded={toggleExpanded}
               onThresholdsChange={onThresholdsChange}
+            />
+          )}
+          {shownModeValue === "confidence" && (
+            <ReviewAxis lower="Dimmed or hidden" upper="Kept" />
+          )}
+          {shownModeValue === "overlap" && overlaps !== null && (
+            <ReviewAxis
+              lower={
+                <>
+                  <BoxPairGlyph isDuplicate={false} />
+                  Both kept
+                </>
+              }
+              upper={
+                <>
+                  Lower score removed
+                  <BoxPairGlyph isDuplicate />
+                </>
+              }
+              isDisabled={!suppression.is_enabled}
             />
           )}
         </div>
