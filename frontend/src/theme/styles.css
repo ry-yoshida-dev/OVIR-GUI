@@ -5596,3 +5596,35 @@ table.grid td.spacer-cell {
   fill: var(--border);
   stroke: var(--text-faint);
 }
+
+.gap-bridging {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gap-bridging-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.gap-bridging-event {
+  fill: var(--picture-finding);
+  fill-opacity: 0.25;
+  stroke: var(--picture-finding);
+  stroke-width: 1;
+}
+
+.gap-bridging-event-text {
+  font: 600 7.5px var(--font);
+  fill: var(--text);
+  text-anchor: middle;
+}

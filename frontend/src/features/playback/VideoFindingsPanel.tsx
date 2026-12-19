@@ -7,6 +7,7 @@ import { toggledMembership } from "@/domain/sets";
 import { VideoEventBuilder } from "@/domain/videoEvents";
 import { CountChart } from "./CountChart";
 import { FrameFindings } from "./FrameFindings";
+import { GapBridgingPicture } from "./GapBridgingPicture";
 import { PlaybackCursor } from "./PlaybackCursor";
 import { VideoEventTable } from "./VideoEventTable";
 import { ExportGlyph } from "@/components/Glyphs";
@@ -53,6 +54,7 @@ export function VideoFindingsPanel({
   const [hoveredClass, setHoveredClass] = useState<string | null>(null);
   const [pinnedClass, setPinnedClass] = useState<string | null>(null);
   const [isFollowing, setIsFollowing] = useState(true);
+  const [isExplaining, setIsExplaining] = useState(false);
   const shownFrame = current === null ? null : (current.frame ?? 0);
   const playhead = useMemo(
     () => (shownFrame === null ? null : { position, isFollowingPlayer, shownFrame }),
@@ -149,20 +151,31 @@ export function VideoFindingsPanel({
             <span className="grow" />
             <label className="small" title="Scroll the event list to follow the playback position">
               <input type="checkbox" checked={isFollowing} onChange={(event) => setIsFollowing(event.target.checked)} />
-              Follow
+              Scroll with playback
             </label>
-            <span className="small muted" title="Sampled frames without the class that still belong to the same event">
-              bridge gaps of
+            <span
+              className="gap-bridging"
+              onMouseEnter={() => setIsExplaining(true)}
+              onMouseLeave={() => setIsExplaining(false)}
+              onFocus={() => setIsExplaining(true)}
+              onBlur={() => setIsExplaining(false)}
+            >
+              <span className="small muted">Join across</span>
+              <NumberField
+                value={allowedMissCount}
+                minimum={0}
+                maximum={1000}
+                step={1}
+                width={48}
+                onCommit={(value) => setAllowedMissCount(Math.max(0, Math.round(value)))}
+              />
+              <span className="small muted">missed frames</span>
+              {isExplaining && (
+                <span className="gap-bridging-popover">
+                  <GapBridgingPicture allowedMissCount={allowedMissCount} />
+                </span>
+              )}
             </span>
-            <NumberField
-              value={allowedMissCount}
-              minimum={0}
-              maximum={1000}
-              step={1}
-              width={48}
-              onCommit={(value) => setAllowedMissCount(Math.max(0, Math.round(value)))}
-            />
-            <span className="small muted">samples</span>
           </div>
           <VideoEventTable
             events={listedEvents}
