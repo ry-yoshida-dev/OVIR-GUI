@@ -2986,29 +2986,15 @@ input.is-invalid {
   gap: 16px;
 }
 
-.crop-figure {
-  width: 112px;
-  height: 84px;
-  flex: none;
-  border-radius: var(--radius);
-  background: var(--canvas-raised);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.crop-figure-outside {
+  fill: oklch(0.2 0.02 260 / 0.45);
 }
 
 .crop-figure-crop {
-  border: 1.5px dashed var(--text-faint);
-  border-radius: var(--radius);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.crop-figure-box {
-  border: 2px solid var(--accent);
-  border-radius: 2px;
-  background: var(--accent-soft);
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 2.5;
 }
 
 .kbd {
