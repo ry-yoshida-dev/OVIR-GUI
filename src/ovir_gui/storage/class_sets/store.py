@@ -238,8 +238,7 @@ class ClassSetStore:
         target_path: Path = self.path_of(new_name)
         if not source_path.is_file():
             raise FileNotFoundError(f"No class set named '{name.strip()}' is saved.")
-        is_same_set: bool = new_name.strip().casefold() == name.strip().casefold()
-        if target_path.exists() and not is_same_set:
+        if target_path.exists() and not target_path.samefile(source_path):
             raise FileExistsError(f"A class set named '{new_name.strip()}' already exists.")
         source_path.rename(target_path)
 

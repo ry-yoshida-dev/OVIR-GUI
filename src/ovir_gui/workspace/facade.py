@@ -513,7 +513,8 @@ class Workspace:
         Returns
         -------
         str
-            One line; empty when the shown picture was not recognized since it was shown.
+            One line; empty when the shown picture was not recognized since it was shown, except while a video plays,
+            when it tells the latest recognition of the playing video.
         """
         return self._working.summary
 
@@ -571,7 +572,7 @@ class Workspace:
         self._working.is_playing = is_playing
         if key != current:
             self._working.current_key = key
-            if current is None or current.path != path:
+            if current is None or current.path != path or not is_playing:
                 self._working.summary = ""
             self._session.save()
         self._notifier.changed(WorkspaceTopic.STATE)
@@ -639,21 +640,21 @@ class Workspace:
             raise ValueError(f"No {task.value} models are available.")
         if task is self._settings.task:
             return
-        is_media_kept: bool = self._working.switch_media(self._settings.task, task)
+        self._working.switch_media(self._settings.task, task)
         kept_comparison: ModelProfile | None = self._working.switch_comparison(self._settings.task, task)
         self._settings.task = task
         self._planner.unpin()
         self._profiles.show_profile_of_task()
         self._profiles.restore_comparison(kept_comparison)
         self._settings_changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
-        if not is_media_kept:
-            self._media_list.restore_session()
+        self._media_list.restore_session()
 
     def edit_classes(self, edit: Callable[[ClassWorkbench], object]) -> None:
         """
         Change the classes, phrases or reference images of the current task.
 
-        They are remembered with their reference images, and outdated pictures are recognized again.
+        They are remembered with their reference images and the drawings that follow them, and outdated pictures are
+        recognized again.
 
         Parameters
         ----------
@@ -662,6 +663,7 @@ class Workspace:
         """
         edit(self._workbench)
         self._class_saves[self._settings.task].save_soon()
+        self._picture_prompts.save()
         self._planner.forget_failures()
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS, WorkspaceTopic.CLASS_SETS)
         self._jobs.restart_background()

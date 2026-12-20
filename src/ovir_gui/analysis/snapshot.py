@@ -26,6 +26,8 @@ class AnalysisSnapshot:
         Current classes.
     review_filter : ReviewFilter
         Label mode, minimums and duplicate suppression of the review.
+    picture_count : int
+        Pictures of the open media to recognize, the recognized ones of ``shown`` included.
     """
 
     task: RecognitionTask
@@ -33,6 +35,7 @@ class AnalysisSnapshot:
     compared: Mapping[FrameKey, StoredResult] | None
     class_names: tuple[str, ...]
     review_filter: ReviewFilter
+    picture_count: int
 
     def statistics(self) -> ResultStatistics:
         """
@@ -56,4 +59,4 @@ class AnalysisSnapshot:
         """
         if self.compared is None:
             return None
-        return ProfileComparison.between(self.shown, self.compared, self.class_names, self.review_filter)
+        return ProfileComparison.between(self.task, self.shown, self.compared, self.class_names, self.review_filter)

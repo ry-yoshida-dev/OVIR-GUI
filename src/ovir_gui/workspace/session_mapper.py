@@ -76,9 +76,9 @@ class SessionMapper:
             if task_settings.is_auto_inference is not None:
                 self._settings.is_auto_inference_by_task[task] = task_settings.is_auto_inference
 
-    def take_unopened_media(self, task: RecognitionTask) -> SessionMedia | None:
+    def unopened_media(self, task: RecognitionTask) -> SessionMedia | None:
         """
-        Remembered media of a task not opened yet in this run, handed out once.
+        Remembered media of a task not opened yet in this run, kept until ``forget_unopened_media``.
 
         Parameters
         ----------
@@ -88,9 +88,20 @@ class SessionMapper:
         Returns
         -------
         SessionMedia | None
-            Media of the last session; ``None`` when none were remembered or they were taken already.
+            Media of the last session; ``None`` when none were remembered or they were opened already.
         """
-        return self._unopened_media.pop(task, None)
+        return self._unopened_media.get(task)
+
+    def forget_unopened_media(self, task: RecognitionTask) -> None:
+        """
+        Stop remembering the media of the last session of a task, once they were opened again.
+
+        Parameters
+        ----------
+        task : RecognitionTask
+            Task whose remembered media were opened.
+        """
+        _ = self._unopened_media.pop(task, None)
 
     def media_paths(self) -> frozenset[Path]:
         """
@@ -118,8 +129,10 @@ class SessionMapper:
         """
         media: dict[RecognitionTask, SessionMedia] = dict(self._unopened_media)
         for task, parked in self._working.parked_media.items():
-            media[task] = self._media_of(tuple(parked.media), parked.current_key)
-        media[self._settings.task] = self._media_of(tuple(self._working.media), self._working.current_key)
+            media[task] = self._remembered_with(task, tuple(parked.media), parked.current_key)
+        media[self._settings.task] = self._remembered_with(
+            self._settings.task, tuple(self._working.media), self._working.current_key
+        )
         return Session(
             media=media,
             task=self._settings.task,
@@ -139,6 +152,17 @@ class SessionMapper:
             },
             selections={task: setup.as_selection() for task, setup in self._settings.setups.items()},
         )
+
+    def _remembered_with(
+        self, task: RecognitionTask, paths: tuple[Path, ...], current_key: FrameKey | None
+    ) -> SessionMedia:
+        unopened: SessionMedia | None = self._unopened_media.get(task)
+        if unopened is None:
+            return self._media_of(paths, current_key)
+        kept: tuple[Path, ...] = (*unopened.paths, *(path for path in paths if path not in unopened.paths))
+        if current_key is None:
+            return SessionMedia(kept, unopened.current_path, unopened.current_frame_index)
+        return self._media_of(kept, current_key)
 
     @staticmethod
     def _media_of(paths: tuple[Path, ...], current_key: FrameKey | None) -> SessionMedia:

@@ -2,6 +2,7 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..wording import CountedNoun
 from .kind import MediaKind
 
 
@@ -18,18 +19,21 @@ class MediaCollection:
         Files that were already known.
     unsupported_count : int
         Given paths that are neither directories nor supported files.
+    unreadable_folder_count : int
+        Given directories whose contents could not be listed, e.g. for lack of permission.
     """
 
     media_paths: tuple[Path, ...]
     duplicate_count: int
     unsupported_count: int
+    unreadable_folder_count: int = 0
 
     @classmethod
     def gather(cls, candidate_paths: Iterable[Path], known_paths: Collection[Path]) -> "MediaCollection":
         """
         Expand image and video files and those directly inside directories.
 
-        Hidden files inside directories are skipped.
+        Hidden files inside directories are skipped, and a directory that cannot be listed is counted and skipped.
 
         Parameters
         ----------
@@ -47,13 +51,17 @@ class MediaCollection:
         seen_paths: set[Path] = set(known_paths)
         duplicate_count: int = 0
         unsupported_count: int = 0
+        unreadable_folder_count: int = 0
         for candidate_path in candidate_paths:
             found_paths: list[Path]
             if candidate_path.is_dir():
+                try:
+                    entries: list[Path] = list(candidate_path.iterdir())
+                except OSError:
+                    unreadable_folder_count += 1
+                    continue
                 found_paths = sorted(
-                    entry
-                    for entry in candidate_path.iterdir()
-                    if not entry.name.startswith(".") and MediaKind.is_supported(entry)
+                    entry for entry in entries if not entry.name.startswith(".") and MediaKind.is_supported(entry)
                 )
             elif MediaKind.is_supported(candidate_path):
                 found_paths = [candidate_path]
@@ -71,6 +79,7 @@ class MediaCollection:
             media_paths=tuple(media_paths),
             duplicate_count=duplicate_count,
             unsupported_count=unsupported_count,
+            unreadable_folder_count=unreadable_folder_count,
         )
 
     def describe(self, headline: str) -> str:
@@ -85,11 +94,13 @@ class MediaCollection:
         Returns
         -------
         str
-            ``headline`` followed by the duplicate and unsupported counts in parentheses when there are any.
+            ``headline`` followed by the duplicate, unsupported and unreadable folder counts in parentheses, if any.
         """
         notes: list[str] = []
         if self.duplicate_count:
             notes.append(f"{self.duplicate_count} already open")
         if self.unsupported_count:
             notes.append(f"{self.unsupported_count} unsupported skipped")
+        if self.unreadable_folder_count:
+            notes.append(f"{CountedNoun('folder').of(self.unreadable_folder_count)} could not be read")
         return f"{headline} ({', '.join(notes)})." if notes else f"{headline}."

@@ -133,6 +133,8 @@ class DuplicateSuppression:
             Copy whose overlap of ``old_name`` belongs to ``new_name``.
         """
         overlaps: dict[str, float] = dict(self._class_overlap_thresholds)
+        if old_name != new_name:
+            _ = overlaps.pop(new_name, None)
         if old_name in overlaps:
             overlaps[new_name] = overlaps.pop(old_name)
         return DuplicateSuppression(self._is_enabled, self._overlap_threshold, overlaps)

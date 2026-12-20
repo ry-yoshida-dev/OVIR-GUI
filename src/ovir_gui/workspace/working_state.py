@@ -77,7 +77,7 @@ class WorkingState:
         self.is_playing = False
         self.summary = ""
 
-    def switch_media(self, leaving: RecognitionTask, entering: RecognitionTask) -> bool:
+    def switch_media(self, leaving: RecognitionTask, entering: RecognitionTask) -> None:
         """
         Keep the open media of the task left and open those of the task entered.
 
@@ -86,19 +86,13 @@ class WorkingState:
         leaving : RecognitionTask
             Task whose media and shown picture are kept aside.
         entering : RecognitionTask
-            Task whose kept media and shown picture are opened again.
-
-        Returns
-        -------
-        bool
-            Whether the task entered had media kept; otherwise nothing is open afterwards.
+            Task whose kept media and shown picture are opened again; nothing is open when it had none kept.
         """
         self.parked_media[leaving] = TaskMedia(self.media, self.current_key)
         entered: TaskMedia | None = self.parked_media.pop(entering, None)
         self.media = {} if entered is None else entered.media
         self.show_key(None if entered is None else entered.current_key)
         self.requested_key = None
-        return entered is not None
 
     def switch_comparison(self, leaving: RecognitionTask, entering: RecognitionTask) -> ModelProfile | None:
         """

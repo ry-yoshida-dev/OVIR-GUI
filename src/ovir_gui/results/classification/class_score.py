@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 
 
@@ -23,6 +24,11 @@ class ClassScore:
         Text template of the text vector that scored highest, ``"{}"`` for the phrase as written; ``None`` for a
         reference image, once the templates were merged into one text vector, or for results stored before it was
         recorded.
+
+    Raises
+    ------
+    ValueError
+        If the score, logit or similarity is not a finite number, which no saved result could hold.
     """
 
     class_name: str
@@ -31,3 +37,8 @@ class ClassScore:
     matched_prompt: str | None
     similarity: float | None
     matched_template: str | None
+
+    def __post_init__(self) -> None:
+        numbers: tuple[float, ...] = (self.score, self.logit, *(() if self.similarity is None else (self.similarity,)))
+        if not all(math.isfinite(number) for number in numbers):
+            raise ValueError(f"score, logit and similarity of {self.class_name} must be finite numbers. got {numbers}")

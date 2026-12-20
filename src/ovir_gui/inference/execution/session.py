@@ -37,6 +37,7 @@ class RecognizerSession:
         self._model_hub_account: ModelHubAccount | None = model_hub_account
         self._recognizer: Recognizer[RecognitionModel] | None = None
         self._is_newly_loaded: bool = False
+        self._is_loaded_offline: bool = False
 
     @property
     def loaded_model(self) -> RecognitionModel | None:
@@ -118,7 +119,8 @@ class RecognizerSession:
         results: tuple[FrameResult, ...] | None = None
         memory_error_message: str = ""
         try:
-            results = tuple(recognizer.recognize(pictures, prompt))
+            with HubOfflineSwitch.loading_later(self._is_loaded_offline):
+                results = tuple(recognizer.recognize(pictures, prompt))
         except RuntimeError as error:
             if not DeviceMemoryError.describes(error):
                 raise
@@ -153,5 +155,6 @@ class RecognizerSession:
         self.unload()
         with HubOfflineSwitch.offline() if is_cache_needed else nullcontext():
             self._recognizer = model.build_recognizer()
+        self._is_loaded_offline = is_cache_needed
         self._is_newly_loaded = True
         return self._recognizer

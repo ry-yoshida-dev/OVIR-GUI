@@ -4,7 +4,7 @@ from pathlib import Path
 from .kind import MediaKind
 
 
-@dataclass(frozen=True, order=True)
+@dataclass(frozen=True)
 class FrameKey:
     """
     One recognizable picture: an image file, or one frame of a video file.

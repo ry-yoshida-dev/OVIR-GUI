@@ -1,4 +1,5 @@
 import contextlib
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,9 +49,17 @@ class OutputSnapshot:
                     file_times[path] = path.stat().st_mtime_ns
         return cls(directory=directory, file_times=file_times, directories=frozenset(directories))
 
-    def remove_new_files(self) -> tuple[int, int]:
+    def remove_new_files(self, written_paths: Collection[Path]) -> tuple[int, int]:
         """
-        Remove every file and empty folder that appeared since the snapshot, leaving whatever was there before.
+        Remove the files the export wrote that appeared since the snapshot, and the folders they leave empty.
+
+        Files that were there before, and new files the export did not write, such as a download landing in the same
+        folder meanwhile, are left as they are.
+
+        Parameters
+        ----------
+        written_paths : Collection[Path]
+            Files the export wrote or reserved.
 
         Returns
         -------
@@ -59,6 +68,7 @@ class OutputSnapshot:
         """
         if not self.directory.is_dir():
             return 0, 0
+        written: frozenset[Path] = frozenset(written_paths)
         removed_count: int = 0
         replaced_count: int = 0
         new_directories: list[Path] = [] if self.directory in self.directories else [self.directory]
@@ -68,11 +78,11 @@ class OutputSnapshot:
                     new_directories.append(path)
                 continue
             earlier_time: int | None = self.file_times.get(path)
-            if earlier_time is None:
+            if earlier_time is None and path in written:
                 with contextlib.suppress(FileNotFoundError):
                     path.unlink()
                     removed_count += 1
-            elif path.stat().st_mtime_ns != earlier_time:
+            elif earlier_time is not None and path.stat().st_mtime_ns != earlier_time:
                 replaced_count += 1
         for directory in sorted(new_directories, key=lambda path: len(path.parts), reverse=True):
             with contextlib.suppress(OSError):

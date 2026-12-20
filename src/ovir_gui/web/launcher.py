@@ -162,8 +162,11 @@ class WebLauncher:
             print(notice, flush=True)
         if self._embedding_policy.is_embedding_allowed:
             print(f"Pages of {', '.join(self._embedding_policy.parent_origins)} may embed it.", flush=True)
+        browser_timer: Timer | None = None
         if self._is_browser_opened:
-            Timer(self.BROWSER_DELAY_SECONDS, webbrowser.open, args=(self.url,)).start()
+            browser_timer = Timer(self.BROWSER_DELAY_SECONDS, webbrowser.open, args=(self.url,))
+            browser_timer.daemon = True
+            browser_timer.start()
         server: uvicorn.Server = uvicorn.Server(
             uvicorn.Config(
                 application.build(), log_level="warning", timeout_graceful_shutdown=self.SHUTDOWN_GRACE_SECONDS
@@ -171,6 +174,8 @@ class WebLauncher:
         )
         with contextlib.suppress(KeyboardInterrupt):
             server.run(listening_sockets)
+        if browser_timer is not None:
+            browser_timer.cancel()
         if not server.started:
             sys.exit(1)
 

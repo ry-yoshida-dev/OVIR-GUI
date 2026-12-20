@@ -1,5 +1,5 @@
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ...media import FrameKey
@@ -120,15 +120,24 @@ class ClosedUploads:
             paths, sum(path.stat().st_size for path in paths), not restorable_paths.isdisjoint(paths)
         )
 
-    def forget(self, selection: UploadSelection) -> None:
+    def forget(self, selection: UploadSelection) -> UploadSelection:
         """
         Forget every model's results on the picked files and the steps opening them again, on the owning thread.
+
+        A file opened again since ``find`` picked it, e.g. by uploading it once more, is left out and kept.
 
         Parameters
         ----------
         selection : UploadSelection
-            Files about to be deleted.
+            Files about to be deleted, from ``find``.
+
+        Returns
+        -------
+        UploadSelection
+            Picked files still closed, the ones to delete; its ``byte_count`` stays the one ``find`` measured.
         """
+        kept_paths: frozenset[Path] = self._kept_paths()
+        selection = replace(selection, paths=tuple(path for path in selection.paths if path not in kept_paths))
         self._forget_steps_on(selection.paths)
         is_changed: bool = False
         for profile in self._library.profiles:
@@ -141,6 +150,7 @@ class ClosedUploads:
         if is_changed:
             self._results_save.schedule()
             self._notifier.changed(WorkspaceTopic.RESULTS)
+        return selection
 
     def delete(self, selection: UploadSelection) -> None:
         """

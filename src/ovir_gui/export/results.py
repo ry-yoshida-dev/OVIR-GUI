@@ -96,10 +96,17 @@ class ResultExporter:
         """
         self._require_exportable(items, task, options)
         snapshot: OutputSnapshot = OutputSnapshot.of(options.output_directory)
+        stage_progress: ExportProgress = progress or ExportProgress()
+        pictures: PictureFiles = PictureFiles(
+            self._media, PictureNames(item.frame_key for item in items), stage_progress
+        )
+        written: list[Path] = []
         try:
-            return self._write(items, task, options, class_names, progress or ExportProgress())
+            return self._write(items, task, options, class_names, stage_progress, pictures, written)
         except ExportCancelled:
-            removed_count, replaced_count = snapshot.remove_new_files()
+            removed_count, replaced_count = snapshot.remove_new_files(
+                {*written, *pictures.written_paths, *pictures.targets.claimed_paths}
+            )
             raise ExportCancelled(removed_count, replaced_count) from None
 
     def _write(
@@ -109,13 +116,13 @@ class ResultExporter:
         options: ExportOptions,
         class_names: Sequence[str],
         progress: ExportProgress,
+        pictures: PictureFiles,
+        written: list[Path],
     ) -> ExportReport:
         directory: Path = options.output_directory
         export_format: ExportFormat = options.export_format
         directory.mkdir(parents=True, exist_ok=True)
-        pictures: PictureFiles = PictureFiles(self._media, PictureNames(item.frame_key for item in items), progress)
         frame_keys: list[FrameKey] = [item.frame_key for item in items]
-        written: list[Path] = []
         if export_format.is_picture_copied:
             with tempfile.TemporaryDirectory(prefix="ovir_export_") as temporary:
                 pictures.prepare(frame_keys, export_format.picture_identity, Path(temporary))

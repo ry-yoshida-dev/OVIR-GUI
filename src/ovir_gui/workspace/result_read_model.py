@@ -246,12 +246,16 @@ class ResultReadModel:
             return None
         compared: ResultCatalog | None = self.compared_catalog()
         frame_keys: tuple[FrameKey, ...] = self.recognized_keys(shown)
+        expected_keys: set[FrameKey] = {
+            key for item in self._working.media.values() for key in self.expected_keys(item)
+        }
         return AnalysisSnapshot(
             task=self._settings.task,
             shown=self._stored_results(shown, frame_keys),
             compared=None if compared is None else self._stored_results(compared, frame_keys),
             class_names=self._workbench.class_names,
             review_filter=self._review.review_filter,
+            picture_count=len(expected_keys.union(frame_keys)),
         )
 
     def outdated_keys(self, profile: ModelProfile, frame_keys: tuple[FrameKey, ...]) -> dict[FrameKey, PromptChange]:

@@ -219,6 +219,13 @@ class PicturePromptEditor:
         self._workbench.picture_board.redo(path)
         self._changed(self._shown_key_of(item))
 
+    def save(self) -> None:
+        """Remember the drawings of every task, e.g. after a class edit renamed or dropped some of them."""
+        self._notifier.save_reporting_failure(
+            lambda: self._store.save(self._workbench.picture_prompts_by_task),
+            "Could not remember the drawings",
+        )
+
     def _require_class(self, class_name: str) -> None:
         if class_name not in self._workbench.class_names:
             raise KeyError(f"'{class_name}' is not a class. Add it to the classes first.")
@@ -228,10 +235,7 @@ class PicturePromptEditor:
         return current if current is not None and current.path == item.path else item.key_at(None)
 
     def _changed(self, frame_key: FrameKey) -> None:
-        self._notifier.save_reporting_failure(
-            lambda: self._store.save(self._workbench.picture_prompts_by_task),
-            "Could not remember the drawings",
-        )
+        self.save()
         model: RecognitionModel = self._current_model()
         is_drawing_read: bool = any(kind.is_drawn_on_picture for kind in model.supported_query_kinds)
         is_shown: bool = frame_key == self._working.current_key

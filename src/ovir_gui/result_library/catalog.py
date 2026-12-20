@@ -238,8 +238,9 @@ class ResultCatalog:
         stored: StoredResult | None = self._results.get(frame_key)
         if stored is None:
             raise KeyError(f"{frame_key.label} has not been recognized")
+        changed: StoredResult = stored.with_accepted(frozenset(indices), is_accepted)
         self._mark_changed(frame_key.path)
-        self._results[frame_key] = stored.with_accepted(frozenset(indices), is_accepted)
+        self._results[frame_key] = changed
 
     def rescore(self, rescored: Callable[[FrameResult], FrameResult]) -> None:
         """

@@ -46,7 +46,7 @@ class TableExportWriter:
         task : RecognitionTask
             Task of the results.
         class_names : Sequence[str]
-            Classes in column order for classification.
+            Classes in column order for classification; classes only the results report follow.
         directory : Path
             Output directory.
 
@@ -56,6 +56,7 @@ class TableExportWriter:
             Written file.
         """
         directory.mkdir(parents=True, exist_ok=True)
+        class_names = self._with_result_classes(items, class_names)
         target: Path = directory / self.CSV_NAME
         with target.open("w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
@@ -112,7 +113,7 @@ class TableExportWriter:
         task : RecognitionTask
             Task of the results.
         class_names : Sequence[str]
-            Classes in id order.
+            Classes in id order; classes only the results report follow.
         directory : Path
             Output directory.
 
@@ -122,6 +123,7 @@ class TableExportWriter:
             Written file.
         """
         directory.mkdir(parents=True, exist_ok=True)
+        class_names = self._with_result_classes(items, class_names)
         pictures: list[JsonValue] = []
         for item in items:
             entry: dict[str, JsonValue] = {
@@ -175,3 +177,10 @@ class TableExportWriter:
     @staticmethod
     def _seconds_text(item: ExportItem) -> str:
         return "" if item.seconds is None else f"{item.seconds:.3f}"
+
+    @staticmethod
+    def _with_result_classes(items: Sequence[ExportItem], class_names: Sequence[str]) -> tuple[str, ...]:
+        ordered: dict[str, None] = dict.fromkeys(class_names)
+        for item in items:
+            ordered.update(dict.fromkeys(item.result.class_names))
+        return tuple(ordered)

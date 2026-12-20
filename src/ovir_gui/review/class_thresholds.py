@@ -186,9 +186,13 @@ class ClassThresholds:
             Copy whose minimums of ``old_name`` belong to ``new_name``.
         """
         class_minimums: dict[str, float] = dict(self._class_minimums)
+        prompt_minimums: dict[str, dict[str, float]] = self._plain_prompt_minimums()
+        if old_name == new_name:
+            return ClassThresholds(self._default_minimum, class_minimums, prompt_minimums)
+        _ = class_minimums.pop(new_name, None)
+        _ = prompt_minimums.pop(new_name, None)
         if old_name in class_minimums:
             class_minimums[new_name] = class_minimums.pop(old_name)
-        prompt_minimums: dict[str, dict[str, float]] = self._plain_prompt_minimums()
         if old_name in prompt_minimums:
             prompt_minimums[new_name] = {
                 renamed_prompts.get(prompt, prompt): minimum

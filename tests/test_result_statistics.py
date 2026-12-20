@@ -180,7 +180,11 @@ class TestProfileComparison:
             {FIRST: detection_of(instance_of("car", 0.8, 4.0), instance_of("car", 0.7, 150.0))}
         )
         comparison: ProfileComparison = ProfileComparison.between(
-            shown, compared, ("car",), ReviewFilter(ClassThresholds(0.5), DuplicateSuppression())
+            RecognitionTask.DETECTION,
+            shown,
+            compared,
+            ("car",),
+            ReviewFilter(ClassThresholds(0.5), DuplicateSuppression()),
         )
         car = comparison.classes[0]
         assert (car.shown_count, car.compared_count, car.matched_count) == (1, 2, 1)
@@ -203,6 +207,7 @@ class TestProfileComparison:
             }
         )
         comparison: ProfileComparison = ProfileComparison.between(
+            RecognitionTask.CLASSIFICATION,
             shown,
             compared,
             ("indoor", "outdoor"),

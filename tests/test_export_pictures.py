@@ -192,8 +192,14 @@ class TestExportPictures:
 
     def test_yolo_labels_never_replace_the_class_list(self, tmp_path: Path) -> None:
         key: FrameKey = FrameKey(self._image(tmp_path / "Classes.jpg"))
-        with pytest.raises(ValueError, match=r"classes\.txt"):
-            _ = self._export([key], ExportFormat.YOLO, RecognitionTask.DETECTION, tmp_path / "out")
+        _ = self._export([key], ExportFormat.YOLO, RecognitionTask.DETECTION, tmp_path / "out")
+        assert (tmp_path / "out" / "classes.txt").read_bytes() == "車\ndog\n".encode()
+        assert "Classes_2.txt" in set(self._contents(tmp_path / "out"))
+
+    def test_no_picture_is_named_like_the_class_list(self) -> None:
+        keys: list[FrameKey] = [FrameKey(Path("a/classes.jpg")), FrameKey(Path("b/classes_2.png"))]
+        names: PictureNames = PictureNames(keys)
+        assert [names.name_of(key) for key in keys] == ["classes_3", "classes_2"]
 
     @pytest.mark.parametrize(
         ("export_format", "task"),

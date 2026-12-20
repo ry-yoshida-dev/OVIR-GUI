@@ -175,7 +175,7 @@ class RunCommandLine:
         )
         if classes_text is not None and not class_names:
             self._parser.error("--classes lists no class")
-        classes_file: Path | None = namespace.classes_file
+        classes_file: Path | None = None if namespace.classes_file is None else namespace.classes_file.expanduser()
         if classes_file is not None and not classes_file.is_file():
             self._parser.error(f"--classes-file {classes_file} is not a file")
         data_directory: Path | None = namespace.data_dir
@@ -202,7 +202,7 @@ class RunCommandLine:
             task=task,
             preset=preset,
             class_names=class_names,
-            classes_file=None if classes_file is None else classes_file.expanduser().resolve(),
+            classes_file=None if classes_file is None else classes_file.resolve(),
             class_set_name=class_set_name,
             frame_step=frame_step,
             device=device,

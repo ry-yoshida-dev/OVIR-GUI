@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 
 from ...inference import (
     LicenseConsent,
@@ -374,16 +375,22 @@ class ModelChoice:
         """
         return weights_path in self.current_model().loading_signature()
 
-    def delete_weights(self, weights_path: str) -> None:
+    def weights_deletion(self, weights_path: str) -> Callable[[], None]:
         """
-        Delete the downloaded weights of a preset of the current task.
+        Check that the downloaded weights of a preset of the current task can be deleted, and return their deletion.
 
-        Its results are kept, and the weights are downloaded again when a model needing them loads.
+        Its results are kept, and the weights are downloaded again when a model needing them loads. The deletion reads
+        and removes large folders, so it is meant to run off the owning thread.
 
         Parameters
         ----------
         weights_path : str
             Weights path of the preset.
+
+        Returns
+        -------
+        Callable[[], None]
+            Deletes the weights; raises ``FileNotFoundError`` if they are not on this computer.
 
         Raises
         ------
@@ -391,8 +398,6 @@ class ModelChoice:
             If no preset of the current task uses the weights.
         ValueError
             If a foreground job runs or the chosen model loads the weights.
-        FileNotFoundError
-            If the weights are not on this computer.
         """
         if weights_path not in self._preset_weights_paths():
             raise KeyError(f"No model of this task uses {weights_path}.")
@@ -400,7 +405,7 @@ class ModelChoice:
             raise ValueError("Weights cannot be deleted while an inference is running.")
         if self.is_weights_in_use(weights_path):
             raise ValueError(f"{weights_path} is used by the chosen model; choose another model to delete it.")
-        self._weights_storage.delete(weights_path)
+        return partial(self._weights_storage.delete, weights_path)
 
     def _preset_weights_paths(self) -> tuple[str, ...]:
         task: RecognitionTask = self._settings.task

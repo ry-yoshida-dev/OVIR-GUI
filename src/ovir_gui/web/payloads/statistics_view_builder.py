@@ -62,15 +62,15 @@ class StatisticsViewBuilder:
     def _analyzed(cls, snapshot: AnalysisSnapshot) -> JsonObject:
         comparison: ProfileComparison | None = snapshot.comparison()
         return {
-            "statistics": cls._result_statistics(snapshot.statistics()),
+            "statistics": cls._result_statistics(snapshot.statistics(), snapshot.picture_count),
             "comparison": None if comparison is None else cls._comparison(comparison),
         }
 
     @classmethod
-    def _result_statistics(cls, statistics: ResultStatistics) -> JsonObject:
+    def _result_statistics(cls, statistics: ResultStatistics, picture_count: int) -> JsonObject:
         limit: int = cls.PICTURE_LIST_LIMIT
         return {
-            "picture_count": statistics.picture_count,
+            "picture_count": picture_count,
             "recognized_count": statistics.picture_count,
             "finding_count": statistics.finding_count,
             "kept_count": statistics.kept_count,

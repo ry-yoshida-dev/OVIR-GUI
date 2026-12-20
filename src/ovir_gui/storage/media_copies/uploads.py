@@ -126,7 +126,7 @@ class UploadStore:
 
     def _safe_parts(self, relative_name: str) -> tuple[str, ...]:
         parts: tuple[str, ...] = tuple(
-            part.strip()
+            part.strip().replace(":", "_")
             for part in relative_name.replace("\\", "/").split("/")
             if part.strip() not in self.SKIPPED_PARTS
         )

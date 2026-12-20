@@ -58,3 +58,7 @@ class TestUploadStore:
         _ = outside.write_bytes(b"other")
         store.delete((outside.resolve(), store.directory.resolve() / "missing.mov"))
         assert outside.is_file()
+
+    def test_drive_letters_in_the_name_stay_inside_the_folder(self, tmp_path: Path) -> None:
+        stored: Path = UploadStore(tmp_path).save("D:\\evil.png", io.BytesIO(b"picture"))
+        assert stored == tmp_path / "uploads" / "D_" / "evil.png"

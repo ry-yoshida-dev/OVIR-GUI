@@ -20,6 +20,13 @@ class TestClassPromotion:
             _ = vocabulary.promote_phrase(0, 1, 1)
         assert vocabulary.classes == (car,)
 
+    def test_moving_a_prompt_to_a_missing_class_changes_nothing(self) -> None:
+        car: ClassDefinition = ClassDefinition("car", ("car", "taxi"))
+        vocabulary: ClassVocabulary = self._vocabulary_of(car)
+        with pytest.raises(IndexError):
+            vocabulary.move_phrase(0, 1, 5, 0)
+        assert vocabulary.classes == (car,)
+
     @staticmethod
     def _vocabulary_of(definition: ClassDefinition) -> ClassVocabulary:
         vocabulary: ClassVocabulary = ClassVocabulary()

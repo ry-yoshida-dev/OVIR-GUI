@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 
 from .instance_mask import InstanceMask
@@ -21,6 +22,11 @@ class RecognizedInstance:
         Bounding box in pixels.
     mask : InstanceMask | None
         Pixels of the instance; ``None`` for detections.
+
+    Raises
+    ------
+    ValueError
+        If the confidence is not a finite number, which no saved result could hold.
     """
 
     class_name: str
@@ -28,6 +34,10 @@ class RecognizedInstance:
     confidence: float
     box: PixelBox
     mask: InstanceMask | None = None
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.confidence):
+            raise ValueError(f"confidence must be a finite number. got {self.confidence}")
 
     @property
     def area(self) -> float:

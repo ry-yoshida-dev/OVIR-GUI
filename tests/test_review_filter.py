@@ -66,6 +66,19 @@ class TestReviewFilter:
         findings: list[Finding] = [finding_of(0, "car", "car", 0.6, 1.0), finding_of(1, "car", "car", 0.3, 0.0)]
         assert review_filter.passing_indices(findings) == frozenset({0})
 
+    def test_renamed_class_drops_what_an_earlier_class_of_its_new_name_left(self) -> None:
+        thresholds: ClassThresholds = ClassThresholds(0.1, {"dog": 0.8}, {"dog": {"puppy": 0.9}})
+        renamed: ClassThresholds = thresholds.with_class_renamed("cat", "dog", {})
+        assert renamed.minimum_of("dog") == 0.1
+        assert renamed.minimum_of("dog", "puppy") == 0.1
+        suppression: DuplicateSuppression = DuplicateSuppression(True, 0.5, {"dog": 0.9})
+        assert suppression.with_class_renamed("cat", "dog").overlap_threshold_of("dog") == 0.5
+
+    def test_renamed_class_keeps_its_own_minimums(self) -> None:
+        thresholds: ClassThresholds = ClassThresholds(0.1, {"cat": 0.6, "dog": 0.8})
+        assert thresholds.with_class_renamed("cat", "dog", {}).minimum_of("dog") == 0.6
+        assert thresholds.with_class_renamed("cat", "cat", {}).minimum_of("cat") == 0.6
+
 
 class TestReviewStores:
     """

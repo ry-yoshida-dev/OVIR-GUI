@@ -92,7 +92,9 @@ class TestLabelModes:
             }
             for scores in ((0.2, 0.9, 0.6), (0.7, 0.8, 0.1))
         )
-        comparison: ProfileComparison = ProfileComparison.between(shown, compared, CLASS_NAMES, filter_of(None))
+        comparison: ProfileComparison = ProfileComparison.between(
+            RecognitionTask.CLASSIFICATION, shown, compared, CLASS_NAMES, filter_of(None)
+        )
         assert comparison.pictures[0].shown_count == 2
         assert comparison.pictures[0].compared_count == 2
         assert comparison.pictures[0].matched_count == 1

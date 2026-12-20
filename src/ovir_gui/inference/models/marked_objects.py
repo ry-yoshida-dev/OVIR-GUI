@@ -4,6 +4,7 @@ from dataclasses import replace
 from ...media import KeyedPicture
 from ...prompting import LabeledPrompt
 from ...results import FrameResult
+from ..model_hub.offline import HubOfflineSwitch
 from .recognition_model import RecognitionModel
 from .recognizer import Recognizer
 
@@ -13,7 +14,8 @@ class MarkedObjects[ModelT: RecognitionModel]:
     Objects marked on the pictures, reported together with the instances of the class queries.
 
     The model reading the marks is loaded the first time a picture needs it, as it may take about as much memory as
-    the model reading the class queries.
+    the model reading the class queries. It loads offline when the model reading the class queries did, as the
+    ``RecognizerSession`` tells through ``HubOfflineSwitch.loading_later``.
     """
 
     def __init__(self, model: ModelT | None, load: Callable[[ModelT], Recognizer[ModelT]]) -> None:
@@ -67,7 +69,8 @@ class MarkedObjects[ModelT: RecognitionModel]:
         if self._model is None:
             return result
         if self._recognizer is None:
-            self._recognizer = self._load(self._model)
+            with HubOfflineSwitch.for_later_loading():
+                self._recognizer = self._load(self._model)
         marked: FrameResult = self._recognizer.recognize([picture], prompt)[0]
         return replace(
             result,

@@ -159,7 +159,7 @@ class RecognitionRoutes:
 
         @router.post("/model/weights/delete")
         async def delete_weights(body: WeightsBody) -> JsonObject:
-            context.workspace.models.delete_weights(body.weights_path)
+            await asyncio.to_thread(context.workspace.models.weights_deletion(body.weights_path))
             return {}
 
         @router.post("/licenses/accept")

@@ -174,10 +174,17 @@ class ResultProfiles:
             If no results are shown or a picture has not been recognized.
         IndexError
             If an index is outside the findings of its picture.
+
+        Every picture is checked before any is changed, so an error leaves every finding as it was.
         """
         catalog: ResultCatalog | None = self._read_model.shown_catalog()
         if catalog is None:
             raise KeyError("No results are shown.")
+        for frame_key, indices in findings.items():
+            stored: StoredResult | None = catalog.stored_of(frame_key)
+            if stored is None:
+                raise KeyError(f"{frame_key.label} has not been recognized")
+            _ = stored.with_accepted(frozenset(indices), is_accepted)
         pictures: dict[FrameKey, PictureRejections] = {}
         finding_count: int = 0
         for frame_key, indices in findings.items():

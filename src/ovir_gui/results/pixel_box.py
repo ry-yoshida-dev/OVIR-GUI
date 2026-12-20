@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 
 
@@ -20,7 +21,7 @@ class PixelBox:
     Raises
     ------
     ValueError
-        If the box is inverted.
+        If an edge is not a finite number or the box is inverted.
     """
 
     left: float
@@ -29,6 +30,8 @@ class PixelBox:
     bottom: float
 
     def __post_init__(self) -> None:
+        if not all(math.isfinite(edge) for edge in self.xyxy):
+            raise ValueError(f"box edges must be finite numbers. got {self.xyxy}")
         if self.right < self.left or self.bottom < self.top:
             raise ValueError(f"box must not be inverted. got {self.xyxy}")
 

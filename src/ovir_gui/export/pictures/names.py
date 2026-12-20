@@ -1,6 +1,7 @@
 import unicodedata
 from collections.abc import Iterable
 from pathlib import Path
+from typing import ClassVar
 
 from ...media import FrameKey
 
@@ -12,8 +13,11 @@ class PictureNames:
     A media file is named by its stem and a video frame by ``_f<frame>`` after it. Of several files whose pictures
     would share a name, such as ``cam1/0001.jpg`` and ``cam2/0001.jpg``, the first keeps its stem and the others are
     numbered, ``0001_2``. Names differing only in case or Unicode form count as the same, as they do for the file
-    systems of macOS and Windows.
+    systems of macOS and Windows. ``classes``, the stem of the class list YOLO labels sit beside, is never given to a
+    picture, so its labels never replace that list.
     """
+
+    RESERVED_STEMS: ClassVar[frozenset[str]] = frozenset({"classes"})
 
     def __init__(self, frame_keys: Iterable[FrameKey]) -> None:
         """
@@ -28,7 +32,7 @@ class PictureNames:
         for frame_key in frame_keys:
             suffixes.setdefault(frame_key.path, {""}).add(frame_key.frame_suffix)
         self._stems: dict[Path, str] = {}
-        taken: set[str] = set()
+        taken: set[str] = {self.folded(stem) for stem in self.RESERVED_STEMS}
         clashing: list[Path] = []
         for path, path_suffixes in suffixes.items():
             names: set[str] = self._names(path.stem, path_suffixes)

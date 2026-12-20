@@ -1,5 +1,5 @@
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from contextvars import ContextVar
 from threading import RLock
 from typing import ClassVar, override
@@ -22,6 +22,7 @@ class HubOfflineSwitch:
 
     _lock: ClassVar[RLock] = RLock()
     _waits_online: ClassVar[ContextVar[bool]] = ContextVar("waits_online", default=False)
+    _is_later_loading_offline: ClassVar[ContextVar[bool]] = ContextVar("is_later_loading_offline", default=False)
 
     @classmethod
     @contextmanager
@@ -44,6 +45,40 @@ class HubOfflineSwitch:
                 yield
             finally:
                 constants.HF_HUB_OFFLINE = was_offline
+
+    @classmethod
+    @contextmanager
+    def loading_later(cls, is_offline: bool) -> Generator[None]:
+        """
+        Decide how a model loaded later on this thread, such as one reading marks while pictures are recognized, loads.
+
+        Parameters
+        ----------
+        is_offline : bool
+            Whether the recognizing model was loaded offline, so the later one loads offline too.
+
+        Yields
+        ------
+        None
+            While a later load follows the decision.
+        """
+        token = cls._is_later_loading_offline.set(is_offline)
+        try:
+            yield
+        finally:
+            cls._is_later_loading_offline.reset(token)
+
+    @classmethod
+    def for_later_loading(cls) -> AbstractContextManager[None]:
+        """
+        Context to load a model in later, offline when the recognizing model was loaded offline.
+
+        Returns
+        -------
+        AbstractContextManager[None]
+            ``offline`` inside ``loading_later(True)``; one doing nothing otherwise.
+        """
+        return cls.offline() if cls._is_later_loading_offline.get() else nullcontext()
 
     @classmethod
     @contextmanager

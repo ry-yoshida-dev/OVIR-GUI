@@ -89,7 +89,7 @@ class ClassVocabulary:
         Parameters
         ----------
         position : int
-            Class id of the new class; clamped to the end.
+            Class id of the new class; clamped to the start and the end.
         definition : ClassDefinition
             Class to insert.
 
@@ -101,7 +101,7 @@ class ClassVocabulary:
         if self.index_of(definition.name) is not None:
             raise ValueError(f"A class named '{definition.name}' already exists.")
         self._check_phrases_are_free(definition.text_queries, ignored_index=None)
-        self._classes.insert(position, definition)
+        self._classes.insert(max(position, 0), definition)
 
     def insert_phrases(self, index: int, position: int, phrases: Iterable[str]) -> None:
         """
@@ -112,7 +112,7 @@ class ClassVocabulary:
         index : int
             Class id.
         position : int
-            Position of the first new phrase within the class; clamped to the end.
+            Position of the first new phrase within the class; clamped to the start and the end.
         phrases : Iterable[str]
             Phrases to add.
 
@@ -130,6 +130,7 @@ class ClassVocabulary:
                 own_phrases.add(phrase.casefold())
                 new_phrases.append(phrase)
         self._check_phrases_are_free(new_phrases, ignored_index=index)
+        position = max(position, 0)
         phrases_before: tuple[str, ...] = definition.text_queries[:position]
         phrases_after: tuple[str, ...] = definition.text_queries[position:]
         self._classes[index] = definition.with_text_queries((*phrases_before, *new_phrases, *phrases_after))
@@ -148,8 +149,14 @@ class ClassVocabulary:
             Class id to move the phrase to.
         position : int
             Position of the phrase in the target class, counted before the phrase is taken out.
+
+        Raises
+        ------
+        IndexError
+            If a class or the phrase does not exist; nothing changes then.
         """
         phrase: str = self._classes[index].text_queries[phrase_index]
+        _ = self._classes[target_index]
         self.remove_phrases(index, (phrase_index,))
         if index == target_index and position > phrase_index:
             position -= 1
@@ -166,7 +173,7 @@ class ClassVocabulary:
         phrase_index : int
             Position of the phrase in its class.
         position : int
-            Class id of the new class; clamped to the end.
+            Class id of the new class; clamped to the start and the end.
 
         Returns
         -------
@@ -185,7 +192,7 @@ class ClassVocabulary:
             raise ValueError(f"A class named '{promoted.name}' already exists.")
         self.remove_phrases(index, (phrase_index,))
         self.insert(position, promoted)
-        return min(position, len(self._classes) - 1)
+        return min(max(position, 0), len(self._classes) - 1)
 
     def rename_class(self, index: int, name: str) -> ClassDefinition:
         """

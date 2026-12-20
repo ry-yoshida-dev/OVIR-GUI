@@ -110,12 +110,13 @@ class MediaRoutes:
             workspace: Workspace = context.workspace
             context.receiving_upload_count += 1
             try:
-                saved_paths: list[Path] = [
-                    await asyncio.to_thread(workspace.save_upload, upload_file.filename or "", upload_file.file)
-                    for upload_file in files
-                ]
-                workspace.media_list.open_paths(saved_paths, is_first_shown)
-                await context.media_opened()
+                async with context.upload_lock:
+                    saved_paths: list[Path] = [
+                        await asyncio.to_thread(workspace.save_upload, upload_file.filename or "", upload_file.file)
+                        for upload_file in files
+                    ]
+                    workspace.media_list.open_paths(saved_paths, is_first_shown)
+                    await context.media_opened()
             finally:
                 context.receiving_upload_count -= 1
             return {}
@@ -131,13 +132,14 @@ class MediaRoutes:
 
         @router.post("/uploads/closed/delete")
         async def delete_closed_uploads() -> JsonObject:
-            selection: UploadSelection = await self._closed_upload_selection()
             if context.receiving_upload_count:
                 raise ValueError("Files are being uploaded; delete the closed uploads once they are added.")
-            uploads: ClosedUploads = context.workspace.closed_uploads
-            uploads.forget(selection)
-            await asyncio.to_thread(uploads.delete, selection)
-            uploads.report(selection)
+            async with context.upload_lock:
+                selection: UploadSelection = await self._closed_upload_selection()
+                uploads: ClosedUploads = context.workspace.closed_uploads
+                deleted: UploadSelection = uploads.forget(selection)
+                await asyncio.to_thread(uploads.delete, deleted)
+            uploads.report(deleted)
             return {}
 
         @router.get("/media/image")

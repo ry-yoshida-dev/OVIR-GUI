@@ -98,6 +98,7 @@ class TestStatisticsView:
             compared=None,
             class_names=("car",),
             review_filter=ReviewFilter(ClassThresholds(), DuplicateSuppression()),
+            picture_count=1,
         )
         workspace.shown_profile.label = "detector"
         threads: list[int] = []

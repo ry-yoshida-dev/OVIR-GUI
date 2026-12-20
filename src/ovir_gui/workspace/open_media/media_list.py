@@ -76,6 +76,7 @@ class MediaList:
         self._history: StepHistory[MediaChange] = StepHistory()
         self._opening_count: int = 0
         self._opening_waiters: list[Callable[[], None]] = []
+        self._restoring_tasks: set[RecognitionTask] = set()
 
     def open_paths(self, paths: Iterable[Path], is_first_shown: bool = True, is_undoable: bool = True) -> None:
         """
@@ -112,12 +113,22 @@ class MediaList:
         """
         Open the media the current task had open in the last session again and show the picture shown then.
 
-        Missing files are skipped. Does nothing once the task's remembered media were opened.
+        Missing files are skipped. Does nothing once the task's remembered media were opened, or while they are being
+        opened; they stay remembered until they are added, so switching tasks meanwhile or quitting loses none.
         """
-        remembered: SessionMedia | None = self._session.take_unopened_media(self._settings.task)
-        if remembered is None or not remembered.paths:
+        task: RecognitionTask = self._settings.task
+        remembered: SessionMedia | None = self._session.unopened_media(task)
+        if remembered is None or task in self._restoring_tasks:
             return
-        self._open_in_background(remembered.paths, lambda opened: self._add_remembered(remembered, opened))
+        if not remembered.paths:
+            self._session.forget_unopened_media(task)
+            return
+        self._restoring_tasks.add(task)
+        self._open_in_background(
+            remembered.paths,
+            lambda opened: self._add_remembered(task, remembered, opened),
+            lambda: self._restoring_tasks.discard(task),
+        )
 
     def close(self, paths: Iterable[Path]) -> None:
         """
@@ -235,7 +246,8 @@ class MediaList:
             reachable[task] = frozenset(open_paths).union(*(change.paths for change in self._history.steps(task)))
         return reachable
 
-    def _add_remembered(self, remembered: SessionMedia, opened: OpenedMedia) -> None:
+    def _add_remembered(self, task: RecognitionTask, remembered: SessionMedia, opened: OpenedMedia) -> None:
+        self._session.forget_unopened_media(task)
         if opened.missing_count == len(remembered.paths):
             self._notifier.inform(f"None of the {opened.missing_count} files of the last session exist any more.")
             return
@@ -248,14 +260,18 @@ class MediaList:
             + f"{self._unreadable_note(opened)}."
         )
 
-    def _open_in_background(self, paths: Sequence[Path], add: Callable[[OpenedMedia], None]) -> None:
+    def _open_in_background(
+        self, paths: Sequence[Path], add: Callable[[OpenedMedia], None], settled: Callable[[], None] = lambda: None
+    ) -> None:
         task: RecognitionTask = self._settings.task
         known_paths: frozenset[Path] = frozenset(self._working.media)
         self._opening_count += 1
         self._scheduler.run_blocking(
             lambda: OpenedMedia.read(paths, known_paths),
-            lambda opened: self._finish_opening(lambda: self._add_if_task_kept(task, opened, add)),
-            lambda error: self._finish_opening(lambda: self._notifier.inform(f"Could not open the files: {error}")),
+            lambda opened: self._finish_opening(lambda: self._add_if_task_kept(task, opened, add), settled),
+            lambda error: self._finish_opening(
+                lambda: self._notifier.inform(f"Could not open the files: {error}"), settled
+            ),
         )
 
     def _add_if_task_kept(self, task: RecognitionTask, opened: OpenedMedia, add: Callable[[OpenedMedia], None]) -> None:
@@ -264,8 +280,9 @@ class MediaList:
             return
         add(opened)
 
-    def _finish_opening(self, apply: Callable[[], None]) -> None:
+    def _finish_opening(self, apply: Callable[[], None], settled: Callable[[], None]) -> None:
         try:
+            settled()
             apply()
         finally:
             self._opening_count -= 1

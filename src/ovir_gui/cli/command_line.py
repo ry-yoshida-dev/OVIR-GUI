@@ -60,7 +60,10 @@ class CommandLine:
             + "(the paths given above and the last session are not limited)",
         )
         self._parser.add_argument(
-            "--port", type=int, default=self.DEFAULT_PORT, help=f"port of the web server (default {self.DEFAULT_PORT})"
+            "--port",
+            type=self._port,
+            default=self.DEFAULT_PORT,
+            help=f"port of the web server, from 1 to 65535 (default {self.DEFAULT_PORT})",
         )
         self._parser.add_argument(
             "--no-browser", action="store_true", help="do not open the interface in the default browser"
@@ -139,3 +142,10 @@ class CommandLine:
     @classmethod
     def _default_data_directory(cls) -> Path:
         return Path.cwd() / cls.DEFAULT_DATA_DIRECTORY_NAME
+
+    @staticmethod
+    def _port(text: str) -> int:
+        value: int = int(text)
+        if not 1 <= value <= 65535:
+            raise argparse.ArgumentTypeError(f"must be from 1 to 65535, got {value}")
+        return value

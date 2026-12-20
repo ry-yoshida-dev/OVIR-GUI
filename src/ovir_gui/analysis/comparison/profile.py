@@ -7,6 +7,7 @@ import numpy as np
 from ...data_types import IntArray
 from ...media import FrameKey
 from ...result_library import StoredResult
+from ...results import RecognitionTask
 from ...review import ReviewFilter
 from ..class_matrix import ClassMatrix
 from ..finding_table import FindingTable
@@ -48,6 +49,7 @@ class ProfileComparison:
     @classmethod
     def between(
         cls,
+        task: RecognitionTask,
         shown: Mapping[FrameKey, StoredResult],
         compared: Mapping[FrameKey, StoredResult],
         class_names: Sequence[str],
@@ -58,6 +60,8 @@ class ProfileComparison:
 
         Parameters
         ----------
+        task : RecognitionTask
+            Task of both profiles; classification compares labels, the others instances.
         shown : Mapping[FrameKey, StoredResult]
             Results of the shown profile.
         compared : Mapping[FrameKey, StoredResult]
@@ -80,7 +84,7 @@ class ProfileComparison:
                 names.update(dict.fromkeys(result.class_names))
         shown_kept: FindingTable = cls._kept_findings_of(shown_results, tuple(names), review_filter)
         compared_kept: FindingTable = cls._kept_findings_of(compared_results, tuple(names), review_filter)
-        is_classification: bool = any(stored.result.class_scores for stored in shown_results.values())
+        is_classification: bool = task is RecognitionTask.CLASSIFICATION
         matches: FindingMatches = (
             FindingMatches.of_labels(shown_kept, compared_kept)
             if is_classification
