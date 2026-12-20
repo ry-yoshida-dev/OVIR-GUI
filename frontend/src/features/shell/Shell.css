@@ -7,23 +7,10 @@
 
 .binder {
   --band: 40px;
-  --task-hue: 250;
   position: relative;
   min-height: 0;
   min-width: 0;
   margin: 0;
-}
-
-.binder[data-task="classification"] {
-  --task-hue: 80;
-}
-
-.binder[data-task="detection"] {
-  --task-hue: 250;
-}
-
-.binder[data-task="segmentation"] {
-  --task-hue: 160;
 }
 
 .binder-shape {

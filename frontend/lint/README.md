@@ -11,4 +11,4 @@ because typescript-eslint requires the TypeScript 6 API while the build uses Typ
 |---|---|
 | [eslint.config.js](eslint.config.js) | Lint rules for `src/` and `vite.config.ts`. |
 | [package.json](package.json) | ESLint, Stylelint and their plugins. |
-| [stylelint.config.js](stylelint.config.js) | Style rules for the CSS in `src/`: colors and the dark theme only in `src/theme/tokens.css`. |
+| [stylelint.config.js](stylelint.config.js) | Style rules for the CSS in `src/`: colors only in `src/theme/tokens.css`, and no dark theme. |
