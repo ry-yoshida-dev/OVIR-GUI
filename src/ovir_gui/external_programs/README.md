@@ -2,10 +2,10 @@
 
 ## Overview
 
-External programs OVIR-GUI needs besides its Python dependencies, made available before the packages that use them are imported. Nothing here imports the rest of `ovir_gui`.
+How OVIR-GUI uses the external programs it needs besides its Python dependencies, made available before the packages that use them are imported. Nothing here imports the rest of `ovir_gui`.
 
 ## Components
 
 | Component | Description |
 | --- | --- |
-| [ffmpeg/](./ffmpeg/README.md) | `FFmpegStartupCheck` making the FFmpeg shared libraries available for torchcodec, downloading them on Windows. |
+| [ffmpeg.py](./ffmpeg.py) | Wording and download folder of the FFmpeg that [FFmpegInstaller](https://github.com/ry-yoshida-dev/FFmpegInstaller) makes available for torchcodec. |

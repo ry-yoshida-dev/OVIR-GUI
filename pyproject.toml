@@ -42,6 +42,7 @@ dependencies = [
     "open-vocabulary-segmentation @ git+https://github.com/ry-yoshida-dev/OpenVocabularySegmentation.git",
     "edit-history @ git+https://github.com/ry-yoshida-dev/EditHistory.git",
     "file-handler @ git+https://github.com/ry-yoshida-dev/FileHandler.git",
+    "ffmpeg-installer @ git+https://github.com/ry-yoshida-dev/FFmpegInstaller.git",
 ]
 
 [project.scripts]

@@ -13,7 +13,7 @@ Python package of OVIR-GUI: a FastAPI server (`web/`) serving the React frontend
 | [cli/](./cli/README.md) | `CommandLine` parsing of the `ovir-gui` arguments into `LaunchOptions`, or into `RunOptions` for `ovir-gui run`. |
 | [data_types/](./data_types/README.md) | Array, image size and JSON types shared by the other packages. |
 | [export/](./export/README.md) | `ResultExporter` and the writers saving results as tables, box/segmentation labels, masks, class folders and annotated media. |
-| [external_programs/](./external_programs/README.md) | External programs made available at start: FFmpeg for torchcodec, downloaded on Windows. |
+| [external_programs/](./external_programs/README.md) | Wording and download folder of the FFmpeg made available at start for torchcodec. |
 | [inference/](./inference/README.md) | Model settings and loaded recognizers of every task, with presets, weights, benchmarks, compute settings and licensing. |
 | [media/](./media/README.md) | Image and video files, frame keys, frame sampling and pixel loading. |
 | [prompting/](./prompting/README.md) | Library-independent prompts built from class phrases and reference boxes. |

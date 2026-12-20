@@ -475,6 +475,11 @@ wheels = [
 ]
 
 [[package]]
+name = "ffmpeg-installer"
+version = "0.0.1"
+source = { git = "https://github.com/ry-yoshida-dev/FFmpegInstaller.git#438825ddcd00c87149491b73b220e6e6d3e2f494" }
+
+[[package]]
 name = "file-handler"
 version = "0.3.0"
 source = { git = "https://github.com/ry-yoshida-dev/FileHandler.git#da4fc3dc9cb1595116a4c028aa07c783232d32eb" }
@@ -1708,6 +1713,7 @@ dependencies = [
     { name = "dataclass-initializer" },
     { name = "edit-history" },
     { name = "fastapi" },
+    { name = "ffmpeg-installer" },
     { name = "file-handler" },
     { name = "geometry" },
     { name = "httpx2" },
@@ -1751,6 +1757,7 @@ requires-dist = [
     { name = "dataclass-initializer", git = "https://github.com/ry-yoshida-dev/DataclassInitializer.git" },
     { name = "edit-history", git = "https://github.com/ry-yoshida-dev/EditHistory.git" },
     { name = "fastapi" },
+    { name = "ffmpeg-installer", git = "https://github.com/ry-yoshida-dev/FFmpegInstaller.git" },
     { name = "file-handler", git = "https://github.com/ry-yoshida-dev/FileHandler.git" },
     { name = "geometry", git = "https://github.com/ry-yoshida-dev/Geometry.git" },
     { name = "httpx", marker = "extra == 'dev'" },

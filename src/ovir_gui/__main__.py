@@ -1,7 +1,9 @@
 import sys
 
+from ffmpeg_installer import FFmpegStartupCheck
+
 from .cli import CommandLine, LaunchOptions, RunOptions
-from .external_programs import FFmpegStartupCheck
+from .external_programs import FFMPEG_INSTALLATION, FFMPEG_STARTUP_MESSAGES
 
 
 def main() -> None:
@@ -29,7 +31,9 @@ def launch_web(options: LaunchOptions) -> None:
     options : LaunchOptions
         What the command line asks to start.
     """
-    FFmpegStartupCheck.of_current_process().run(options.is_ffmpeg_download_requested)
+    FFmpegStartupCheck.of_current_process(FFMPEG_STARTUP_MESSAGES, installation=FFMPEG_INSTALLATION).run(
+        options.is_ffmpeg_download_requested
+    )
     from .web import LaunchError, WebLauncher
 
     try:

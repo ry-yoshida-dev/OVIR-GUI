@@ -5,6 +5,7 @@ from typing import ClassVar
 import numpy as np
 import torch
 import torchcodec
+from ffmpeg_installer import OperatingSystem
 from PIL import Image
 from torch_modules import Device
 from video_handler import (
@@ -16,7 +17,7 @@ from video_handler import (
 )
 
 from ...data_types import UInt8Array
-from ...external_programs import OperatingSystem
+from ...external_programs import FFMPEG_STARTUP_MESSAGES
 from ..item import MediaItem
 from .frame_reader import VideoFrameReader
 from .info import VideoInfo
@@ -72,7 +73,9 @@ class PlaybackProxyWriter:
         """
         ffmpeg_major_version: object = vars(torchcodec).get("ffmpeg_major_version")
         if not isinstance(ffmpeg_major_version, int):
-            raise RuntimeError(f"FFmpeg was not found. {OperatingSystem.current().ffmpeg_install_hint}")
+            raise RuntimeError(
+                f"FFmpeg was not found. {FFMPEG_STARTUP_MESSAGES.install_hint(OperatingSystem.current())}"
+            )
         video: VideoInfo = item.video_info
         partial: Path = target.with_name(f".{target.name}.partial.mp4")
         try:
