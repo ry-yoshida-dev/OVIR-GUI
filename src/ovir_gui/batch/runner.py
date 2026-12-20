@@ -134,7 +134,7 @@ class BatchRunner:
             self._select_model(
                 workspace,
                 lambda: workspace.models.select_model(
-                    replace(workspace.models.selection, device=ComputeDevice(self._options.device))
+                    replace(workspace.models.setup, device=ComputeDevice(self._options.device))
                 ),
             )
         self._apply_classes(workspace)

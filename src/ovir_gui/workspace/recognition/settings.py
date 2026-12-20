@@ -1,6 +1,6 @@
 from typing import ClassVar
 
-from ...inference import ModelSelection
+from ...inference import ModelSetup
 from ...media import InferenceMode, VideoSampling
 from ...results import RecognitionTask
 
@@ -19,7 +19,7 @@ class RecognitionSettings:
     ----------
     task : RecognitionTask
         Task chosen in the model settings.
-    selections : dict[RecognitionTask, ModelSelection]
+    setups : dict[RecognitionTask, ModelSetup]
         Model chosen for each task the user visited.
     samplings : dict[RecognitionTask, VideoSampling]
         Sampled frames of videos for each task the user changed them in.
@@ -42,7 +42,7 @@ class RecognitionSettings:
             Task shown first.
         """
         self.task: RecognitionTask = task
-        self.selections: dict[RecognitionTask, ModelSelection] = {}
+        self.setups: dict[RecognitionTask, ModelSetup] = {}
         self.samplings: dict[RecognitionTask, VideoSampling] = {}
         self.inference_modes: dict[RecognitionTask, InferenceMode] = {}
         self.is_auto_inference_by_task: dict[RecognitionTask, bool] = {}

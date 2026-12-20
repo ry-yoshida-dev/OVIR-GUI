@@ -16,11 +16,13 @@ from ....prompting import PromptMode, QueryKind
 from ....results import RecognitionTask
 from ...presets.model import ModelPreset
 from ...presets.segmentation_mode import SegmentationMode
-from ...presets.selection import ModelSelection
 from ...profiles.option import ProfileOption
 from ..engine_settings import EngineSettings
+from ..model_overrides import ModelOverrides
 from ..recognition_model import RecognitionModel
+from ..setup import ModelSetup
 from ..threshold_controls import ThresholdControls
+from .model_overrides import MaskGenerationOverrides
 
 if TYPE_CHECKING:
     from ..detection.recognition_model import DetectionModel
@@ -37,6 +39,7 @@ class MaskGenerationModel(RecognitionModel):
     """
 
     TASK: ClassVar[RecognitionTask] = RecognitionTask.SEGMENTATION
+    OVERRIDES: ClassVar[type[ModelOverrides]] = MaskGenerationOverrides
     MODE: ClassVar[SegmentationMode] = SegmentationMode.GENERATION
     SECTION_KEY: ClassVar[str] = SegmentationMode.GENERATION.section_key
     REGION_CLASS_NAME: ClassVar[str] = "region"
@@ -102,11 +105,11 @@ class MaskGenerationModel(RecognitionModel):
             ProfileOption("Points", f"{options.points_per_side}²"),
         )
 
-    def as_selection(self) -> ModelSelection:
-        """Add the minimum predicted IoU and the NMS threshold."""
-        return replace(
-            super().as_selection(),
-            confidence_threshold=self._settings.options.predicted_iou_threshold,
+    @property
+    def overrides(self) -> MaskGenerationOverrides:
+        """Minimum predicted IoU and NMS threshold of the settings."""
+        return MaskGenerationOverrides(
+            predicted_iou_threshold=self._settings.options.predicted_iou_threshold,
             nms_iou_threshold=self._nms_threshold,
         )
 
@@ -120,20 +123,17 @@ class MaskGenerationModel(RecognitionModel):
         """Minimum predicted IoU and NMS read while generating."""
         return ThresholdControls(confidence_label="Min IoU", is_nms_shown=True, is_minimum_confidence_shown=False)
 
-    def fitted(self, selection: ModelSelection) -> ModelSelection:
-        """Clear the box detector and the batch size."""
-        return replace(selection, box_detector_label=None, batch_size=None)
-
     def customized(
-        self, selection: ModelSelection, box_detector_of: Callable[[str], "DetectionModel"]
+        self, setup: ModelSetup, box_detector_of: Callable[[str], "DetectionModel"]
     ) -> "MaskGenerationModel":
         """
-        Apply the overrides of a selection to the preset.
+        Apply the device, precision and overrides of a setup to the preset.
 
         Parameters
         ----------
-        selection : ModelSelection
-            Device, precision, minimum predicted IoU and box NMS threshold to use; NMS off keeps overlapping masks.
+        setup : ModelSetup
+            Device, precision, and ``MaskGenerationOverrides`` of minimum predicted IoU and box NMS threshold to use;
+            NMS off keeps overlapping masks.
         box_detector_of : Callable[[str], DetectionModel]
             Not read; the model has no box detector.
 
@@ -141,22 +141,28 @@ class MaskGenerationModel(RecognitionModel):
         -------
         MaskGenerationModel
             Model with the overrides applied.
+
+        Raises
+        ------
+        TypeError
+            If the overrides belong to another kind of model.
         """
+        overrides: MaskGenerationOverrides = self.own_overrides(setup.overrides, MaskGenerationOverrides)
         options: MaskGenerationOptions = replace(
             self._settings.options,
             predicted_iou_threshold=(
                 self._settings.options.predicted_iou_threshold
-                if selection.confidence_threshold is None
-                else selection.confidence_threshold
+                if overrides.predicted_iou_threshold is None
+                else overrides.predicted_iou_threshold
             ),
             box_nms_threshold=(
-                self.DISABLED_NMS_THRESHOLD if selection.nms_iou_threshold is None else selection.nms_iou_threshold
+                self.DISABLED_NMS_THRESHOLD if overrides.nms_iou_threshold is None else overrides.nms_iou_threshold
             ),
         )
         segmenter: PromptableSegmenterSettings = replace(
             self._settings.segmenter,
-            device=Device(selection.device.value),
-            precision=Precision(selection.precision.value),
+            device=Device(setup.device.value),
+            precision=Precision(setup.precision.value),
         )
         return MaskGenerationModel(self.preset, replace(self._settings, segmenter=segmenter, options=options))
 

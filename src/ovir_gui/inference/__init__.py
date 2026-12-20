@@ -16,17 +16,26 @@ from .model_hub.account import ModelHubAccount
 from .model_hub.browser_login import BrowserLogin
 from .model_selection.license_consent import LicenseConsent
 from .model_selection.selector import ModelSelector
+from .models.classification.model_overrides import ClassificationOverrides
 from .models.classification.recognition_model import ClassificationModel
 from .models.classification.scorer import ClassificationScorer
+from .models.concept_tracking.model_overrides import ConceptTrackingOverrides
 from .models.concept_tracking.recognition_model import ConceptTrackingModel
+from .models.detection.model_overrides import DetectionOverrides
 from .models.detection.recognition_model import DetectionModel
+from .models.mask_generation.model_overrides import MaskGenerationOverrides
 from .models.mask_generation.recognition_model import MaskGenerationModel
+from .models.model_overrides import ModelOverrides
+from .models.object_tracking.model_overrides import ObjectTrackingOverrides
 from .models.object_tracking.recognition_model import ObjectTrackingModel
+from .models.promptable_segmentation.model_overrides import PromptableSegmentationOverrides
 from .models.promptable_segmentation.recognition_model import PromptableSegmentationModel
 from .models.recognition_model import RecognitionModel
 from .models.recognizer import Recognizer
 from .models.registry import ModelRegistry
+from .models.segmentation.model_overrides import SegmentationOverrides
 from .models.segmentation.recognition_model import SegmentationModel
+from .models.setup import ModelSetup
 from .models.threshold_controls import ThresholdControls
 from .presets.backend_traits import BackendTraits
 from .presets.catalog import PresetCatalog
@@ -47,35 +56,44 @@ __all__ = [
     "BenchmarkCatalog",
     "BrowserLogin",
     "ClassificationModel",
+    "ClassificationOverrides",
     "ClassificationScorer",
     "ComputeDevice",
     "ComputePrecision",
     "ConceptTrackingModel",
+    "ConceptTrackingOverrides",
     "DetectionModel",
+    "DetectionOverrides",
     "DeviceAvailability",
     "DeviceMemoryError",
     "LicenseConsent",
     "LicensedDependency",
     "LvisSplit",
     "MaskGenerationModel",
+    "MaskGenerationOverrides",
     "ModelBenchmark",
     "ModelHubAccount",
+    "ModelOverrides",
     "ModelPreset",
     "ModelProfile",
     "ModelRegistry",
     "ModelSelection",
     "ModelSelector",
+    "ModelSetup",
     "ObjectTrackingModel",
+    "ObjectTrackingOverrides",
     "PresetCatalog",
     "PresetReference",
     "ProfileOption",
     "PromptableSegmentationModel",
+    "PromptableSegmentationOverrides",
     "RecognitionModel",
     "RecognitionOutcome",
     "Recognizer",
     "RecognizerSession",
     "SegmentationMode",
     "SegmentationModel",
+    "SegmentationOverrides",
     "SegmentationTarget",
     "SegmentationUsage",
     "StoredWeights",

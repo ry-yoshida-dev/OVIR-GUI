@@ -13,6 +13,7 @@ from ...inference import (
     ModelBenchmark,
     ModelSelection,
     ModelSelector,
+    ModelSetup,
     RecognitionModel,
     SegmentationTarget,
     SegmentationUsage,
@@ -64,7 +65,7 @@ class ModelPanelBuilder:
             licenses and the current selection.
         """
         selector: ModelSelector = workspace.models.model_selector
-        selection: ModelSelection = workspace.models.selection
+        selection: ModelSelection = workspace.models.setup.as_selection()
         model: RecognitionModel = workspace.models.current_model()
         task: RecognitionTask = workspace.task
         models_by_family: dict[str, tuple[tuple[RecognitionModel, ...], ...]] = {
@@ -148,9 +149,9 @@ class ModelPanelBuilder:
         if usage is None:
             return None
         selector: ModelSelector = workspace.models.model_selector
-        selection: ModelSelection = workspace.models.selection
+        setup: ModelSetup = workspace.models.setup
         available: dict[SegmentationUsage, str] = selector.usages_of(
-            selector.family_of(selection.task, selection.backend), selection.preset_name
+            selector.family_of(setup.task, setup.backend), setup.preset_name
         )
         return {
             "target": usage.target.value,

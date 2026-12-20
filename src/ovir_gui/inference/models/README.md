@@ -18,7 +18,9 @@ The models a preset builds: settings of one model and the loaded recognizer turn
 | [engine_settings.py](./engine_settings.py) | `EngineSettings` is the part of the settings every model library shares: checkpoint, device and precision. |
 | [marked_objects.py](./marked_objects.py) | `MarkedObjects` reports the objects marked on the pictures together with the instances of the class queries, loading the model reading the marks when needed. |
 | [mask_instances.py](./mask_instances.py) | `MaskInstances` collects the masks found on one picture into its `FrameResult`. |
-| [recognition_model.py](./recognition_model.py) | `RecognitionModel` is the task-independent view of the settings of one model, read from its preset section the same way for every model. |
+| [model_overrides.py](./model_overrides.py) | `ModelOverrides` is the values of a preset the user changed, typed by each kind of model in its own directory and converted from and to the flat `ModelSelection`. |
+| [recognition_model.py](./recognition_model.py) | `RecognitionModel` is the task-independent view of the settings of one model, read from its preset section the same way for every model, and applying a `ModelSetup` of its own kind of overrides. |
 | [recognizer.py](./recognizer.py) | `Recognizer` is a loaded model turning keyed pictures and a prompt into library-independent `FrameResult`s. |
 | [registry.py](./registry.py) | `ModelRegistry` looks up the model class of a task and segmentation mode, reading presets and backend options through it; a new kind of model is added there. |
+| [setup.py](./setup.py) | `ModelSetup` is the chosen preset with its device, precision and the `ModelOverrides` of its kind of model. |
 | [threshold_controls.py](./threshold_controls.py) | `ThresholdControls` tells which threshold settings a model reads, shown with its settings. |

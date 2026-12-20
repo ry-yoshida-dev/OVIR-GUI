@@ -9,6 +9,7 @@ from ovir_gui.inference import (
     DeviceAvailability,
     ModelSelection,
     ModelSelector,
+    ModelSetup,
     ObjectTrackingModel,
     PresetCatalog,
     RecognitionModel,
@@ -32,11 +33,11 @@ class TestRecognitionModels:
     ) -> None:
         segmenter: MagicMock = MagicMock(spec=BoxPromptedSegmenter)
         monkeypatch.setattr(SegmenterSettings, "build", lambda settings: segmenter)
-        selection: ModelSelection = selector.selection_of(RecognitionTask.SEGMENTATION, "sam2", "hiera_tiny")
-        model: RecognitionModel = selector.model_of(replace(selection, batch_size=2))
+        setup: ModelSetup = selector.preset_setup(RecognitionTask.SEGMENTATION, "sam2", "hiera_tiny")
+        model: RecognitionModel = selector.model_of(replace(setup, overrides=setup.overrides.with_batch_size(2)))
         assert isinstance(model, SegmentationModel)
         recognizer: SegmentationRecognizer = SegmentationRecognizer(model)
-        recognizer.adopt(selector.model_of(replace(selection, batch_size=8)))
+        recognizer.adopt(selector.model_of(replace(setup, overrides=setup.overrides.with_batch_size(8))))
         assert segmenter.settings.batch_size == 8
         assert segmenter.box_detector.settings.batch_size == 8
         assert segmenter.mask_segmenter.settings.batch_size == 8
@@ -44,8 +45,10 @@ class TestRecognitionModels:
     def test_mask_generation_offers_no_batch_size(self, selector: ModelSelector) -> None:
         usages = selector.usages_of("sam2", "hiera_tiny")
         backend: str = next(backend for usage, backend in usages.items() if usage.target.value == "everything")
-        selection: ModelSelection = selector.selection_of(RecognitionTask.SEGMENTATION, backend, "hiera_tiny")
-        assert selector.validated(replace(selection, batch_size=8)).batch_size is None
+        selection: ModelSelection = selector.preset_setup(
+            RecognitionTask.SEGMENTATION, backend, "hiera_tiny"
+        ).as_selection()
+        assert selector.validated(selector.setup_of(replace(selection, batch_size=8))).as_selection().batch_size is None
 
     def test_presence_is_checked_before_the_preset(self) -> None:
         with pytest.raises(ValueError, match="minimum_presence"):

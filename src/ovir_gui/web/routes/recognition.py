@@ -109,7 +109,7 @@ class RecognitionRoutes:
         @router.put("/model")
         async def select_model(body: ModelSelectionBody) -> JsonObject:
             workspace: Workspace = context.workspace
-            workspace.models.select_model(
+            workspace.models.select_settings(
                 ModelSelection(
                     task=workspace.task,
                     backend=body.backend,

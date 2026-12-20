@@ -14,6 +14,7 @@ from ovir_gui.inference import (
     DeviceAvailability,
     ModelProfile,
     ModelSelector,
+    ModelSetup,
     PresetCatalog,
     RecognitionModel,
     WeightsAccess,
@@ -110,7 +111,8 @@ class TestWorkspaceJobs:
         assert self.workspace.jobs.access_repository is None
 
     def test_gpu_out_of_memory_is_told_in_the_status(self) -> None:
-        self.workspace.models.select_model(replace(self.workspace.models.selection, batch_size=4))
+        setup: ModelSetup = self.workspace.models.setup
+        self.workspace.models.select_model(replace(setup, overrides=setup.overrides.with_batch_size(4)))
         self.session.memory_limit = 1
         self.workspace.set_inference(InferenceMode.ALL, True)
         self.scheduler.run_until(self._is_everything_recognized)

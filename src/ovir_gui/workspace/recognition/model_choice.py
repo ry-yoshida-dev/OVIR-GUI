@@ -6,6 +6,7 @@ from ...inference import (
     LicensedDependency,
     ModelSelection,
     ModelSelector,
+    ModelSetup,
     RecognitionModel,
     SegmentationTarget,
     SegmentationUsage,
@@ -78,7 +79,7 @@ class ModelChoice:
         self._notifier: StatusNotifier = notifier
         self._is_busy: Callable[[], bool] = is_busy
         self._on_chosen: Callable[[], None] = on_chosen
-        self._left_selections: dict[tuple[str, str], ModelSelection] = {}
+        self._left_setups: dict[tuple[str, str], ModelSetup] = {}
         self._is_tracking_wanted: bool = False
 
     @property
@@ -106,19 +107,19 @@ class ModelChoice:
         return self._license_consent
 
     @property
-    def selection(self) -> ModelSelection:
+    def setup(self) -> ModelSetup:
         """
         Model chosen for the current task.
 
         Returns
         -------
-        ModelSelection
+        ModelSetup
             Preset and overrides; the preferred preset of a task not chosen before.
         """
         task: RecognitionTask = self._settings.task
-        if task not in self._settings.selections:
-            self._settings.selections[task] = self._model_selector.default_selection(task)
-        return self._settings.selections[task]
+        if task not in self._settings.setups:
+            self._settings.setups[task] = self._model_selector.default_setup(task)
+        return self._settings.setups[task]
 
     def current_model(self) -> RecognitionModel:
         """
@@ -129,7 +130,7 @@ class ModelChoice:
         RecognitionModel
             Model to recognize with.
         """
-        return self._model_selector.model_of(self.selection)
+        return self._model_selector.model_of(self.setup)
 
     def is_image_prompt_supported(self) -> bool:
         """
@@ -142,14 +143,15 @@ class ModelChoice:
         """
         return QueryKind.VISUAL in self.current_model().supported_query_kinds
 
-    def select_model(self, selection: ModelSelection) -> None:
+    def select_settings(self, selection: ModelSelection) -> None:
         """
-        Choose the model and options of the current task used by the next recognitions.
+        Choose the model and options of the current task as the model settings send them.
 
         Parameters
         ----------
         selection : ModelSelection
-            Preset of the current task and overrides.
+            Flat selection of a preset of the current task with the values of every kind of model; those the model
+            does not read are dropped.
 
         Raises
         ------
@@ -162,17 +164,42 @@ class ModelChoice:
         PermissionError
             If the model needs a licensed module whose license has not been accepted.
         """
-        if self._is_busy():
-            raise ValueError("The model cannot be changed while an inference is running.")
-        task: RecognitionTask = self._settings.task
-        if selection.task is not task:
-            raise ValueError(f"A {selection.task.value} model cannot be chosen while the task is {task.value}.")
-        validated: ModelSelection = self._model_selector.validated(selection)
+        self._ensure_choosable(selection.task)
+        self.select_model(self._model_selector.setup_of(selection))
+
+    def select_model(self, setup: ModelSetup) -> None:
+        """
+        Choose the model and options of the current task used by the next recognitions.
+
+        Parameters
+        ----------
+        setup : ModelSetup
+            Preset of the current task and overrides.
+
+        Raises
+        ------
+        KeyError
+            If the preset does not exist.
+        ValueError
+            If a foreground job runs, the preset belongs to another task, or the device is not available.
+        ModuleNotFoundError
+            If the model needs a licensed module that is not installed.
+        PermissionError
+            If the model needs a licensed module whose license has not been accepted.
+        """
+        self._ensure_choosable(setup.task)
+        validated: ModelSetup = self._model_selector.validated(setup)
         self._license_consent.ensure_permitted(self._model_selector.model_of(validated))
-        self._settings.selections[validated.task] = validated
+        self._settings.setups[validated.task] = validated
         self._remember_tracking()
         self._planner.unpin()
         self._on_chosen()
+
+    def _ensure_choosable(self, task: RecognitionTask) -> None:
+        if self._is_busy():
+            raise ValueError("The model cannot be changed while an inference is running.")
+        if task is not self._settings.task:
+            raise ValueError(f"A {task.value} model cannot be chosen while the task is {self._settings.task.value}.")
 
     @property
     def usage(self) -> SegmentationUsage | None:
@@ -184,10 +211,10 @@ class ModelChoice:
         SegmentationUsage | None
             ``None`` for classification and detection.
         """
-        selection: ModelSelection = self.selection
-        if selection.task is not RecognitionTask.SEGMENTATION:
+        setup: ModelSetup = self.setup
+        if setup.task is not RecognitionTask.SEGMENTATION:
             return None
-        return SegmentationUsage.of_backend(selection.backend)
+        return SegmentationUsage.of_backend(setup.backend)
 
     @property
     def is_tracking_available(self) -> bool:
@@ -202,10 +229,10 @@ class ModelChoice:
         usage: SegmentationUsage | None = self.usage
         if usage is None:
             return False
-        selection: ModelSelection = self.selection
-        family: str = self._model_selector.family_of(selection.task, selection.backend)
+        setup: ModelSetup = self.setup
+        family: str = self._model_selector.family_of(setup.task, setup.backend)
         return SegmentationUsage(usage.target, is_tracking=True) in self._model_selector.usages_of(
-            family, selection.preset_name
+            family, setup.preset_name
         )
 
     def select_usage(self, target: SegmentationTarget, is_tracking: bool | None) -> None:
@@ -225,7 +252,7 @@ class ModelChoice:
         ValueError
             If the task is not segmentation, the model cannot segment the target or a foreground job runs.
         """
-        current: ModelSelection = self.selection
+        current: ModelSetup = self.setup
         if current.task is not RecognitionTask.SEGMENTATION:
             raise ValueError(f"A {current.task.value} model has no segmentation target.")
         self._remember_tracking()
@@ -240,33 +267,33 @@ class ModelChoice:
             raise ValueError(f"{family}/{current.preset_name} cannot segment: {target.title}.")
         if backend == current.backend:
             return
-        chosen: ModelSelection = self._left_selections.get(
-            (backend, current.preset_name)
-        ) or self._model_selector.selection_of(current.task, backend, current.preset_name)
+        chosen: ModelSetup = self._left_setups.get((backend, current.preset_name)) or self._model_selector.preset_setup(
+            current.task, backend, current.preset_name
+        )
         self.select_model(
             replace(
                 chosen,
                 device=current.device,
                 precision=current.precision,
-                batch_size=self._batch_size_moving(current, chosen),
+                overrides=chosen.overrides.with_batch_size(self._batch_size_moving(current, chosen)),
             )
         )
-        self._left_selections[current.backend, current.preset_name] = current
+        self._left_setups[current.backend, current.preset_name] = current
 
     def _remember_tracking(self) -> None:
         usage: SegmentationUsage | None = self.usage
         if usage is not None and self.is_tracking_available:
             self._is_tracking_wanted = usage.is_tracking
 
-    def _batch_size_moving(self, current: ModelSelection, chosen: ModelSelection) -> int | None:
-        if current.batch_size is None:
-            return chosen.batch_size
-        if current.batch_size != self._preset_batch_size_of(current):
-            return current.batch_size
+    def _batch_size_moving(self, current: ModelSetup, chosen: ModelSetup) -> int | None:
+        if current.overrides.batch_size is None:
+            return chosen.overrides.batch_size
+        if current.overrides.batch_size != self._preset_batch_size_of(current):
+            return current.overrides.batch_size
         return self._preset_batch_size_of(chosen)
 
-    def _preset_batch_size_of(self, selection: ModelSelection) -> int | None:
-        return self._model_selector.selection_of(selection.task, selection.backend, selection.preset_name).batch_size
+    def _preset_batch_size_of(self, setup: ModelSetup) -> int | None:
+        return self._model_selector.preset_setup(setup.task, setup.backend, setup.preset_name).overrides.batch_size
 
     def select_preset(self, family: str, preset_name: str) -> None:
         """
@@ -297,12 +324,8 @@ class ModelChoice:
         if family not in self._model_selector.families_of(task):
             raise KeyError(f"No {task.value} model family is named {family}.")
         backend: str = self._model_selector.closest_backend(task, family, preset_name, self.usage)
-        self.select_model(
-            replace(
-                self._model_selector.selection_of(task, backend, preset_name),
-                aggregation=self.selection.aggregation,
-            )
-        )
+        chosen: ModelSetup = self._model_selector.preset_setup(task, backend, preset_name)
+        self.select_model(replace(chosen, overrides=chosen.overrides.carried_over(self.setup.overrides)))
 
     def accept_license(self, dependency: LicensedDependency) -> None:
         """

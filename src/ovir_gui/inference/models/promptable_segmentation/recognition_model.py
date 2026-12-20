@@ -10,11 +10,13 @@ from ....prompting import PromptMode, QueryKind
 from ....results import RecognitionTask
 from ...presets.model import ModelPreset
 from ...presets.segmentation_mode import SegmentationMode
-from ...presets.selection import ModelSelection
 from ...profiles.option import ProfileOption
 from ..engine_settings import EngineSettings
+from ..model_overrides import ModelOverrides
 from ..recognition_model import RecognitionModel
+from ..setup import ModelSetup
 from ..threshold_controls import ThresholdControls
+from .model_overrides import PromptableSegmentationOverrides
 
 if TYPE_CHECKING:
     from ..detection.recognition_model import DetectionModel
@@ -31,6 +33,7 @@ class PromptableSegmentationModel(RecognitionModel):
     """
 
     TASK: ClassVar[RecognitionTask] = RecognitionTask.SEGMENTATION
+    OVERRIDES: ClassVar[type[ModelOverrides]] = PromptableSegmentationOverrides
     MODE: ClassVar[SegmentationMode] = SegmentationMode.PROMPTABLE
     SECTION_KEY: ClassVar[str] = SegmentationMode.PROMPTABLE.section_key
 
@@ -117,12 +120,10 @@ class PromptableSegmentationModel(RecognitionModel):
         """None, as every mask is kept and filtered by the review."""
         return ()
 
-    def as_selection(self) -> ModelSelection:
-        """Add the batch size."""
-        return replace(
-            super().as_selection(),
-            batch_size=self._settings.batch_size,
-        )
+    @property
+    def overrides(self) -> PromptableSegmentationOverrides:
+        """Batch size of the settings."""
+        return PromptableSegmentationOverrides(batch_size=self._settings.batch_size)
 
     @property
     def usage_description(self) -> str:
@@ -136,20 +137,16 @@ class PromptableSegmentationModel(RecognitionModel):
         """Minimum confidence applied by the review."""
         return ThresholdControls(confidence_label=None, is_nms_shown=False, is_minimum_confidence_shown=True)
 
-    def fitted(self, selection: ModelSelection) -> ModelSelection:
-        """Clear the thresholds and the box detector."""
-        return replace(selection, confidence_threshold=None, nms_iou_threshold=None, box_detector_label=None)
-
     def customized(
-        self, selection: ModelSelection, box_detector_of: Callable[[str], "DetectionModel"]
+        self, setup: ModelSetup, box_detector_of: Callable[[str], "DetectionModel"]
     ) -> "PromptableSegmentationModel":
         """
-        Apply the overrides of a selection to the preset.
+        Apply the device, precision and overrides of a setup to the preset.
 
         Parameters
         ----------
-        selection : ModelSelection
-            Device, precision and batch size to use.
+        setup : ModelSetup
+            Device, precision, and ``PromptableSegmentationOverrides`` of the batch size to use.
         box_detector_of : Callable[[str], DetectionModel]
             Not read; the model has no box detector.
 
@@ -157,12 +154,20 @@ class PromptableSegmentationModel(RecognitionModel):
         -------
         PromptableSegmentationModel
             Model with the overrides applied.
+
+        Raises
+        ------
+        TypeError
+            If the overrides belong to another kind of model.
         """
+        overrides: PromptableSegmentationOverrides = self.own_overrides(
+            setup.overrides, PromptableSegmentationOverrides
+        )
         settings: PromptableSegmenterSettings = replace(
             self._settings,
-            device=Device(selection.device.value),
-            precision=Precision(selection.precision.value),
-            batch_size=self._settings.batch_size if selection.batch_size is None else selection.batch_size,
+            device=Device(setup.device.value),
+            precision=Precision(setup.precision.value),
+            batch_size=self._settings.batch_size if overrides.batch_size is None else overrides.batch_size,
         )
         return PromptableSegmentationModel(self.preset, settings)
 

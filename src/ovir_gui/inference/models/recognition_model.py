@@ -16,6 +16,8 @@ from ..presets.selection import ModelSelection
 from ..profiles.model import ModelProfile
 from ..profiles.option import ProfileOption
 from .engine_settings import EngineSettings
+from .model_overrides import ModelOverrides
+from .setup import ModelSetup
 from .threshold_controls import ThresholdControls
 
 if TYPE_CHECKING:
@@ -29,11 +31,13 @@ class RecognitionModel(ABC):
 
     Each subclass wraps the settings type of its library and is the only place that knows it, together with the
     matching ``Recognizer``. Instances are immutable; overrides produce a new model. Every subclass reads its preset
-    the same way, through ``from_preset``, and only tells how its section becomes settings.
+    the same way, through ``from_preset``, and only tells how its section becomes settings. Its ``OVERRIDES`` type
+    holds the values of its preset the user can change, and nothing of other kinds of model.
     """
 
     TASK: ClassVar[RecognitionTask]
     SECTION_KEY: ClassVar[str]
+    OVERRIDES: ClassVar[type[ModelOverrides]]
 
     def __init__(self, preset: ModelPreset) -> None:
         """
@@ -371,26 +375,39 @@ class RecognitionModel(ABC):
         """
         return (self.TASK.value, self.backend, self.weights_path, self.device.value, self.precision.value)
 
-    def as_selection(self) -> ModelSelection:
+    @property
+    @abstractmethod
+    def overrides(self) -> ModelOverrides:
         """
-        Build the selection reproducing these settings.
+        Overrides reproducing these settings.
 
         Returns
         -------
-        ModelSelection
-            Preset with its device and precision; a subclass sets the other overrides it takes.
+        ModelOverrides
+            Values of the settings, of the ``OVERRIDES`` type.
         """
-        return ModelSelection(
+
+    def as_setup(self) -> ModelSetup:
+        """
+        Build the setup reproducing these settings.
+
+        Returns
+        -------
+        ModelSetup
+            Preset with its device, precision and ``overrides``.
+        """
+        return ModelSetup(
             task=self.TASK,
             backend=self.backend,
             preset_name=self._preset.name,
             device=self.device,
             precision=self.precision,
+            overrides=self.overrides,
         )
 
-    def fitted(self, selection: ModelSelection) -> ModelSelection:
+    def setup_of(self, selection: ModelSelection) -> ModelSetup:
         """
-        Clear the options of a selection this model does not take.
+        Read the flat selection of this model's preset, as saved or sent, keeping only the values this model reads.
 
         Parameters
         ----------
@@ -399,27 +416,82 @@ class RecognitionModel(ABC):
 
         Returns
         -------
-        ModelSelection
-            ``selection`` unless a subclass ignores some of its options.
+        ModelSetup
+            Preset, device and precision of the selection with its overrides of the ``OVERRIDES`` type, fitted to
+            this model.
 
         Raises
         ------
         ValueError
-            If a subclass does not offer an option of the selection.
+            If a value of the selection is invalid for this kind of model or not offered by this model.
         """
-        return selection
+        return ModelSetup(
+            task=selection.task,
+            backend=selection.backend,
+            preset_name=selection.preset_name,
+            device=selection.device,
+            precision=selection.precision,
+            overrides=self.fitted(self.OVERRIDES.of_selection(selection)),
+        )
 
-    @abstractmethod
-    def customized(
-        self, selection: ModelSelection, box_detector_of: Callable[[str], "DetectionModel"]
-    ) -> "RecognitionModel":
+    def fitted(self, overrides: ModelOverrides) -> ModelOverrides:
         """
-        Apply the overrides of a selection to the preset.
+        Clear the overrides this model cannot use.
 
         Parameters
         ----------
-        selection : ModelSelection
-            Overrides to apply.
+        overrides : ModelOverrides
+            Overrides of the ``OVERRIDES`` type.
+
+        Returns
+        -------
+        ModelOverrides
+            ``overrides`` unless a subclass ignores some of them.
+
+        Raises
+        ------
+        ValueError
+            If a subclass does not offer a value of the overrides.
+        """
+        return overrides
+
+    @staticmethod
+    def own_overrides[OverridesType: ModelOverrides](
+        overrides: ModelOverrides, kind: type[OverridesType]
+    ) -> OverridesType:
+        """
+        Check that overrides are of the type of a model class.
+
+        Parameters
+        ----------
+        overrides : ModelOverrides
+            Overrides given to a model.
+        kind : type[OverridesType]
+            ``OVERRIDES`` of the model class.
+
+        Returns
+        -------
+        OverridesType
+            ``overrides``.
+
+        Raises
+        ------
+        TypeError
+            If the overrides belong to another kind of model.
+        """
+        if not isinstance(overrides, kind):
+            raise TypeError(f"{kind.__name__} are needed. got {type(overrides).__name__}")
+        return overrides
+
+    @abstractmethod
+    def customized(self, setup: ModelSetup, box_detector_of: Callable[[str], "DetectionModel"]) -> "RecognitionModel":
+        """
+        Apply the device, precision and overrides of a setup to the preset.
+
+        Parameters
+        ----------
+        setup : ModelSetup
+            Setup of the preset of this model, whose overrides are of the ``OVERRIDES`` type.
         box_detector_of : Callable[[str], DetectionModel]
             Detection preset of a box detector label, read only by models masking the boxes of a detector.
 
@@ -427,7 +499,28 @@ class RecognitionModel(ABC):
         -------
         RecognitionModel
             Model with the overrides applied.
+
+        Raises
+        ------
+        TypeError
+            If the overrides belong to another kind of model.
         """
+
+    def with_marks_read_by(self, model_of: Callable[[str], "RecognitionModel | None"]) -> "RecognitionModel":
+        """
+        Build the same model also taking the objects marked on the pictures, read by its family's mark model.
+
+        Parameters
+        ----------
+        model_of : Callable[[str], RecognitionModel | None]
+            Model of the same preset name under another backend, or ``None`` when the library ships none.
+
+        Returns
+        -------
+        RecognitionModel
+            This model unless a subclass reading class queries also takes object marks.
+        """
+        return self
 
     @abstractmethod
     def build_recognizer(self) -> "Recognizer[RecognitionModel]":

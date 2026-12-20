@@ -10,12 +10,16 @@ from ....prompting import QueryKind
 from ....results import RecognitionTask
 from ...presets.model import ModelPreset
 from ...presets.segmentation_mode import SegmentationMode
-from ...presets.selection import ModelSelection
+from ...presets.segmentation_usage import SegmentationUsage
 from ...profiles.option import ProfileOption
 from ..engine_settings import EngineSettings
+from ..model_overrides import ModelOverrides
+from ..object_tracking.model_overrides import ObjectTrackingOverrides
 from ..object_tracking.recognition_model import ObjectTrackingModel
 from ..recognition_model import RecognitionModel
+from ..setup import ModelSetup
 from ..threshold_controls import ThresholdControls
+from .model_overrides import ConceptTrackingOverrides
 
 if TYPE_CHECKING:
     from ..detection.recognition_model import DetectionModel
@@ -33,6 +37,7 @@ class ConceptTrackingModel(RecognitionModel):
     """
 
     TASK: ClassVar[RecognitionTask] = RecognitionTask.SEGMENTATION
+    OVERRIDES: ClassVar[type[ModelOverrides]] = ConceptTrackingOverrides
     MODE: ClassVar[SegmentationMode] = SegmentationMode.CONCEPT_TRACKING
     SECTION_KEY: ClassVar[str] = SegmentationMode.CONCEPT_TRACKING.section_key
     FAMILY_NAME: ClassVar[str] = "sam3"
@@ -129,12 +134,10 @@ class ConceptTrackingModel(RecognitionModel):
             ProfileOption("Track score", self.format_threshold(self._settings.tracker_score_threshold)),
         )
 
-    def as_selection(self) -> ModelSelection:
-        """Add the detection confidence threshold."""
-        return replace(
-            super().as_selection(),
-            confidence_threshold=self._settings.confidence_threshold,
-        )
+    @property
+    def overrides(self) -> ConceptTrackingOverrides:
+        """Detection confidence threshold of the settings."""
+        return ConceptTrackingOverrides(confidence_threshold=self._settings.confidence_threshold)
 
     @property
     def usage_description(self) -> str:
@@ -149,20 +152,17 @@ class ConceptTrackingModel(RecognitionModel):
         """Confidence threshold read while tracking."""
         return ThresholdControls(confidence_label="Conf.", is_nms_shown=False, is_minimum_confidence_shown=False)
 
-    def fitted(self, selection: ModelSelection) -> ModelSelection:
-        """Clear the NMS threshold, the box detector and the batch size."""
-        return replace(selection, nms_iou_threshold=None, box_detector_label=None, batch_size=None)
-
     def customized(
-        self, selection: ModelSelection, box_detector_of: Callable[[str], "DetectionModel"]
+        self, setup: ModelSetup, box_detector_of: Callable[[str], "DetectionModel"]
     ) -> "ConceptTrackingModel":
         """
-        Apply the overrides of a selection to the preset.
+        Apply the device, precision and overrides of a setup to the preset.
 
         Parameters
         ----------
-        selection : ModelSelection
-            Device, precision and detection confidence threshold to use.
+        setup : ModelSetup
+            Device, precision, and ``ConceptTrackingOverrides`` of the detection confidence threshold to use; the
+            object tracker of marked objects runs on the same device and precision with its own minimum presence.
         box_detector_of : Callable[[str], DetectionModel]
             Not read; the model has no box detector.
 
@@ -170,23 +170,46 @@ class ConceptTrackingModel(RecognitionModel):
         -------
         ConceptTrackingModel
             Model with the overrides applied.
+
+        Raises
+        ------
+        TypeError
+            If the overrides belong to another kind of model.
         """
+        overrides: ConceptTrackingOverrides = self.own_overrides(setup.overrides, ConceptTrackingOverrides)
         settings: ConceptTrackerSettings = replace(
             self._settings,
-            device=Device(selection.device.value),
-            precision=Precision(selection.precision.value),
+            device=Device(setup.device.value),
+            precision=Precision(setup.precision.value),
             confidence_threshold=(
                 self._settings.confidence_threshold
-                if selection.confidence_threshold is None
-                else selection.confidence_threshold
+                if overrides.confidence_threshold is None
+                else overrides.confidence_threshold
             ),
         )
         mark_model: ObjectTrackingModel | None = (
             None
             if self._mark_model is None
-            else self._mark_model.customized(replace(selection, confidence_threshold=None), box_detector_of)
+            else self._mark_model.customized(
+                replace(
+                    self._mark_model.as_setup(),
+                    device=setup.device,
+                    precision=setup.precision,
+                    overrides=ObjectTrackingOverrides(),
+                ),
+                box_detector_of,
+            )
         )
         return ConceptTrackingModel(self.preset, settings, mark_model)
+
+    def with_marks_read_by(self, model_of: Callable[[str], RecognitionModel | None]) -> "ConceptTrackingModel":
+        """Also follow the objects marked on the frames with the object tracker of the family, if shipped."""
+        mark_model: RecognitionModel | None = model_of(
+            SegmentationUsage.of_backend(self.backend).mark_backend_of(SegmentationUsage.family_of(self.backend))
+        )
+        if not isinstance(mark_model, ObjectTrackingModel):
+            return self
+        return self.with_mark_model(mark_model)
 
     def build_recognizer(self) -> "Recognizer[ConceptTrackingModel]":
         """Load the concept tracker."""

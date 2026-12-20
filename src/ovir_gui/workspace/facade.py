@@ -6,9 +6,10 @@ from open_vocabulary_classification import PromptAggregation
 from PIL import Image
 
 from ..inference import (
+    ClassificationOverrides,
     ModelProfile,
-    ModelSelection,
     ModelSelector,
+    ModelSetup,
     RecognizerSession,
     WeightsStorage,
 )
@@ -694,10 +695,14 @@ class Workspace:
         self._session.save()
 
     def _aggregation(self) -> PromptAggregation:
-        selection: ModelSelection | None = self._settings.selections.get(RecognitionTask.CLASSIFICATION)
-        if selection is None or selection.aggregation is None:
+        setup: ModelSetup | None = self._settings.setups.get(RecognitionTask.CLASSIFICATION)
+        if (
+            setup is None
+            or not isinstance(setup.overrides, ClassificationOverrides)
+            or setup.overrides.aggregation is None
+        ):
             return self._library.aggregation
-        return selection.aggregation
+        return setup.overrides.aggregation
 
     def _model_chosen(self) -> None:
         aggregation: PromptAggregation = self._aggregation()

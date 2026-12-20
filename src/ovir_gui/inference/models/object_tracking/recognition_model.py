@@ -10,11 +10,13 @@ from ....prompting import PromptMode, QueryKind
 from ....results import RecognitionTask
 from ...presets.model import ModelPreset
 from ...presets.segmentation_mode import SegmentationMode
-from ...presets.selection import ModelSelection
 from ...profiles.option import ProfileOption
 from ..engine_settings import EngineSettings
+from ..model_overrides import ModelOverrides
 from ..recognition_model import RecognitionModel
+from ..setup import ModelSetup
 from ..threshold_controls import ThresholdControls
+from .model_overrides import ObjectTrackingOverrides
 
 if TYPE_CHECKING:
     from ..detection.recognition_model import DetectionModel
@@ -36,6 +38,7 @@ class ObjectTrackingModel(RecognitionModel):
     """
 
     TASK: ClassVar[RecognitionTask] = RecognitionTask.SEGMENTATION
+    OVERRIDES: ClassVar[type[ModelOverrides]] = ObjectTrackingOverrides
     MODE: ClassVar[SegmentationMode] = SegmentationMode.OBJECT_TRACKING
     SECTION_KEY: ClassVar[str] = SegmentationMode.OBJECT_TRACKING.section_key
     DEFAULT_MINIMUM_PRESENCE: ClassVar[float] = 0.5
@@ -110,12 +113,10 @@ class ObjectTrackingModel(RecognitionModel):
         """Minimum presence of a shown object."""
         return (ProfileOption("Min presence", self.format_threshold(self.minimum_presence)),)
 
-    def as_selection(self) -> ModelSelection:
-        """Add the minimum presence as the confidence threshold."""
-        return replace(
-            super().as_selection(),
-            confidence_threshold=self.minimum_presence,
-        )
+    @property
+    def overrides(self) -> ObjectTrackingOverrides:
+        """Minimum presence of a shown object."""
+        return ObjectTrackingOverrides(minimum_presence=self.minimum_presence)
 
     @property
     def usage_description(self) -> str:
@@ -127,20 +128,16 @@ class ObjectTrackingModel(RecognitionModel):
         """Minimum presence read while tracking."""
         return ThresholdControls(confidence_label="Min presence", is_nms_shown=False, is_minimum_confidence_shown=False)
 
-    def fitted(self, selection: ModelSelection) -> ModelSelection:
-        """Clear the NMS threshold, the box detector and the batch size."""
-        return replace(selection, nms_iou_threshold=None, box_detector_label=None, batch_size=None)
-
     def customized(
-        self, selection: ModelSelection, box_detector_of: Callable[[str], "DetectionModel"]
+        self, setup: ModelSetup, box_detector_of: Callable[[str], "DetectionModel"]
     ) -> "ObjectTrackingModel":
         """
-        Apply the overrides of a selection to the preset.
+        Apply the device, precision and overrides of a setup to the preset.
 
         Parameters
         ----------
-        selection : ModelSelection
-            Device, precision and minimum presence to use.
+        setup : ModelSetup
+            Device, precision, and ``ObjectTrackingOverrides`` of the minimum presence to use.
         box_detector_of : Callable[[str], DetectionModel]
             Not read; the model has no box detector.
 
@@ -148,12 +145,18 @@ class ObjectTrackingModel(RecognitionModel):
         -------
         ObjectTrackingModel
             Model with the overrides applied.
+
+        Raises
+        ------
+        TypeError
+            If the overrides belong to another kind of model.
         """
+        overrides: ObjectTrackingOverrides = self.own_overrides(setup.overrides, ObjectTrackingOverrides)
         settings: ObjectTrackerSettings = replace(
-            self._settings, device=Device(selection.device.value), precision=Precision(selection.precision.value)
+            self._settings, device=Device(setup.device.value), precision=Precision(setup.precision.value)
         )
         minimum_presence: float = (
-            self.minimum_presence if selection.confidence_threshold is None else selection.confidence_threshold
+            self.minimum_presence if overrides.minimum_presence is None else overrides.minimum_presence
         )
         return ObjectTrackingModel(self.preset, settings, minimum_presence)
 

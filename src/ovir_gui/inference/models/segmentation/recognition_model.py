@@ -21,13 +21,17 @@ from ...licensing.dependency import LicensedDependency
 from ...presets.backend_traits import BackendTraits
 from ...presets.model import ModelPreset
 from ...presets.segmentation_mode import SegmentationMode
-from ...presets.selection import ModelSelection
+from ...presets.segmentation_usage import SegmentationUsage
 from ...profiles.option import ProfileOption
 from ..detection.recognition_model import DetectionModel
 from ..engine_settings import EngineSettings
+from ..model_overrides import ModelOverrides
+from ..promptable_segmentation.model_overrides import PromptableSegmentationOverrides
 from ..promptable_segmentation.recognition_model import PromptableSegmentationModel
 from ..recognition_model import RecognitionModel
+from ..setup import ModelSetup
 from ..threshold_controls import ThresholdControls
+from .model_overrides import SegmentationOverrides
 
 if TYPE_CHECKING:
     from ..recognizer import Recognizer
@@ -49,6 +53,7 @@ class SegmentationModel(RecognitionModel):
     """
 
     TASK: ClassVar[RecognitionTask] = RecognitionTask.SEGMENTATION
+    OVERRIDES: ClassVar[type[ModelOverrides]] = SegmentationOverrides
     SECTION_KEY: ClassVar[str] = SegmentationMode.CONCEPT.section_key
     BOX_DETECTOR_KEY: ClassVar[str] = "box_detector"
 
@@ -283,10 +288,10 @@ class SegmentationModel(RecognitionModel):
             box_detector.precision.value,
         )
 
-    def as_selection(self) -> ModelSelection:
-        """Add the NMS threshold, box detector and batch size."""
-        return replace(
-            super().as_selection(),
+    @property
+    def overrides(self) -> SegmentationOverrides:
+        """NMS threshold, box detector and batch size of the settings."""
+        return SegmentationOverrides(
             nms_iou_threshold=self._settings.thresholds.nms_iou_threshold,
             box_detector_label=self._box_detector_label,
             batch_size=self._settings.batch_size,
@@ -312,73 +317,94 @@ class SegmentationModel(RecognitionModel):
         """NMS, and the minimum confidence applied by the review."""
         return ThresholdControls(confidence_label=None, is_nms_shown=True, is_minimum_confidence_shown=True)
 
-    def fitted(self, selection: ModelSelection) -> ModelSelection:
-        """Clear the confidence threshold, and the box detector unless boxes are masked."""
-        return replace(
-            selection,
-            confidence_threshold=None,
-            box_detector_label=selection.box_detector_label if self.is_box_prompted else None,
-        )
+    def fitted(self, overrides: ModelOverrides) -> SegmentationOverrides:
+        """Clear the box detector unless boxes are masked."""
+        own: SegmentationOverrides = self.own_overrides(overrides, SegmentationOverrides)
+        return own if self.is_box_prompted else replace(own, box_detector_label=None)
 
-    def customized(
-        self, selection: ModelSelection, box_detector_of: Callable[[str], DetectionModel]
-    ) -> "SegmentationModel":
+    def customized(self, setup: ModelSetup, box_detector_of: Callable[[str], DetectionModel]) -> "SegmentationModel":
         """
-        Apply the overrides of a selection to the preset, keeping masks and boxes down to the confidence floor.
+        Apply the device, precision and overrides of a setup to the preset, keeping masks and boxes down to a floor.
 
         Parameters
         ----------
-        selection : ModelSelection
-            Device, precision, NMS threshold, batch size and box detector label to use.
+        setup : ModelSetup
+            Device, precision, and ``SegmentationOverrides`` of NMS threshold, batch size and box detector label to
+            use; the promptable segmenter of marked objects runs on the same device, precision and batch size.
         box_detector_of : Callable[[str], DetectionModel]
-            Detection preset of the box detector label of the selection, replacing the preset's own box detector;
-            ignored unless the model masks boxes.
+            Detection preset of the box detector label of the setup, replacing the preset's own box detector; ignored
+            unless the model masks boxes.
 
         Returns
         -------
         SegmentationModel
             Model with the overrides applied; the box detector runs on the same device and batch size, and in the same
             precision, or in float32 when its family lacks that precision.
+
+        Raises
+        ------
+        TypeError
+            If the overrides belong to another kind of model.
         """
+        overrides: SegmentationOverrides = self.own_overrides(setup.overrides, SegmentationOverrides)
         box_model: DetectionModel | None = (
             None
-            if selection.box_detector_label is None or not self.is_box_prompted
-            else box_detector_of(selection.box_detector_label)
+            if overrides.box_detector_label is None or not self.is_box_prompted
+            else box_detector_of(overrides.box_detector_label)
         )
-        batch_size: int = self._settings.batch_size if selection.batch_size is None else selection.batch_size
+        batch_size: int = self._settings.batch_size if overrides.batch_size is None else overrides.batch_size
         return SegmentationModel(
             preset=self.preset,
             settings=replace(
                 self._settings,
-                device=Device(selection.device.value),
-                precision=Precision(selection.precision.value),
+                device=Device(setup.device.value),
+                precision=Precision(setup.precision.value),
                 thresholds=SegmentationThresholds(
                     confidence_threshold=min(
                         self._settings.thresholds.confidence_threshold, DetectionModel.CONFIDENCE_FLOOR
                     ),
-                    nms_iou_threshold=selection.nms_iou_threshold,
+                    nms_iou_threshold=overrides.nms_iou_threshold,
                 ),
-                box_detector=self._customized_box_detector(selection, box_model, batch_size),
+                box_detector=self._customized_box_detector(setup, box_model, batch_size),
                 batch_size=batch_size,
             ),
             box_detector_label=None if box_model is None else box_model.preset.label,
-            mark_model=None if self._mark_model is None else self._mark_model.customized(selection, box_detector_of),
+            mark_model=None
+            if self._mark_model is None
+            else self._mark_model.customized(
+                replace(
+                    self._mark_model.as_setup(),
+                    device=setup.device,
+                    precision=setup.precision,
+                    overrides=PromptableSegmentationOverrides(batch_size=overrides.batch_size),
+                ),
+                box_detector_of,
+            ),
         )
 
+    def with_marks_read_by(self, model_of: Callable[[str], RecognitionModel | None]) -> "SegmentationModel":
+        """Also segment the objects marked on the pictures with the promptable segmenter of the family, if shipped."""
+        mark_model: RecognitionModel | None = model_of(
+            SegmentationUsage.of_backend(self.backend).mark_backend_of(SegmentationUsage.family_of(self.backend))
+        )
+        if not isinstance(mark_model, PromptableSegmentationModel):
+            return self
+        return self.with_mark_model(mark_model)
+
     def _customized_box_detector(
-        self, selection: ModelSelection, box_model: DetectionModel | None, batch_size: int
+        self, setup: ModelSetup, box_model: DetectionModel | None, batch_size: int
     ) -> DetectorSettings | None:
         box_detector: DetectorSettings | None = self._settings.box_detector if box_model is None else box_model.settings
         if box_detector is None:
             return None
         precision: ComputePrecision = (
-            selection.precision
-            if selection.precision in DetectionModel.precisions_of(box_detector.backend)
+            setup.precision
+            if setup.precision in DetectionModel.precisions_of(box_detector.backend)
             else ComputePrecision.FLOAT32
         )
         return replace(
             box_detector,
-            device=Device(selection.device.value),
+            device=Device(setup.device.value),
             precision=Precision(precision.value),
             thresholds=DetectionThresholds(
                 confidence_threshold=min(box_detector.thresholds.confidence_threshold, DetectionModel.CONFIDENCE_FLOOR),

@@ -10,7 +10,7 @@ from held_recognizer_session import HeldRecognizerSession
 from queued_task_scheduler import QueuedTaskScheduler
 from recording_inference_listener import RecordingInferenceListener
 
-from ovir_gui.inference import DeviceAvailability, ModelSelection, ModelSelector, PresetCatalog, RecognitionModel
+from ovir_gui.inference import DeviceAvailability, ModelSelector, ModelSetup, PresetCatalog, RecognitionModel
 from ovir_gui.media import FrameKey, LoadedPicture, MediaItem, PictureLoader
 from ovir_gui.prompting import LabeledPrompt, PromptSignature
 from ovir_gui.results import RecognitionTask
@@ -41,9 +41,7 @@ class TestInferenceEngine:
         self.session: HeldRecognizerSession = HeldRecognizerSession()
         self.engine: InferenceEngine = InferenceEngine(self.scheduler, self.listener, self.session)
         self.selector: ModelSelector = ModelSelector(PresetCatalog.from_packages(), DeviceAvailability.detect())
-        self.selection: ModelSelection = self.selector.selection_of(
-            RecognitionTask.DETECTION, "grounding_dino", "llmdet_tiny"
-        )
+        self.setup: ModelSetup = self.selector.preset_setup(RecognitionTask.DETECTION, "grounding_dino", "llmdet_tiny")
         self.model: RecognitionModel = self._model_of(BATCH_SIZE)
         yield
         self.session.gate.set()
@@ -52,7 +50,7 @@ class TestInferenceEngine:
         assert not is_reading_thread_alive()
 
     def _model_of(self, batch_size: int) -> RecognitionModel:
-        return self.selector.model_of(replace(self.selection, batch_size=batch_size))
+        return self.selector.model_of(replace(self.setup, overrides=self.setup.overrides.with_batch_size(batch_size)))
 
     def _run(self, frame_keys: Sequence[FrameKey]) -> None:
         self.listener.summaries.clear()

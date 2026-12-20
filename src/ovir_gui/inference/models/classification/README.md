@@ -8,6 +8,7 @@ Classification with `open_vocabulary_classification`: `ClassificationModel` hold
 
 | Component | Description |
 | --- | --- |
+| [model_overrides.py](./model_overrides.py) | `ClassificationOverrides` holds the values of a preset changed in the model settings: pooling, tiling, text templates, aggregation and batch size. |
 | [prompt_builder.py](./prompt_builder.py) | `ClassifierPromptBuilder` turns the phrases and visual examples of every class of a `LabeledPrompt` into the `open_vocabulary_classification` prompt, which fills them into the text templates. |
 | [query_layout.py](./query_layout.py) | `ClassifierQueryLayout` holds the library prompt of a classifier with the prompt label of every query, and names the text vectors of the library as the `LogitLayout` of the results. |
 | [recognition_model.py](./recognition_model.py) | `ClassificationModel` holds the settings of an `open_vocabulary_classification` classifier (CLIP, SigLIP and variants) with its text templates and `PromptAggregation`; the steps on text vectors are a profile option, the steps on similarities score stored results again. |

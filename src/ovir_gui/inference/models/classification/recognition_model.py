@@ -21,11 +21,13 @@ from ....prompting import QueryKind
 from ....results import LabelMode, RecognitionTask
 from ...presets.backend_traits import BackendTraits
 from ...presets.model import ModelPreset
-from ...presets.selection import ModelSelection
 from ...profiles.option import ProfileOption
 from ..engine_settings import EngineSettings
+from ..model_overrides import ModelOverrides
 from ..recognition_model import RecognitionModel
+from ..setup import ModelSetup
 from ..threshold_controls import ThresholdControls
+from .model_overrides import ClassificationOverrides
 
 if TYPE_CHECKING:
     from ..detection.recognition_model import DetectionModel
@@ -46,6 +48,7 @@ class ClassificationModel(RecognitionModel):
 
     TASK: ClassVar[RecognitionTask] = RecognitionTask.CLASSIFICATION
     SECTION_KEY: ClassVar[str] = "classifier"
+    OVERRIDES: ClassVar[type[ModelOverrides]] = ClassificationOverrides
 
     def __init__(
         self,
@@ -314,10 +317,10 @@ class ClassificationModel(RecognitionModel):
         """Add the image pooling, which is part of the loaded model."""
         return (*super().loading_signature(), self._settings.image_pooling.value)
 
-    def as_selection(self) -> ModelSelection:
-        """Add the pooling, tiling, text templates, aggregation and batch size."""
-        return replace(
-            super().as_selection(),
+    @property
+    def overrides(self) -> ClassificationOverrides:
+        """Pooling, tiling, text templates, aggregation and batch size of the settings."""
+        return ClassificationOverrides(
             image_pooling=self._settings.image_pooling.value,
             tiling_grid_sizes=self._tiling_grid_sizes,
             text_templates=self._settings.text_templates,
@@ -325,23 +328,25 @@ class ClassificationModel(RecognitionModel):
             batch_size=self._settings.batch_size,
         )
 
-    def fitted(self, selection: ModelSelection) -> ModelSelection:
-        """Return the selection unchanged once its pooling is one the family offers."""
+    def fitted(self, overrides: ModelOverrides) -> ClassificationOverrides:
+        """Return the overrides unchanged once their pooling is one the family offers."""
+        own: ClassificationOverrides = self.own_overrides(overrides, ClassificationOverrides)
         poolings: tuple[str, ...] = self.image_poolings_of(self.backend)
-        if selection.image_pooling is not None and selection.image_pooling not in poolings:
+        if own.image_pooling is not None and own.image_pooling not in poolings:
             raise ValueError(f"{self.backend} offers the poolings {', '.join(poolings)}.")
-        return selection
+        return own
 
     def customized(
-        self, selection: ModelSelection, box_detector_of: Callable[[str], "DetectionModel"]
+        self, setup: ModelSetup, box_detector_of: Callable[[str], "DetectionModel"]
     ) -> "ClassificationModel":
         """
-        Apply the overrides of a selection to the preset.
+        Apply the device, precision and overrides of a setup to the preset.
 
         Parameters
         ----------
-        selection : ModelSelection
-            Device, precision, pooling, tiling, text templates, their aggregation and batch size to use.
+        setup : ModelSetup
+            Device, precision, and ``ClassificationOverrides`` of pooling, tiling, text templates, their aggregation
+            and batch size to use.
         box_detector_of : Callable[[str], DetectionModel]
             Not read; the model has no box detector.
 
@@ -352,26 +357,29 @@ class ClassificationModel(RecognitionModel):
 
         Raises
         ------
+        TypeError
+            If the overrides belong to another kind of model.
         ValueError
             If the pooling is not offered by the backend or a text template is malformed.
         """
+        overrides: ClassificationOverrides = self.own_overrides(setup.overrides, ClassificationOverrides)
         pooling: ImagePooling = (
-            self._settings.image_pooling if selection.image_pooling is None else ImagePooling(selection.image_pooling)
+            self._settings.image_pooling if overrides.image_pooling is None else ImagePooling(overrides.image_pooling)
         )
         return ClassificationModel(
             self.preset,
             replace(
                 self._settings,
-                device=Device(selection.device.value),
-                precision=Precision(selection.precision.value),
+                device=Device(setup.device.value),
+                precision=Precision(setup.precision.value),
                 image_pooling=pooling,
                 text_templates=self._settings.text_templates
-                if selection.text_templates is None
-                else selection.text_templates,
-                aggregation=self._settings.aggregation if selection.aggregation is None else selection.aggregation,
-                batch_size=self._settings.batch_size if selection.batch_size is None else selection.batch_size,
+                if overrides.text_templates is None
+                else overrides.text_templates,
+                aggregation=self._settings.aggregation if overrides.aggregation is None else overrides.aggregation,
+                batch_size=self._settings.batch_size if overrides.batch_size is None else overrides.batch_size,
             ),
-            selection.tiling_grid_sizes,
+            overrides.tiling_grid_sizes,
         )
 
     def build_recognizer(self) -> "Recognizer[ClassificationModel]":

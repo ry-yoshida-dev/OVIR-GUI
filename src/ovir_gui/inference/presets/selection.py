@@ -10,10 +10,12 @@ from ..compute.precision import ComputePrecision
 @dataclass(frozen=True)
 class ModelSelection:
     """
-    Preset chosen in the model settings with the overrides of its values.
+    Preset chosen in the model settings with the overrides of every kind of model in flat fields.
 
-    Fields that do not apply to the task of the preset are ``None``: thresholds for classification, pooling for
-    detection and segmentation, the box detector unless a segmenter masks the boxes of a detector.
+    This is the form the session file saves and the model settings panel sends and receives, and only these
+    boundaries use it: ``RecognitionModel.setup_of`` reads it into a ``ModelSetup`` holding the typed overrides of the
+    kind of model of the preset, dropping the fields that kind does not read, and ``ModelSetup.as_selection`` writes
+    it back with those fields empty, so the saved and sent form stays the same.
 
     Attributes
     ----------

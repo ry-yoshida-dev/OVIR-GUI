@@ -11,11 +11,13 @@ from ....results import RecognitionTask
 from ...compute.precision import ComputePrecision
 from ...licensing.dependency import LicensedDependency
 from ...presets.model import ModelPreset
-from ...presets.selection import ModelSelection
 from ...profiles.option import ProfileOption
 from ..engine_settings import EngineSettings
+from ..model_overrides import ModelOverrides
 from ..recognition_model import RecognitionModel
+from ..setup import ModelSetup
 from ..threshold_controls import ThresholdControls
+from .model_overrides import DetectionOverrides
 
 if TYPE_CHECKING:
     from ..recognizer import Recognizer
@@ -32,6 +34,7 @@ class DetectionModel(RecognitionModel):
 
     TASK: ClassVar[RecognitionTask] = RecognitionTask.DETECTION
     SECTION_KEY: ClassVar[str] = "detector"
+    OVERRIDES: ClassVar[type[ModelOverrides]] = DetectionOverrides
     CONFIDENCE_FLOOR: ClassVar[float] = 0.05
 
     def __init__(self, preset: ModelPreset, settings: DetectorSettings) -> None:
@@ -137,10 +140,10 @@ class DetectionModel(RecognitionModel):
         """NMS threshold of the detections."""
         return (ProfileOption("NMS", self.format_threshold(self._settings.thresholds.nms_iou_threshold)),)
 
-    def as_selection(self) -> ModelSelection:
-        """Add the NMS threshold and batch size."""
-        return replace(
-            super().as_selection(),
+    @property
+    def overrides(self) -> DetectionOverrides:
+        """NMS threshold and batch size of the settings."""
+        return DetectionOverrides(
             nms_iou_threshold=self._settings.thresholds.nms_iou_threshold,
             batch_size=self._settings.batch_size,
         )
@@ -150,20 +153,14 @@ class DetectionModel(RecognitionModel):
         """NMS, and the minimum confidence applied by the review."""
         return ThresholdControls(confidence_label=None, is_nms_shown=True, is_minimum_confidence_shown=True)
 
-    def fitted(self, selection: ModelSelection) -> ModelSelection:
-        """Clear the confidence threshold, which the minimums of the review replace."""
-        return replace(selection, confidence_threshold=None)
-
-    def customized(
-        self, selection: ModelSelection, box_detector_of: Callable[[str], "DetectionModel"]
-    ) -> "DetectionModel":
+    def customized(self, setup: ModelSetup, box_detector_of: Callable[[str], "DetectionModel"]) -> "DetectionModel":
         """
-        Apply the overrides of a selection to the preset, keeping detections down to the confidence floor.
+        Apply the device, precision and overrides of a setup to the preset, keeping detections down to a low floor.
 
         Parameters
         ----------
-        selection : ModelSelection
-            Device, precision, NMS threshold and batch size to use.
+        setup : ModelSetup
+            Device, precision, and ``DetectionOverrides`` of NMS threshold and batch size to use.
         box_detector_of : Callable[[str], DetectionModel]
             Not read; the model has no box detector.
 
@@ -171,19 +168,25 @@ class DetectionModel(RecognitionModel):
         -------
         DetectionModel
             Model with the overrides applied.
+
+        Raises
+        ------
+        TypeError
+            If the overrides belong to another kind of model.
         """
+        overrides: DetectionOverrides = self.own_overrides(setup.overrides, DetectionOverrides)
         thresholds: DetectionThresholds = DetectionThresholds(
             confidence_threshold=min(self._settings.thresholds.confidence_threshold, self.CONFIDENCE_FLOOR),
-            nms_iou_threshold=selection.nms_iou_threshold,
+            nms_iou_threshold=overrides.nms_iou_threshold,
         )
         return DetectionModel(
             self.preset,
             replace(
                 self._settings,
-                device=Device(selection.device.value),
-                precision=Precision(selection.precision.value),
+                device=Device(setup.device.value),
+                precision=Precision(setup.precision.value),
                 thresholds=thresholds,
-                batch_size=self._settings.batch_size if selection.batch_size is None else selection.batch_size,
+                batch_size=self._settings.batch_size if overrides.batch_size is None else overrides.batch_size,
             ),
         )
 

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from ..inference import LicenseConsent, ModelSelection, ModelSelector
+from ..inference import LicenseConsent, ModelSelector, ModelSetup
 from ..media import FrameKey, VideoSampling
 from ..results import RecognitionTask
 from ..storage import Session, SessionMedia, SessionStore, SessionTaskSettings
@@ -61,11 +61,11 @@ class SessionMapper:
         self._unopened_media = dict(session.media)
         for task, selection in session.selections.items():
             try:
-                validated: ModelSelection = self._model_selector.validated(selection)
+                validated: ModelSetup = self._model_selector.validated(self._model_selector.setup_of(selection))
                 self._license_consent.ensure_permitted(self._model_selector.model_of(validated))
             except (KeyError, ValueError, TypeError, PermissionError, ModuleNotFoundError):
                 continue
-            self._settings.selections[task] = validated
+            self._settings.setups[task] = validated
         if session.task is not None and session.task in self._model_selector.tasks:
             self._settings.task = session.task
         for task, task_settings in session.task_settings.items():
@@ -137,7 +137,7 @@ class SessionMapper:
                     | self._settings.is_auto_inference_by_task.keys()
                 )
             },
-            selections=dict(self._settings.selections),
+            selections={task: setup.as_selection() for task, setup in self._settings.setups.items()},
         )
 
     @staticmethod

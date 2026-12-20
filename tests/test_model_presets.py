@@ -11,6 +11,7 @@ from ovir_gui.inference import (
     ModelRegistry,
     ModelSelection,
     ModelSelector,
+    ModelSetup,
     PresetCatalog,
     RecognitionModel,
     SegmentationMode,
@@ -41,7 +42,14 @@ class TestModelPresets:
         model: RecognitionModel = ModelSelector.read_preset(preset)
         assert model.precision in model.supported_precisions
         assert model.loading_signature()
-        assert model.as_selection().backend == preset.backend
+        assert model.as_setup().backend == preset.backend
+
+    @pytest.mark.parametrize("preset", CATALOG.presets, ids=lambda preset: preset.label)
+    def test_setup_survives_its_flat_form(self, preset: ModelPreset) -> None:
+        model: RecognitionModel = ModelSelector.read_preset(preset)
+        setup: ModelSetup = model.as_setup()
+        assert type(setup.overrides) is model.OVERRIDES
+        assert model.setup_of(setup.as_selection()) == setup
 
     @pytest.mark.parametrize("preset", CATALOG.presets, ids=lambda preset: preset.label)
     def test_registry_reads_preset_with_class_of_its_task_and_mode(self, preset: ModelPreset) -> None:
@@ -88,7 +96,7 @@ class TestModelPresets:
         model: SegmentationModel = SegmentationModel.from_preset(preset)
         selector: ModelSelector = ModelSelector(CATALOG, DeviceAvailability.detect())
         customized: SegmentationModel = model.customized(
-            replace(model.as_selection(), precision=precision), selector.box_detector_model
+            replace(model.as_setup(), precision=precision), selector.box_detector_model
         )
         assert customized.precision is precision
         assert customized.settings.precision.value == precision.value
@@ -103,7 +111,7 @@ class TestModelPresets:
         selector: ModelSelector = ModelSelector(CATALOG, DeviceAvailability.detect())
         for precision in model.supported_precisions:
             customized: DetectionModel = model.customized(
-                replace(model.as_selection(), precision=precision), selector.box_detector_model
+                replace(model.as_setup(), precision=precision), selector.box_detector_model
             )
             assert customized.precision is precision
             assert customized.settings.precision.value == precision.value
@@ -126,7 +134,11 @@ class TestModelPresets:
         )
         box_preset: ModelPreset = CATALOG.presets_of(RecognitionTask.DETECTION, box_backend)[0]
         customized: SegmentationModel = model.customized(
-            replace(model.as_selection(), precision=ComputePrecision.BFLOAT16, box_detector_label=box_preset.label),
+            replace(
+                model.as_setup(),
+                precision=ComputePrecision.BFLOAT16,
+                overrides=replace(model.overrides, box_detector_label=box_preset.label),
+            ),
             selector.box_detector_model,
         )
         box_detector: DetectorSettings | None = customized.settings.box_detector
@@ -137,24 +149,27 @@ class TestModelPresets:
     def test_batch_size_is_applied_without_changing_profile(self, preset: ModelPreset) -> None:
         selector: ModelSelector = ModelSelector(CATALOG, DeviceAvailability.detect())
         base: RecognitionModel = ModelSelector.read_preset(preset)
-        selection: ModelSelection = base.as_selection()
-        if selection.batch_size is None:
+        setup: ModelSetup = base.as_setup()
+        if setup.overrides.batch_size is None:
             assert base.batch_size == 1
             return
-        customized: RecognitionModel = selector.model_of(replace(selection, batch_size=1))
+        customized: RecognitionModel = selector.model_of(replace(setup, overrides=setup.overrides.with_batch_size(1)))
         assert customized.batch_size == 1
-        assert customized.as_selection().batch_size == 1
-        assert customized.profile() == selector.model_of(selection).profile()
+        assert customized.overrides.batch_size == 1
+        assert customized.profile() == selector.model_of(setup).profile()
 
     @pytest.mark.parametrize("batch_size", [0, 3, 6])
     def test_batch_size_must_be_power_of_two(self, batch_size: int) -> None:
-        selection: ModelSelection = ModelSelector.read_preset(CATALOG.presets[0]).as_selection()
+        selection: ModelSelection = ModelSelector.read_preset(CATALOG.presets[0]).as_setup().as_selection()
         with pytest.raises(ValueError, match="power of two"):
             _ = replace(selection, batch_size=batch_size)
+        setup: ModelSetup = ModelSelector.read_preset(CATALOG.presets[0]).as_setup()
+        with pytest.raises(ValueError, match="power of two"):
+            _ = setup.overrides.with_batch_size(batch_size)
 
     @pytest.mark.parametrize("preset", CATALOG.presets, ids=lambda preset: preset.label)
     def test_missing_batch_size_is_filled_with_preset_value(self, preset: ModelPreset) -> None:
         selector: ModelSelector = ModelSelector(CATALOG, DeviceAvailability.detect())
-        selection: ModelSelection = ModelSelector.read_preset(preset).as_selection()
-        validated: ModelSelection = selector.validated(replace(selection, batch_size=None))
-        assert validated.batch_size == selection.batch_size
+        setup: ModelSetup = ModelSelector.read_preset(preset).as_setup()
+        validated: ModelSetup = selector.validated(replace(setup, overrides=setup.overrides.with_batch_size(None)))
+        assert validated.overrides.batch_size == setup.overrides.batch_size

@@ -6,13 +6,10 @@ from ...results import RecognitionTask
 from ..compute.device import ComputeDevice
 from ..compute.device_availability import DeviceAvailability
 from ..compute.precision import ComputePrecision
-from ..models.concept_tracking.recognition_model import ConceptTrackingModel
 from ..models.detection.recognition_model import DetectionModel
-from ..models.object_tracking.recognition_model import ObjectTrackingModel
-from ..models.promptable_segmentation.recognition_model import PromptableSegmentationModel
 from ..models.recognition_model import RecognitionModel
 from ..models.registry import ModelRegistry
-from ..models.segmentation.recognition_model import SegmentationModel
+from ..models.setup import ModelSetup
 from ..presets.backend_traits import BackendTraits
 from ..presets.catalog import PresetCatalog
 from ..presets.model import ModelPreset
@@ -316,7 +313,7 @@ class ModelSelector:
         """
         return ModelRegistry.traits_of(task, backend)
 
-    def default_selection(self, task: RecognitionTask) -> ModelSelection:
+    def default_setup(self, task: RecognitionTask) -> ModelSetup:
         """
         Preferred light preset of a task, or its first preset, with its own values.
 
@@ -327,8 +324,8 @@ class ModelSelector:
 
         Returns
         -------
-        ModelSelection
-            Selection of the preset.
+        ModelSetup
+            Setup of the preset.
 
         Raises
         ------
@@ -337,16 +334,16 @@ class ModelSelector:
         """
         preferred: PresetReference | None = self.PREFERRED_PRESETS.get(task)
         if preferred is not None and self._has_preset(task, preferred.backend, preferred.preset_name):
-            return self.selection_of(task, preferred.backend, preferred.preset_name)
+            return self.preset_setup(task, preferred.backend, preferred.preset_name)
         families: tuple[str, ...] = self.families_of(task)
         if not families:
             raise KeyError(f"no {task.value} presets are available.")
         preset_name: str = self.preset_names_of(task, families[0])[0]
-        return self.selection_of(task, self.closest_backend(task, families[0], preset_name, None), preset_name)
+        return self.preset_setup(task, self.closest_backend(task, families[0], preset_name, None), preset_name)
 
-    def selection_of(self, task: RecognitionTask, backend: str, preset_name: str) -> ModelSelection:
+    def preset_setup(self, task: RecognitionTask, backend: str, preset_name: str) -> ModelSetup:
         """
-        Fill the selection of a preset with the values of the preset.
+        Fill the setup of a preset with the values of the preset.
 
         Parameters
         ----------
@@ -359,7 +356,7 @@ class ModelSelector:
 
         Returns
         -------
-        ModelSelection
+        ModelSetup
             Preset values runnable on this machine.
 
         Raises
@@ -367,79 +364,103 @@ class ModelSelector:
         KeyError
             If no such preset exists.
         """
-        selection: ModelSelection = self.base_model(task, backend, preset_name).as_selection()
+        setup: ModelSetup = self.base_model(task, backend, preset_name).as_setup()
         device: ComputeDevice = (
-            selection.device if self._device_availability.is_available(selection.device) else ComputeDevice.AUTO
+            setup.device if self._device_availability.is_available(setup.device) else ComputeDevice.AUTO
         )
         precision: ComputePrecision = (
-            selection.precision
-            if self._device_availability.is_precision_supported(device, selection.precision)
+            setup.precision
+            if self._device_availability.is_precision_supported(device, setup.precision)
             else ComputePrecision.FLOAT32
         )
-        return replace(selection, device=device, precision=precision)
+        return replace(setup, device=device, precision=precision)
 
-    def validated(self, selection: ModelSelection) -> ModelSelection:
+    def setup_of(self, selection: ModelSelection) -> ModelSetup:
         """
-        Fit a selection to this machine, clearing the options the model does not take.
+        Read a selection as the session file and the model settings panel hold it.
 
         Parameters
         ----------
         selection : ModelSelection
-            Requested selection.
+            Flat selection holding the values of every kind of model.
 
         Returns
         -------
-        ModelSelection
-            ``selection`` with a precision the device or library cannot run replaced by float32, and the thresholds the
-            class minimums take over and the batch size of models running one picture at a time cleared; a missing
-            batch size is filled in with the preset's. A preset reading object marks only is replaced by the preset
-            of its family also reading the class queries in the same usage.
+        ModelSetup
+            Setup keeping only the values the model of the preset reads, through its model class.
 
         Raises
         ------
         KeyError
-            If the preset or the box detector preset does not exist.
+            If the preset does not exist.
         ValueError
-            If the device is not available or the pooling is not offered by the backend.
+            If the pooling is not offered by the backend.
         """
-        running_backend: str = self._backend_reading_classes(selection)
-        if running_backend != selection.backend:
-            moved: ModelSelection = self.selection_of(selection.task, running_backend, selection.preset_name)
+        return self.base_model(selection.task, selection.backend, selection.preset_name).setup_of(selection)
+
+    def validated(self, setup: ModelSetup) -> ModelSetup:
+        """
+        Fit a setup to this machine.
+
+        Parameters
+        ----------
+        setup : ModelSetup
+            Requested setup.
+
+        Returns
+        -------
+        ModelSetup
+            ``setup`` with a precision the device or library cannot run replaced by float32, and a missing batch size
+            filled in with the preset's. A preset reading object marks only is replaced by the preset of its family
+            also reading the class queries in the same usage, keeping the device, the precision and a chosen batch
+            size.
+
+        Raises
+        ------
+        KeyError
+            If the preset does not exist.
+        ValueError
+            If the device is not available.
+        """
+        running_backend: str = self._backend_reading_classes(setup)
+        if running_backend != setup.backend:
+            moved: ModelSetup = self.preset_setup(setup.task, running_backend, setup.preset_name)
+            batch_size: int | None = setup.overrides.batch_size
             return self.validated(
                 replace(
                     moved,
-                    device=selection.device,
-                    precision=selection.precision,
-                    batch_size=moved.batch_size if selection.batch_size is None else selection.batch_size,
+                    device=setup.device,
+                    precision=setup.precision,
+                    overrides=moved.overrides if batch_size is None else moved.overrides.with_batch_size(batch_size),
                 )
             )
-        base: RecognitionModel = self.base_model(selection.task, selection.backend, selection.preset_name)
-        if not self._device_availability.is_available(selection.device):
-            raise ValueError(f"The device {selection.device.value} is not available on this machine.")
-        validated: ModelSelection = selection
-        if selection.batch_size is None:
-            validated = replace(validated, batch_size=base.as_selection().batch_size)
-        if selection.precision not in base.supported_precisions or not self._device_availability.is_precision_supported(
-            selection.device, selection.precision
+        base: RecognitionModel = self.base_model(setup.task, setup.backend, setup.preset_name)
+        if not self._device_availability.is_available(setup.device):
+            raise ValueError(f"The device {setup.device.value} is not available on this machine.")
+        validated: ModelSetup = setup
+        if setup.overrides.batch_size is None:
+            validated = replace(validated, overrides=setup.overrides.with_batch_size(base.overrides.batch_size))
+        if setup.precision not in base.supported_precisions or not self._device_availability.is_precision_supported(
+            setup.device, setup.precision
         ):
             validated = replace(validated, precision=ComputePrecision.FLOAT32)
-        return base.fitted(validated)
+        return validated
 
-    def _backend_reading_classes(self, selection: ModelSelection) -> str:
-        if selection.task is not RecognitionTask.SEGMENTATION:
-            return selection.backend
+    def _backend_reading_classes(self, setup: ModelSetup) -> str:
+        if setup.task is not RecognitionTask.SEGMENTATION:
+            return setup.backend
         usages: dict[SegmentationUsage, str] = self.usages_of(
-            SegmentationUsage.family_of(selection.backend), selection.preset_name
+            SegmentationUsage.family_of(setup.backend), setup.preset_name
         )
-        return usages.get(SegmentationUsage.of_backend(selection.backend), selection.backend)
+        return usages.get(SegmentationUsage.of_backend(setup.backend), setup.backend)
 
-    def model_of(self, selection: ModelSelection) -> RecognitionModel:
+    def model_of(self, setup: ModelSetup) -> RecognitionModel:
         """
         Model of the chosen preset with the overrides applied.
 
         Parameters
         ----------
-        selection : ModelSelection
+        setup : ModelSetup
             Chosen preset and overrides.
 
         Returns
@@ -452,10 +473,10 @@ class ModelSelector:
         KeyError
             If the preset or the box detector preset does not exist.
         TypeError
-            If the box detector preset is not a detection preset.
+            If the box detector preset is not a detection preset, or the overrides belong to another kind of model.
         """
-        base: RecognitionModel = self.base_model(selection.task, selection.backend, selection.preset_name)
-        return base.customized(selection, self.box_detector_model)
+        base: RecognitionModel = self.base_model(setup.task, setup.backend, setup.preset_name)
+        return base.customized(setup, self.box_detector_model)
 
     def base_model(self, task: RecognitionTask, backend: str, preset_name: str) -> RecognitionModel:
         """
@@ -485,27 +506,15 @@ class ModelSelector:
         cached: RecognitionModel | None = self._base_models.get(key)
         if cached is not None:
             return cached
-        model: RecognitionModel = self.read_preset(self._catalog.preset(task, backend, preset_name))
-        match model:
-            case SegmentationModel():
-                segmenter: RecognitionModel | None = self._mark_model_of(backend, preset_name)
-                if isinstance(segmenter, PromptableSegmentationModel):
-                    model = model.with_mark_model(segmenter)
-            case ConceptTrackingModel():
-                tracker: RecognitionModel | None = self._mark_model_of(backend, preset_name)
-                if isinstance(tracker, ObjectTrackingModel):
-                    model = model.with_mark_model(tracker)
-            case _:
-                pass
+        model: RecognitionModel = self.read_preset(self._catalog.preset(task, backend, preset_name)).with_marks_read_by(
+            lambda mark_backend: (
+                self.base_model(task, mark_backend, preset_name)
+                if self._has_preset(task, mark_backend, preset_name)
+                else None
+            )
+        )
         self._base_models[key] = model
         return model
-
-    def _mark_model_of(self, backend: str, preset_name: str) -> RecognitionModel | None:
-        task: RecognitionTask = RecognitionTask.SEGMENTATION
-        mark_backend: str = SegmentationUsage.of_backend(backend).mark_backend_of(SegmentationUsage.family_of(backend))
-        if not self._has_preset(task, mark_backend, preset_name):
-            return None
-        return self.base_model(task, mark_backend, preset_name)
 
     @classmethod
     def read_preset(cls, preset: ModelPreset) -> RecognitionModel:
