@@ -10,18 +10,26 @@ interface GlobalShortcutHandlers {
   onExport: () => void;
   onToggleStatistics: () => void;
   onBrowse: () => void;
+  onShowShortcuts: () => void;
 }
 
 const TASK_KEYS = ["1", "2", "3"];
 
 /**
- * Handles the Ctrl or Command shortcuts of the whole window while no dialog is open: 1 to 3 pick a task, E exports,
- * I toggles the statistics and O opens media from the server; the letters are left to fields being typed in.
+ * Handles the shortcuts of the whole window while no dialog is open: with Ctrl or Command, 1 to 3 pick a task, E
+ * exports, I toggles the statistics and O opens media from the server; ? alone lists the shortcuts. The letters and ?
+ * are left to fields being typed in.
  */
 export function useGlobalShortcuts(handlers: GlobalShortcutHandlers): void {
   const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const isCommand = event.metaKey || event.ctrlKey;
-    if (!isCommand || isAnyDialogOpen()) return;
+    if (isAnyDialogOpen()) return;
+    if (event.key === "?" && !isCommand && !event.altKey && !isTyping(event.target)) {
+      event.preventDefault();
+      handlers.onShowShortcuts();
+      return;
+    }
+    if (!isCommand) return;
     const shortcutTask = TASK_ORDER[TASK_KEYS.indexOf(event.key)];
     if (shortcutTask !== undefined && !event.shiftKey && !event.altKey) {
       event.preventDefault();

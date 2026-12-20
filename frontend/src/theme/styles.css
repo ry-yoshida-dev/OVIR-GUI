@@ -504,6 +504,69 @@ label {
   color: var(--text-muted);
 }
 
+.shortcuts-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.shortcuts-button kbd,
+.shortcut-keys kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 17px;
+  text-align: center;
+}
+
+.shortcut-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 36px;
+}
+
+.shortcut-group h4 {
+  margin: 12px 0 4px;
+  color: var(--text-muted);
+  font-size: var(--font-size-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.shortcut-group:first-child h4 {
+  margin-top: 0;
+}
+
+.shortcut-row {
+  display: grid;
+  grid-template-columns: 168px 1fr;
+  align-items: center;
+  min-height: 24px;
+}
+
+.shortcut-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.shortcut-note {
+  margin-top: 14px;
+  color: var(--text-muted);
+  font-size: var(--font-size-small);
+}
+
 .sheet-button {
   height: 28px;
   padding: 0 10px;

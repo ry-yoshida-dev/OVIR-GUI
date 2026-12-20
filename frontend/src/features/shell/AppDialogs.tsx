@@ -7,6 +7,7 @@ import { listedPictures, type TableRow } from "@/domain/resultTable";
 import { ClassSetDialog } from "@/features/classes/ClassSetDialog";
 import { ClassTextDialog } from "@/features/classes/ClassTextDialog";
 import { ExportDialog } from "@/features/export/ExportDialog";
+import { ShortcutsDialog } from "./ShortcutsDialog";
 import { ReferenceDialog } from "@/features/classes/ReferenceDialog";
 import { ServerBrowserDialog } from "@/features/file-browser/ServerBrowserDialog";
 
@@ -15,7 +16,8 @@ export type AppDialog =
   | { kind: "export"; media: MediaKindValue }
   | { kind: "class-sets" }
   | { kind: "class-text" }
-  | { kind: "reference"; classIndex: number };
+  | { kind: "reference"; classIndex: number }
+  | { kind: "shortcuts" };
 
 interface AppDialogsProps {
   readonly dialog: AppDialog | null;
@@ -131,6 +133,8 @@ export function AppDialogs({
         />
       );
     }
+    case "shortcuts":
+      return <ShortcutsDialog onClose={onClose} />;
     case undefined:
       return null;
   }

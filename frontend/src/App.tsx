@@ -9,6 +9,7 @@ import type { CenterMode } from "@/features/shell/CenterModeToggle";
 import { ConnectionIndicator } from "@/features/shell/ConnectionIndicator";
 import { DropOverlay } from "@/features/shell/DropOverlay";
 import { useMenu } from "@/components/Menu";
+import { KeyboardGlyph } from "@/components/Glyphs";
 import { Notices } from "@/features/shell/Notices";
 import { ResultsPane } from "@/features/shell/ResultsPane";
 import { SetupPane } from "@/features/shell/SetupPane";
@@ -178,6 +179,7 @@ export function App() {
     },
     onToggleStatistics: () => setIsStatisticsOpen((isOpen) => !isOpen),
     onBrowse: () => setOpenDialog({ kind: "browse" }),
+    onShowShortcuts: () => setOpenDialog({ kind: "shortcuts" }),
   });
 
   if (state === null) {
@@ -238,6 +240,15 @@ export function App() {
               connection={workspace.connection}
               loadError={workspace.loadError}
             />
+            <button
+              className="ghost small shortcuts-button"
+              title="List the keyboard shortcuts (?)"
+              onClick={() => setOpenDialog({ kind: "shortcuts" })}
+            >
+              <KeyboardGlyph />
+              Shortcuts
+              <kbd>?</kbd>
+            </button>
           </div>
         </div>
 

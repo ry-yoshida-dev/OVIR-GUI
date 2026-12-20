@@ -58,6 +58,7 @@ Pure TypeScript logic without React: computations, formatting and data models us
 | [scoreBars.ts](scoreBars.ts) | Geometry of score bars in the result table. |
 | [scoreHistogram.ts](scoreHistogram.ts) | Score histograms and value ranges. |
 | [sets.ts](sets.ts) | Immutable set membership helpers. |
+| [shortcutList.ts](shortcutList.ts) | Every keyboard shortcut of the app, grouped by where it acts, for the shortcut list. |
 | [shortcutText.ts](shortcutText.ts) | Writes Command or Ctrl shortcuts the way the platform does, such as ⌘E on a Mac and Ctrl+E elsewhere. |
 | [statisticsFormat.ts](statisticsFormat.ts) | Number formatting for statistics. |
 | [taskViews.ts](taskViews.ts) | Per-task view definitions (tabs, display toggles, columns). |

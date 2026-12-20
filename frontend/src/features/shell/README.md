@@ -20,7 +20,8 @@ App frame: task tabs, the three panes, status bar, notices and app dialogs.
 | [PaneHeader.tsx](PaneHeader.tsx) | Header of a pane. |
 | [ResultsPane.tsx](ResultsPane.tsx) | Right pane with results. |
 | [SetupPane.tsx](SetupPane.tsx) | Left pane with media, classes, model and run settings. |
+| [ShortcutsDialog.tsx](ShortcutsDialog.tsx) | List of every keyboard shortcut, opened from the top right or with ?. |
 | [StatusBar.tsx](StatusBar.tsx) | Status bar. |
 | [TaskGlyph.tsx](TaskGlyph.tsx) | Icon of a recognition task. |
 | [binderGeometry.ts](binderGeometry.ts) | Geometry of the task tabs. |
-| [useGlobalShortcuts.ts](useGlobalShortcuts.ts) | App-wide keyboard shortcuts. |
+| [useGlobalShortcuts.ts](useGlobalShortcuts.ts) | App-wide keyboard shortcuts, ? for the shortcut list included. |
