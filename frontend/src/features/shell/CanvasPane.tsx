@@ -153,7 +153,7 @@ export function CanvasPane({
           />
         </PopoverButton>
       </PaneHeader>
-      <div className="center">
+      <div className="canvas-pane-body">
         {isGalleryShown && taskView.task === "classification" ? (
           <ClassificationGallery
             rows={rows}

@@ -259,7 +259,7 @@ export function ModelLibraryDialog({
         />
       )}
       <div ref={tableWrap} className="table-wrap model-library-table">
-        <table className="grid">
+        <table className="data-table">
           <colgroup>
             <col style={{ width: 210 }} />
             {inputs.map((input) => (

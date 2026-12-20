@@ -137,7 +137,7 @@
   position: relative;
 }
 
-table.grid {
+table.data-table {
   border-collapse: separate;
   border-spacing: 0;
   width: max-content;
@@ -145,21 +145,21 @@ table.grid {
   table-layout: fixed;
 }
 
-table.grid.fitted {
+table.data-table.fitted {
   width: 100%;
   table-layout: auto;
 }
 
-table.grid.fitted th,
-table.grid.fitted td {
+table.data-table.fitted th,
+table.data-table.fitted td {
   max-width: 200px;
 }
 
-table.grid.fitted .filler {
+table.data-table.fitted .filler {
   width: 100%;
 }
 
-table.grid th {
+table.data-table th {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -177,13 +177,13 @@ table.grid th {
   cursor: pointer;
 }
 
-table.grid th.filler,
-table.grid td.filler {
+table.data-table th.filler,
+table.data-table td.filler {
   padding: 0;
   cursor: default;
 }
 
-table.grid td {
+table.data-table td {
   padding: 2px 6px;
   border-bottom: 1px solid var(--hairline);
   white-space: nowrap;
@@ -192,37 +192,37 @@ table.grid td {
   height: 24px;
 }
 
-table.grid td.number {
+table.data-table td.number {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-table.grid tr:hover td {
+table.data-table tr:hover td {
   background: var(--row-hover);
 }
 
-table.grid tr.current td {
+table.data-table tr.current td {
   background: var(--row-current);
 }
 
-table.grid tr.selected td {
+table.data-table tr.selected td {
   background: var(--row-selected);
 }
 
-table.grid tr.rejected td {
+table.data-table tr.rejected td {
   color: var(--text-faint);
 }
 
-table.grid tr.rejected td.strike {
+table.data-table tr.rejected td.strike {
   text-decoration: line-through;
 }
 
-table.grid tr.below-minimum td {
+table.data-table tr.below-minimum td {
   color: var(--text-faint);
   opacity: 0.6;
 }
 
-table.grid tr.status td {
+table.data-table tr.status td {
   color: var(--text-faint);
   font-style: italic;
 }
@@ -407,7 +407,7 @@ table.grid tr.status td {
   color: var(--text-muted);
 }
 
-table.grid td.spacer-cell {
+table.data-table td.spacer-cell {
   padding: 0;
   border: 0;
 }

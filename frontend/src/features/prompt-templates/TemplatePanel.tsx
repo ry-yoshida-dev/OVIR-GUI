@@ -148,7 +148,7 @@ export function TemplatePanel({
         />
       </div>
       <div className="template-table-wrap">
-        <table className="grid fitted template-table">
+        <table className="data-table fitted template-table">
           <thead>
             <tr>
               <th className="template-check">

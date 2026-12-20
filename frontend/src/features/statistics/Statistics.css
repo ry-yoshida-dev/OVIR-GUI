@@ -327,7 +327,7 @@
   margin: 0 -16px -14px;
 }
 
-table.grid.statistics-class-table {
+table.data-table.statistics-class-table {
   width: 100%;
   min-width: 760px;
 }
@@ -361,11 +361,11 @@ table.grid.statistics-class-table {
   vertical-align: 1px;
 }
 
-table.grid.statistics-class-table td {
+table.data-table.statistics-class-table td {
   height: 36px;
 }
 
-table.grid.statistics-class-table tbody tr:last-child td {
+table.data-table.statistics-class-table tbody tr:last-child td {
   border-bottom: 0;
 }
 

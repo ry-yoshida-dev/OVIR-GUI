@@ -2,14 +2,14 @@
   font-family: inherit;
 }
 
-table.grid th .funnel {
+table.data-table th .funnel {
   display: inline-block;
   vertical-align: -2px;
   color: var(--accent);
   margin-left: 4px;
 }
 
-table.grid th .funnel .icon-glyph {
+table.data-table th .funnel .icon-glyph {
   width: 12px;
   height: 12px;
 }

@@ -263,7 +263,7 @@
   min-width: 0;
 }
 
-.center {
+.canvas-pane-body {
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -562,8 +562,8 @@
   height: auto;
 }
 
-.pane-region table.grid th:first-child,
-.pane-region table.grid td:first-child {
+.pane-region table.data-table th:first-child,
+.pane-region table.data-table td:first-child {
   padding-left: 16px;
 }
 

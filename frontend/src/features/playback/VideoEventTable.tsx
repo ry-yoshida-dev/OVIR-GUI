@@ -70,7 +70,7 @@ export const VideoEventTable = memo(function VideoEventTable({
   return (
     <div ref={setScroller} className="video-event-list">
       {playhead !== null && <ActiveEvents playhead={playhead} events={events} onChange={setActiveKeys} />}
-      <table ref={setTable} className="grid">
+      <table ref={setTable} className="data-table">
         <colgroup>
           <col style={{ width: "34%" }} />
           <col style={{ width: "16%" }} />

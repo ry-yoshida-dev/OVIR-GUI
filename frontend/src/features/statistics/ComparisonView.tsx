@@ -183,7 +183,7 @@ export function ComparisonView({
           <div className="statistics-empty">Neither model keeps a finding on the pictures both recognized.</div>
         ) : (
           <div className="class-table-scroll">
-            <table className="grid statistics-class-table comparison-class-table">
+            <table className="data-table statistics-class-table comparison-class-table">
               <colgroup>
                 <col style={{ width: 150 }} />
                 <col style={{ minWidth: 220 }} />

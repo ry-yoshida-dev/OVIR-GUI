@@ -263,19 +263,19 @@ input.is-invalid {
   border-radius: var(--radius);
 }
 
-.model-library-table table.grid th.number {
+.model-library-table table.data-table th.number {
   text-align: right;
 }
 
-.model-library-table table.grid th.static-header {
+.model-library-table table.data-table th.static-header {
   cursor: default;
 }
 
-.model-library-table table.grid tbody tr {
+.model-library-table table.data-table tbody tr {
   cursor: pointer;
 }
 
-.model-library-table table.grid td {
+.model-library-table table.data-table td {
   height: 40px;
   padding-top: 3px;
   padding-bottom: 3px;
@@ -316,41 +316,41 @@ input.is-invalid {
   color: var(--text-faint);
 }
 
-.model-library-table table.grid thead {
+.model-library-table table.data-table thead {
   position: sticky;
   top: 0;
   z-index: 1;
 }
 
-.model-library-table table.grid th {
+.model-library-table table.data-table th {
   position: static;
   vertical-align: bottom;
 }
 
-.model-library-table table.grid th.input-group-header {
+.model-library-table table.data-table th.input-group-header {
   text-align: center;
   border-left: 1px solid var(--border);
   border-right: 1px solid var(--border);
 }
 
-.model-library-table table.grid th.input-header {
+.model-library-table table.data-table th.input-header {
   white-space: normal;
   text-align: center;
   line-height: 1.2;
   font-weight: 500;
 }
 
-.model-library-table table.grid th.input-header:first-of-type,
-.model-library-table table.grid td.input-check:nth-child(2) {
+.model-library-table table.data-table th.input-header:first-of-type,
+.model-library-table table.data-table td.input-check:nth-child(2) {
   border-left: 1px solid var(--border);
 }
 
-.model-library-table table.grid th.input-header:last-of-type,
-.model-library-table table.grid td.input-check.is-group-end {
+.model-library-table table.data-table th.input-header:last-of-type,
+.model-library-table table.data-table td.input-check.is-group-end {
   border-right: 1px solid var(--border);
 }
 
-.model-library-table table.grid td.input-check {
+.model-library-table table.data-table td.input-check {
   text-align: center;
   color: var(--accent);
   font-weight: 600;
@@ -457,11 +457,11 @@ input.is-invalid {
   margin-top: 0;
 }
 
-.model-library-table table.grid tr.is-hovered td {
+.model-library-table table.data-table tr.is-hovered td {
   background: var(--row-hover);
 }
 
-.model-library-table table.grid tr.current.is-hovered td {
+.model-library-table table.data-table tr.current.is-hovered td {
   background: var(--row-current);
 }
 

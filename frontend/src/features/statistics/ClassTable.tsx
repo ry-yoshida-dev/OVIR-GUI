@@ -92,7 +92,7 @@ export function ClassTable({
 
   return (
     <div className="class-table-scroll">
-      <table className="grid statistics-class-table">
+      <table className="data-table statistics-class-table">
         <colgroup>
           <col style={{ width: 150 }} />
           <col style={{ width: 128 }} />

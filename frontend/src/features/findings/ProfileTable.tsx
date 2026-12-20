@@ -137,7 +137,7 @@ export function ProfileTable({
           }
         }}
       >
-        <table className="grid fitted">
+        <table className="data-table fitted">
           <thead>
             <tr>
               <th>

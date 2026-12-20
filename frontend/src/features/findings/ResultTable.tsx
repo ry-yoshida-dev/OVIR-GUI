@@ -301,7 +301,7 @@ export function ResultTable({
             }
           }}
         >
-          <table ref={setTable} className="grid">
+          <table ref={setTable} className="data-table">
             <colgroup>
               {columns.map((column, index) => (
                 <col key={column.key} style={{ width: widths[index] }} />
