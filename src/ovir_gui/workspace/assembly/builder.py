@@ -209,7 +209,9 @@ class WorkspaceBuilder:
             planner=self._planner,
             models=models,
             read_model=read_model,
-            playback=PlaybackPreparer(self._scheduler, stores.playback_store, self._working, self._notifier),
+            playback=PlaybackPreparer(
+                self._scheduler, stores.playback_store, self._working, self._notifier, session.media_paths
+            ),
             session=session,
             exports=exports,
             profiles=profiles,

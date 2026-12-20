@@ -197,6 +197,7 @@ export function SetupPane({
                 <TrashGlyph />
               </button>
               <AddMediaMenu
+                call={call}
                 onUploadFiles={onUploadFiles}
                 onUploadFolder={onUploadFolder}
                 onOpenFromServer={() => onOpenDialog({ kind: "browse" })}

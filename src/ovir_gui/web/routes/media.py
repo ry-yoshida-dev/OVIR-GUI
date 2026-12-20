@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 
 from ...data_types import JsonObject
 from ...media import InferenceMode, MediaItem
-from ...workspace import Workspace
+from ...workspace import ClosedUploads, UploadSelection, Workspace
 from ..context import WebContext
 from ..previews.cache import PicturePreviewCache
 from ..previews.image import ImagePreview
@@ -28,8 +28,9 @@ class MediaRoutes:
     """
     Requests about images and videos.
 
-    They open, close, show and upload media, serve previews, the video files played in the browser and their playable
-    copies, and set video sampling, background recognition and server folder listings.
+    They open, close, show and upload media, delete the uploads no task has open, serve previews, the video files
+    played in the browser and their playable copies, and set video sampling, background recognition and server folder
+    listings.
     """
 
     VIDEO_CACHE_CONTROL: ClassVar[str] = "private, no-cache"
@@ -107,14 +108,38 @@ class MediaRoutes:
             files: Annotated[list[UploadFile], File()], is_first_shown: Annotated[bool, Query()] = True
         ) -> JsonObject:
             workspace: Workspace = context.workspace
-            saved_paths: list[Path] = [
-                await asyncio.to_thread(
-                    workspace.stores.upload_store.save, upload_file.filename or "", upload_file.file
-                )
-                for upload_file in files
-            ]
-            workspace.media_list.open_paths(saved_paths, is_first_shown)
-            await context.media_opened()
+            context.receiving_upload_count += 1
+            try:
+                saved_paths: list[Path] = [
+                    await asyncio.to_thread(
+                        workspace.stores.upload_store.save, upload_file.filename or "", upload_file.file
+                    )
+                    for upload_file in files
+                ]
+                workspace.media_list.open_paths(saved_paths, is_first_shown)
+                await context.media_opened()
+            finally:
+                context.receiving_upload_count -= 1
+            return {}
+
+        @router.get("/uploads/closed")
+        async def closed_uploads() -> JsonObject:
+            selection: UploadSelection = await self._closed_upload_selection()
+            return {
+                "file_count": len(selection.paths),
+                "size_bytes": selection.byte_count,
+                "is_closing_undoable": selection.is_closing_undoable,
+            }
+
+        @router.post("/uploads/closed/delete")
+        async def delete_closed_uploads() -> JsonObject:
+            selection: UploadSelection = await self._closed_upload_selection()
+            if context.receiving_upload_count:
+                raise ValueError("Files are being uploaded; delete the closed uploads once they are added.")
+            uploads: ClosedUploads = context.workspace.closed_uploads
+            uploads.forget(selection)
+            await asyncio.to_thread(uploads.delete, selection)
+            uploads.report(selection)
             return {}
 
         @router.get("/media/image")
@@ -157,6 +182,13 @@ class MediaRoutes:
             return await asyncio.to_thread(context.browser.listing_of, directory)
 
         return router
+
+    async def _closed_upload_selection(self) -> UploadSelection:
+        """Find the uploaded files no task has open, once every file being opened has been added."""
+        await self._context.media_opened()
+        uploads: ClosedUploads = self._context.workspace.closed_uploads
+        kept_paths, restorable_paths = uploads.open_paths()
+        return await asyncio.to_thread(uploads.find, kept_paths, restorable_paths)
 
     async def _picture_response(
         self, path: str, frame: int | None, version: str | None, max_side: int | None, if_none_match: str | None

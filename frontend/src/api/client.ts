@@ -17,6 +17,7 @@ import {
   isSetMarkReply,
   isShowReply,
   isStatistics,
+  isClosedUploads,
   isStoredWeights,
   isTimeline,
   isVideoFrames,
@@ -200,6 +201,8 @@ export const api = {
       form,
     );
   },
+  closedUploads: () => get("/api/uploads/closed", isClosedUploads),
+  deleteClosedUploads: () => post("/api/uploads/closed/delete"),
   files: (path?: string) =>
     get(
       `/api/files${path === undefined ? "" : `?${query({ path })}`}`,

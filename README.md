@@ -55,6 +55,10 @@ Open the address printed in the terminal. On a remote machine, keep the default 
 (`ssh -L 8000:localhost:8000 host`); a server reachable from other computers (`--host 0.0.0.0`) warns at start, and
 `--root <folder>` limits the folders the browser may list, open and export into. `ovir-gui --help` lists every option.
 
+Files uploaded from a browser are kept in the data directory until **Delete Closed Uploads** in the **+** menu of the
+media list deletes those no task has open. Playable copies of videos the browser cannot decode are deleted on their
+own, least recently played first, once they take more than 10 GB.
+
 To embed the interface in another application, start the server with the origin of the embedding page and a fixed
 token, as described in [docs/embedding.md](docs/embedding.md):
 

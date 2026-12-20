@@ -26,6 +26,7 @@ from .messages.observer import WorkspaceObserver
 from .messages.status_notifier import StatusNotifier
 from .messages.topic import WorkspaceTopic
 from .open_media.addition import OpenedMedia
+from .open_media.closed_uploads import ClosedUploads, UploadSelection
 from .open_media.media_list import MediaList
 from .playback.preparer import PlaybackPreparer
 from .playback.state import PlaybackState
@@ -49,6 +50,7 @@ __all__ = [
     "ActionStatus",
     "BackgroundPlanner",
     "ClassWorkbench",
+    "ClosedUploads",
     "DeferredSave",
     "ExportActivity",
     "ExportCoordinator",
@@ -85,6 +87,7 @@ __all__ = [
     "StatusNotifier",
     "TaskScheduler",
     "TextTemplateLibrary",
+    "UploadSelection",
     "WorkingState",
     "Workspace",
     "WorkspaceObserver",

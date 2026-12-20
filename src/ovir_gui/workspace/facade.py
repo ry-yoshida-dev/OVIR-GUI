@@ -24,6 +24,7 @@ from .jobs.progress import RunProgress
 from .jobs.runner import InferenceRunner
 from .messages.status_notifier import StatusNotifier
 from .messages.topic import WorkspaceTopic
+from .open_media.closed_uploads import ClosedUploads
 from .open_media.media_list import MediaList
 from .playback.preparer import PlaybackPreparer
 from .recognition.model_choice import ModelChoice
@@ -49,8 +50,8 @@ class Workspace:
     The workspace lives on one owning thread, like the GUI thread of a desktop application: every method is called
     there, and the worker hands its outcomes back through the ``TaskScheduler``. Views follow it through its
     ``notifier``, told which parts changed and which notices to show. The workspace coordinates its parts: the
-    ``read_model`` answering what the results say, the ``review`` settings, the ``playback`` copies of videos and the
-    ``exports``.
+    ``read_model`` answering what the results say, the ``review`` settings, the ``playback`` copies of videos, the
+    ``closed_uploads`` and the ``exports``.
 
     An image is recognized once; a video on its sampled frames (every ``VideoSampling.frame_step``-th frame), and any
     other frame on request. Results are kept per model profile, so switching tasks or models keeps every result.
@@ -117,9 +118,20 @@ class Workspace:
         self._jobs: InferenceRunner = parts.jobs
         self._media_list: MediaList = parts.media_list
         self._picture_prompts: PicturePromptEditor = parts.picture_prompts
+        self._closed_uploads: ClosedUploads = ClosedUploads(
+            stores.upload_store,
+            stores.playback_store,
+            self._library,
+            self._results_save,
+            self._notifier,
+            self._session.media_paths,
+            lambda: self._media_list.restorable_paths,
+            lambda paths: self._media_list.forget_steps_on(paths),
+        )
         self._session.apply_stored()
         self._library.apply_aggregation(self._aggregation())
         self._profiles.show_profile_of_task()
+        self._playback.keep_within_limit()
 
     @property
     def models(self) -> ModelChoice:
@@ -252,6 +264,18 @@ class Workspace:
             Media list of the workspace.
         """
         return self._media_list
+
+    @property
+    def closed_uploads(self) -> ClosedUploads:
+        """
+        Uploaded files no task has open, which can be deleted with their results.
+
+        Returns
+        -------
+        ClosedUploads
+            Closed uploads of the workspace.
+        """
+        return self._closed_uploads
 
     @property
     def picture_prompts(self) -> PicturePromptEditor:

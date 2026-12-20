@@ -151,6 +151,25 @@ class MediaList:
         """What redoing would apply again; ``None`` when there is nothing to redo."""
         return self._history.redo_description(self._settings.task)
 
+    @property
+    def restorable_paths(self) -> frozenset[Path]:
+        """Files of the current task that undoing or redoing opens or closes, whether or not they are open now."""
+        return frozenset[Path]().union(*(change.paths for change in self._history.steps(self._settings.task)))
+
+    def forget_steps_on(self, paths: Iterable[Path]) -> None:
+        """
+        Forget every undo and redo step once any of them opens or closes one of the files, e.g. before they are deleted.
+
+        Parameters
+        ----------
+        paths : Iterable[Path]
+            Files that must not be opened again.
+        """
+        if self.restorable_paths.isdisjoint(paths):
+            return
+        self._history.clear()
+        self._notifier.changed(WorkspaceTopic.STATE)
+
     def undo(self) -> None:
         """
         Take back the last opening or closing of files of the current task.

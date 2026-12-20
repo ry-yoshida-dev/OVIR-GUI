@@ -30,3 +30,31 @@ class TestUploadStore:
         content: bytes = bytes(range(256)) * (UploadStore.CHUNK_BYTE_COUNT // 256 + 7)
         stored: Path = UploadStore(tmp_path).save("large.mov", io.BytesIO(content))
         assert stored.read_bytes() == content
+
+    def test_stored_files_leave_out_partial_files(self, tmp_path: Path) -> None:
+        store: UploadStore = UploadStore(tmp_path)
+        stored: Path = store.save("folder/clip.mov", io.BytesIO(b"video"))
+        _ = (stored.parent / ".clip-2.mov.partial").write_bytes(b"half")
+        assert store.stored_files() == (stored.resolve(),)
+
+    def test_nothing_is_stored_before_the_first_upload(self, tmp_path: Path) -> None:
+        assert UploadStore(tmp_path).stored_files() == ()
+
+    def test_deleting_removes_the_emptied_folders_only(self, tmp_path: Path) -> None:
+        store: UploadStore = UploadStore(tmp_path)
+        inner: Path = store.save("outer/inner/clip.mov", io.BytesIO(b"video")).resolve()
+        kept: Path = store.save("outer/kept.mov", io.BytesIO(b"kept")).resolve()
+        store.delete((inner,))
+        assert not inner.parent.exists()
+        assert kept.is_file()
+        store.delete((kept,))
+        assert store.directory.is_dir()
+        assert not any(store.directory.iterdir())
+
+    def test_files_outside_the_folder_are_not_deleted(self, tmp_path: Path) -> None:
+        store: UploadStore = UploadStore(tmp_path / "data")
+        _ = store.save("clip.mov", io.BytesIO(b"video"))
+        outside: Path = tmp_path / "outside.mov"
+        _ = outside.write_bytes(b"other")
+        store.delete((outside.resolve(), store.directory.resolve() / "missing.mov"))
+        assert outside.is_file()

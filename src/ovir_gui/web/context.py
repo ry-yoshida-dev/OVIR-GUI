@@ -35,6 +35,7 @@ class WebContext:
         """
         self._workspace: Workspace | None = None
         self.working_directory: Path = working_directory
+        self.receiving_upload_count: int = 0
         self.hub: EventHub = EventHub()
         self.preview_cache: PicturePreviewCache = PicturePreviewCache()
         self.result_views: ResultViewBuilder = ResultViewBuilder()

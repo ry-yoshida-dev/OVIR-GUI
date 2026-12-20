@@ -70,6 +70,12 @@ export interface StoredWeights {
   readonly is_in_use: boolean;
 }
 
+export interface ClosedUploadsPayload {
+  readonly file_count: number;
+  readonly size_bytes: number;
+  readonly is_closing_undoable: boolean;
+}
+
 export interface StoredWeightsPayload {
   readonly stored: readonly StoredWeights[];
 }

@@ -1,5 +1,6 @@
 import hashlib
 import shutil
+from collections.abc import Iterable
 from pathlib import Path
 from typing import BinaryIO, ClassVar
 
@@ -13,13 +14,14 @@ class UploadStore:
     Uploaded files are kept under ``uploads`` in the data directory with the relative folder path they were dropped
     with, so that they can be opened, detected and remembered like any other media file. Sending the same file again
     reuses the stored copy, which keeps its results; a different file of the same name is stored under a numbered
-    name instead of replacing the first one.
+    name instead of replacing the first one. Uploads are kept until they are deleted, e.g. once no task opens them.
     """
 
     DIRECTORY_NAME: ClassVar[str] = "uploads"
     FALLBACK_FILE_NAME: ClassVar[str] = "upload"
     SKIPPED_PARTS: ClassVar[frozenset[str]] = frozenset({"", ".", ".."})
     CHUNK_BYTE_COUNT: ClassVar[int] = 8 * 1024 * 1024
+    PARTIAL_SUFFIX: ClassVar[str] = ".partial"
 
     def __init__(self, root_directory: Path) -> None:
         """
@@ -80,6 +82,47 @@ class UploadStore:
                 candidate = target.with_name(f"{target.stem}-{copy_number}{target.suffix}")
             partial.replace(candidate)
             return candidate
+
+    def stored_files(self) -> tuple[Path, ...]:
+        """
+        Every uploaded file, without the partial files of uploads being written.
+
+        Returns
+        -------
+        tuple[Path, ...]
+            Resolved paths, named as open media are; empty before the first upload.
+        """
+        if not self._directory.is_dir():
+            return ()
+        return tuple(
+            path.resolve()
+            for path in sorted(self._directory.rglob("*"))
+            if path.is_file() and not (path.name.startswith(".") and path.name.endswith(self.PARTIAL_SUFFIX))
+        )
+
+    def delete(self, paths: Iterable[Path]) -> None:
+        """
+        Delete uploaded files, and the folders they leave empty.
+
+        Parameters
+        ----------
+        paths : Iterable[Path]
+            Uploaded files, as ``stored_files`` names them; files outside the folder and missing ones are skipped.
+
+        Raises
+        ------
+        OSError
+            If a file cannot be deleted.
+        """
+        directory: Path = self._directory.resolve()
+        for path in paths:
+            if not path.is_relative_to(directory):
+                continue
+            path.unlink(missing_ok=True)
+            folder: Path = path.parent
+            while folder != directory and folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+                folder = folder.parent
 
     def _safe_parts(self, relative_name: str) -> tuple[str, ...]:
         parts: tuple[str, ...] = tuple(

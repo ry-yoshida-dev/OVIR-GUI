@@ -32,6 +32,11 @@ class MediaChange:
     shown_before: FrameKey | None
     shown_after: FrameKey | None
 
+    @property
+    def paths(self) -> frozenset[Path]:
+        """Files added or removed."""
+        return frozenset(item.path for _, item in (*self.added, *self.removed))
+
     def reversed(self) -> "MediaChange":
         """
         Make the change that takes this one back.

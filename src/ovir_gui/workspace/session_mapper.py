@@ -92,6 +92,17 @@ class SessionMapper:
         """
         return self._unopened_media.pop(task, None)
 
+    def media_paths(self) -> frozenset[Path]:
+        """
+        Files any task has open, counting the remembered media of the tasks not shown yet.
+
+        Returns
+        -------
+        frozenset[Path]
+            Open files of every task.
+        """
+        return frozenset(path for media in self.session().media.values() for path in media.paths)
+
     def save(self) -> None:
         """Remember the open media and shown picture of every task and the settings, reporting a failed write."""
         self._notifier.save_reporting_failure(lambda: self._store.save(self.session()), "Could not save the session")

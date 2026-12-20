@@ -8,7 +8,7 @@ Media list, upload and navigation.
 
 | Component | Responsibility |
 |---|---|
-| [AddMediaMenu.tsx](AddMediaMenu.tsx) | Menu adding media. |
+| [AddMediaMenu.tsx](AddMediaMenu.tsx) | Menu adding media and deleting the closed uploads. |
 | [MediaKindBadges.tsx](MediaKindBadges.tsx) | Badges of accepted media kinds. |
 | [MediaKindGlyph.tsx](MediaKindGlyph.tsx) | Icon of a media kind. |
 | [MediaList.tsx](MediaList.tsx) | List of opened media. |
