@@ -138,7 +138,7 @@ class TestRootFolderLaunch:
     @pytest.mark.parametrize("host", ["0.0.0.0", "::", "192.168.1.20"])
     def test_a_network_start_warns(self, tmp_path: Path, host: str) -> None:
         [warning] = WebLauncher(host, 8123, False, tmp_path, (), LAUNCH_TOKEN).notices
-        assert warning.startswith(f"Warning: other computers can reach OVIR GUI on {host}, over plain HTTP.")
+        assert warning.startswith(f"Warning: other computers can reach OVIR on {host}, over plain HTTP.")
         assert "ssh -L 8123:localhost:8123" in warning
 
     def test_the_root_folders_are_told(self, tmp_path: Path) -> None:

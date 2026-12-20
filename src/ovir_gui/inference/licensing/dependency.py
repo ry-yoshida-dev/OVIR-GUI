@@ -119,7 +119,7 @@ class LicensedDependency(Enum):
                     + "You may use them only if your use complies with AGPL-3.0, which includes releasing the "
                     + "complete source code of any software or network service built on them under AGPL-3.0, "
                     + "or if you hold an Ultralytics Enterprise License.\n\n"
-                    + "OVIR GUI does not grant you any license to Ultralytics or its model weights, and its authors "
+                    + "OVIR does not grant you any license to Ultralytics or its model weights, and its authors "
                     + "accept no responsibility or liability for how you use them. You alone are responsible for "
                     + "complying with their license terms.\n\n"
                     + "By accepting, you confirm that your use complies with these terms, that you take full "

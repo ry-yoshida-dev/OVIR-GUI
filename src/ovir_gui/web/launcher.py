@@ -115,7 +115,7 @@ class WebLauncher:
             notices.append(
                 "\n".join(
                     (
-                        f"Warning: other computers can reach OVIR GUI on {self._host}, over plain HTTP.",
+                        f"Warning: other computers can reach OVIR on {self._host}, over plain HTTP.",
                         "  Anyone with the address above can browse and open the server's files and export into its "
                         + "folders.",
                         f"  Prefer SSH port forwarding (ssh -L {self._port}:localhost:{self._port} <host>), "
@@ -157,7 +157,7 @@ class WebLauncher:
             self._embedding_policy,
             root_directories=self._root_directories,
         )
-        print(f"OVIR GUI is running at {self.url}", flush=True)
+        print(f"OVIR is running at {self.url}", flush=True)
         for notice in self.notices:
             print(notice, flush=True)
         if self._embedding_policy.is_embedding_allowed:

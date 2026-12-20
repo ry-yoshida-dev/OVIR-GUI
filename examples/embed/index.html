@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OVIR GUI Embedding Example</title>
+    <title>OVIR Embedding Example</title>
     <style>
       :root {
         --bg: #f4f5f7;
@@ -126,7 +126,7 @@
     <aside>
       <b>Host application (stands in for a GIS)</b>
       <label>
-        OVIR GUI address (with token)
+        OVIR address (with token)
         <input id="address" type="text" value="http://localhost:8000/?token=change-me-to-a-long-secret" />
       </label>
       <label>
@@ -144,10 +144,10 @@
       <div class="hint" style="padding: 12px">Map area of the host application.</div>
       <div class="window" id="window">
         <div class="window-bar" id="window-bar">
-          <b>OVIR GUI</b>
+          <b>OVIR</b>
           <button id="close">Close</button>
         </div>
-        <iframe id="frame" title="OVIR GUI" allow="clipboard-write"></iframe>
+        <iframe id="frame" title="OVIR" allow="clipboard-write"></iframe>
       </div>
     </main>
     <script>

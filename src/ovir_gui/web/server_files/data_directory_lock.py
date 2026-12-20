@@ -77,7 +77,7 @@ class DataDirectoryLock:
         except OSError as error:
             if error.errno in self.HELD_ERRORS:
                 raise LaunchError(
-                    f"OVIR GUI is already running with the data directory {self._directory}. Use its page, stop it "
+                    f"OVIR is already running with the data directory {self._directory}. Use its page, stop it "
                     + "first, or start with another directory (--data-dir)."
                 ) from error
             LOGGER.warning("%s cannot be locked (%s); do not start a second server on it.", self._directory, error)

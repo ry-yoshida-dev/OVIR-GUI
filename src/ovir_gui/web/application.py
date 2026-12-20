@@ -54,7 +54,7 @@ class WebApplication:
         Image.DecompressionBombError,
     )
     MISSING_FRONTEND_PAGE: ClassVar[str] = (
-        "<!doctype html><title>OVIR GUI</title><h1>OVIR GUI</h1>"
+        "<!doctype html><title>OVIR</title><h1>OVIR</h1>"
         + "<p>The web interface has not been built. Run <code>npm install && npm run build</code> in "
         + "<code>frontend/</code>; the API is served under <code>/api</code>.</p>"
     )
@@ -125,7 +125,7 @@ class WebApplication:
         FastAPI
             Application serving the API, the event WebSocket and the user interface.
         """
-        application: FastAPI = FastAPI(title="OVIR GUI", lifespan=self._lifespan)
+        application: FastAPI = FastAPI(title="OVIR", lifespan=self._lifespan)
         application.add_middleware(AccessGuard, token=self._access_token, cookie_name=self._cookie_name)
         application.add_middleware(FramingHeaders, policy=self._embedding_policy)
         for error_type in self.CLIENT_ERRORS:

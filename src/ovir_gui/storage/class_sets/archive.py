@@ -241,7 +241,7 @@ class ClassSetArchive:
 
     def _require_format(self, manifest: dict[str, JsonValue]) -> None:
         if manifest.get("format") != self.FORMAT_NAME:
-            raise ValueError(f"{self._path.name} is not an OVIR GUI class set.")
+            raise ValueError(f"{self._path.name} is not an OVIR class set.")
         version: JsonValue = manifest.get("version")
         if not isinstance(version, int) or version > self.FORMAT_VERSION:
             raise ValueError(f"{self._path.name} has the unsupported class set version {version!r}.")

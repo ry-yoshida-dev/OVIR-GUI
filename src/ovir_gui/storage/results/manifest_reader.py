@@ -141,7 +141,7 @@ class ResultsManifestReader:
     @staticmethod
     def _version_of(manifest: dict[str, JsonValue]) -> int:
         if manifest.get("format") != ResultsManifestWriter.FORMAT_NAME:
-            raise ValueError("the file is not an OVIR GUI results archive.")
+            raise ValueError("the file is not an OVIR results archive.")
         version: JsonValue = manifest.get("version")
         if not isinstance(version, int) or version > ResultsManifestWriter.FORMAT_VERSION:
             raise ValueError(f"unsupported results archive version {version!r}.")

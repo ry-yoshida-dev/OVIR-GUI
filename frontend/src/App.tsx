@@ -187,7 +187,7 @@ export function App() {
     return (
       <div className="empty-center connecting">
         {workspace.connection === "closed"
-          ? "Cannot reach the OVIR GUI server; retrying…"
+          ? "Cannot reach the OVIR server; retrying…"
           : workspace.loadError === null
             ? "Connecting…"
             : `Cannot load the workspace; retrying… (${workspace.loadError})`}
