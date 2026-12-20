@@ -11,10 +11,23 @@ interface ShownTooltip {
   anchor: DOMRect;
 }
 
-function anchorOf(target: EventTarget | null): HTMLElement | null {
+/** The element whose title is told and the one the tooltip is placed at; the same unless a group tells it. */
+interface Hovered {
+  readonly source: HTMLElement;
+  readonly place: HTMLElement;
+}
+
+/**
+ * What the pointer rests on: the nearest element with a title, or a control disabled while a job runs, which tells
+ * the reason its group holds in place of its own title.
+ */
+function hoveredOf(target: EventTarget | null): Hovered | null {
   if (!(target instanceof Element)) return null;
+  const disabled = target.closest(":disabled");
+  const group = disabled?.closest(".waits-for-job");
+  if (disabled instanceof HTMLElement && group instanceof HTMLElement) return { source: group, place: disabled };
   const anchor = target.closest(`[title], [${STORED_TITLE_ATTRIBUTE}]`);
-  return anchor instanceof HTMLElement ? anchor : null;
+  return anchor instanceof HTMLElement ? { source: anchor, place: anchor } : null;
 }
 
 function textOf(anchor: HTMLElement): string {
@@ -37,7 +50,8 @@ function restoreTitle(anchor: HTMLElement): void {
  * Replaces the native `title` tooltips of the whole page with one that appears quickly.
  *
  * While the pointer rests on an element with a `title`, the attribute is moved aside so the
- * browser's slow tooltip stays hidden, and it is put back when the pointer leaves.
+ * browser's slow tooltip stays hidden, and it is put back when the pointer leaves. A control disabled inside a
+ * `waits-for-job` group shows the title of the group beside itself, which says why it is disabled.
  */
 export function TooltipLayer() {
   const [shown, setShown] = useState<ShownTooltip | null>(null);
@@ -45,7 +59,7 @@ export function TooltipLayer() {
   const bubble = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let current: HTMLElement | null = null;
+    let current: Hovered | null = null;
     let showTimer: number | undefined;
     let lastHiddenAt = Number.NEGATIVE_INFINITY;
     let isVisible = false;
@@ -58,34 +72,34 @@ export function TooltipLayer() {
     };
 
     const release = (): void => {
-      if (current !== null) restoreTitle(current);
+      if (current !== null) restoreTitle(current.source);
       current = null;
       hide();
     };
 
-    const show = (anchor: HTMLElement): void => {
-      if (!anchor.isConnected) return;
-      const text = textOf(anchor);
+    const show = (hovered: Hovered): void => {
+      if (!hovered.place.isConnected) return;
+      const text = textOf(hovered.source);
       if (text.trim() === "") return;
       isVisible = true;
-      setShown({ text, anchor: anchor.getBoundingClientRect() });
+      setShown({ text, anchor: hovered.place.getBoundingClientRect() });
     };
 
     const onPointerOver = (event: PointerEvent): void => {
       if (event.pointerType === "touch") return;
-      const anchor = anchorOf(event.target);
-      if (anchor === current) {
-        if (anchor !== null && anchor.hasAttribute("title")) textOf(anchor);
+      const hovered = hoveredOf(event.target);
+      if (hovered?.place === current?.place && hovered?.source === current?.source) {
+        if (hovered !== null && hovered.source.hasAttribute("title")) textOf(hovered.source);
         return;
       }
       const wasVisible = isVisible;
       release();
-      if (anchor === null) return;
-      current = anchor;
-      if (textOf(anchor).trim() === "") return;
+      if (hovered === null) return;
+      current = hovered;
+      if (textOf(hovered.source).trim() === "") return;
       const isWarm = wasVisible || performance.now() - lastHiddenAt < WARM_PERIOD_MS;
-      if (isWarm) show(anchor);
-      else showTimer = window.setTimeout(() => show(anchor), SHOW_DELAY_MS);
+      if (isWarm) show(hovered);
+      else showTimer = window.setTimeout(() => show(hovered), SHOW_DELAY_MS);
     };
 
     const onPointerOut = (event: PointerEvent): void => {

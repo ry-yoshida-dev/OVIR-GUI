@@ -48,10 +48,7 @@ export function InferenceSettings({
           <span>Batch size</span>
           <span
             className="stepper-field"
-            title={
-              disabledReason ??
-              "Pictures inferred together; results appear once a whole batch is done, so 1 shows each result soonest on a slow machine, and too large a batch runs out of GPU memory"
-            }
+            title="Pictures inferred together; results appear once a whole batch is done, so 1 shows each result soonest on a slow machine, and too large a batch runs out of GPU memory"
           >
             <span className="stepper-value">{batchSize}</span>
             <span className="stepper-buttons">
