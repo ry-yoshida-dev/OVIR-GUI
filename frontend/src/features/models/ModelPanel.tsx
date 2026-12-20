@@ -14,7 +14,6 @@ interface ModelPanelProps {
   readonly isDisabled: boolean;
   readonly examplePrompt: string;
   readonly call: Call;
-  readonly onReport: (text: string) => void;
   readonly onSelectPreset: (family: string, presetName: string) => void;
   readonly onSelectUsage: (target: SegmentationTargetValue, isTracking: boolean | null) => void;
   readonly onSettingsChange: (update: Partial<ModelSelection>) => void;
@@ -25,7 +24,6 @@ export function ModelPanel({
   isDisabled,
   examplePrompt,
   call,
-  onReport,
   onSelectPreset,
   onSelectUsage,
   onSettingsChange,
@@ -78,7 +76,6 @@ export function ModelPanel({
               examplePrompt={examplePrompt}
               isDisabled={isDisabled}
               onChange={changeTemplates}
-              onReport={onReport}
             />
           </>
         )}

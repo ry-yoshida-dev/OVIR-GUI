@@ -9,7 +9,6 @@ interface TemplateFieldProps {
   readonly examplePrompt: string;
   readonly isDisabled: boolean;
   readonly onChange: (choice: TemplateChoice) => void;
-  readonly onReport: (text: string) => void;
 }
 
 /**
@@ -22,7 +21,6 @@ export function TemplateField({
   examplePrompt,
   isDisabled,
   onChange,
-  onReport,
 }: TemplateFieldProps) {
   const [isOpen, setIsOpen] = useState(false);
   const field = useRef<HTMLDivElement>(null);
@@ -55,7 +53,6 @@ export function TemplateField({
           examplePrompt={examplePrompt}
           isDisabled={isDisabled}
           onChange={onChange}
-          onReport={onReport}
           onClose={() => setIsOpen(false)}
         />
       )}

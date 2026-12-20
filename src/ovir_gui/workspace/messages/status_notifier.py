@@ -125,7 +125,7 @@ class StatusNotifier:
 
     def reject(self, message: str) -> ActionReply:
         """
-        Post why a request was refused.
+        Refuse a request with the reason, which the browser shows beside the control that sent it.
 
         Parameters
         ----------
@@ -137,7 +137,6 @@ class StatusNotifier:
         ActionReply
             Refusal with the reason.
         """
-        self.inform(message)
         return ActionReply.rejected(message)
 
     def replace_status(self, message: str) -> None:
@@ -168,16 +167,16 @@ class StatusNotifier:
 
     def save_reporting_failure(self, save: Callable[[], None], failure_text: str) -> None:
         """
-        Save something, posting a status instead of raising when the file cannot be written.
+        Save something, posting a notice instead of raising when the file cannot be written.
 
         Parameters
         ----------
         save : Callable[[], None]
             Writes the file; may raise ``OSError``.
         failure_text : str
-            Start of the message posted on failure, followed by the error.
+            Title of the notice posted on failure, whose message is the error.
         """
         try:
             save()
         except OSError as error:
-            self.inform(f"{failure_text}: {error}")
+            self.alert(failure_text, str(error))

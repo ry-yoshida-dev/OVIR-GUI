@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent } from "react";
 import type { TaskValue } from "@/api/types";
+import { startFrom } from "@/behaviors/errorReports";
 import { isTyping } from "@/behaviors/typingTarget";
 import { isAnyDialogOpen } from "@/components/Dialog";
 import { TASK_ORDER } from "@/domain/taskViews";
@@ -24,6 +25,8 @@ export function useGlobalShortcuts(handlers: GlobalShortcutHandlers): void {
     const shortcutTask = TASK_ORDER[TASK_KEYS.indexOf(event.key)];
     if (shortcutTask !== undefined && !event.shiftKey && !event.altKey) {
       event.preventDefault();
+      // An error of the switch points at the tab of the task, as if it had been clicked.
+      startFrom(document.querySelector(`[data-shortcut="${event.key}"]`));
       handlers.onSelectTask(shortcutTask);
       return;
     }

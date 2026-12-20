@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import type { ClassDrawing, DrawingKindValue, TaskValue } from "@/api/types";
 import { type AppDialog, AppDialogs } from "@/features/shell/AppDialogs";
@@ -16,6 +16,7 @@ import { Splitter } from "@/components/Splitter";
 import { StatisticsDialog } from "@/features/statistics/StatisticsDialog";
 import { StatusBar } from "@/features/shell/StatusBar";
 import type { VideoPlayback } from "@/features/playback/VideoResultPlayer";
+import { onUnplacedError, reportError } from "@/behaviors/errorReports";
 import { useActionRunner } from "@/behaviors/useActionRunner";
 import { useEmbedding } from "@/features/embedding/useEmbedding";
 import { useGlobalShortcuts } from "@/features/shell/useGlobalShortcuts";
@@ -55,7 +56,9 @@ const NO_SUFFIXES: string[] = [];
 
 export function App() {
   const workspace = useWorkspace();
-  const { state, results, resultsVersion } = workspace;
+  const { state, results, resultsVersion, addNotice } = workspace;
+  // Errors with nothing on screen to point at, such as a failed load nobody asked for, join the notices.
+  useEffect(() => onUnplacedError((message) => addNotice("", message)), [addNotice]);
   const menu = useMenu();
   const layoutState = useLayoutState();
   const { layout, splitterOf } = layoutState;
@@ -69,11 +72,11 @@ export function App() {
 
   const statusMessage = useStatusMessage(state?.status.serial ?? null);
   const { report } = statusMessage;
-  const { call, runAction } = useActionRunner(report);
+  const { call, runAction } = useActionRunner();
   const upload = useMediaUpload(report, state?.accepted_suffixes ?? NO_SUFFIXES);
-  const promptEditor = usePicturePromptEditor({ state, call, report });
-  const modelSelector = useModelSelection(state, call, report);
-  useWeightsAccessRequest(state?.inference.access_repository ?? null, report);
+  const promptEditor = usePicturePromptEditor({ state, call });
+  const modelSelector = useModelSelection(state, call);
+  useWeightsAccessRequest(state?.inference.access_repository ?? null);
   const review = useReviewDraft(state, call);
 
   const frameStep = state?.sampling.frame_step ?? 1;
@@ -97,7 +100,6 @@ export function App() {
     isLiveRunning: playbackSync.isLiveRunning,
     position,
     draftFilter: review.draftFilter,
-    onReport: report,
   });
   const { chartedVideo, isChartedVideoCurrent, resultPictureKey } = shown;
 
@@ -200,7 +202,7 @@ export function App() {
   };
   const startDrawing = (kind: DrawingKindValue, className: string) => {
     if (state.picture_prompt === null) {
-      report("Open a picture first; point, box and exemplar prompts are drawn on it.");
+      reportError("Open a picture first; point, box and exemplar prompts are drawn on it.");
       return;
     }
     setCenterLayout({ mode: "image" });

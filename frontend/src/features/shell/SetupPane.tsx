@@ -121,7 +121,6 @@ export function SetupPane({
             isDisabled={state.is_busy}
             examplePrompt={state.classes[0]?.phrases[0] ?? state.classes[0]?.name ?? "dog"}
             call={call}
-            onReport={onReport}
             onSelectPreset={(family, preset) =>
               void modelSelector.selectPreset(family, preset)
             }

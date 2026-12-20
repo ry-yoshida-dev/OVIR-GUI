@@ -30,13 +30,9 @@ const NO_LICENSES: LicenseEntry[] = [];
 export function useModelSelection(
   state: WorkspaceState | null,
   call: Call,
-  report: (text: string) => void,
 ): ModelSelector {
-  const ensureLicenses = useLicenseGate(
-    state?.model.licenses ?? NO_LICENSES,
-    report,
-  );
-  const ensureHubAccess = useHubAccessGate(report);
+  const ensureLicenses = useLicenseGate(state?.model.licenses ?? NO_LICENSES);
+  const ensureHubAccess = useHubAccessGate();
   const commitSelection = useCallback(
     async (selection: ModelSelection): Promise<boolean> => {
       const boxDetector = state?.model.box_detectors.find(

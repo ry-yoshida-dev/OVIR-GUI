@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { attempt, errorMessage } from "@/api/client";
 import type { ActionReply } from "@/api/types";
 import { useDialogs } from "@/components/DialogHost";
+import { reportError, takeOrigin } from "./errorReports";
 
 export type Call = (action: () => Promise<unknown>) => Promise<boolean>;
 
@@ -15,13 +16,18 @@ export interface ActionRunner {
 }
 
 /**
- * Runs requests to the server, reporting their errors, and asks before skipping reference-only classes.
+ * Runs requests to the server, showing their errors beside the control that started them, and asks before skipping
+ * reference-only classes.
  */
-export function useActionRunner(report: (text: string) => void): ActionRunner {
+export function useActionRunner(): ActionRunner {
   const dialogs = useDialogs();
-  const call = useCallback<Call>((action) => attempt(action, report), [report]);
+  const call = useCallback<Call>((action) => {
+    const origin = takeOrigin();
+    return attempt(action, (message) => reportError(message, origin));
+  }, []);
   const runAction = useCallback<RunAction>(
     async (action) => {
+      const origin = takeOrigin();
       try {
         let reply = await action(false);
         if (reply.status === "needs_approval") {
@@ -34,16 +40,16 @@ export function useActionRunner(report: (text: string) => void): ActionRunner {
           reply = await action(true);
         }
         if (reply.status === "rejected") {
-          report(reply.message);
+          reportError(reply.message, origin);
           return false;
         }
         return reply.status === "done";
       } catch (error) {
-        report(errorMessage(error));
+        reportError(errorMessage(error), origin);
         return false;
       }
     },
-    [dialogs, report],
+    [dialogs],
   );
   return { call, runAction };
 }

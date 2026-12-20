@@ -32,6 +32,7 @@ import { InlineInput } from "@/features/classes/class-tree/InlineInput";
 import { PhraseRow } from "@/features/classes/class-tree/PhraseRow";
 import { PromptKindTile } from "@/features/classes/class-tree/PromptKindTile";
 import { ReferenceRow } from "@/features/classes/class-tree/ReferenceRow";
+import { reportError, takeOrigin } from "@/behaviors/errorReports";
 import { useDialogs } from "@/components/DialogHost";
 import { SaveGlyph, TrashGlyph } from "@/components/Glyphs";
 import type { UnusedPromptKind } from "@/domain/unusedPrompt";
@@ -97,9 +98,12 @@ export function ClassEditor({
     setAddedRow(null);
   };
 
-  const loadClassSet = useClassSetLoader(classSet, onReport);
+  const loadClassSet = useClassSetLoader(classSet, reportError);
 
-  const run = (action: () => Promise<unknown>): Promise<boolean> => attempt(action, onReport);
+  const run = (action: () => Promise<unknown>): Promise<boolean> => {
+    const origin = takeOrigin();
+    return attempt(action, (message) => reportError(message, origin));
+  };
 
   const expand = (name: string) => setExpanded((current) => new Set(current).add(name));
 

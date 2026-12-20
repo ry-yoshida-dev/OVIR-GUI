@@ -24,6 +24,8 @@ export interface Workspace {
   readonly classSetsVersion: number;
   readonly notices: readonly Notice[];
   readonly dismissNotice: (id: number) => void;
+  /** Adds a notice raised in the browser; one with the same text as a notice shown is left out. */
+  readonly addNotice: (title: string, message: string) => void;
 }
 
 const RECONNECT_MILLISECONDS = 1500;
@@ -44,6 +46,16 @@ export function useWorkspace(): Workspace {
 
   const dismissNotice = useCallback((id: number) => {
     setNotices((current) => current.filter((notice) => notice.id !== id));
+  }, []);
+
+  const addNotice = useCallback((title: string, message: string) => {
+    noticeCounter.current += 1;
+    const id = noticeCounter.current;
+    setNotices((current) =>
+      current.some((notice) => notice.title === title && notice.message === message)
+        ? current
+        : [...current, { id, title, message }],
+    );
   }, []);
 
   useEffect(() => {
@@ -115,13 +127,9 @@ export function useWorkspace(): Workspace {
             if (event.topics.includes("class_sets"))
               setClassSetsVersion((version) => version + 1);
             break;
-          case "notice": {
-            noticeCounter.current += 1;
-            const { title, message: text } = event;
-            const id = noticeCounter.current;
-            setNotices((current) => [...current, { id, title, message: text }]);
+          case "notice":
+            addNotice(event.title, event.message);
             break;
-          }
         }
       };
       socket.onclose = () => {
@@ -139,7 +147,7 @@ export function useWorkspace(): Workspace {
       window.clearTimeout(retryTimer);
       socket?.close();
     };
-  }, []);
+  }, [addNotice]);
 
   return {
     state,
@@ -150,5 +158,6 @@ export function useWorkspace(): Workspace {
     classSetsVersion,
     notices,
     dismissNotice,
+    addNotice,
   };
 }

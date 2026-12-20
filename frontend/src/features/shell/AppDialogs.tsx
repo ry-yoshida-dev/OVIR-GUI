@@ -1,6 +1,7 @@
 import { api, errorMessage } from "@/api/client";
 import type { ExportChoice, MediaKindValue, PictureFindings, WorkspaceState } from "@/api/types";
 import { downloadBlob } from "@/behaviors/download";
+import { reportError, takeOrigin } from "@/behaviors/errorReports";
 import type { Call, RunAction } from "@/behaviors/useActionRunner";
 import { listedPictures, type TableRow } from "@/domain/resultTable";
 import { ClassSetDialog } from "@/features/classes/ClassSetDialog";
@@ -61,6 +62,7 @@ export function AppDialogs({
   };
 
   const saveCsv = async (rows: readonly TableRow[]) => {
+    const origin = takeOrigin();
     try {
       const blob = await api.tableCsv(
         rows.flatMap((row) =>
@@ -71,7 +73,7 @@ export function AppDialogs({
       );
       downloadBlob(blob, "findings.csv");
     } catch (error) {
-      onReport(errorMessage(error));
+      reportError(errorMessage(error), origin);
     }
   };
 

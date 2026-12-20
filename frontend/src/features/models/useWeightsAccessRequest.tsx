@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { api, errorMessage } from "@/api/client";
+import { reportError } from "@/behaviors/errorReports";
 import { useDialogs } from "@/components/DialogHost";
 import { HubAccessDialog } from "./HubAccessDialog";
 
@@ -9,7 +10,6 @@ import { HubAccessDialog } from "./HubAccessDialog";
  */
 export function useWeightsAccessRequest(
   repository: string | null,
-  report: (text: string) => void,
 ): void {
   const dialogs = useDialogs();
   const askedRepository = useRef<string | null>(null);
@@ -25,10 +25,11 @@ export function useWeightsAccessRequest(
           (await dialogs.show<boolean>((done) => <HubAccessDialog initial={access} onDone={done} />));
         await (isGranted ? api.resumeAfterAccess() : api.declineAccess());
       } catch (error) {
-        report(errorMessage(error));
+        // Nothing the user pressed asked for this, so the error goes to the notices.
+        reportError(errorMessage(error), null);
       } finally {
         askedRepository.current = null;
       }
     })();
-  }, [repository, dialogs, report]);
+  }, [repository, dialogs]);
 }

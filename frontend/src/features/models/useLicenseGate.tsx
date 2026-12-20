@@ -1,15 +1,17 @@
 import { useCallback } from "react";
 import { api, errorMessage } from "@/api/client";
 import type { LicenseEntry } from "@/api/types";
+import { reportError, takeOrigin } from "@/behaviors/errorReports";
 import { useDialogs } from "@/components/DialogHost";
 
 export function useLicenseGate(
   licenses: readonly LicenseEntry[],
-  report: (text: string) => void,
 ): (required: readonly string[]) => Promise<boolean> {
   const dialogs = useDialogs();
   return useCallback(
     async (required: readonly string[]) => {
+      const origin = takeOrigin();
+      const report = (text: string) => reportError(text, origin);
       for (const value of required) {
         const entry = licenses.find((license) => license.value === value);
         if (entry === undefined) {
@@ -46,6 +48,6 @@ export function useLicenseGate(
       }
       return true;
     },
-    [licenses, dialogs, report],
+    [licenses, dialogs],
   );
 }

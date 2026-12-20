@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { reportError } from "@/behaviors/errorReports";
 import { placeInViewport } from "@/domain/viewportPlacement";
 import { PLAIN_TEMPLATE, wordsOf } from "@/domain/textTemplate";
 import { TrashGlyph } from "@/components/Glyphs";
@@ -16,7 +17,6 @@ interface TemplatePanelProps {
   readonly examplePrompt: string;
   readonly isDisabled: boolean;
   readonly onChange: (choice: TemplateChoice) => void;
-  readonly onReport: (text: string) => void;
   readonly onClose: () => void;
 }
 
@@ -36,7 +36,6 @@ export function TemplatePanel({
   examplePrompt,
   isDisabled,
   onChange,
-  onReport,
   onClose,
 }: TemplatePanelProps) {
   const panel = useRef<HTMLDivElement>(null);
@@ -83,7 +82,7 @@ export function TemplatePanel({
   };
   const isTaken = (template: string) => {
     if (!choice.saved.includes(template)) return false;
-    onReport("That template is already saved.");
+    reportError("That template is already saved.");
     return true;
   };
 

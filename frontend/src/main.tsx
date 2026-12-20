@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { AppErrorBoundary } from "@/features/shell/AppErrorBoundary";
 import { DialogHost } from "@/components/DialogHost";
+import { ErrorLayer } from "@/components/ErrorLayer";
 import { TooltipLayer } from "@/components/TooltipLayer";
 import "@/theme/styles.css";
 
@@ -15,6 +16,7 @@ createRoot(root).render(
       <DialogHost>
         <App />
       </DialogHost>
+      <ErrorLayer />
       <TooltipLayer />
     </AppErrorBoundary>
   </StrictMode>,

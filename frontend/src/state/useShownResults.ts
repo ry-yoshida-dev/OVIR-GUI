@@ -1,5 +1,6 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import { errorMessage } from "@/api/client";
+import { reportError } from "@/behaviors/errorReports";
 import type {
   CurrentPicture,
   FramePayload,
@@ -24,7 +25,6 @@ interface ShownResultsOptions {
   isLiveRunning: boolean;
   position: PlaybackPosition;
   draftFilter: ReviewFilter | null;
-  onReport: (message: string) => void;
 }
 
 export interface ShownResults {
@@ -49,7 +49,6 @@ export function useShownResults({
   isLiveRunning,
   position,
   draftFilter,
-  onReport,
 }: ShownResultsOptions): ShownResults {
   const [lastVideoPath, setLastVideoPath] = useState<string | null>(null);
   // Marking every picture takes long with many results, so the table, the gallery and the statistics follow a dragged
@@ -60,8 +59,9 @@ export function useShownResults({
   if (isVideo && currentPath !== null && lastVideoPath !== currentPath)
     setLastVideoPath(currentPath);
 
+  // Nothing the user pressed asked for these loads, so their failures go to the notices.
   const reportFailure = (subject: string) => (error: unknown) =>
-    onReport(`Cannot load ${subject}: ${errorMessage(error)}`);
+    reportError(`Cannot load ${subject}: ${errorMessage(error)}`, null);
   const frameRefreshToken = `${state?.shown_profile_key}:${state?.compared_profile_key}:${JSON.stringify(state?.thresholds)}:${resultsVersion}:${state?.status.serial}`;
   const framePayload = useFramePayload(
     currentPath,

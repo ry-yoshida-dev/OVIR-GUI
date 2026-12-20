@@ -24,6 +24,7 @@ export function BinderTabs({ task, tasks, isDisabled, onSelect }: BinderTabsProp
             style={{ left: tabXOf(index), width: BINDER_GEOMETRY.tabWidth }}
             disabled={isDisabled && !isActive}
             title={`${taskViewOf(entry).label} (Ctrl+${index + 1})`}
+            data-shortcut={index + 1}
             onClick={() => !isActive && onSelect(entry)}
           >
             <TaskGlyph task={entry} />

@@ -10,6 +10,7 @@ Generic UI primitives shared by features. They know nothing about recognition ta
 |---|---|
 | [Dialog.tsx](Dialog.tsx) | Modal dialog frame that keeps the keyboard focus inside. |
 | [DialogHost.tsx](DialogHost.tsx) | Host for confirmation and message dialogs opened from anywhere. |
+| [ErrorLayer.tsx](ErrorLayer.tsx) | Shows the error of an action under the field it was typed in or in a speech bubble at the button or point it started from. |
 | [Glyphs.tsx](Glyphs.tsx) | Inline SVG icons. |
 | [HistogramBars.tsx](HistogramBars.tsx) | Bars of a histogram, used by score charts and range filters. |
 | [InfoTip.tsx](InfoTip.tsx) | Info icon that shows an explanation on hover or focus. |

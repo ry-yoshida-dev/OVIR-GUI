@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { placeAtAnchor, placeInViewport } from "@/domain/viewportPlacement";
+import { placeAtAnchor, placeBubble, placeInViewport } from "@/domain/viewportPlacement";
 
 const SIZE = { width: 200, height: 100 };
 const MARGINS = { near: 8, far: 16 };
@@ -52,5 +52,35 @@ describe("placeAtAnchor", () => {
 
   it("stays inside the window at its sides", () => {
     expect(placeAtAnchor({ left: 0, top: 80, bottom: 100, width: 20 }, SMALL, 8).left).toBe(8);
+  });
+});
+
+describe("placeBubble", () => {
+  const VIEWPORT = { width: 800, height: 600 };
+  const BUBBLE = { width: 200, height: 50 };
+
+  it("sits above the anchor from its left edge, pointing at its middle", () => {
+    expect(placeBubble({ left: 100, top: 400, bottom: 430, width: 60 }, BUBBLE, VIEWPORT, 8)).toEqual({
+      left: 100,
+      top: 340,
+      arrowLeft: 30,
+      isAbove: true,
+    });
+  });
+
+  it("goes below an anchor with no room above", () => {
+    const placed = placeBubble({ left: 100, top: 20, bottom: 50, width: 60 }, BUBBLE, VIEWPORT, 8);
+    expect(placed.isAbove).toBe(false);
+    expect(placed.top).toBe(60);
+  });
+
+  it("moves inside the viewport and keeps the arrow on the anchor", () => {
+    const placed = placeBubble({ left: 760, top: 400, bottom: 430, width: 30 }, BUBBLE, VIEWPORT, 8);
+    expect(placed.left).toBe(592);
+    expect(placed.arrowLeft).toBe(183);
+  });
+
+  it("keeps the arrow off the rounded corners", () => {
+    expect(placeBubble({ left: 100, top: 400, bottom: 430, width: 4 }, BUBBLE, VIEWPORT, 8).arrowLeft).toBe(14);
   });
 });

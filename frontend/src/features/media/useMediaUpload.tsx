@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { api, errorMessage } from "@/api/client";
+import { reportError, takeOrigin } from "@/behaviors/errorReports";
 import { isAnyDialogOpen } from "@/components/Dialog";
 import {
   type DroppedFile,
@@ -67,8 +68,9 @@ export function useMediaUpload(
 
   const uploadFiles = useCallback(
     async (files: readonly DroppedFile[]) => {
+      const origin = takeOrigin();
       if (files.length === 0) {
-        report("No images or videos found.");
+        reportError("No images or videos found.", origin);
         return;
       }
       setProgress({ done: 0, total: files.length });
@@ -81,12 +83,12 @@ export function useMediaUpload(
           setProgress({ done: start, total: files.length });
         }
       } catch (error) {
-        report(`Upload failed: ${errorMessage(error)}`);
+        reportError(`Upload failed: ${errorMessage(error)}`, origin);
       } finally {
         setProgress(null);
       }
     },
-    [report],
+    [],
   );
 
   const uploadDropped = useCallback(

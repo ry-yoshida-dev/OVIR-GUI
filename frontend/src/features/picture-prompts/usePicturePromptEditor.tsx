@@ -16,6 +16,7 @@ import { ObjectBar } from "./ObjectBar";
 import { ExemplarBar } from "./ExemplarBar";
 import type { PromptItem } from "./promptItem";
 import type { ViewerDrawing } from "@/features/canvas/viewerDrawing";
+import { reportError, takeOrigin } from "@/behaviors/errorReports";
 import type { Call } from "@/behaviors/useActionRunner";
 import {
   type ActiveObject,
@@ -78,7 +79,6 @@ export interface PicturePromptEditor {
 interface PicturePromptEditorOptions {
   state: WorkspaceState | null;
   call: Call;
-  report: (text: string) => void;
 }
 
 interface KindChoice {
@@ -119,7 +119,7 @@ function lastPointOf(mark: MarkEntry): [number, number] {
  * Drawing on the shown picture: the tool in use, the object or exemplar it changes, and the edits sent to the server one
  * after another.
  */
-export function usePicturePromptEditor({ state, call, report }: PicturePromptEditorOptions): PicturePromptEditor {
+export function usePicturePromptEditor({ state, call }: PicturePromptEditorOptions): PicturePromptEditor {
   const kinds = state?.model.drawing_kinds ?? NO_KINDS;
   const modelKey = modelKeyOf(state);
   const backend = state?.model.selection.backend ?? "";
@@ -216,6 +216,7 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
         isListed: active?.isListed ?? false,
       };
       setActiveObject(edited);
+      const origin = takeOrigin();
       edits
         .add(() => api.setMark(picture, { ...content, object_id: handle.objectId }))
         .then((reply) => {
@@ -227,16 +228,16 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
             if (shown?.draft !== content) return shown;
             return shown.objectId === null ? null : { ...shown, draft: null };
           });
-          report(errorMessage(error));
+          reportError(errorMessage(error), origin);
         });
     },
-    [picture, active, edits, report],
+    [picture, active, edits],
   );
 
   const onBox = useCallback(
     (box: Box, isInverted: boolean) => {
       if (picture === null || className === null) {
-        report("Add a class first; drawings are attached to a class.");
+        reportError("Add a class first; drawings are attached to a class.");
         return;
       }
       if (kind === "exemplar") {
@@ -246,18 +247,18 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
       }
       saveMark({ ...(editedMark ?? { class_name: className, positive_points: [], negative_points: [] }), box });
     },
-    [picture, className, kind, isExcluding, editedMark, edits, call, report, saveMark],
+    [picture, className, kind, isExcluding, editedMark, edits, call, saveMark],
   );
 
   const onPoint = useCallback(
     (point: [number, number], isInverted: boolean, scale: number) => {
       const isNegative = isExcluding !== isInverted;
       if (picture === null || className === null) {
-        report("Add a class first; marks are attached to a class.");
+        reportError("Add a class first; marks are attached to a class.");
         return;
       }
       if (!isPointSupported) {
-        report("This model takes boxes only: drag a box around the object.");
+        reportError("This model takes boxes only: drag a box around the object.");
         return;
       }
       const radius = PICK_RADIUS_PIXELS / scale;
@@ -282,7 +283,7 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
         return;
       }
       if (isNegative) {
-        report("Click on the object first; a Background click then leaves a part of it out.");
+        reportError("Click on the object first; a Background click then leaves a part of it out.");
         return;
       }
       saveMark({
@@ -300,7 +301,6 @@ export function usePicturePromptEditor({ state, call, report }: PicturePromptEdi
       prompt,
       activeObjectId,
       editedMark,
-      report,
       saveMark,
     ],
   );

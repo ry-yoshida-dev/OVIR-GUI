@@ -278,5 +278,5 @@ class WorkspaceBuilder:
             self.SAVE_DELAY_SECONDS,
             snapshot,
             write,
-            lambda error: self._notifier.inform(f"{failure_text}: {error}"),
+            lambda error: self._notifier.alert(failure_text, str(error)),
         )
