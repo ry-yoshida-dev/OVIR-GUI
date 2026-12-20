@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -75,6 +76,23 @@ class TestWorkspaceJobs:
         self.workspace.set_inference(InferenceMode.ALL, True)
         self.session.gate.set()
         self.scheduler.run_until(self._is_everything_recognized)
+
+    def test_job_stuck_after_a_cancel_tells_where_the_worker_is(self, caplog: pytest.LogCaptureFixture) -> None:
+        self.session.gate.clear()
+        _ = self.workspace.jobs.run_current(True)
+        assert self.session.started.wait(10.0)
+        self.workspace.jobs.cancel()
+        with caplog.at_level(logging.WARNING, logger="ovir_gui.workspace.jobs.engine"):
+            self.scheduler.run_delayed()
+        assert "still runs" in caplog.text
+        assert "in recognize" in caplog.text
+        caplog.clear()
+        self.session.gate.set()
+        self.scheduler.run_until(lambda: not self.workspace.jobs.is_busy)
+        self.workspace.jobs.cancel()
+        with caplog.at_level(logging.WARNING, logger="ovir_gui.workspace.jobs.engine"):
+            self.scheduler.run_delayed()
+        assert "still runs" not in caplog.text
 
     @pytest.mark.parametrize(
         "error", [RuntimeError("out of memory"), WeightsAccessError("owner/model", WeightsAccess.LOGIN_NEEDED)]

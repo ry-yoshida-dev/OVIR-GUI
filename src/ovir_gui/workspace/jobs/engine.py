@@ -1,8 +1,11 @@
+import faulthandler
 import logging
+import tempfile
 from collections.abc import Generator
 from functools import partial
 from queue import SimpleQueue
 from threading import Thread
+from typing import ClassVar
 
 from PIL import Image
 
@@ -30,6 +33,8 @@ class InferenceEngine:
 
     Call ``stop`` and then ``join`` before the application quits.
     """
+
+    STALL_WARNING_SECONDS: ClassVar[float] = 30.0
 
     def __init__(
         self, scheduler: TaskScheduler, listener: InferenceListener, session: RecognizerSession | None = None
@@ -148,18 +153,24 @@ class InferenceEngine:
             self._running_job.control.interrupt()
 
     def cancel(self) -> None:
-        """Cancel the running and the waiting job, if any, after the current mini-batch."""
+        """
+        Cancel the running and the waiting job, if any, after the current mini-batch.
+
+        A running job that has not ended ``STALL_WARNING_SECONDS`` later is stuck inside one mini-batch, where a cancel
+        cannot reach; the log then tells where the worker is.
+        """
+        self._cancel_jobs()
         if self._running_job is not None:
-            self._running_job.control.cancel()
-        if self._foreground_job is not None:
-            self._foreground_job.control.cancel()
+            _ = self._scheduler.call_later(
+                self.STALL_WARNING_SECONDS, partial(self._warn_if_still_running, self._running_job)
+            )
 
     def stop(self) -> None:
         """Cancel every job and ask the worker to quit after the current mini-batch, without waiting."""
         if self._is_stopped:
             return
         self._is_stopped = True
-        self.cancel()
+        self._cancel_jobs()
         self._inbox.put(None)
 
     def join(self, timeout_seconds: float) -> bool:
@@ -186,6 +197,27 @@ class InferenceEngine:
             raise RuntimeError("stop must be called before join.")
         self._thread.join(timeout_seconds)
         return not self._thread.is_alive()
+
+    def _cancel_jobs(self) -> None:
+        if self._running_job is not None:
+            self._running_job.control.cancel()
+        if self._foreground_job is not None:
+            self._foreground_job.control.cancel()
+
+    def _warn_if_still_running(self, job: InferenceJob) -> None:
+        if self._running_job is not job:
+            return
+        with tempfile.TemporaryFile("w+") as dump:
+            faulthandler.dump_traceback(dump, all_threads=True)
+            _ = dump.seek(0)
+            stacks: str = dump.read()
+        LOGGER.warning(
+            "%s still runs %s seconds after it was cancelled; the threads, the %s one among them, are at:\n%s",
+            job.purpose.title,
+            self.STALL_WARNING_SECONDS,
+            self._thread.name,
+            stacks,
+        )
 
     def _send(self, job: InferenceJob) -> None:
         self._running_job = job
