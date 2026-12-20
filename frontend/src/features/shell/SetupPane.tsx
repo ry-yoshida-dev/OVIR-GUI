@@ -24,6 +24,7 @@ import { InferenceSettings } from "@/features/inference/InferenceSettings";
 import { InfoTip } from "@/components/InfoTip";
 import { MediaList } from "@/features/media/MediaList";
 import type { MenuEntry } from "@/components/Menu";
+import { busyReasonOf } from "@/domain/busyReason";
 import { ModelPanel } from "@/features/models/ModelPanel";
 import { PaneHeader } from "./PaneHeader";
 import { PopoverButton } from "@/components/PopoverButton";
@@ -83,6 +84,7 @@ export function SetupPane({
   const model = modelSelector.model ?? state.model;
   const removeMedia = (paths: readonly string[]) => void call(() => api.closeMedia(paths));
   const inference = useInferenceProgress(state, onCancel);
+  const busyReason = busyReasonOf(state);
 
   return (
     <div className="pane" style={{ width, flex: "none" }}>
@@ -110,7 +112,7 @@ export function SetupPane({
                 <InferenceSettings
                   model={model}
                   task={task}
-                  isDisabled={state.is_busy}
+                  disabledReason={busyReason}
                   onChange={modelSelector.changeSettings}
                 />
               </PopoverButton>
@@ -119,7 +121,7 @@ export function SetupPane({
         >
           <ModelPanel
             model={model}
-            isDisabled={state.is_busy}
+            disabledReason={busyReason}
             examplePrompt={state.classes[0]?.phrases[0] ?? state.classes[0]?.name ?? "dog"}
             call={call}
             onSelectPreset={(family, preset) =>
@@ -212,7 +214,7 @@ export function SetupPane({
       </div>
       <div className="pane-footer">
         <InferControl
-          isDisabled={state.is_busy}
+          disabledReason={busyReason}
           inference={state.inference}
           frameStep={state.sampling.frame_step}
           onInfer={onInfer}

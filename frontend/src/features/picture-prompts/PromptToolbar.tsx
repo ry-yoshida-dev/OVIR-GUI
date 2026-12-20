@@ -8,6 +8,7 @@ import { RedoGlyph, TrashGlyph, UndoGlyph } from "@/components/Glyphs";
 import { PromptKindTile } from "@/features/classes/class-tree/PromptKindTile";
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from "./PromptOverlay";
 import { PromptList } from "./PromptList";
+import { commandKeyText, shortcutText } from "@/domain/shortcutText";
 
 interface PromptToolbarProps {
   readonly editor: PicturePromptEditor;
@@ -57,8 +58,8 @@ const POLARITY_HINTS: Record<DrawingKindValue, [string, string]> = {
 
 const SHORTCUTS =
   "P Point / Box Prompt · E Exemplar Prompt · press the lit tool again or Esc to stop drawing · N next object · " +
-  "Ctrl/⌘ flips + and − for one click · with no tool lit, click a prompt's pin or edge to choose it · " +
-  "Delete removes the chosen prompt · Esc lets it go · Ctrl/⌘+Z undoes, Ctrl/⌘+Shift+Z redoes · " +
+  `${commandKeyText()} flips + and − for one click · with no tool lit, click a prompt's pin or edge to choose it · ` +
+  `Delete removes the chosen prompt · Esc lets it go · ${shortcutText("Z")} undoes, ${shortcutText("Z", true)} redoes · ` +
   "Shift or Alt + drag pans.";
 
 function SignPin({ isPositive }: { readonly isPositive: boolean }) {
@@ -206,7 +207,7 @@ export function PromptToolbar({ editor, classes, frameStep }: PromptToolbarProps
                 aria-label={labels[isExcluding ? 1 : 0]}
                 disabled={!isDrawing}
                 className={[isDrawing && isExcluding === isNegative ? "active" : "", isFlipped && isExcluding === isNegative ? "flipped" : ""].join(" ")}
-                title={`${hints[isExcluding ? 1 : 0]}; hold Ctrl/⌘ to switch for one click`}
+                title={`${hints[isExcluding ? 1 : 0]}; hold ${commandKeyText()} to switch for one click`}
                 onClick={() => editor.setIsExcluding(isExcluding)}
               >
                 <SignPin isPositive={!isExcluding} />
@@ -261,7 +262,7 @@ export function PromptToolbar({ editor, classes, frameStep }: PromptToolbarProps
           <button
             className="ghost icon toolbar-button"
             disabled={!editor.canUndo}
-            title="Undo the last change to the prompts of this file (Ctrl/⌘+Z)"
+            title={`Undo the last change to the prompts of this file (${shortcutText("Z")})`}
             aria-label="Undo"
             onClick={editor.undo}
           >
@@ -270,7 +271,7 @@ export function PromptToolbar({ editor, classes, frameStep }: PromptToolbarProps
           <button
             className="ghost icon toolbar-button"
             disabled={!editor.canRedo}
-            title="Redo the change undone last (Ctrl/⌘+Shift+Z)"
+            title={`Redo the change undone last (${shortcutText("Z", true)})`}
             aria-label="Redo"
             onClick={editor.redo}
           >

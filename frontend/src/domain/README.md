@@ -12,6 +12,7 @@ Pure TypeScript logic without React: computations, formatting and data models us
 | [aggregationDiagram.ts](aggregationDiagram.ts) | Layout of the diagram showing how classification scores are aggregated. |
 | [aggregationRows.ts](aggregationRows.ts) | Conversion between aggregation steps and the two-row editor model. |
 | [annotatedSnapshot.ts](annotatedSnapshot.ts) | Renders the shown picture with its annotations to an image for copying. |
+| [busyReason.ts](busyReason.ts) | Why the controls waiting for a running inference or export are disabled. |
 | [classMinimum.ts](classMinimum.ts) | Minimum confidence of a class. |
 | [classPairs.ts](classPairs.ts) | Ranks class pairs from a class matrix. |
 | [classUse.ts](classUse.ts) | Says which class prompts the chosen model leaves out. |
@@ -57,6 +58,7 @@ Pure TypeScript logic without React: computations, formatting and data models us
 | [scoreBars.ts](scoreBars.ts) | Geometry of score bars in the result table. |
 | [scoreHistogram.ts](scoreHistogram.ts) | Score histograms and value ranges. |
 | [sets.ts](sets.ts) | Immutable set membership helpers. |
+| [shortcutText.ts](shortcutText.ts) | Writes Command or Ctrl shortcuts the way the platform does, such as ⌘E on a Mac and Ctrl+E elsewhere. |
 | [statisticsFormat.ts](statisticsFormat.ts) | Number formatting for statistics. |
 | [taskViews.ts](taskViews.ts) | Per-task view definitions (tabs, display toggles, columns). |
 | [textTemplate.ts](textTemplate.ts) | Prompt template text and its words. |

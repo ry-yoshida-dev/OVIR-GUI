@@ -41,6 +41,7 @@ import {
   rowKeyOf,
   type TableRow,
 } from "@/domain/resultTable";
+import { busyReasonOf } from "@/domain/busyReason";
 import { type FieldGuards, oneOf } from "@/domain/guards";
 import { TASK_ORDER, taskViewOf } from "@/domain/taskViews";
 
@@ -141,18 +142,23 @@ export function App() {
   const { orderedMedia, currentMediaIndex, showMedia, navigate } =
     useMediaNavigation(state?.media, currentPath, show, clearSelection);
 
-  const isBusy = state?.is_busy ?? true;
+  const busyReason = state === null ? null : busyReasonOf(state);
   const flushReview = review.flush;
   const selectTask = useCallback(
     (nextTask: TaskValue) => {
-      if (isBusy || nextTask === task) return;
+      if (state === null || nextTask === task) return;
+      // The tab of a shortcut is disabled meanwhile; the key still says why nothing happens.
+      if (busyReason !== null) {
+        reportError(busyReason);
+        return;
+      }
       setSelectedRowKey(null);
       void call(async () => {
         await flushReview();
         await api.selectTask(nextTask);
       });
     },
-    [isBusy, task, setSelectedRowKey, call, flushReview],
+    [state, busyReason, task, setSelectedRowKey, call, flushReview],
   );
 
   const infer = useInfer({
@@ -166,11 +172,10 @@ export function App() {
   useEmbedding(state?.current?.path ?? null, state?.current?.frame ?? null);
   useGlobalShortcuts({
     onSelectTask: selectTask,
-    onExport: () =>
-      setOpenDialog({
-        kind: "export",
-        media: isImageResultsShown ? "image" : "video",
-      }),
+    onExport: () => {
+      if (busyReason !== null) reportError(busyReason);
+      else setOpenDialog({ kind: "export", media: isImageResultsShown ? "image" : "video" });
+    },
     onToggleStatistics: () => setIsStatisticsOpen((isOpen) => !isOpen),
     onBrowse: () => setOpenDialog({ kind: "browse" }),
   });
@@ -225,7 +230,7 @@ export function App() {
           <BinderTabs
             task={task}
             tasks={TASK_ORDER}
-            isDisabled={state.is_busy}
+            disabledReason={busyReason}
             onSelect={selectTask}
           />
           <div className="binder-controls">

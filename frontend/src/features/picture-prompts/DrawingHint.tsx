@@ -1,4 +1,5 @@
 import type { DrawingTool } from "./usePicturePromptEditor";
+import { commandKeyText } from "@/domain/shortcutText";
 
 interface DrawingHintProps {
   readonly tool: DrawingTool;
@@ -21,7 +22,7 @@ export function DrawingHint({ tool, activeObjectId, isPointSupported, isSequenti
         <span className="lead">Drag a box around one example</span>
         <span className="muted">every look-alike is found</span>
         <span className="muted">
-          <kbd>Ctrl/⌘</kbd> + drag: a look-alike to leave out
+          <kbd>{commandKeyText()}</kbd> + drag: a look-alike to leave out
         </span>
         <span className="muted">
           <kbd>Esc</kbd> stop drawing
@@ -59,7 +60,7 @@ export function DrawingHint({ tool, activeObjectId, isPointSupported, isSequenti
         <PinMark isPositive /> Click to add a part
       </span>
       <span>
-        <PinMark isPositive={false} /> <kbd>Ctrl/⌘</kbd> + click to leave a part out
+        <PinMark isPositive={false} /> <kbd>{commandKeyText()}</kbd> + click to leave a part out
       </span>
       <span className="muted">
         <kbd>N</kbd> {isSequential ? "next object; mark again on a later frame to correct it" : "next object"}

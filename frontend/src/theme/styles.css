@@ -212,6 +212,11 @@ button:disabled {
   cursor: default;
 }
 
+/* Controls disabled while a job runs let the pointer through, so that hovering them shows why from their group. */
+.waits-for-job :disabled {
+  pointer-events: none;
+}
+
 button.primary {
   background: var(--action-fill);
   border-color: var(--accent);

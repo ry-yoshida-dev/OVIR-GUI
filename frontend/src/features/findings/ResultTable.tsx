@@ -28,6 +28,7 @@ import { MixedCheckbox } from "@/components/MixedCheckbox";
 import { ResultsHeading } from "./ResultsHeading";
 import { ScoreBars } from "./ScoreBars";
 import { TemplateText } from "@/features/prompt-templates/TemplateText";
+import { shortcutText } from "@/domain/shortcutText";
 
 interface ResultTableProps {
   readonly task: TaskValue;
@@ -48,7 +49,8 @@ interface ResultTableProps {
   readonly onSetAccepted: (rows: readonly TableRow[], isAccepted: boolean) => void;
   readonly classColors: ClassColors;
   readonly exportCount: number;
-  readonly isExportDisabled: boolean;
+  /** Why the listed pictures cannot be exported now; null while they can. */
+  readonly exportDisabledReason: string | null;
   readonly onExport: () => void;
 }
 
@@ -83,7 +85,7 @@ export function ResultTable({
   onSetAccepted,
   classColors,
   exportCount,
-  isExportDisabled,
+  exportDisabledReason,
   onExport,
 }: ResultTableProps) {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
@@ -266,9 +268,9 @@ export function ResultTable({
         <span className="grow" />
         <button
           className="export-button"
-          disabled={isExportDisabled}
+          disabled={exportDisabledReason !== null}
           onClick={onExport}
-          title="Export the listed pictures with their kept findings (Ctrl+E)"
+          title={exportDisabledReason ?? `Export the listed pictures with their kept findings (${shortcutText("E")})`}
         >
           <ExportGlyph />
           Export {exportCount}

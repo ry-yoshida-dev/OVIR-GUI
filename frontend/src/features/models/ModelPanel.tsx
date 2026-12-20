@@ -11,7 +11,8 @@ import type { TemplateChoice } from "@/features/prompt-templates/TemplatePanel";
 
 interface ModelPanelProps {
   readonly model: ModelState;
-  readonly isDisabled: boolean;
+  /** Why the fields cannot be changed now; null while they can. */
+  readonly disabledReason: string | null;
   readonly examplePrompt: string;
   readonly call: Call;
   readonly onSelectPreset: (family: string, presetName: string) => void;
@@ -21,7 +22,7 @@ interface ModelPanelProps {
 
 export function ModelPanel({
   model,
-  isDisabled,
+  disabledReason,
   examplePrompt,
   call,
   onSelectPreset,
@@ -29,6 +30,7 @@ export function ModelPanel({
   onSettingsChange,
 }: ModelPanelProps) {
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
+  const isDisabled = disabledReason !== null;
   const selection = model.selection;
   const { saved_templates: savedTemplates, text_templates: usedTemplates } = model;
   const committedTemplates = useMemo<TemplateChoice | null>(
@@ -47,7 +49,11 @@ export function ModelPanel({
     },
   });
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <div
+      className={isDisabled ? "waits-for-job" : undefined}
+      title={disabledReason ?? undefined}
+      style={{ display: "flex", flexDirection: "column", gap: 8 }}
+    >
       <div className="form-grid">
         <span>Backend / Preset</span>
         <button

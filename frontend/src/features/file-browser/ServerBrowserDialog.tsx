@@ -6,6 +6,7 @@ import { toggledMembership } from "@/domain/sets";
 import { useAsyncResource } from "@/behaviors/useAsyncResource";
 import { onPressKeys } from "@/behaviors/pressKeys";
 import { Dialog } from "@/components/Dialog";
+import { commandKeyText } from "@/domain/shortcutText";
 
 export type BrowseMode = "media" | "images" | "directory";
 
@@ -182,7 +183,7 @@ export function ServerBrowserDialog({
         </div>
         <div className="hint">
           {isMultiple
-            ? `Browse the server's file system. Open a whole folder, or select ${mode === "media" ? "images and videos" : "images"} (Ctrl/⌘-click for several).`
+            ? `Browse the server's file system. Open a whole folder, or select ${mode === "media" ? "images and videos" : "images"} (${commandKeyText()}-click for several).`
             : "Choose the folder on the server that receives the files."}
         </div>
       </div>

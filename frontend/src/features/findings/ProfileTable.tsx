@@ -10,7 +10,8 @@ interface ProfileTableProps {
   readonly profiles: readonly Profile[];
   readonly shownKey: string | null;
   readonly comparedKey: string | null;
-  readonly isBusy: boolean;
+  /** Why outdated pictures cannot be inferred again now; null while they can. */
+  readonly busyReason: string | null;
   readonly isCollapsed: boolean;
   readonly onToggleCollapsed: () => void;
   readonly onSelect: (key: string) => void;
@@ -61,7 +62,7 @@ export function ProfileTable({
   profiles,
   shownKey,
   comparedKey,
-  isBusy,
+  busyReason,
   isCollapsed,
   onToggleCollapsed,
   onSelect,
@@ -202,8 +203,11 @@ export function ProfileTable({
                     (profile.key === shownKey ? (
                       <button
                         className="ghost small"
-                        disabled={isBusy}
-                        title={`${profile.outdated_count} pictures were recognized before the classes changed; recognize them again`}
+                        disabled={busyReason !== null}
+                        title={
+                          busyReason ??
+                          `${profile.outdated_count} pictures were recognized before the classes changed; recognize them again`
+                        }
                         onClick={(event) => {
                           event.stopPropagation();
                           onUpdateOutdated();

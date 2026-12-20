@@ -7,22 +7,24 @@ import { TilingPicker } from "@/features/inference/TilingPicker";
 interface InferenceSettingsProps {
   readonly model: ModelState;
   readonly task: TaskValue;
-  readonly isDisabled: boolean;
+  /** Why the settings cannot be changed now; null while they can. */
+  readonly disabledReason: string | null;
   readonly onChange: (update: Partial<ModelSelection>) => void;
 }
 
 export function InferenceSettings({
   model,
   task,
-  isDisabled,
+  disabledReason,
   onChange: change,
 }: InferenceSettingsProps) {
+  const isDisabled = disabledReason !== null;
   const selection = model.selection;
   const taskView = taskViewOf(task);
   const confidenceLabel = model.tuning.confidence_label;
   const batchSize = selection.batch_size;
   return (
-    <div className="form-grid">
+    <div className={`form-grid${isDisabled ? " waits-for-job" : ""}`} title={disabledReason ?? undefined}>
       <span>Device</span>
       <select value={selection.device} disabled={isDisabled} onChange={(event) => change({ device: event.target.value })}>
         {model.devices.map((entry) => (
@@ -46,7 +48,10 @@ export function InferenceSettings({
           <span>Batch size</span>
           <span
             className="stepper-field"
-            title="Pictures inferred together; results appear once a whole batch is done, so 1 shows each result soonest on a slow machine, and too large a batch runs out of GPU memory"
+            title={
+              disabledReason ??
+              "Pictures inferred together; results appear once a whole batch is done, so 1 shows each result soonest on a slow machine, and too large a batch runs out of GPU memory"
+            }
           >
             <span className="stepper-value">{batchSize}</span>
             <span className="stepper-buttons">

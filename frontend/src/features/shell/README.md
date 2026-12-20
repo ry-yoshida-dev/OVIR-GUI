@@ -11,7 +11,7 @@ App frame: task tabs, the three panes, status bar, notices and app dialogs.
 | [AppDialogs.tsx](AppDialogs.tsx) | Dialogs opened from the app frame. |
 | [AppErrorBoundary.tsx](AppErrorBoundary.tsx) | Shows an error screen when rendering fails. |
 | [BinderShape.tsx](BinderShape.tsx) | Binder-shaped background of the task tabs. |
-| [BinderTabs.tsx](BinderTabs.tsx) | Task tabs. |
+| [BinderTabs.tsx](BinderTabs.tsx) | Task tabs; while a job runs, the other tabs are disabled and say why. |
 | [CanvasPane.tsx](CanvasPane.tsx) | Center pane. |
 | [CenterModeToggle.tsx](CenterModeToggle.tsx) | Toggle between the gallery and the image view. |
 | [ConnectionIndicator.tsx](ConnectionIndicator.tsx) | Server connection state. |

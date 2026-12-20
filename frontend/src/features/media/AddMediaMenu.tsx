@@ -1,5 +1,6 @@
 import { PlusGlyph } from "@/components/Glyphs";
 import type { MenuEntry } from "@/components/Menu";
+import { shortcutText } from "@/domain/shortcutText";
 
 interface AddMediaMenuProps {
   readonly onUploadFiles: () => void;
@@ -26,8 +27,8 @@ export function AddMediaMenu({ onUploadFiles, onUploadFolder, onOpenFromServer, 
             onSelect: onUploadFolder,
           },
           {
-            label: <span title="Open files already on the server (Ctrl+O)">Open from Server…</span>,
-            shortcut: "Ctrl+O",
+            label: <span title={`Open files already on the server (${shortcutText("O")})`}>Open from Server…</span>,
+            shortcut: shortcutText("O"),
             onSelect: onOpenFromServer,
           },
         ])

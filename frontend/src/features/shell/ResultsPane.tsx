@@ -16,6 +16,8 @@ import type { ClassColors } from "@/domain/frameView";
 import type { PlaybackPosition } from "@/domain/playbackPosition";
 import type { TableRow } from "@/domain/resultTable";
 import type { TaskView } from "@/domain/taskViews";
+import { busyReasonOf } from "@/domain/busyReason";
+import { shortcutText } from "@/domain/shortcutText";
 import { FindingsGlyph, StatisticsGlyph } from "@/components/Glyphs";
 import { PaneHeader } from "./PaneHeader";
 import { ProfileTable } from "@/features/findings/ProfileTable";
@@ -81,13 +83,14 @@ export function ResultsPane({
 }: ResultsPaneProps) {
   const { layout, isCollapsed, toggleSection, splitterOf } = layoutState;
   const { reviewFilter } = review;
+  const busyReason = busyReasonOf(state);
   return (
     <div className="pane" style={{ width: layout.rightWidth, flex: "none" }}>
       <PaneHeader title="Results">
         <button
           className="sheet-button"
           onClick={onToggleStatistics}
-          title="Statistics and class minimums (Ctrl+I)"
+          title={`Statistics and class minimums (${shortcutText("I")})`}
         >
           <StatisticsGlyph />
           Statistics
@@ -109,7 +112,7 @@ export function ResultsPane({
           comparedKey={state.compared_profile_key}
           onSelect={(key) => void call(() => api.selectProfile(key))}
           onRemove={(keys) => void call(() => api.removeProfiles(keys))}
-          isBusy={state.is_busy}
+          busyReason={busyReason}
           isCollapsed={isCollapsed("models")}
           onToggleCollapsed={() => toggleSection("models")}
           onUpdateOutdated={() => void runAction(api.updateOutdated)}
@@ -194,7 +197,7 @@ export function ResultsPane({
                 onSetAccepted={onSetAccepted}
                 classColors={classColors}
                 exportCount={resultRows.imageExportRows.length}
-                isExportDisabled={state.is_busy}
+                exportDisabledReason={busyReason}
                 onExport={() => onOpenExport("image")}
               />
             </div>
@@ -233,7 +236,7 @@ export function ResultsPane({
                   onToggleCollapsed={() => toggleSection("video-results")}
                   onSeek={onSeekChartedVideo}
                   exportCount={resultRows.videoExportRows.length}
-                  isExportDisabled={state.is_busy}
+                  exportDisabledReason={busyReason}
                   onExport={() => onOpenExport("video")}
                 />
               )}

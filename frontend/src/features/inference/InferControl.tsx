@@ -4,7 +4,8 @@ import { InferenceModeSettings } from "./InferenceModeSettings";
 import { PopoverButton } from "@/components/PopoverButton";
 
 interface InferControlProps {
-  readonly isDisabled: boolean;
+  /** Why inference cannot start now; null while it can. */
+  readonly disabledReason: string | null;
   readonly inference: InferenceState;
   readonly frameStep: number;
   readonly onInfer: () => void;
@@ -13,11 +14,11 @@ interface InferControlProps {
   readonly onFrameStepChange: (frameStep: number) => void;
 }
 
-export function InferControl({ isDisabled, inference, frameStep, onInfer, onInferenceChange, onRetry, onFrameStepChange }: InferControlProps) {
+export function InferControl({ disabledReason, inference, frameStep, onInfer, onInferenceChange, onRetry, onFrameStepChange }: InferControlProps) {
   const label = inference.modes.find((mode) => mode.value === inference.mode)?.label ?? inference.mode;
   return (
     <div className="infer-control">
-      <button className="infer-button" disabled={isDisabled} onClick={onInfer} title={`Infer: ${label.toLowerCase()}`}>
+      <button className="infer-button" disabled={disabledReason !== null} onClick={onInfer} title={disabledReason ?? `Infer: ${label.toLowerCase()}`}>
         Infer
         <span className="infer-scope">
           {label}

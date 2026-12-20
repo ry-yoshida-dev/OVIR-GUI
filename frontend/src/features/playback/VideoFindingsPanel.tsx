@@ -11,6 +11,7 @@ import { GapBridgingPicture } from "./GapBridgingPicture";
 import { PlaybackCursor } from "./PlaybackCursor";
 import { VideoEventTable } from "./VideoEventTable";
 import { ExportGlyph } from "@/components/Glyphs";
+import { shortcutText } from "@/domain/shortcutText";
 import { MediaKindGlyph } from "@/features/media/MediaKindGlyph";
 import { NumberField } from "@/components/NumberField";
 import { ResultsHeading } from "@/features/findings/ResultsHeading";
@@ -27,7 +28,8 @@ interface VideoFindingsPanelProps {
   readonly onToggleCollapsed: () => void;
   readonly onSeek: (frame: number, isFinal: boolean) => void;
   readonly exportCount: number;
-  readonly isExportDisabled: boolean;
+  /** Why the videos cannot be exported now; null while they can. */
+  readonly exportDisabledReason: string | null;
   readonly onExport: () => void;
 }
 
@@ -46,7 +48,7 @@ export function VideoFindingsPanel({
   onToggleCollapsed,
   onSeek,
   exportCount,
-  isExportDisabled,
+  exportDisabledReason,
   onExport,
 }: VideoFindingsPanelProps) {
   const [allowedMissCount, setAllowedMissCount] = useState(1);
@@ -103,9 +105,9 @@ export function VideoFindingsPanel({
         </span>
         <button
           className="export-button"
-          disabled={isExportDisabled}
+          disabled={exportDisabledReason !== null}
           onClick={onExport}
-          title="Export the kept findings of every video (Ctrl+E when no images are open)"
+          title={exportDisabledReason ?? `Export the kept findings of every video (${shortcutText("E")} when no images are open)`}
         >
           <ExportGlyph />
           Export {exportCount}
