@@ -1,0 +1,263 @@
+import csv
+import io
+import json
+import threading
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
+from fake_recognizer_session import FakeRecognizerSession
+
+from ovir_gui.batch import BatchError, BatchRunner, CallingThreadScheduler
+from ovir_gui.cli import CommandLine, LaunchOptions, RunCommandLine, RunOptions
+from ovir_gui.export import ExportFormat, ExportReport
+from ovir_gui.inference import ComputeDevice
+from ovir_gui.media import InferenceMode
+from ovir_gui.results import RecognitionTask
+from ovir_gui.review import ClassThresholds
+from ovir_gui.storage import ClassSet, Session, SessionMedia, SessionTaskSettings
+from ovir_gui.vocabulary import ClassDefinition
+from ovir_gui.workspace import ScheduledCall, WorkspaceStores
+
+FRAME_COUNT = 12
+FRAME_STEP = 4
+
+
+class TestRunCommandLine:
+    """``ovir-gui run`` is parsed apart from the GUI's arguments, and its listed values follow their types."""
+
+    def test_arguments_without_run_still_start_the_gui(self, tmp_path: Path) -> None:
+        options: LaunchOptions | RunOptions = CommandLine().parse([str(tmp_path), "--no-browser"], {})
+        assert isinstance(options, LaunchOptions)
+        assert options.paths == (tmp_path,)
+
+    def test_run_arguments_are_read(self, tmp_path: Path) -> None:
+        options: LaunchOptions | RunOptions = CommandLine().parse(
+            [
+                "run",
+                str(tmp_path),
+                "--task",
+                "detection",
+                "--preset",
+                "owl_vit/v2_base_patch16",
+                "--classes",
+                "cat, dog,,",
+                "--export",
+                "coco",
+                "--frame-step",
+                "5",
+                "--out",
+                str(tmp_path / "out"),
+                "--data-dir",
+                str(tmp_path / "data"),
+                "--no-confidence",
+            ],
+            {},
+        )
+        assert options == RunOptions(
+            paths=(tmp_path.resolve(),),
+            output_directory=(tmp_path / "out").resolve(),
+            data_directory=(tmp_path / "data").resolve(),
+            export_format="coco",
+            task="detection",
+            preset=("owl_vit", "v2_base_patch16"),
+            class_names=("cat", "dog"),
+            frame_step=5,
+            is_confidence_included=False,
+        )
+
+    @pytest.mark.parametrize(
+        "arguments",
+        [
+            ["missing.png", "--out", "out"],
+            ["{media}", "--out", "out", "--preset", "owl_vit"],
+            ["{media}", "--out", "out", "--frame-step", "0"],
+            ["{media}", "--out", "out", "--classes", "cat", "--class-set", "animals"],
+            ["{media}", "--out", "out", "--class-set", "animals", "--no-saved-settings"],
+            ["{media}"],
+        ],
+    )
+    def test_wrong_arguments_are_refused(self, tmp_path: Path, arguments: list[str]) -> None:
+        with pytest.raises(SystemExit):
+            _ = CommandLine().parse(["run", *(argument.format(media=tmp_path) for argument in arguments)], {})
+
+    def test_listed_values_follow_their_types(self) -> None:
+        assert set(RunCommandLine.TASKS) == {task.value for task in RecognitionTask}
+        assert set(RunCommandLine.DEVICES) == {device.value for device in ComputeDevice}
+        listed: dict[str, frozenset[RecognitionTask]] = {
+            name: frozenset(RecognitionTask) if tasks == "every task" else self._tasks_of(tasks)
+            for tasks, names in RunCommandLine.EXPORT_FORMATS_BY_TASKS.items()
+            for name in names
+        }
+        assert listed == {export_format.value: export_format.tasks for export_format in ExportFormat}
+
+    @staticmethod
+    def _tasks_of(text: str) -> frozenset[RecognitionTask]:
+        return frozenset(RecognitionTask(name.strip()) for name in text.split(","))
+
+
+class TestBatchRun:
+    """
+    A batch run recognizes the given media with a fake recognizer and exports them, reusing the settings the GUI saved
+    without writing its data directory.
+    """
+
+    @pytest.fixture
+    def media_directory(self, tmp_path: Path) -> Path:
+        directory: Path = tmp_path / "media"
+        directory.mkdir()
+        _ = cv2.imwrite(str(directory / "a_first.png"), np.full((48, 64, 3), 40, dtype=np.uint8))
+        _ = cv2.imwrite(str(directory / "b_second.png"), np.full((40, 80, 3), 90, dtype=np.uint8))
+        writer: cv2.VideoWriter = cv2.VideoWriter(
+            str(directory / "c_clip.mp4"), cv2.VideoWriter.fourcc(*"mp4v"), 10.0, (64, 48)
+        )
+        for index in range(FRAME_COUNT):
+            writer.write(np.full((48, 64, 3), index * 10, dtype=np.uint8))
+        writer.release()
+        return directory
+
+    def test_images_and_videos_are_recognized_and_exported(self, tmp_path: Path, media_directory: Path) -> None:
+        output: Path = tmp_path / "out"
+        stream: io.StringIO = io.StringIO()
+        reports: tuple[ExportReport, ...] = self._run(
+            tmp_path,
+            [
+                str(media_directory),
+                *("--task", "detection", "--classes", "cat,dog", "--export", "coco"),
+                *("--frame-step", str(FRAME_STEP), "--out", str(output)),
+            ],
+            stream,
+        )
+        assert [report.output_directory for report in reports] == [output / "images", output / "videos"]
+        images: dict[str, list[dict[str, object]]] = json.loads((output / "images" / "annotations.json").read_text())
+        assert [category["name"] for category in images["categories"]] == ["cat", "dog"]
+        assert len(images["images"]) == 2
+        assert images["annotations"]
+        assert reports[1].picture_count == FRAME_COUNT // FRAME_STEP
+        assert (output / "videos" / "annotations.json").is_file()
+        assert "Done in" in stream.getvalue()
+
+    def test_settings_saved_by_the_gui_are_reused_and_left_unchanged(
+        self, tmp_path: Path, media_directory: Path
+    ) -> None:
+        data_directory: Path = tmp_path / "data"
+        stores: WorkspaceStores = WorkspaceStores.in_directory(data_directory)
+        gui_media: SessionMedia = SessionMedia(paths=(media_directory / "b_second.png",))
+        stores.session_store.save(
+            Session(
+                media={RecognitionTask.DETECTION: gui_media},
+                task=RecognitionTask.DETECTION,
+                task_settings={
+                    RecognitionTask.DETECTION: SessionTaskSettings(FRAME_STEP, InferenceMode.SHOWN, True),
+                },
+            )
+        )
+        stores.class_list_store.save(
+            RecognitionTask.DETECTION, ClassSet((ClassDefinition.named("cat"), ClassDefinition.named("dog")))
+        )
+        stores.class_threshold_store.save({RecognitionTask.DETECTION: ClassThresholds(0.8)})
+        before: dict[Path, bytes] = self._files_of(data_directory)
+        output: Path = tmp_path / "out"
+        reports: tuple[ExportReport, ...] = self._run(
+            tmp_path, [str(media_directory / "a_first.png"), str(media_directory / "c_clip.mp4"), "--out", str(output)]
+        )
+        assert sum(report.picture_count for report in reports) == 1 + FRAME_COUNT // FRAME_STEP
+        rows: list[dict[str, str]] = self._rows_of(output / "images" / "results.csv")
+        assert [(row["class"], row["confidence"]) for row in rows] == [("cat", "0.900000")]
+        assert self._files_of(data_directory) == before
+
+    def test_default_settings_are_used_when_asked(self, tmp_path: Path, media_directory: Path) -> None:
+        stores: WorkspaceStores = WorkspaceStores.in_directory(tmp_path / "data")
+        stores.class_threshold_store.save({RecognitionTask.DETECTION: ClassThresholds(0.8)})
+        output: Path = tmp_path / "out"
+        _ = self._run(
+            tmp_path,
+            [
+                str(media_directory / "a_first.png"),
+                *("--task", "detection", "--classes", "cat,dog", "--no-saved-settings", "--out", str(output)),
+            ],
+        )
+        assert {row["class"] for row in self._rows_of(output / "results.csv")} == {"cat", "dog"}
+
+    def test_classes_are_read_from_a_class_list_file(self, tmp_path: Path, media_directory: Path) -> None:
+        class_file: Path = tmp_path / "classes.txt"
+        _ = class_file.write_text("indoor: room, hall\noutdoor\n", "utf-8")
+        output: Path = tmp_path / "out"
+        _ = self._run(
+            tmp_path,
+            [
+                str(media_directory / "a_first.png"),
+                *("--task", "classification", "--classes-file", str(class_file)),
+                *("--export", "class_columns_csv", "--out", str(output)),
+            ],
+        )
+        [table] = list(output.glob("*.csv"))
+        with table.open(encoding="utf-8", newline="") as table_file:
+            header: list[str] = next(csv.reader(table_file))
+        assert {"indoor", "outdoor"} <= set(header)
+
+    @pytest.mark.parametrize(
+        ("arguments", "message"),
+        [
+            (["--task", "classification", "--classes", "cat", "--export", "coco"], "cannot hold classification"),
+            (["--task", "detection", "--preset", "owl_vit/missing", "--classes", "cat"], "has no preset missing"),
+            (["--task", "detection", "--preset", "missing/name", "--classes", "cat"], "No detection model family"),
+            (["--task", "detection", "--class-set", "missing"], "Cannot use the classes"),
+        ],
+    )
+    def test_failures_are_reported(
+        self, tmp_path: Path, media_directory: Path, arguments: list[str], message: str
+    ) -> None:
+        with pytest.raises(BatchError, match=message):
+            _ = self._run(tmp_path, [str(media_directory), *arguments, "--out", str(tmp_path / "out")])
+        assert not (tmp_path / "out").exists()
+
+    @staticmethod
+    def _run(tmp_path: Path, arguments: list[str], stream: io.StringIO | None = None) -> tuple[ExportReport, ...]:
+        options: LaunchOptions | RunOptions = CommandLine().parse(
+            ["run", *arguments, "--data-dir", str(tmp_path / "data")], {}
+        )
+        assert isinstance(options, RunOptions)
+        return BatchRunner(options, FakeRecognizerSession(), stream or io.StringIO()).run()
+
+    @staticmethod
+    def _rows_of(path: Path) -> list[dict[str, str]]:
+        with path.open(encoding="utf-8", newline="") as table_file:
+            return list(csv.DictReader(table_file))
+
+    @staticmethod
+    def _files_of(directory: Path) -> dict[Path, bytes]:
+        return {path: path.read_bytes() for path in sorted(directory.rglob("*")) if path.is_file()}
+
+
+class TestCallingThreadScheduler:
+    """Callbacks run on the waiting thread: dispatched ones, delayed ones when due and not cancelled, and reports."""
+
+    def test_callbacks_run_on_the_waiting_thread(self) -> None:
+        scheduler: CallingThreadScheduler = CallingThreadScheduler()
+        ran: list[str] = []
+        threads: set[threading.Thread] = set()
+        try:
+            _ = scheduler.call_later(0.02, lambda: ran.append("late"))
+            cancelled: ScheduledCall = scheduler.call_later(0.0, lambda: ran.append("cancelled"))
+            _ = scheduler.call_later(0.0, lambda: ran.append("soon"))
+            cancelled.cancel()
+            scheduler.run_blocking(
+                lambda: 2 + 3,
+                lambda value: (ran.append(f"done {value}"), threads.add(threading.current_thread())),
+                lambda error: ran.append(f"failed {error}"),
+            )
+            scheduler.run_blocking(
+                self._fail, lambda value: ran.append(f"done {value}"), lambda error: ran.append(f"failed {error}")
+            )
+            scheduler.run_until(lambda: len(ran) == 4)
+        finally:
+            scheduler.close()
+        assert ran[0] == "soon"
+        assert set(ran) == {"soon", "late", "done 5", "failed broken"}
+        assert threads == {threading.current_thread()}
+
+    @staticmethod
+    def _fail() -> int:
+        raise OSError("broken")

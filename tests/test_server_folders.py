@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from PIL import Image
 
-from ovir_gui.cli import CommandLine, LaunchOptions
+from ovir_gui.cli import CommandLine, LaunchOptions, RunOptions
 from ovir_gui.data_types import JsonObject
 from ovir_gui.inference import DeviceAvailability, ModelSelector, PresetCatalog
 from ovir_gui.web import EmbeddingPolicy, WebApplication, WebLauncher
@@ -121,7 +121,10 @@ class TestRootFolderLaunch:
     """``--root`` is read and checked, and the start tells when other computers can reach the server."""
 
     def test_root_folders_are_read(self, tmp_path: Path) -> None:
-        options: LaunchOptions = CommandLine().parse(["--root", str(tmp_path), "--root", str(tmp_path)], {})
+        options: LaunchOptions | RunOptions = CommandLine().parse(
+            ["--root", str(tmp_path), "--root", str(tmp_path)], {}
+        )
+        assert isinstance(options, LaunchOptions)
         assert options.root_directories == (tmp_path.resolve(), tmp_path.resolve())
 
     def test_a_root_that_is_not_a_folder_is_refused(self, tmp_path: Path) -> None:

@@ -55,6 +55,17 @@ Open the address printed in the terminal. On a remote machine, keep the default 
 (`ssh -L 8000:localhost:8000 host`); a server reachable from other computers (`--host 0.0.0.0`) warns at start, and
 `--root <folder>` limits the folders the browser may list, open and export into. `ovir-gui --help` lists every option.
 
+To recognize and export without the web server, for example overnight on a server, use `ovir-gui run`. Options left
+out take the settings last used in the GUI with the same data directory (task, model and its options, classes, frame
+step, class minimums and duplicate suppression), so a setup decided in the GUI can be run again; the run only reads
+the data directory and leaves the GUI's open media, results and session as they are. `ovir-gui run --help` lists the
+options and export formats.
+
+```bash
+ovir-gui run ~/images --task detection --classes "cat,dog" --export coco --out ./export
+ovir-gui run ~/footage --out ./export   # task, model and classes last used in the GUI
+```
+
 Files uploaded from a browser are kept in the data directory until **Delete Closed Uploads** in the **+** menu of the
 media list deletes those no task has open. Playable copies of videos the browser cannot decode are deleted on their
 own, least recently played first, once they take more than 10 GB.

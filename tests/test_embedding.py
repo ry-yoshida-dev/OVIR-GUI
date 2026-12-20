@@ -1,6 +1,6 @@
 import pytest
 
-from ovir_gui.cli import CommandLine, LaunchOptions
+from ovir_gui.cli import CommandLine, LaunchOptions, RunOptions
 from ovir_gui.web import EmbeddingPolicy
 
 TOKEN = "0123456789abcdef-token"
@@ -37,15 +37,17 @@ class TestCommandLineEmbedding:
     """
 
     def test_origins_and_token_are_read(self) -> None:
-        options: LaunchOptions = CommandLine().parse(
+        options: LaunchOptions | RunOptions = CommandLine().parse(
             ["--embed-origin", "http://localhost:3000", "--embed-origin", "http://localhost:5173"],
             {CommandLine.TOKEN_VARIABLE: f"  {TOKEN}  "},
         )
+        assert isinstance(options, LaunchOptions)
         assert options.embed_origins == ("http://localhost:3000", "http://localhost:5173")
         assert options.access_token == TOKEN
 
     def test_without_token_one_is_created_later(self) -> None:
-        options: LaunchOptions = CommandLine().parse([], {})
+        options: LaunchOptions | RunOptions = CommandLine().parse([], {})
+        assert isinstance(options, LaunchOptions)
         assert options.embed_origins == ()
         assert options.access_token is None
 
