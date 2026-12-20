@@ -150,7 +150,7 @@
 }
 
 .crop-figure-outside {
-  fill: oklch(0.2 0.02 260 / 0.45);
+  fill: var(--illustration-cropped-away);
 }
 
 .crop-figure-crop {

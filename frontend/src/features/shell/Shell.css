@@ -8,11 +8,6 @@
 .binder {
   --band: 40px;
   --task-hue: 250;
-  --heading-hue: var(--neutral-hue, var(--task-hue));
-  --pane-heading: oklch(var(--pane-heading-lightness) var(--pane-heading-chroma) var(--heading-hue));
-  --section-heading: oklch(var(--section-heading-lightness) var(--section-heading-chroma) var(--heading-hue));
-  --section-heading-text: oklch(var(--section-heading-text-lightness) var(--section-heading-text-chroma) var(--heading-hue));
-  --section-heading-text-muted: oklch(var(--section-heading-muted-lightness) var(--section-heading-muted-chroma) var(--heading-hue));
   position: relative;
   min-height: 0;
   min-width: 0;
@@ -303,7 +298,7 @@
   overflow: hidden;
   background: var(--panel);
   border-radius: var(--radius);
-  box-shadow: 0 0 0 1px var(--sheet-edge), 0 1px 2px oklch(0.3 0.02 265 / 0.04);
+  box-shadow: 0 0 0 1px var(--sheet-edge), 0 1px 2px var(--sheet-ambient-shadow);
 }
 
 .pane-canvas {

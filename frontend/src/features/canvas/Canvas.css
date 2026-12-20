@@ -92,16 +92,16 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  border: 1.5px solid #fff;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+  border: 1.5px solid var(--pin-ring);
+  box-shadow: 0 0 0 1px var(--pin-edge);
 }
 
 .viewer-banner .hint-pin.positive {
-  background: #16a34a;
+  background: var(--pin-positive);
 }
 
 .viewer-banner .hint-pin.negative {
-  background: #dc2626;
+  background: var(--pin-negative);
 }
 
 .viewer-anchored {
@@ -269,15 +269,15 @@
 }
 
 .car-picture-car {
-  fill: oklch(0.72 0.012 260);
+  fill: var(--illustration-car);
 }
 
 .car-picture-car-window {
-  fill: oklch(0.92 0.005 260);
+  fill: var(--illustration-car-window);
 }
 
 .car-picture-car-wheel {
-  fill: oklch(0.4 0.012 260);
+  fill: var(--illustration-car-wheel);
 }
 
 .car-picture-mask {
@@ -288,13 +288,13 @@
 }
 
 .car-picture-mask.second {
-  fill: oklch(0.62 0.17 15);
-  stroke: oklch(0.62 0.17 15);
+  fill: var(--illustration-second-mask);
+  stroke: var(--illustration-second-mask);
 }
 
 .car-picture-mask.third {
-  fill: oklch(0.55 0.17 290);
-  stroke: oklch(0.55 0.17 290);
+  fill: var(--illustration-third-mask);
+  stroke: var(--illustration-third-mask);
 }
 
 .car-picture-box,
@@ -333,7 +333,7 @@
 
 .car-picture-tag-text {
   font: 600 8px var(--font);
-  fill: #ffffff;
+  fill: var(--illustration-tag-text);
 }
 
 .car-picture-key-line {

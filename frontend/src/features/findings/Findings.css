@@ -31,7 +31,7 @@ td.ellipsis {
   overflow-y: auto;
   background: var(--overlay-bg);
   color: var(--overlay-text);
-  box-shadow: 0 0 0 1px var(--canvas-line), 0 4px 14px rgba(15, 20, 30, 0.12);
+  box-shadow: 0 0 0 1px var(--canvas-line), 0 4px 14px var(--overlay-shadow);
   border-radius: var(--radius-large);
   padding: 8px 10px;
   display: flex;

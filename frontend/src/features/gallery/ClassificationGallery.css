@@ -1,11 +1,5 @@
 .classification-gallery,
 .picture-gallery {
-  --tile-scrim: linear-gradient(180deg, rgba(8, 10, 14, 0) 0%, rgba(8, 10, 14, 0.18) 45%, rgba(8, 10, 14, 0.82) 100%);
-  --tile-ink: #f5f6f8;
-  --tile-ink-muted: rgba(245, 246, 248, 0.72);
-  --tile-glass: rgba(14, 16, 20, 0.62);
-  --tile-glass-line: rgba(255, 255, 255, 0.14);
-  --tile-shadow: 0 1px 2px rgba(15, 20, 30, 0.12), 0 6px 18px rgba(15, 20, 30, 0.14);
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -139,9 +133,7 @@
 
 .gallery-tile:hover {
   transform: translateY(-2px);
-  box-shadow:
-    0 2px 4px rgba(15, 20, 30, 0.14),
-    0 12px 28px rgba(15, 20, 30, 0.2);
+  box-shadow: var(--tile-raised-shadow);
 }
 
 .gallery-tile img {
@@ -179,7 +171,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 2px var(--tile-ring);
 }
 
 .gallery-tile.rejected img,
@@ -212,7 +204,7 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
   line-height: 1;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 2px var(--tile-text-shadow);
 }
 
 .gallery-tile.rejected .gallery-tile-score {
@@ -240,7 +232,7 @@
   min-height: 2px;
   border-radius: 2px 2px 1px 1px;
   opacity: 0.55;
-  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 0.5px var(--tile-bar-edge);
 }
 
 .score-spectrum-bar.leader {
@@ -266,7 +258,7 @@
 
 .gallery-tile-badge.warning {
   border-color: color-mix(in srgb, var(--warning) 70%, transparent);
-  color: color-mix(in srgb, var(--warning) 45%, white);
+  color: var(--tile-warning-ink);
   font-family: var(--mono);
   text-transform: none;
 }
@@ -277,7 +269,7 @@
   z-index: 3;
   padding: 6px 8px 14px 22px;
   overflow: hidden;
-  background: linear-gradient(180deg, rgba(8, 10, 14, 0.7), rgba(8, 10, 14, 0));
+  background: var(--tile-name-scrim);
   color: var(--tile-ink);
   font-size: 11px;
   white-space: nowrap;

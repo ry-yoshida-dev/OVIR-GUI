@@ -94,7 +94,7 @@
   width: 14px;
   height: 14px;
   flex: none;
-  filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.5));
+  filter: drop-shadow(0 0 0.5px var(--pin-shadow));
 }
 
 .prompt-toolbar .toolbar-button {

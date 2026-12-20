@@ -138,7 +138,7 @@
 }
 
 .score-chart-tag.own {
-  color: oklch(0.99 0 0);
+  color: var(--score-tag-own-text);
 }
 
 .score-chart-input {
