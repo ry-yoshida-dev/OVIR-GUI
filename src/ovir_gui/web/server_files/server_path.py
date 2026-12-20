@@ -9,6 +9,9 @@ class ServerPath:
         """
         Absolute path without ``~``, relative parts or symbolic links, as open media files are named.
 
+        ``~name`` must name an existing home folder on every system; Windows would otherwise guess one beside the
+        home folder of the current user.
+
         Parameters
         ----------
         text : str
@@ -25,7 +28,12 @@ class ServerPath:
             If it starts with the home directory of an unknown user.
         """
         path: Path = Path(text.strip())
+        message: str = f"{text.strip()} names the home directory of an unknown user."
         try:
-            return path.expanduser().resolve()
+            expanded: Path = path.expanduser()
         except RuntimeError as error:
-            raise ValueError(f"{text.strip()} names the home directory of an unknown user.") from error
+            raise ValueError(message) from error
+        first_part: str = path.parts[0] if path.parts else ""
+        if first_part.startswith("~") and first_part != "~" and not Path(first_part).expanduser().is_dir():
+            raise ValueError(message)
+        return expanded.resolve()
