@@ -6,19 +6,17 @@ from ...results import RecognitionTask
 from ..compute.device import ComputeDevice
 from ..compute.device_availability import DeviceAvailability
 from ..compute.precision import ComputePrecision
-from ..models.classification.recognition_model import ClassificationModel
 from ..models.concept_tracking.recognition_model import ConceptTrackingModel
 from ..models.detection.recognition_model import DetectionModel
-from ..models.mask_generation.recognition_model import MaskGenerationModel
 from ..models.object_tracking.recognition_model import ObjectTrackingModel
 from ..models.promptable_segmentation.recognition_model import PromptableSegmentationModel
 from ..models.recognition_model import RecognitionModel
+from ..models.registry import ModelRegistry
 from ..models.segmentation.recognition_model import SegmentationModel
 from ..presets.backend_traits import BackendTraits
 from ..presets.catalog import PresetCatalog
 from ..presets.model import ModelPreset
 from ..presets.reference import PresetReference
-from ..presets.segmentation_mode import SegmentationMode
 from ..presets.segmentation_target import SegmentationTarget
 from ..presets.segmentation_usage import SegmentationUsage
 from ..presets.selection import ModelSelection
@@ -316,19 +314,7 @@ class ModelSelector:
         ValueError
             If the backend is not a family of the task.
         """
-        match task:
-            case RecognitionTask.CLASSIFICATION:
-                return BackendTraits(
-                    image_poolings=ClassificationModel.image_poolings_of(backend),
-                    is_box_prompted=False,
-                )
-            case RecognitionTask.DETECTION:
-                return BackendTraits(image_poolings=(), is_box_prompted=False)
-            case RecognitionTask.SEGMENTATION:
-                return BackendTraits(
-                    image_poolings=(),
-                    is_box_prompted=SegmentationModel.is_box_prompted_backend(backend),
-                )
+        return ModelRegistry.traits_of(task, backend)
 
     def default_selection(self, task: RecognitionTask) -> ModelSelection:
         """
@@ -540,30 +526,12 @@ class ModelSelector:
         ------
         KeyError
             If the preset lacks its section.
+        TypeError
+            If the section, or a mapping within it, is not a mapping.
         ValueError
             If the section does not describe valid settings of the preset's backend.
         """
-        match preset.task:
-            case RecognitionTask.CLASSIFICATION:
-                return ClassificationModel.from_preset(preset)
-            case RecognitionTask.DETECTION:
-                return DetectionModel.from_preset(preset)
-            case RecognitionTask.SEGMENTATION:
-                return cls._segmentation_model_of(preset)
-
-    @staticmethod
-    def _segmentation_model_of(preset: ModelPreset) -> RecognitionModel:
-        match SegmentationMode.of_backend(preset.backend):
-            case SegmentationMode.CONCEPT:
-                return SegmentationModel.from_preset(preset)
-            case SegmentationMode.PROMPTABLE:
-                return PromptableSegmentationModel.from_preset(preset)
-            case SegmentationMode.GENERATION:
-                return MaskGenerationModel.from_preset(preset)
-            case SegmentationMode.OBJECT_TRACKING:
-                return ObjectTrackingModel.from_preset(preset)
-            case SegmentationMode.CONCEPT_TRACKING:
-                return ConceptTrackingModel.from_preset(preset)
+        return ModelRegistry.read_preset(preset)
 
     def box_detector_model(self, label: str) -> DetectionModel:
         """

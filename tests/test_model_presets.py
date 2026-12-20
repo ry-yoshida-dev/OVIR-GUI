@@ -8,6 +8,7 @@ from ovir_gui.inference import (
     DetectionModel,
     DeviceAvailability,
     ModelPreset,
+    ModelRegistry,
     ModelSelection,
     ModelSelector,
     PresetCatalog,
@@ -41,6 +42,21 @@ class TestModelPresets:
         assert model.precision in model.supported_precisions
         assert model.loading_signature()
         assert model.as_selection().backend == preset.backend
+
+    @pytest.mark.parametrize("preset", CATALOG.presets, ids=lambda preset: preset.label)
+    def test_registry_reads_preset_with_class_of_its_task_and_mode(self, preset: ModelPreset) -> None:
+        model_class: type[RecognitionModel] = ModelRegistry.model_class_of(preset.task, preset.backend)
+        assert model_class.TASK is preset.task
+        assert type(ModelRegistry.read_preset(preset)) is model_class
+
+    def test_registry_has_one_class_per_task_and_mode(self) -> None:
+        model_classes: list[type[RecognitionModel]] = list(ModelRegistry.MODEL_CLASSES.values())
+        assert len(set(model_classes)) == len(model_classes) == 2 + len(SegmentationMode)
+
+    def test_preset_of_another_backend_is_refused(self) -> None:
+        preset: ModelPreset = CATALOG.presets_of(RecognitionTask.DETECTION, "grounding_dino")[0]
+        with pytest.raises(ValueError, match="preset declares backend grounding_dino"):
+            DetectionModel.from_preset(replace(preset, backend="owlv2"))
 
     @pytest.mark.parametrize(
         "preset",

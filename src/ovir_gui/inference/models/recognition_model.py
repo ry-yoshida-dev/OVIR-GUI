@@ -1,7 +1,8 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Self
 
+from omegaconf import DictConfig
 from open_vocabulary_classification import PromptAggregation, ScoreActivation
 
 from ...prompting import PromptMode, QueryKind
@@ -9,6 +10,7 @@ from ...results import RecognitionTask
 from ..compute.device import ComputeDevice
 from ..compute.precision import ComputePrecision
 from ..licensing.dependency import LicensedDependency
+from ..presets.backend_traits import BackendTraits
 from ..presets.model import ModelPreset
 from ..presets.selection import ModelSelection
 from ..profiles.model import ModelProfile
@@ -26,10 +28,12 @@ class RecognitionModel(ABC):
     Settings of one model of a model library, seen the same way for every task.
 
     Each subclass wraps the settings type of its library and is the only place that knows it, together with the
-    matching ``Recognizer``. Instances are immutable; overrides produce a new model.
+    matching ``Recognizer``. Instances are immutable; overrides produce a new model. Every subclass reads its preset
+    the same way, through ``from_preset``, and only tells how its section becomes settings.
     """
 
     TASK: ClassVar[RecognitionTask]
+    SECTION_KEY: ClassVar[str]
 
     def __init__(self, preset: ModelPreset) -> None:
         """
@@ -48,6 +52,67 @@ class RecognitionModel(ABC):
         if preset.task is not self.TASK:
             raise ValueError(f"{type(self).__name__} needs a {self.TASK.value} preset. got {preset.label}")
         self._preset: ModelPreset = preset
+
+    @classmethod
+    def from_preset(cls, preset: ModelPreset) -> Self:
+        """
+        Read a preset: build the model from its ``SECTION_KEY`` section and check the backend the settings name.
+
+        Parameters
+        ----------
+        preset : ModelPreset
+            YAML preset with the section of the class.
+
+        Returns
+        -------
+        Self
+            Model of the preset.
+
+        Raises
+        ------
+        KeyError
+            If the section is missing.
+        TypeError
+            If the section, or a mapping within it, is not a mapping.
+        ValueError
+            If the section does not describe valid settings of the preset's backend, or the preset belongs to another
+            task.
+        """
+        model: Self = cls._of_section(preset, preset.read_section(cls.SECTION_KEY))
+        preset.require_backend(model._declared_backend)
+        return model
+
+    @classmethod
+    @abstractmethod
+    def _of_section(cls, preset: ModelPreset, section: DictConfig) -> Self:
+        """Build the model of the preset from its section."""
+
+    @property
+    @abstractmethod
+    def _declared_backend(self) -> str:
+        """Backend the settings name, with the prefix of its segmentation interface."""
+
+    @classmethod
+    def traits_of(cls, backend: str) -> BackendTraits:
+        """
+        Options a backend of this model offers, read from its name without loading a preset.
+
+        Parameters
+        ----------
+        backend : str
+            Backend of a preset of this model.
+
+        Returns
+        -------
+        BackendTraits
+            No image pooling and no detector boxes unless a subclass offers them.
+
+        Raises
+        ------
+        ValueError
+            If a subclass does not know the backend.
+        """
+        return BackendTraits(image_poolings=(), is_box_prompted=False)
 
     @property
     def preset(self) -> ModelPreset:

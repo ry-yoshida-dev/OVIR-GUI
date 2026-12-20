@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from dataclasses import replace
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from omegaconf import DictConfig, ListConfig, OmegaConf
 from open_vocabulary_classification import (
@@ -19,6 +19,7 @@ from open_vocabulary_classification import (
 
 from ....prompting import QueryKind
 from ....results import LabelMode, RecognitionTask
+from ...presets.backend_traits import BackendTraits
 from ...presets.model import ModelPreset
 from ...presets.selection import ModelSelection
 from ...profiles.option import ProfileOption
@@ -70,37 +71,24 @@ class ClassificationModel(RecognitionModel):
         self._tiling_grid_sizes: tuple[int, ...] = tiling_grid_sizes
 
     @classmethod
-    def from_preset(cls, preset: ModelPreset) -> "ClassificationModel":
-        """
-        Read a classification preset.
-
-        Parameters
-        ----------
-        preset : ModelPreset
-            YAML preset with a ``classifier`` section.
-
-        Returns
-        -------
-        ClassificationModel
-            Model of the preset.
-
-        Raises
-        ------
-        KeyError
-            If the section is missing.
-        ValueError
-            If the section does not describe valid settings of the preset's backend.
-        """
-        section: DictConfig = preset.read_section(cls.SECTION_KEY)
+    def _of_section(cls, preset: ModelPreset, section: DictConfig) -> Self:
+        """Build the classifier settings of the ``classifier`` section."""
         values: dict[str, object] = {
             str(key): OmegaConf.to_container(value, resolve=True)
             if isinstance(value, DictConfig | ListConfig)
             else value
             for key, value in section.items_ex(resolve=True)
         }
-        settings: ClassifierSettings = ClassifierSettings.from_mapping(values)
-        preset.require_backend(settings.backend.value)
-        return cls(preset, settings)
+        return cls(preset, ClassifierSettings.from_mapping(values))
+
+    @property
+    def _declared_backend(self) -> str:
+        return self._settings.backend.value
+
+    @classmethod
+    def traits_of(cls, backend: str) -> BackendTraits:
+        """Image poolings of the classifier family."""
+        return BackendTraits(image_poolings=cls.image_poolings_of(backend), is_box_prompted=False)
 
     @staticmethod
     def image_poolings_of(backend: str) -> tuple[str, ...]:

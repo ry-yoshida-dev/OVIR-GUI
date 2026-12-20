@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from dataclasses import replace
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from dataclass_initializer import DataclassInitializer
 from omegaconf import DictConfig, OmegaConf
@@ -18,6 +18,7 @@ from ....prompting import QueryKind
 from ....results import RecognitionTask
 from ...compute.precision import ComputePrecision
 from ...licensing.dependency import LicensedDependency
+from ...presets.backend_traits import BackendTraits
 from ...presets.model import ModelPreset
 from ...presets.segmentation_mode import SegmentationMode
 from ...presets.selection import ModelSelection
@@ -48,7 +49,7 @@ class SegmentationModel(RecognitionModel):
     """
 
     TASK: ClassVar[RecognitionTask] = RecognitionTask.SEGMENTATION
-    SECTION_KEY: ClassVar[str] = "segmenter"
+    SECTION_KEY: ClassVar[str] = SegmentationMode.CONCEPT.section_key
     BOX_DETECTOR_KEY: ClassVar[str] = "box_detector"
 
     def __init__(
@@ -79,30 +80,8 @@ class SegmentationModel(RecognitionModel):
         self._mark_model: PromptableSegmentationModel | None = mark_model
 
     @classmethod
-    def from_preset(cls, preset: ModelPreset) -> "SegmentationModel":
-        """
-        Read a segmentation preset, including its nested box detector.
-
-        Parameters
-        ----------
-        preset : ModelPreset
-            YAML preset with a ``segmenter`` section.
-
-        Returns
-        -------
-        SegmentationModel
-            Model of the preset.
-
-        Raises
-        ------
-        KeyError
-            If the section is missing.
-        TypeError
-            If the ``thresholds`` entry is not a mapping.
-        ValueError
-            If the section does not describe valid settings of the preset's backend.
-        """
-        section: DictConfig = preset.read_section(cls.SECTION_KEY)
+    def _of_section(cls, preset: ModelPreset, section: DictConfig) -> Self:
+        """Build the segmenter settings of the ``segmenter`` section, including its nested box detector."""
         box_section: object = section.get(cls.BOX_DETECTOR_KEY)
         flat_section: DictConfig = OmegaConf.masked_copy(
             section, [str(key) for key in section if key not in {cls.BOX_DETECTOR_KEY, "thresholds"}]
@@ -123,8 +102,16 @@ class SegmentationModel(RecognitionModel):
             device=Device(str(flat_section.get("device", Device.AUTO.value))),
             precision=Precision(str(flat_section.get("precision", Precision.FLOAT32.value))),
         )
-        preset.require_backend(backend.value)
         return cls(preset, settings, None)
+
+    @property
+    def _declared_backend(self) -> str:
+        return self._settings.backend.value
+
+    @classmethod
+    def traits_of(cls, backend: str) -> BackendTraits:
+        """Whether the segmenter family masks the boxes of a detector."""
+        return BackendTraits(image_poolings=(), is_box_prompted=cls.is_box_prompted_backend(backend))
 
     def with_mark_model(self, mark_model: PromptableSegmentationModel) -> "SegmentationModel":
         """

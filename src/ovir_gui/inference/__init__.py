@@ -24,6 +24,7 @@ from .models.object_tracking.recognition_model import ObjectTrackingModel
 from .models.promptable_segmentation.recognition_model import PromptableSegmentationModel
 from .models.recognition_model import RecognitionModel
 from .models.recognizer import Recognizer
+from .models.registry import ModelRegistry
 from .models.segmentation.recognition_model import SegmentationModel
 from .models.threshold_controls import ThresholdControls
 from .presets.backend_traits import BackendTraits
@@ -59,6 +60,7 @@ __all__ = [
     "ModelHubAccount",
     "ModelPreset",
     "ModelProfile",
+    "ModelRegistry",
     "ModelSelection",
     "ModelSelector",
     "ObjectTrackingModel",

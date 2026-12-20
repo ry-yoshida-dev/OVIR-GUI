@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from dataclasses import replace
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from dataclass_initializer import DataclassInitializer
 from omegaconf import DictConfig
@@ -32,6 +32,7 @@ class PromptableSegmentationModel(RecognitionModel):
 
     TASK: ClassVar[RecognitionTask] = RecognitionTask.SEGMENTATION
     MODE: ClassVar[SegmentationMode] = SegmentationMode.PROMPTABLE
+    SECTION_KEY: ClassVar[str] = SegmentationMode.PROMPTABLE.section_key
 
     def __init__(self, preset: ModelPreset, settings: PromptableSegmenterSettings) -> None:
         """
@@ -48,31 +49,13 @@ class PromptableSegmentationModel(RecognitionModel):
         self._settings: PromptableSegmenterSettings = settings
 
     @classmethod
-    def from_preset(cls, preset: ModelPreset) -> "PromptableSegmentationModel":
-        """
-        Read a promptable segmentation preset.
+    def _of_section(cls, preset: ModelPreset, section: DictConfig) -> Self:
+        """Build the promptable segmenter settings of the ``promptable_segmenter`` section."""
+        return cls(preset, DataclassInitializer.build(PromptableSegmenterSettings, section))
 
-        Parameters
-        ----------
-        preset : ModelPreset
-            YAML preset with a ``promptable_segmenter`` section.
-
-        Returns
-        -------
-        PromptableSegmentationModel
-            Model of the preset.
-
-        Raises
-        ------
-        KeyError
-            If the section is missing.
-        ValueError
-            If the section does not describe valid settings of the preset's backend.
-        """
-        section: DictConfig = preset.read_section(cls.MODE.section_key)
-        settings: PromptableSegmenterSettings = DataclassInitializer.build(PromptableSegmenterSettings, section)
-        preset.require_backend(f"{cls.MODE.backend_prefix}{settings.backend.value}")
-        return cls(preset, settings)
+    @property
+    def _declared_backend(self) -> str:
+        return f"{self.MODE.backend_prefix}{self._settings.backend.value}"
 
     @property
     def settings(self) -> PromptableSegmenterSettings:

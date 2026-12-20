@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from dataclasses import replace
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from dataclass_initializer import DataclassInitializer
 from omegaconf import DictConfig
@@ -37,6 +37,7 @@ class ObjectTrackingModel(RecognitionModel):
 
     TASK: ClassVar[RecognitionTask] = RecognitionTask.SEGMENTATION
     MODE: ClassVar[SegmentationMode] = SegmentationMode.OBJECT_TRACKING
+    SECTION_KEY: ClassVar[str] = SegmentationMode.OBJECT_TRACKING.section_key
     DEFAULT_MINIMUM_PRESENCE: ClassVar[float] = 0.5
     SUPPORTED_ELEMENTS: ClassVar[frozenset[PromptElement]] = frozenset({PromptElement.POINT, PromptElement.BOX})
 
@@ -65,31 +66,13 @@ class ObjectTrackingModel(RecognitionModel):
         self.minimum_presence: float = minimum_presence
 
     @classmethod
-    def from_preset(cls, preset: ModelPreset) -> "ObjectTrackingModel":
-        """
-        Read an object tracking preset.
+    def _of_section(cls, preset: ModelPreset, section: DictConfig) -> Self:
+        """Build the object tracker settings of the ``object_tracker`` section, with the default minimum presence."""
+        return cls(preset, DataclassInitializer.build(ObjectTrackerSettings, section), cls.DEFAULT_MINIMUM_PRESENCE)
 
-        Parameters
-        ----------
-        preset : ModelPreset
-            YAML preset with an ``object_tracker`` section.
-
-        Returns
-        -------
-        ObjectTrackingModel
-            Model of the preset.
-
-        Raises
-        ------
-        KeyError
-            If the section is missing.
-        ValueError
-            If the section does not describe valid settings of the preset's backend.
-        """
-        section: DictConfig = preset.read_section(cls.MODE.section_key)
-        settings: ObjectTrackerSettings = DataclassInitializer.build(ObjectTrackerSettings, section)
-        preset.require_backend(f"{cls.MODE.backend_prefix}{settings.backend.value}")
-        return cls(preset, settings, cls.DEFAULT_MINIMUM_PRESENCE)
+    @property
+    def _declared_backend(self) -> str:
+        return f"{self.MODE.backend_prefix}{self._settings.backend.value}"
 
     @property
     def settings(self) -> ObjectTrackerSettings:

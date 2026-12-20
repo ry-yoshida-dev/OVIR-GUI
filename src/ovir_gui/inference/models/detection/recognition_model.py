@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from dataclasses import replace
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from dataclass_initializer import DataclassInitializer
 from omegaconf import DictConfig
@@ -49,31 +49,13 @@ class DetectionModel(RecognitionModel):
         self._settings: DetectorSettings = settings
 
     @classmethod
-    def from_preset(cls, preset: ModelPreset) -> "DetectionModel":
-        """
-        Read a detection preset.
+    def _of_section(cls, preset: ModelPreset, section: DictConfig) -> Self:
+        """Build the detector settings of the ``detector`` section."""
+        return cls(preset, DataclassInitializer.build(DetectorSettings, section))
 
-        Parameters
-        ----------
-        preset : ModelPreset
-            YAML preset with a ``detector`` section.
-
-        Returns
-        -------
-        DetectionModel
-            Model of the preset.
-
-        Raises
-        ------
-        KeyError
-            If the section is missing.
-        ValueError
-            If the section does not describe valid settings of the preset's backend.
-        """
-        section: DictConfig = preset.read_section(cls.SECTION_KEY)
-        settings: DetectorSettings = DataclassInitializer.build(DetectorSettings, section)
-        preset.require_backend(settings.backend.value)
-        return cls(preset, settings)
+    @property
+    def _declared_backend(self) -> str:
+        return self._settings.backend.value
 
     @staticmethod
     def query_kinds_of(backend: DetectorBackend) -> frozenset[QueryKind]:

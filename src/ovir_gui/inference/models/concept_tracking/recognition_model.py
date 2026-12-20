@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from dataclasses import replace
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from dataclass_initializer import DataclassInitializer
 from omegaconf import DictConfig
@@ -34,6 +34,7 @@ class ConceptTrackingModel(RecognitionModel):
 
     TASK: ClassVar[RecognitionTask] = RecognitionTask.SEGMENTATION
     MODE: ClassVar[SegmentationMode] = SegmentationMode.CONCEPT_TRACKING
+    SECTION_KEY: ClassVar[str] = SegmentationMode.CONCEPT_TRACKING.section_key
     FAMILY_NAME: ClassVar[str] = "sam3"
 
     def __init__(
@@ -56,32 +57,14 @@ class ConceptTrackingModel(RecognitionModel):
         self._mark_model: ObjectTrackingModel | None = mark_model
 
     @classmethod
-    def from_preset(cls, preset: ModelPreset) -> "ConceptTrackingModel":
-        """
-        Read a concept tracking preset.
+    def _of_section(cls, preset: ModelPreset, section: DictConfig) -> Self:
+        """Build the concept tracker settings of the ``concept_tracker`` section."""
+        return cls(preset, DataclassInitializer.build(ConceptTrackerSettings, section))
 
-        Parameters
-        ----------
-        preset : ModelPreset
-            YAML preset with a ``concept_tracker`` section.
-
-        Returns
-        -------
-        ConceptTrackingModel
-            Model of the preset.
-
-        Raises
-        ------
-        KeyError
-            If the section is missing.
-        ValueError
-            If the section does not describe valid settings, or the preset is not of SAM 3.
-        """
-        section: DictConfig = preset.read_section(cls.MODE.section_key)
-        settings: ConceptTrackerSettings = DataclassInitializer.build(ConceptTrackerSettings, section)
-        if f"{cls.MODE.backend_prefix}{cls.FAMILY_NAME}" != preset.backend:
-            raise ValueError(f"{preset.label}: concept tracking runs SAM 3 only")
-        return cls(preset, settings)
+    @property
+    def _declared_backend(self) -> str:
+        """SAM 3, the only family concept tracking runs."""
+        return f"{self.MODE.backend_prefix}{self.FAMILY_NAME}"
 
     def with_mark_model(self, mark_model: ObjectTrackingModel) -> "ConceptTrackingModel":
         """
