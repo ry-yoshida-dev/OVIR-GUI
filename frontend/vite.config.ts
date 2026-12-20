@@ -18,7 +18,11 @@ export default defineConfig({
     chunkSizeWarningLimit: 1024,
   },
   test: {
-    include: ["src/**/*.test.ts"],
+    // Logic runs in Node; hooks and components run in a simulated browser, which takes longer to start.
+    projects: [
+      { extends: true, test: { name: "logic", include: ["src/**/*.test.ts"], environment: "node" } },
+      { extends: true, test: { name: "dom", include: ["src/**/*.test.tsx"], environment: "happy-dom" } },
+    ],
   },
   server: {
     proxy: {

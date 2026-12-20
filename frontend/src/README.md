@@ -19,3 +19,4 @@ relatively. Lower layers never import higher ones: `domain/` and `api/` know not
 | [components/](components/README.md) | Generic UI primitives. |
 | [features/](features/README.md) | UI grouped by feature. |
 | [theme/](theme/README.md) | Global styles and theme tokens. |
+| [testing/](testing/README.md) | Helpers shared by the tests. |
