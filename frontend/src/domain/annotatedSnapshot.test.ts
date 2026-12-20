@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { annotatedSnapshot, copyAnnotatedSnapshot, type ShownPicture } from "@/domain/annotatedSnapshot";
+import type { PaintedLayer, PaintedSize, PictureView } from "@/domain/pictureFindingPainter";
 
 /**
  * Browser pieces the snapshot uses, replaced by recording fakes because tests run in Node without a DOM.
@@ -90,8 +91,11 @@ class FakeCanvas {
     const context = {
       drawImage: (image: FakeImage, x: number, y: number, width: number, height: number) =>
         this.drawn.push({ source: image.source, x, y, width, height }),
+      save: () => this.drawn.push({ source: "save", x: 0, y: 0, width: 0, height: 0 }),
+      scale: (x: number, y: number) => this.drawn.push({ source: "scale", x, y, width: 0, height: 0 }),
+      restore: () => this.drawn.push({ source: "restore", x: 0, y: 0, width: 0, height: 0 }),
     };
-    // Only drawImage is used by the snapshot, so a recording object stands in for the whole 2D context.
+    // Only these calls are made by the snapshot itself, so a recording object stands in for the whole 2D context.
     return context as unknown as CanvasRenderingContext2D;
   }
 
@@ -112,6 +116,7 @@ function picture(overrides: Partial<ShownPicture> = {}): ShownPicture {
     src: "/api/media/picture.png",
     // The fake group answers the calls the snapshot makes on an SVG group, which Node cannot create.
     overlay: overlay as unknown as SVGGElement,
+    painted: null,
     width: 640,
     height: 480,
     scale: 2,
@@ -165,6 +170,28 @@ describe("annotatedSnapshot", () => {
       { source: OVERLAY_URL, x: 0, y: 0, width: 640, height: 480 },
     ]);
     expect(revoked).toEqual([OVERLAY_URL]);
+  });
+
+  it("paints the canvas layer between the picture and the overlay, at the zoom of the screen shrunk to the picture", async () => {
+    const painted: { view: PictureView; size: PaintedSize }[] = [];
+    const layer: PaintedLayer = {
+      paint: (_context, view, size) => {
+        painted.push({ view, size });
+        canvas.drawn.push({ source: "layer", x: 0, y: 0, width: 0, height: 0 });
+      },
+      targetAt: () => ({ kind: "none" }),
+    };
+    await annotatedSnapshot(picture({ painted: layer, scale: 2 }));
+    expect(painted).toEqual([{ view: { scale: 2, x: 0, y: 0 }, size: { width: 1280, height: 960 } }]);
+    expect(canvas.drawn.map((drawn) => drawn.source)).toEqual([
+      "/api/media/picture.png",
+      "save",
+      "scale",
+      "layer",
+      "restore",
+      OVERLAY_URL,
+    ]);
+    expect(canvas.drawn[2]).toMatchObject({ x: 0.5, y: 0.5 });
   });
 
   it("sizes the overlay to the picture", async () => {

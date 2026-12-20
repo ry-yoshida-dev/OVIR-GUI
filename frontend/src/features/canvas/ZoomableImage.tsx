@@ -12,11 +12,13 @@ import type { Box } from "@/api/types";
 import type { AnchoredContent } from "./viewerDrawing";
 import type { ShownPicture } from "@/domain/annotatedSnapshot";
 import { clamp } from "@/domain/numbers";
+import type { PaintedLayer, PaintedTarget, PictureView } from "@/domain/pictureFindingPainter";
 
-interface View {
-  scale: number;
-  x: number;
-  y: number;
+type View = PictureView;
+
+interface DeviceSize {
+  readonly width: number;
+  readonly height: number;
 }
 
 interface ZoomableImageProps {
@@ -25,6 +27,9 @@ interface ZoomableImageProps {
   readonly width: number;
   readonly height: number;
   readonly children?: (scale: number) => ReactNode;
+  // Drawn on a canvas between the picture and the children; its findings are chosen by clicking them.
+  readonly painted?: PaintedLayer | null;
+  readonly onFindingClick?: (index: number) => void;
   readonly isDrawing?: boolean;
   readonly drawColor?: string;
   readonly onDrawn?: (box: Box, isInverted: boolean) => void;
@@ -52,6 +57,8 @@ export function ZoomableImage({
   width,
   height,
   children,
+  painted = null,
+  onFindingClick,
   isDrawing = false,
   drawColor = "#ffcc00",
   onDrawn,
@@ -66,8 +73,12 @@ export function ZoomableImage({
 }: ZoomableImageProps) {
   const container = useRef<HTMLDivElement>(null);
   const overlay = useRef<SVGGElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const picture = useRef<SVGSVGElement>(null);
   const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0 });
+  const [deviceSize, setDeviceSize] = useState<DeviceSize | null>(null);
   const [isPanning, setIsPanning] = useState(false);
+  const [isOverFinding, setIsOverFinding] = useState(false);
   const [draft, setDraft] = useState<Box | null>(null);
   const [loadedViewKey, setLoadedViewKey] = useState<string | null>(null);
   const isUserZoomed = useRef(false);
@@ -103,6 +114,50 @@ export function ZoomableImage({
     return () => observer.disconnect();
   }, [fit]);
 
+  // Device pixels the canvas covers, so that it is painted sharp at any device pixel ratio.
+  const isPainted = painted !== null;
+  useEffect(() => {
+    const element = canvas.current;
+    if (element === null) return;
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      const devicePixels = entry?.devicePixelContentBoxSize?.[0];
+      const ratio = window.devicePixelRatio || 1;
+      const bounds = element.getBoundingClientRect();
+      const estimated = { width: Math.round(bounds.width * ratio), height: Math.round(bounds.height * ratio) };
+      // The reported device size is exact, but emulated pixel ratios can leave it at CSS pixels.
+      const isReportedSize =
+        devicePixels !== undefined &&
+        Math.abs(devicePixels.inlineSize - estimated.width) <= 1 &&
+        Math.abs(devicePixels.blockSize - estimated.height) <= 1;
+      setDeviceSize(
+        isReportedSize ? { width: devicePixels.inlineSize, height: devicePixels.blockSize } : estimated,
+      );
+    });
+    try {
+      observer.observe(element, { box: "device-pixel-content-box" });
+    } catch {
+      observer.observe(element);
+    }
+    return () => observer.disconnect();
+  }, [isPainted]);
+
+  useLayoutEffect(() => {
+    const element = canvas.current;
+    if (element === null || deviceSize === null) return;
+    if (element.width !== deviceSize.width) element.width = deviceSize.width;
+    if (element.height !== deviceSize.height) element.height = deviceSize.height;
+    const context = element.getContext("2d");
+    if (context === null) return;
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(0, 0, element.width, element.height);
+    const cssWidth = element.clientWidth;
+    const cssHeight = element.clientHeight;
+    if (painted === null || !isLoaded || cssWidth <= 0 || cssHeight <= 0) return;
+    context.setTransform(element.width / cssWidth, 0, 0, element.height / cssHeight, 0, 0);
+    painted.paint(context, view, { width: cssWidth, height: cssHeight });
+  }, [painted, view, deviceSize, isLoaded]);
+
   useEffect(() => {
     const element = container.current;
     if (element === null) return;
@@ -127,7 +182,7 @@ export function ZoomableImage({
     if (shownPictureRef === undefined) return;
     const element = overlay.current;
     shownPictureRef.current =
-      isLoaded && element !== null ? { src, overlay: element, width, height, scale: view.scale } : null;
+      isLoaded && element !== null ? { src, overlay: element, painted, width, height, scale: view.scale } : null;
   });
 
   useEffect(() => {
@@ -146,7 +201,20 @@ export function ZoomableImage({
     return [clamp(x, 0, width), clamp(y, 0, height)];
   };
 
+  // Findings lie under everything but the picture, so only pointers that reach the picture can reach them.
+  const targetAt = (event: React.PointerEvent<HTMLDivElement>): PaintedTarget => {
+    const isOnPicture = event.target instanceof Node && picture.current?.contains(event.target) === true;
+    if (painted === null || !isLoaded || !isOnPicture) return { kind: "none" };
+    const bounds = container.current?.getBoundingClientRect();
+    return painted.targetAt([event.clientX - (bounds?.left ?? 0), event.clientY - (bounds?.top ?? 0)], view);
+  };
+
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const target = targetAt(event);
+    if (target.kind === "finding" && event.button === 0 && !event.shiftKey) {
+      onFindingClick?.(target.index);
+      return;
+    }
     container.current?.focus();
     if (event.button === 1 || (event.button === 0 && (!isDrawing || event.shiftKey || event.altKey))) {
       gesture.current = {
@@ -155,7 +223,7 @@ export function ZoomableImage({
         startY: event.clientY,
         view,
         hasMoved: false,
-        isPictureClick: event.button === 0 && event.target instanceof SVGImageElement,
+        isPictureClick: event.button === 0 && event.target instanceof SVGImageElement && target.kind === "none",
       };
       setIsPanning(true);
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -172,7 +240,10 @@ export function ZoomableImage({
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const current = gesture.current;
-    if (current === null) return;
+    if (current === null) {
+      setIsOverFinding(targetAt(event).kind === "finding");
+      return;
+    }
     if (current.kind === "pan") {
       const deltaX = event.clientX - current.startX;
       const deltaY = event.clientY - current.startY;
@@ -218,15 +289,17 @@ export function ZoomableImage({
     }
   };
 
+  const transform = `translate(${view.x} ${view.y}) scale(${view.scale})`;
   return (
     <div
       ref={container}
-      className={`viewer${isPanning ? " panning" : ""}${isDrawing && !isPanning ? " drawing" : ""}`}
+      className={`viewer${isPanning ? " panning" : ""}${isDrawing && !isPanning ? " drawing" : ""}${isOverFinding && !isPanning ? " over-finding" : ""}`}
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={cancelGesture}
+      onPointerLeave={() => setIsOverFinding(false)}
       onDoubleClick={isDrawing ? undefined : fit}
       onKeyDown={(event) => {
         if (event.key === "Escape" && gesture.current?.kind === "draw") {
@@ -235,8 +308,8 @@ export function ZoomableImage({
         } else onKeyDown?.(event);
       }}
     >
-      <svg>
-        <g transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}>
+      <svg ref={picture}>
+        <g transform={transform}>
           <image
             href={src}
             width={width}
@@ -245,6 +318,11 @@ export function ZoomableImage({
             onLoad={() => setLoadedViewKey(viewKey)}
             style={{ imageRendering: view.scale > 3 ? "pixelated" : "auto" }}
           />
+        </g>
+      </svg>
+      {painted !== null && <canvas ref={canvas} className="viewer-layer" />}
+      <svg className="viewer-layer">
+        <g transform={transform} className="viewer-overlay">
           <g ref={overlay}>{isLoaded && children?.(view.scale)}</g>
           {draft !== null && isDrawing && (
             <rect

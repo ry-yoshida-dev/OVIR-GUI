@@ -1,16 +1,15 @@
-import type { RefObject } from "react";
+import { type RefObject, useMemo } from "react";
 import { api } from "@/api/client";
-import type { CurrentPicture, FrameInstance, FramePayload } from "@/api/types";
+import type { CurrentPicture, FramePayload } from "@/api/types";
 import type { ShownPicture } from "@/domain/annotatedSnapshot";
 import { usePreloadedSource } from "@/behaviors/usePreloadedSource";
-import { BELOW_MINIMUM_OPACITY, type DisplayOptions } from "@/domain/displayOptions";
+import type { DisplayOptions } from "@/domain/displayOptions";
 import type { FrameResultIndex } from "@/domain/frameResultIndex";
-import { type ClassColors, classColorOf, comparedOf, labelOf, visibleInstancesOf } from "@/domain/frameView";
+import { type ClassColors, visibleInstancesOf } from "@/domain/frameView";
+import { PictureFindingPainter } from "@/domain/pictureFindingPainter";
 import { pictureKeyOf } from "@/domain/resultTable";
 import { DEFAULT_TASK, taskViewOf } from "@/domain/taskViews";
 import type { ViewerDrawing } from "./viewerDrawing";
-import { BoxShape } from "./BoxShape";
-import { MaskShape } from "./MaskShape";
 import { MediaKindBadges } from "@/features/media/MediaKindBadges";
 import { PlayerErrorBoundary } from "./PlayerErrorBoundary";
 import { ScorePanel } from "@/features/findings/ScorePanel";
@@ -38,6 +37,8 @@ interface ResultViewerProps {
   readonly onUploadRequested: () => void;
   readonly onBrowseRequested: () => void;
 }
+
+const NO_INDICES: Set<number> = new Set();
 
 function sourceOf(current: CurrentPicture | null, isVideoPlayerUsed: boolean): string | null {
   if (current === null) return null;
@@ -70,6 +71,33 @@ export function ResultViewer({
 }: ResultViewerProps) {
   const isPlayerShown = isVideoPlayerUsed && current !== null && current.kind === "video" && current.width !== null;
   const source = usePreloadedSource(sourceOf(current, isVideoPlayerUsed));
+  const shownFrame =
+    !isPlayerShown &&
+    current !== null &&
+    frame !== null &&
+    frame.path === current.path &&
+    (current.kind === "video" || source === sourceOf(current, isVideoPlayerUsed))
+      ? frame
+      : null;
+  const listedIndices =
+    listed === null || shownFrame === null
+      ? null
+      : (listed.get(pictureKeyOf(shownFrame.path, shownFrame.result_frame)) ?? NO_INDICES);
+  const highlightedIndex =
+    highlighted !== null && shownFrame !== null && highlighted.frame === shownFrame.result_frame ? highlighted.index : null;
+  // While a drawing tool is on, clicks on results draw instead of selecting them.
+  const isDrawing = drawing?.isDrawing ?? false;
+  const painter = useMemo(
+    () =>
+      shownFrame === null
+        ? null
+        : new PictureFindingPainter(
+            { frame: shownFrame, listedIndices, highlightedIndex, isSelectable: !isDrawing },
+            options,
+            classColors,
+          ),
+    [shownFrame, listedIndices, highlightedIndex, isDrawing, options, classColors],
+  );
   if (isPlayerShown) {
     return (
       <PlayerErrorBoundary key={current.path} onError={onVideoPlayerFailed}>
@@ -114,73 +142,28 @@ export function ResultViewer({
       </div>
     );
   }
-  const isSourceOfCurrent = current.kind === "video" || source === sourceOf(current, isVideoPlayerUsed);
-  const isFrameOfCurrent = isSourceOfCurrent && frame !== null && frame.path === current.path;
-  const listedIndices =
-    listed === null || !isFrameOfCurrent
-      ? null
-      : (listed.get(pictureKeyOf(frame.path, frame.result_frame)) ?? new Set<number>());
-  const highlightedIndex =
-    highlighted !== null && isFrameOfCurrent && highlighted.frame === frame.result_frame ? highlighted.index : null;
-  const visible: FrameInstance[] = isFrameOfCurrent ? visibleInstancesOf(frame, listedIndices, options) : [];
-  const compared = isFrameOfCurrent ? comparedOf(frame, options) : null;
-  const comparedPrefix = compared === null ? "" : `${compared.model_name}: `;
-  const scores = isFrameOfCurrent ? frame.scores : [];
-  const colorOf = (className: string) => classColorOf(classColors, className);
-  // While a drawing tool is on, clicks on results draw instead of selecting them.
-  const isDrawing = drawing?.isDrawing ?? false;
+  const visible = shownFrame === null ? [] : visibleInstancesOf(shownFrame, listedIndices, options);
+  const scores = shownFrame === null ? [] : shownFrame.scores;
   const isDrawingSaved =
     drawing?.picture?.path === current.path &&
     drawing.picture.frame === current.frame &&
     source === sourceOf(current, isVideoPlayerUsed);
   const selectFinding = (index: number) => {
-    if (isFrameOfCurrent) onSelectFinding(frame.result_frame, index);
+    if (shownFrame !== null) onSelectFinding(shownFrame.result_frame, index);
   };
-  const resultNote = !isFrameOfCurrent
-    ? ""
-    : !frame.is_recognized
-      ? " · not inferred"
-      : frame.is_exact || frame.result_frame === null
-        ? ""
-        : ` · result of #${frame.result_frame}`;
+  const resultNote =
+    shownFrame === null
+      ? ""
+      : !shownFrame.is_recognized
+        ? " · not inferred"
+        : shownFrame.is_exact || shownFrame.result_frame === null
+          ? ""
+          : ` · result of #${shownFrame.result_frame}`;
   const frameNote =
     current.kind === "video" && current.frame !== null
       ? ` · #${current.frame}/${(current.frame_count ?? 1) - 1}${current.timestamp === null ? "" : ` (${current.timestamp})`}`
       : "";
   const countNote = scores.length > 0 ? "" : ` · ${visible.length} ${taskViewOf(frame?.task ?? DEFAULT_TASK).drawnShapeNoun}`;
-
-  const renderInstance = (finding: FrameInstance, isHighlighted: boolean, scale: number) => {
-    const color = finding.color ?? colorOf(finding.class_name);
-    const isRejected = !finding.is_accepted;
-    const hasMask = finding.polygons.length > 0;
-    return (
-      <g key={finding.index} opacity={finding.is_passing ? undefined : BELOW_MINIMUM_OPACITY}>
-        {hasMask && options.isMaskShown && (
-          <MaskShape
-            polygons={finding.polygons}
-            color={color}
-            opacity={options.maskOpacity}
-            isRejected={isRejected}
-            isHighlighted={isHighlighted}
-            lineWidth={Math.max(1, options.lineWidth - 1)}
-            onClick={isDrawing ? undefined : () => selectFinding(finding.index)}
-          />
-        )}
-        <BoxShape
-          box={finding.box}
-          color={color}
-          role={isRejected ? "rejected" : "kept"}
-          scale={scale}
-          lineWidth={options.lineWidth}
-          isFilled={options.isFilled && !hasMask}
-          isHighlighted={isHighlighted && (!hasMask || !options.isMaskShown)}
-          isBoxHidden={hasMask && options.isMaskShown && !options.isMaskBoxShown && !isHighlighted}
-          label={labelOf(finding, options)}
-          onClick={isDrawing ? undefined : () => selectFinding(finding.index)}
-        />
-      </g>
-    );
-  };
 
   return (
     <div style={{ position: "relative", flex: 1, minHeight: 0, display: "flex" }}>
@@ -189,6 +172,8 @@ export function ResultViewer({
         fitKey={current.path}
         width={current.width}
         height={current.height}
+        painted={painter}
+        onFindingClick={selectFinding}
         isDrawing={isDrawing}
         drawColor={drawing?.color}
         onDrawn={isDrawingSaved ? drawing?.onBox : undefined}
@@ -226,8 +211,8 @@ export function ResultViewer({
             {current.name} ({current.width}×{current.height}){frameNote}
             {countNote}
             {resultNote}
-            {isFrameOfCurrent && frame.outdated !== null && (
-              <span style={{ color: "var(--warning)" }} title={`Inferred with other classes: ${frame.outdated}`}>
+            {shownFrame !== null && shownFrame.outdated !== null && (
+              <span style={{ color: "var(--warning)" }} title={`Inferred with other classes: ${shownFrame.outdated}`}>
                 {" "}
                 ⚠ outdated
               </span>
@@ -235,44 +220,11 @@ export function ResultViewer({
           </span>
         }
       >
-        {(scale) => (
-          <>
-            {compared?.findings.map((finding) => (
-              <g key={`compared-${finding.index}`}>
-                {finding.polygons.length > 0 && options.isMaskShown && (
-                  <MaskShape
-                    polygons={finding.polygons}
-                    color={colorOf(finding.class_name)}
-                    opacity={0}
-                    isRejected={false}
-                    isOutlineOnly
-                    lineWidth={options.lineWidth}
-                  />
-                )}
-                <BoxShape
-                  box={finding.box}
-                  color={colorOf(finding.class_name)}
-                  role="compared"
-                  scale={scale}
-                  lineWidth={options.lineWidth}
-                  isFilled={false}
-                  label={labelOf(finding, options, comparedPrefix)}
-                />
-              </g>
-            ))}
-            {visible
-              .filter((finding) => finding.index !== highlightedIndex)
-              .map((finding) => renderInstance(finding, false, scale))}
-            {visible
-              .filter((finding) => finding.index === highlightedIndex)
-              .map((finding) => renderInstance(finding, true, scale))}
-            {drawing?.overlay(scale)}
-          </>
-        )}
+        {(scale) => drawing?.overlay(scale)}
       </ZoomableImage>
-      {isFrameOfCurrent && (
+      {shownFrame !== null && (
         <ScorePanel
-          frame={frame}
+          frame={shownFrame}
           listedIndices={listedIndices}
           options={options}
           classColors={classColors}

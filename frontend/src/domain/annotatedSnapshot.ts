@@ -1,11 +1,14 @@
+import type { PaintedLayer } from "./pictureFindingPainter";
+
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
 /**
- * Picture shown in the viewer with the overlay drawn on it at the current zoom.
+ * Picture shown in the viewer with what is drawn on it at the current zoom: a canvas layer under an SVG overlay.
  */
 export interface ShownPicture {
   src: string;
   overlay: SVGGElement;
+  painted: PaintedLayer | null;
   width: number;
   height: number;
   scale: number;
@@ -50,7 +53,7 @@ function overlayMarkup(overlay: SVGGElement, width: number, height: number, scal
  * Draws a picture at its full size with the overlay shown on it, keeping labels and lines
  * in the proportion they have on screen at the given zoom.
  */
-export async function annotatedSnapshot({ src, overlay, width, height, scale }: ShownPicture): Promise<Blob> {
+export async function annotatedSnapshot({ src, overlay, painted, width, height, scale }: ShownPicture): Promise<Blob> {
   const markup = overlayMarkup(overlay, width, height, scale);
   const overlayUrl = URL.createObjectURL(new Blob([markup], { type: "image/svg+xml" }));
   try {
@@ -61,6 +64,13 @@ export async function annotatedSnapshot({ src, overlay, width, height, scale }: 
     const context = canvas.getContext("2d");
     if (context === null) throw new Error("Canvas is not available");
     context.drawImage(picture, 0, 0, width, height);
+    if (painted !== null) {
+      // Painted at the zoom of the screen and shrunk back to the picture, so lines and labels keep their proportion.
+      context.save();
+      context.scale(1 / scale, 1 / scale);
+      painted.paint(context, { scale, x: 0, y: 0 }, { width: width * scale, height: height * scale });
+      context.restore();
+    }
     context.drawImage(drawn, 0, 0, width, height);
     return await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((blob) => (blob === null ? reject(new Error("Cannot encode the picture")) : resolve(blob)), "image/png");

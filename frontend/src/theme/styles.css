@@ -2669,10 +2669,27 @@ table.grid tr.status td {
   cursor: crosshair;
 }
 
+.viewer.over-finding {
+  cursor: pointer;
+}
+
 .viewer svg {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.viewer .viewer-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.viewer .viewer-overlay {
+  pointer-events: visiblePainted;
 }
 
 .viewer-hud {
