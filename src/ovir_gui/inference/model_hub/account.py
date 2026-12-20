@@ -4,7 +4,7 @@ from time import monotonic
 from typing import ClassVar, cast
 
 from httpx2 import Client, HTTPError, Timeout, TransportError
-from huggingface_hub import HfApi, constants, get_token, login, logout, set_client_factory
+from huggingface_hub import HfApi, get_token, login, logout, set_client_factory
 from huggingface_hub._login import _save_oauth_token  # pyright: ignore[reportPrivateUsage]
 from huggingface_hub.constants import HF_TOKEN_PATH
 from huggingface_hub.errors import (
@@ -15,7 +15,7 @@ from huggingface_hub.errors import (
     OAuthErrorCode,
 )
 from huggingface_hub.utils._auth import get_stored_tokens
-from huggingface_hub.utils._http import default_client_factory
+from huggingface_hub.utils._http import hf_request_event_hook
 from huggingface_hub.utils._oauth_device import DeviceCodeInfo, poll_device_token, request_device_code
 
 from ..weights.storage import WeightsStorage
@@ -23,6 +23,7 @@ from .access import WeightsAccess
 from .access_error import WeightsAccessError
 from .access_request import AccessRequest
 from .browser_login import BrowserLogin
+from .offline import HubClient, HubOfflineSwitch
 
 
 class ModelHubAccount:
@@ -57,6 +58,7 @@ class ModelHubAccount:
         self._review_modes: dict[str, bool] = {}
         self._unreachable_until: float = 0.0
 
+    @HubOfflineSwitch.online()
     def user_name(self) -> str | None:
         """
         Name of the account logged in on this computer.
@@ -74,6 +76,7 @@ class ModelHubAccount:
         except HTTPError:
             return None
 
+    @HubOfflineSwitch.online()
     def access_to(self, repository: str) -> WeightsAccess:
         """
         Whether the weights of a repository can be downloaded with the account logged in.
@@ -91,7 +94,7 @@ class ModelHubAccount:
         """
         if repository in self._granted_repositories:
             return WeightsAccess.GRANTED
-        if constants.HF_HUB_OFFLINE or monotonic() < self._unreachable_until:
+        if HubOfflineSwitch.is_set_offline() or monotonic() < self._unreachable_until:
             return WeightsAccess.UNKNOWN
         token: str | None = get_token()
         try:
@@ -106,6 +109,7 @@ class ModelHubAccount:
         self._granted_repositories.add(repository)
         return WeightsAccess.GRANTED
 
+    @HubOfflineSwitch.online()
     def access_request(self, repository: str) -> AccessRequest:
         """
         Where the logged-in account's request for access to a repository stands.
@@ -138,6 +142,7 @@ class ModelHubAccount:
             return AccessRequest.UNCLEAR
         return AccessRequest.UNCLEAR
 
+    @HubOfflineSwitch.online()
     def is_reviewed_by_hand(self, repository: str) -> bool | None:
         """
         Whether the owner of a repository approves each request by hand, rather than the hub at once.
@@ -213,6 +218,7 @@ class ModelHubAccount:
                 raise WeightsAccessError(weights_path, access)
         return False
 
+    @HubOfflineSwitch.online()
     def log_in_with_token(self, token: str) -> str:
         """
         Check an access token with the hub and store it as the login of this computer.
@@ -245,6 +251,7 @@ class ModelHubAccount:
         self._granted_repositories.clear()
         return name
 
+    @HubOfflineSwitch.online()
     def start_browser_login(self) -> BrowserLogin:
         """
         Ask the hub for a code the user approves on the website.
@@ -269,6 +276,7 @@ class ModelHubAccount:
         self._browser_logins[browser_login.user_code] = browser_login
         return browser_login
 
+    @HubOfflineSwitch.online()
     def finish_browser_login(self, user_code: str) -> str:
         """
         Wait until the user approves the code on the website, then store the login of this computer.
@@ -361,9 +369,11 @@ class ModelHubAccount:
 
     @classmethod
     def _bounded_client(cls) -> Client:
-        client: Client = default_client_factory()
-        client.timeout = Timeout(cls.REQUEST_TIMEOUT_SECONDS)
-        return client
+        return HubClient(
+            event_hooks={"request": [hf_request_event_hook]},
+            follow_redirects=True,
+            timeout=Timeout(cls.REQUEST_TIMEOUT_SECONDS),
+        )
 
     def _refused_access_of(self, token: str) -> WeightsAccess:
         try:

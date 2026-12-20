@@ -191,7 +191,7 @@ class TestModelHubAccount:
     def test_offline_mode_does_not_ask_the_hub(
         self, hub: FakeHub, account: ModelHubAccount, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setattr("ovir_gui.inference.model_hub.account.constants.HF_HUB_OFFLINE", True)
+        monkeypatch.setattr("huggingface_hub.constants.HF_HUB_OFFLINE", True)
         assert account.access_to(GATED_REPOSITORY) is WeightsAccess.UNKNOWN
         assert hub.check_count == 0
 

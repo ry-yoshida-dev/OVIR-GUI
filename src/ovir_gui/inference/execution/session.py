@@ -8,7 +8,7 @@ from ...prompting import LabeledPrompt
 from ...results import FrameResult
 from ..compute.device_availability import DeviceAvailability
 from ..model_hub.account import ModelHubAccount
-from ..model_hub.offline import hub_offline
+from ..model_hub.offline import HubOfflineSwitch
 from ..models.recognition_model import RecognitionModel
 from ..models.recognizer import Recognizer
 from .outcome import RecognitionOutcome
@@ -132,7 +132,7 @@ class RecognizerSession:
             model.downloaded_weights_paths
         )
         self.unload()
-        with hub_offline() if is_cache_needed else nullcontext():
+        with HubOfflineSwitch.offline() if is_cache_needed else nullcontext():
             self._recognizer = model.build_recognizer()
         self._is_newly_loaded = True
         return self._recognizer
