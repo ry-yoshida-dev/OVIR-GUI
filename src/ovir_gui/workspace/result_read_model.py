@@ -90,7 +90,7 @@ class ResultReadModel:
         ResultCatalog | None
             ``None`` while no profile is shown.
         """
-        return self._catalog_of(self._working.shown_profile)
+        return self.catalog_of(self._working.shown_profile)
 
     def compared_catalog(self) -> ResultCatalog | None:
         """
@@ -101,7 +101,7 @@ class ResultReadModel:
         ResultCatalog | None
             ``None`` while none is compared.
         """
-        return self._catalog_of(self._working.compared_profile)
+        return self.catalog_of(self._working.compared_profile)
 
     def task_profiles(self) -> tuple[ModelProfile, ...]:
         """
@@ -331,7 +331,7 @@ class ResultReadModel:
         if profile.query_kinds != frozenset({QueryKind.MARK}):
             return is_up_to_date
         prompts: PicturePrompts = self._workbench.picture_board.prompts
-        catalog: ResultCatalog | None = self._catalog_of(profile)
+        catalog: ResultCatalog | None = self.catalog_of(profile)
 
         def is_settled(frame_key: FrameKey) -> bool:
             if is_up_to_date(frame_key):
@@ -360,10 +360,44 @@ class ResultReadModel:
         is_settled: Callable[[FrameKey], bool] = self.settled_check(profile)
         return tuple(key for item in media for key in self.expected_keys(item) if not is_settled(key))
 
-    def _catalog_of(self, profile: ModelProfile | None) -> ResultCatalog | None:
+    def catalog_of(self, profile: ModelProfile | None) -> ResultCatalog | None:
+        """
+        Results of one profile.
+
+        Parameters
+        ----------
+        profile : ModelProfile | None
+            Profile asked about.
+
+        Returns
+        -------
+        ResultCatalog | None
+            ``None`` when no profile is given or none of its results are stored.
+        """
         if profile is None or profile not in self._library:
             return None
         return self._library.catalog_of(profile)
+
+    def profile_of_key(self, key: str) -> ModelProfile:
+        """
+        Name the stored profile a view refers to by its key.
+
+        Parameters
+        ----------
+        key : str
+            ``ModelProfile.key`` sent by a view.
+
+        Returns
+        -------
+        ModelProfile
+            The stored profile.
+
+        Raises
+        ------
+        KeyError
+            If no stored profile has the key.
+        """
+        return self._library.profile_of_key(key)
 
     @staticmethod
     def _stored_results(catalog: ResultCatalog, frame_keys: Iterable[FrameKey]) -> dict[FrameKey, StoredResult]:

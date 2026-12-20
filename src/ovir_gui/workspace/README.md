@@ -2,7 +2,7 @@
 
 ## Overview
 
-User-interface-independent application core. `Workspace` is the facade the web routes drive: it opens and shows media, edits classes and settings, and coordinates the collaborators that read results, run recognition jobs, export and save. Every part runs on the thread behind a `TaskScheduler`, which the `web` and `batch` packages implement.
+User-interface-independent application core. `Workspace` is the facade the web routes and the batch run drive: it opens and shows media, edits classes and settings, and hands out the collaborators that read results, run recognition jobs, review, export and keep saved class sets, each answering in terms of what the user does rather than of its stores. Every part runs on the thread behind a `TaskScheduler`, which the `web` and `batch` packages implement.
 
 ## Components
 

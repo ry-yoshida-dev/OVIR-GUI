@@ -51,7 +51,6 @@ class PicturePromptRoutes:
         async def add_exemplar(body: ExemplarBody) -> JsonObject:
             workspace: Workspace = context.workspace
             frame_key: FrameKey = self._frame_key_of(workspace, body.path, body.frame)
-            self._require_class(workspace, body.class_name)
             corners: BoxCorners = BoxCorners.of(body.box)
             box: ExemplarBox = ExemplarBox(
                 frame_key=frame_key,
@@ -62,7 +61,7 @@ class PicturePromptRoutes:
                 bottom=corners.bottom,
                 is_positive=body.is_positive,
             )
-            workspace.picture_prompts.edit(frame_key, lambda board: board.add_exemplar(box))
+            workspace.picture_prompts.add_exemplar(box)
             return {}
 
         @router.post("/prompts/exemplars/remove")
@@ -76,11 +75,8 @@ class PicturePromptRoutes:
         async def set_mark(body: MarkBody) -> JsonObject:
             workspace: Workspace = context.workspace
             frame_key: FrameKey = self._frame_key_of(workspace, body.path, body.frame)
-            self._require_class(workspace, body.class_name)
             object_id: int = (
-                workspace.workbench.picture_board.next_object_id(frame_key.path)
-                if body.object_id is None
-                else body.object_id
+                workspace.picture_prompts.next_object_id(frame_key.path) if body.object_id is None else body.object_id
             )
             mark: ObjectMark = ObjectMark(
                 frame_key=frame_key,
@@ -90,7 +86,7 @@ class PicturePromptRoutes:
                 negative_points=self._points_of(body.negative_points),
                 box=None if body.box is None else BoxCorners.of(body.box).xyxy,
             )
-            workspace.picture_prompts.edit(frame_key, lambda board: board.set_mark(mark))
+            workspace.picture_prompts.set_mark(mark)
             return {"object_id": object_id}
 
         @router.post("/prompts/marks/remove")
@@ -137,11 +133,6 @@ class PicturePromptRoutes:
     @staticmethod
     def _frame_key_of(workspace: Workspace, path: str, frame: int | None) -> FrameKey:
         return workspace.media_item(Path(path)).key_at(frame)
-
-    @staticmethod
-    def _require_class(workspace: Workspace, class_name: str) -> None:
-        if class_name not in workspace.workbench.class_names:
-            raise KeyError(f"'{class_name}' is not a class. Add it to the classes first.")
 
     @staticmethod
     def _points_of(values: list[list[float]]) -> tuple[tuple[float, float], ...]:

@@ -81,7 +81,7 @@ class WebContext:
         """
         self._workspace = workspace
         workspace.notifier.add_observer(self.hub)
-        upload_directory: Path = workspace.stores.upload_store.directory
+        upload_directory: Path = workspace.upload_directory
         self.folders.allow(upload_directory)
         self.browser = DirectoryBrowser(
             self.folders,

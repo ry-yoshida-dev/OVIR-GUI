@@ -4,7 +4,7 @@ from ...prompting import ExemplarBox, ObjectMark, PicturePrompts, ReferenceBoard
 from ...review import ClassThresholds, DuplicateSuppression
 from ...storage import ClassSet, ClassSetEntry
 from ...vocabulary import ClassColors
-from ...workspace import ClassWorkbench
+from ...workspace import ClassWorkbench, SavedClassSets
 
 
 class ClassViewBuilder:
@@ -38,7 +38,7 @@ class ClassViewBuilder:
         ]
 
     @staticmethod
-    def class_set_state(workbench: ClassWorkbench) -> JsonObject:
+    def class_set_state(workbench: ClassWorkbench, saved_sets: SavedClassSets) -> JsonObject:
         """
         Class set the classes were loaded from or saved as.
 
@@ -46,6 +46,8 @@ class ClassViewBuilder:
         ----------
         workbench : ClassWorkbench
             Classes of the workspace.
+        saved_sets : SavedClassSets
+            Class sets saved in the data directory.
 
         Returns
         -------
@@ -56,8 +58,8 @@ class ClassViewBuilder:
             "name": workbench.class_set_name,
             "is_edited": workbench.is_edited,
             "is_unsaved": workbench.is_unsaved,
-            "names": list[JsonValue](workbench.class_set_store.class_set_names),
-            "directory": str(workbench.class_set_store.class_set_directory),
+            "names": list[JsonValue](saved_sets.names),
+            "directory": str(saved_sets.directory),
         }
 
     @staticmethod

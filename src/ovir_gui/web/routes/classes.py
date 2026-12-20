@@ -11,9 +11,9 @@ from ...data_types import JsonObject
 from ...media import FrameKey, LoadedImage, MediaItem, VideoFrameReader
 from ...prompting import ReferenceBox, ReferenceImage
 from ...results import RecognitionTask
-from ...storage import ClassSet, ClassSetArchive, ClassSetStore
-from ...vocabulary import ClassDefinition, ClassListFile
-from ...workspace import ClassWorkbench, Workspace, WorkspaceTopic
+from ...storage import ClassSet, ClassSetEntry
+from ...vocabulary import ClassDefinition
+from ...workspace import ClassFile, ClassWorkbench, SavedClassSets, Workspace
 from ..context import WebContext
 from ..previews.cache import PicturePreviewCache
 from ..previews.image import ImagePreview
@@ -134,14 +134,12 @@ class ClassRoutes:
         @router.post("/classes/file")
         async def load_class_file(file: Annotated[UploadFile, File()]) -> JsonObject:
             async with TemporaryUpload.saved(file, "classes.txt") as path:
-                await self._load_file(path)
+                await self._apply_read(ClassFile(path).read_edit)
             return {}
 
         @router.get("/references/image")
         async def reference_image(name: str, digest: str) -> Response:
-            pixels: Image.Image = context.workspace.workbench.reference_board.pixels_of(
-                ReferenceImage(name=name, digest=digest)
-            )
+            pixels: Image.Image = context.workspace.reference_pixels(ReferenceImage(name=name, digest=digest))
             return await self._image_response(pixels, self.THUMBNAIL_SIDE)
 
         @router.post("/references/drafts")
@@ -182,7 +180,7 @@ class ClassRoutes:
         async def add_reference(body: ReferenceBoxesBody) -> JsonObject:
             workspace: Workspace = context.workspace
             draft: ReferenceDraft = context.drafts.get(body.draft_id)
-            class_names: tuple[str, ...] = workspace.workbench.class_names
+            class_names: tuple[str, ...] = workspace.class_names
             if not 0 <= body.class_index < len(class_names):
                 raise IndexError(f"No class {body.class_index}.")
             width, height = draft.image.size
@@ -208,92 +206,74 @@ class ClassRoutes:
 
         @router.get("/class-sets")
         async def class_sets() -> JsonObject:
-            store: ClassSetStore = context.workspace.workbench.class_set_store
-            return context.class_views.class_set_entries(await asyncio.to_thread(lambda: store.entries))
+            entries: tuple[ClassSetEntry, ...] = await asyncio.to_thread(context.workspace.saved_class_sets.entries)
+            return context.class_views.class_set_entries(entries)
 
         @router.get("/class-sets/{name}")
         async def class_set_preview(name: str) -> JsonObject:
-            class_set: ClassSet = await asyncio.to_thread(
-                context.workspace.workbench.class_set_store.read_class_set, name
-            )
+            class_set: ClassSet = await asyncio.to_thread(context.workspace.saved_class_sets.read, name)
             return context.class_views.class_set_preview(name, class_set)
 
         @router.get("/class-sets/{name}/image")
         async def class_set_image(name: str, digest: str) -> Response:
             pixels: Image.Image = await asyncio.to_thread(
-                context.workspace.workbench.class_set_store.read_reference_image, name, digest
+                context.workspace.saved_class_sets.read_reference_image, name, digest
             )
             return await self._image_response(pixels, self.THUMBNAIL_SIDE)
 
         @router.post("/class-sets/save")
         async def save_class_set(body: NameBody) -> JsonObject:
-            workspace: Workspace = context.workspace
-            task: RecognitionTask = workspace.task
+            saved_sets: SavedClassSets = context.workspace.saved_class_sets
+            task: RecognitionTask = context.workspace.task
             async with self._class_set_writing:
-                saved: ClassSet = workspace.workbench.class_set_of(task)
-                await asyncio.to_thread(workspace.workbench.class_set_store.write_class_set, body.name, saved)
-                workspace.edit_class_sets(lambda bench: bench.remember_saved(task, body.name, saved))
+                saved: ClassSet = saved_sets.classes_of(task)
+                await asyncio.to_thread(saved_sets.write, body.name, saved)
+                saved_sets.remember_saved(task, body.name, saved)
             return {}
 
         @router.post("/class-sets/load")
         async def load_class_set(body: NameBody) -> JsonObject:
-            store: ClassSetStore = context.workspace.workbench.class_set_store
+            saved_sets: SavedClassSets = context.workspace.saved_class_sets
             async with self._class_set_writing:
-                await self._apply_read(
-                    lambda: store.read_class_set(body.name),
-                    lambda bench, class_set: bench.apply_class_set(class_set, body.name, body.name),
-                )
+                await self._apply_read(lambda: saved_sets.read_edit(body.name))
             return {}
 
         @router.put("/class-sets/{name}")
         async def rename_class_set(name: str, body: NameBody) -> JsonObject:
             async with self._class_set_writing:
-                context.workspace.edit_class_sets(lambda bench: bench.rename_class_set(name, body.name))
+                context.workspace.saved_class_sets.rename(name, body.name)
             return {}
 
         @router.delete("/class-sets/{name}")
         async def delete_class_set(name: str) -> JsonObject:
             async with self._class_set_writing:
-                context.workspace.edit_class_sets(lambda bench: bench.class_set_store.delete_class_set(name))
+                context.workspace.saved_class_sets.delete(name)
             return {}
 
         @router.post("/class-sets/import")
         async def import_class_set(file: Annotated[UploadFile, File()]) -> JsonObject:
             async with TemporaryUpload.saved(file, "classes.ovirset") as path:
-                workspace: Workspace = context.workspace
+                saved_sets: SavedClassSets = context.workspace.saved_class_sets
                 async with self._class_set_writing:
-                    await asyncio.to_thread(workspace.workbench.class_set_store.import_archive, path, path.stem)
-                    workspace.notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.CLASS_SETS)
+                    await asyncio.to_thread(saved_sets.import_archive, path)
+                    saved_sets.announce_imported()
             return {}
 
         @router.get("/class-sets/{name}/file")
         async def export_class_set(name: str) -> FileResponse:
-            path: Path = context.workspace.workbench.class_set_store.path_of(name)
-            if not path.is_file():
-                raise KeyError(f"No class set named '{name}'.")
+            path: Path = context.workspace.saved_class_sets.file_of(name)
             return FileResponse(path, filename=path.name, media_type="application/zip")
 
         return router
 
-    async def _load_file(self, path: Path) -> None:
-        if ClassSetArchive.is_archive_path(path):
-            await self._apply_read(
-                ClassSetArchive(path).read, lambda bench, class_set: bench.apply_class_set(class_set, path.name, "")
-            )
-        else:
-            await self._apply_read(
-                ClassListFile(path).read, lambda bench, definitions: bench.apply_class_list(definitions, path.name)
-            )
-
-    async def _apply_read[ContentT](
-        self, read: Callable[[], ContentT], apply: Callable[[ClassWorkbench, ContentT], None]
-    ) -> None:
+    async def _apply_read(self, read_edit: Callable[[], Callable[[ClassWorkbench], None]]) -> None:
+        """Read classes off the event loop and apply them, unless the task changed meanwhile."""
         workspace: Workspace = self._context.workspace
         task: RecognitionTask = workspace.task
-        content: ContentT = await asyncio.to_thread(read)
+        edit: Callable[[ClassWorkbench], None] = await asyncio.to_thread(read_edit)
         if workspace.task is not task:
             raise ValueError("The classes were not loaded, as the task changed meanwhile.")
-        workspace.edit_classes(lambda bench: apply(bench, content))
+        workspace.edit_classes(edit)
 
     @staticmethod
     def _draft_payload(draft: ReferenceDraft) -> JsonObject:

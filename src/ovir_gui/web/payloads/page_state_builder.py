@@ -111,7 +111,7 @@ class PageStateBuilder:
             "shown_profile_key": None if shown is None else shown.key,
             "compared_profile_key": None if compared is None else compared.key,
             "classes": self._class_views.classes(workspace.workbench),
-            "class_set": self._class_views.class_set_state(workspace.workbench),
+            "class_set": self._class_views.class_set_state(workspace.workbench, workspace.saved_class_sets),
             "thresholds": self._class_views.thresholds(workspace.review.class_thresholds),
             "suppression": self._class_views.suppression(workspace.review.duplicate_suppression),
             "standard_minimum": ClassThresholdStore.default_minimum_of(workspace.task),
@@ -142,7 +142,7 @@ class PageStateBuilder:
             },
             "sampling": {"frame_step": workspace.sampling.frame_step},
             "last_export": self._export_report(workspace.exports.last_export),
-            "upload_directory": str(workspace.stores.upload_store.directory),
+            "upload_directory": str(workspace.upload_directory),
             "accepted_suffixes": list(MediaKind.accepted_suffixes()),
         }
 
@@ -231,7 +231,7 @@ class PageStateBuilder:
         frame_key: FrameKey | None = workspace.current_key
         if frame_key is None:
             return None
-        prompts: PicturePrompts = workspace.workbench.picture_board.prompts
+        prompts: PicturePrompts = workspace.picture_prompts.prompts
         drawn: FramePrompt = prompts.of(frame_key)
         media_marks: tuple[ObjectMark, ...] = prompts.of_media(frame_key.path).marks
         objects: dict[int, MarkedObject] = {}
@@ -268,9 +268,9 @@ class PageStateBuilder:
                 }
                 for object_id, marked in sorted(objects.items())
             ],
-            "next_object_id": workspace.workbench.picture_board.next_object_id(frame_key.path),
-            "can_undo": workspace.workbench.picture_board.can_undo(frame_key.path),
-            "can_redo": workspace.workbench.picture_board.can_redo(frame_key.path),
+            "next_object_id": workspace.picture_prompts.next_object_id(frame_key.path),
+            "can_undo": workspace.picture_prompts.can_undo(frame_key.path),
+            "can_redo": workspace.picture_prompts.can_redo(frame_key.path),
         }
 
     @staticmethod

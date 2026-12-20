@@ -111,9 +111,7 @@ class MediaRoutes:
             context.receiving_upload_count += 1
             try:
                 saved_paths: list[Path] = [
-                    await asyncio.to_thread(
-                        workspace.stores.upload_store.save, upload_file.filename or "", upload_file.file
-                    )
+                    await asyncio.to_thread(workspace.save_upload, upload_file.filename or "", upload_file.file)
                     for upload_file in files
                 ]
                 workspace.media_list.open_paths(saved_paths, is_first_shown)

@@ -1,7 +1,9 @@
 from collections.abc import Callable
 from pathlib import Path
+from typing import BinaryIO
 
 from open_vocabulary_classification import PromptAggregation
+from PIL import Image
 
 from ..inference import (
     ModelProfile,
@@ -11,12 +13,14 @@ from ..inference import (
     WeightsStorage,
 )
 from ..media import FrameKey, InferenceMode, MediaItem, VideoSampling
+from ..prompting import ReferenceImage
 from ..result_library import ResultLibrary
 from ..results import RecognitionTask
 from ..storage import ClassSet, ResultsSnapshot
 from .assembly.builder import WorkspaceBuilder
 from .assembly.parts import WorkspaceParts
 from .classes.picture_prompt_editor import PicturePromptEditor
+from .classes.saved_sets import SavedClassSets
 from .classes.workbench import ClassWorkbench
 from .exporting.coordinator import ExportCoordinator
 from .jobs.background_planner import BackgroundPlanner
@@ -51,7 +55,8 @@ class Workspace:
     there, and the worker hands its outcomes back through the ``TaskScheduler``. Views follow it through its
     ``notifier``, told which parts changed and which notices to show. The workspace coordinates its parts: the
     ``read_model`` answering what the results say, the ``review`` settings, the ``playback`` copies of videos, the
-    ``closed_uploads`` and the ``exports``.
+    ``closed_uploads``, the ``saved_class_sets`` and the ``exports``. Views and the batch run go through these parts and
+    the workspace's own methods, never through its stores or its stored results.
 
     An image is recognized once; a video on its sampled frames (every ``VideoSampling.frame_step``-th frame), and any
     other frame on request. Results are kept per model profile, so switching tasks or models keeps every result.
@@ -128,6 +133,7 @@ class Workspace:
             lambda: self._media_list.restorable_paths,
             lambda paths: self._media_list.forget_steps_on(paths),
         )
+        self._saved_class_sets: SavedClassSets = SavedClassSets(stores.class_set_store, self._workbench, self._notifier)
         self._session.apply_stored()
         self._library.apply_aggregation(self._aggregation())
         self._profiles.show_profile_of_task()
@@ -144,18 +150,6 @@ class Workspace:
             Model choice of the workspace.
         """
         return self._models
-
-    @property
-    def stores(self) -> WorkspaceStores:
-        """
-        Data directory of the workspace.
-
-        Returns
-        -------
-        WorkspaceStores
-            Stores given at construction.
-        """
-        return self._stores
 
     @property
     def notifier(self) -> StatusNotifier:
@@ -290,6 +284,53 @@ class Workspace:
         return self._picture_prompts
 
     @property
+    def saved_class_sets(self) -> SavedClassSets:
+        """
+        Class sets saved in the data directory, to save the classes as, load them from, rename, delete and import.
+
+        Returns
+        -------
+        SavedClassSets
+            Saved class sets of the workspace.
+        """
+        return self._saved_class_sets
+
+    @property
+    def upload_directory(self) -> Path:
+        """
+        Folder receiving the files uploaded from a browser.
+
+        Returns
+        -------
+        Path
+            Upload folder of the data directory.
+        """
+        return self._stores.upload_store.directory
+
+    def save_upload(self, relative_name: str, content: BinaryIO) -> Path:
+        """
+        Store one uploaded file in the upload folder; it runs off the owning thread and opens nothing.
+
+        Parameters
+        ----------
+        relative_name : str
+            File name sent by the browser, possibly with the folders it was dropped in.
+        content : BinaryIO
+            File content, read from its current position to its end.
+
+        Returns
+        -------
+        Path
+            Stored file: an existing copy with the same content, or a new file.
+
+        Raises
+        ------
+        OSError
+            If the file cannot be written.
+        """
+        return self._stores.upload_store.save(relative_name, content)
+
+    @property
     def media(self) -> tuple[MediaItem, ...]:
         """
         Open images and videos.
@@ -407,16 +448,37 @@ class Workspace:
         return self._workbench
 
     @property
-    def library(self) -> ResultLibrary:
+    def class_names(self) -> tuple[str, ...]:
         """
-        Stored results of every profile.
+        Names of the classes of the current task.
 
         Returns
         -------
-        ResultLibrary
-            Results; change them only through the workspace.
+        tuple[str, ...]
+            Names in class-id order.
         """
-        return self._library
+        return self._workbench.class_names
+
+    def reference_pixels(self, reference_image: ReferenceImage) -> Image.Image:
+        """
+        Pixels of a reference image of the current classes.
+
+        Parameters
+        ----------
+        reference_image : ReferenceImage
+            Reference image by name and digest.
+
+        Returns
+        -------
+        Image.Image
+            Its pixels.
+
+        Raises
+        ------
+        KeyError
+            If no class of the current task holds the reference image.
+        """
+        return self._workbench.reference_board.pixels_of(reference_image)
 
     @property
     def shown_profile(self) -> ModelProfile | None:
@@ -603,17 +665,26 @@ class Workspace:
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS, WorkspaceTopic.CLASS_SETS)
         self._jobs.restart_background()
 
-    def edit_class_sets(self, edit: Callable[[ClassWorkbench], object]) -> None:
+    def stop(self) -> None:
+        """Abort the preparation of playable copies and ask the recognition worker to quit, without waiting."""
+        self._playback.stop()
+        self._jobs.stop()
+
+    def wait_until_stopped(self, timeout_seconds: float) -> bool:
         """
-        Change the saved class sets without changing the classes.
+        Wait until the recognition worker has quit after ``stop``; the only method safe to call from another thread.
 
         Parameters
         ----------
-        edit : Callable[[ClassWorkbench], object]
-            Edit applied to the workbench; an error it raises is passed on.
+        timeout_seconds : float
+            Longest wait; a worker still busy afterwards is left behind.
+
+        Returns
+        -------
+        bool
+            Whether the worker has quit.
         """
-        edit(self._workbench)
-        self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.CLASS_SETS)
+        return self._jobs.join(timeout_seconds)
 
     def save_now(self) -> None:
         """Write unsaved results and classes and the session on the calling thread, e.g. when the application quits."""

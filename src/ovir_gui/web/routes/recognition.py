@@ -193,7 +193,7 @@ class RecognitionRoutes:
         @router.post("/profiles/remove")
         async def remove_profiles(body: ProfilesBody) -> JsonObject:
             workspace: Workspace = context.workspace
-            workspace.profiles.remove(tuple(workspace.library.profile_of_key(key) for key in body.keys))
+            workspace.profiles.remove(tuple(workspace.read_model.profile_of_key(key) for key in body.keys))
             return {}
 
         @router.put("/comparison")
@@ -269,4 +269,4 @@ class RecognitionRoutes:
     def _profile_of(workspace: Workspace, body: ProfileBody) -> ModelProfile:
         if body.key is None:
             raise KeyError("No model given.")
-        return workspace.library.profile_of_key(body.key)
+        return workspace.read_model.profile_of_key(body.key)

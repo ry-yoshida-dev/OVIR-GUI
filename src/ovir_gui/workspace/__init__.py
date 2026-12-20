@@ -1,6 +1,8 @@
+from .classes.file import ClassFile
 from .classes.picture_prompt_editor import PicturePromptEditor
 from .classes.prompt_assembler import PromptAssembler
 from .classes.prompt_preparation import PromptPreparation
+from .classes.saved_sets import SavedClassSets
 from .classes.workbench import ClassWorkbench
 from .exporting.activity import ExportActivity
 from .exporting.coordinator import ExportCoordinator
@@ -49,6 +51,7 @@ __all__ = [
     "ActionReply",
     "ActionStatus",
     "BackgroundPlanner",
+    "ClassFile",
     "ClassWorkbench",
     "ClosedUploads",
     "DeferredSave",
@@ -82,6 +85,7 @@ __all__ = [
     "ResultReadModel",
     "ReviewSettings",
     "RunProgress",
+    "SavedClassSets",
     "ScheduledCall",
     "SessionMapper",
     "StatusNotifier",

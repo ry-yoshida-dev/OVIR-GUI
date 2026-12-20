@@ -13,9 +13,18 @@ from ..inference import ComputeDevice, DeviceAvailability, ModelProfile, ModelSe
 from ..media import FrameKey, InferenceMode, MediaKind
 from ..result_library import ResultCatalog, StoredResult
 from ..results import RecognitionTask
-from ..storage import ClassSet, ClassSetArchive, ClassSetStore
-from ..vocabulary import ClassDefinition, ClassListFile
-from ..workspace import ActionReply, ActionStatus, ClassWorkbench, ExportRequest, Notice, Workspace, WorkspaceStores
+from ..storage import ClassSet, ClassSetStore
+from ..vocabulary import ClassDefinition
+from ..workspace import (
+    ActionReply,
+    ActionStatus,
+    ClassFile,
+    ClassWorkbench,
+    ExportRequest,
+    Notice,
+    Workspace,
+    WorkspaceStores,
+)
 from .calling_thread_scheduler import CallingThreadScheduler
 from .error import BatchError
 from .progress_reporter import ProgressReporter
@@ -87,9 +96,8 @@ class BatchRunner:
                     self._recognize(workspace, scheduler, reporter)
                     reports: tuple[ExportReport, ...] = self._export(workspace, scheduler, reporter, export_format)
                 finally:
-                    workspace.playback.stop()
-                    workspace.jobs.stop()
-                    _ = workspace.jobs.join(self.WORKER_STOP_SECONDS)
+                    workspace.stop()
+                    _ = workspace.wait_until_stopped(self.WORKER_STOP_SECONDS)
             finally:
                 scheduler.close()
         finding_count: int = sum(report.finding_count for report in reports)
@@ -133,7 +141,7 @@ class BatchRunner:
         if self._options.frame_step is not None:
             workspace.set_sampling(self._options.frame_step)
         profile: ModelProfile = workspace.models.current_model().profile()
-        class_names: str = ", ".join(workspace.workbench.class_names) or "none"
+        class_names: str = ", ".join(workspace.class_names) or "none"
         self._print(
             f"Task: {task.value}; model: {profile.label} ({profile.options_text}); classes: {class_names}; "
             + f"video frame step: {workspace.sampling.frame_step}; export: {export_format.label}"
@@ -181,12 +189,7 @@ class BatchRunner:
             )
             return lambda bench: bench.set_classes(definitions)
         if self._options.classes_file is not None:
-            path: Path = self._options.classes_file
-            if ClassSetArchive.is_archive_path(path):
-                archived: ClassSet = ClassSetArchive(path).read()
-                return lambda bench: bench.apply_class_set(archived, path.name, "")
-            listed: tuple[ClassDefinition, ...] = ClassListFile(path).read()
-            return lambda bench: bench.apply_class_list(listed, path.name)
+            return ClassFile(self._options.classes_file).read_edit()
         if self._options.class_set_name is not None:
             name: str = self._options.class_set_name
             saved: ClassSet = ClassSetStore(self._options.data_directory).read_class_set(name)
@@ -234,9 +237,9 @@ class BatchRunner:
         export_format: ExportFormat,
     ) -> tuple[ExportReport, ...]:
         profile: ModelProfile = workspace.shown_profile or workspace.models.current_model().profile()
-        if profile not in workspace.library:
+        catalog: ResultCatalog | None = workspace.read_model.catalog_of(profile)
+        if catalog is None:
             raise BatchError("Nothing was recognized.")
-        catalog: ResultCatalog = workspace.library.catalog_of(profile)
         recognized: tuple[FrameKey, ...] = workspace.read_model.recognized_keys(catalog)
         kinds: tuple[MediaKind, ...] = tuple(
             kind for kind in MediaKind if any(key.media_kind is kind for key in recognized)

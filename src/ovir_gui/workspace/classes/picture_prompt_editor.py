@@ -3,7 +3,7 @@ from pathlib import Path
 
 from ...inference import RecognitionModel
 from ...media import FrameKey, MediaItem
-from ...prompting import PicturePromptBoard
+from ...prompting import ExemplarBox, ObjectMark, PicturePromptBoard, PicturePrompts
 from ...storage import PicturePromptStore
 from ..jobs.background_planner import BackgroundPlanner
 from ..messages.status_notifier import StatusNotifier
@@ -65,6 +65,100 @@ class PicturePromptEditor:
         self._current_model: Callable[[], RecognitionModel] = current_model
         self._restart_background: Callable[[], None] = restart_background
 
+    @property
+    def prompts(self) -> PicturePrompts:
+        """
+        Exemplar boxes and object marks drawn on the pictures of the current task.
+
+        Returns
+        -------
+        PicturePrompts
+            Drawings of the current task.
+        """
+        return self._workbench.picture_board.prompts
+
+    def next_object_id(self, path: Path) -> int:
+        """
+        Id a new object marked on a media file would get.
+
+        Parameters
+        ----------
+        path : Path
+            Image or video.
+
+        Returns
+        -------
+        int
+            Id no object of the file uses.
+        """
+        return self._workbench.picture_board.next_object_id(path)
+
+    def can_undo(self, path: Path) -> bool:
+        """
+        Whether a media file has a drawing edit to undo.
+
+        Parameters
+        ----------
+        path : Path
+            Image or video.
+
+        Returns
+        -------
+        bool
+            True when ``undo`` would change the drawings.
+        """
+        return self._workbench.picture_board.can_undo(path)
+
+    def can_redo(self, path: Path) -> bool:
+        """
+        Whether a media file has an undone drawing edit.
+
+        Parameters
+        ----------
+        path : Path
+            Image or video.
+
+        Returns
+        -------
+        bool
+            True when ``redo`` would change the drawings.
+        """
+        return self._workbench.picture_board.can_redo(path)
+
+    def add_exemplar(self, box: ExemplarBox) -> None:
+        """
+        Draw an exemplar box of a class, as ``edit`` would.
+
+        Parameters
+        ----------
+        box : ExemplarBox
+            Box with the picture it is drawn on.
+
+        Raises
+        ------
+        KeyError
+            If the box's class is not a class of the current task, or its picture's file is not open.
+        """
+        self._require_class(box.class_name)
+        self.edit(box.frame_key, lambda board: board.add_exemplar(box))
+
+    def set_mark(self, mark: ObjectMark) -> None:
+        """
+        Mark an object of a class on a picture, replacing its earlier mark there, as ``edit`` would.
+
+        Parameters
+        ----------
+        mark : ObjectMark
+            Mark with the picture it is drawn on.
+
+        Raises
+        ------
+        KeyError
+            If the mark's class is not a class of the current task, or its picture's file is not open.
+        """
+        self._require_class(mark.class_name)
+        self.edit(mark.frame_key, lambda board: board.set_mark(mark))
+
     def edit(self, frame_key: FrameKey, edit: Callable[[PicturePromptBoard], object]) -> None:
         """
         Change the drawings on a picture.
@@ -124,6 +218,10 @@ class PicturePromptEditor:
         item: MediaItem = self._working.media_item(path)
         self._workbench.picture_board.redo(path)
         self._changed(self._shown_key_of(item))
+
+    def _require_class(self, class_name: str) -> None:
+        if class_name not in self._workbench.class_names:
+            raise KeyError(f"'{class_name}' is not a class. Add it to the classes first.")
 
     def _shown_key_of(self, item: MediaItem) -> FrameKey:
         current: FrameKey | None = self._working.current_key

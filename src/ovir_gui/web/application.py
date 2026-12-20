@@ -174,9 +174,8 @@ class WebApplication:
         finally:
             self._context.detach()
             self._context.model_hub_account.cancel_browser_logins()
-            workspace.playback.stop()
-            workspace.jobs.stop()
-            is_worker_quit: bool = await asyncio.to_thread(workspace.jobs.join, self.SHUTDOWN_WAIT_SECONDS)
+            workspace.stop()
+            is_worker_quit: bool = await asyncio.to_thread(workspace.wait_until_stopped, self.SHUTDOWN_WAIT_SECONDS)
             if not is_worker_quit:
                 LOGGER.warning(
                     "Inference did not stop within %s seconds; quitting without it.", self.SHUTDOWN_WAIT_SECONDS
