@@ -12,7 +12,8 @@ class GoldenSnapshot:
     JSON documents compared with files recorded from a known-good run, under ``tests/golden``.
 
     Temporary paths, preview versions, export timestamps, machine-dependent device support and timings are replaced
-    by placeholders before comparing. Set ``OVIR_GUI_UPDATE_GOLDEN=1`` to record the documents again.
+    by placeholders before comparing, and Windows separators in temporary paths by ``/``. Set
+    ``OVIR_GUI_UPDATE_GOLDEN=1`` to record the documents again.
     """
 
     DIRECTORY: ClassVar[Path] = Path(__file__).parent / "golden"
@@ -57,6 +58,8 @@ class GoldenSnapshot:
                 return [self.normalized(value) for value in document]
             case str():
                 replaced: str = document.replace(self._temporary_text, "<tmp>")
+                if replaced != document:
+                    replaced = replaced.replace("\\", "/")
                 return self.TIMING_PATTERN.sub("<ms> ms/picture", replaced)
             case _:
                 return document

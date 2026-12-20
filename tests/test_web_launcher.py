@@ -66,9 +66,11 @@ class TestWebLauncher:
             + "from ovir_gui.web.server_files.data_directory_lock import DataDirectoryLock\n"
             + "with DataDirectoryLock(Path(sys.argv[1])).held():\n    print('held', flush=True); time.sleep(600)"
         )
-        with subprocess.Popen([sys.executable, "-c", script, str(tmp_path)], stdout=subprocess.PIPE) as holder:
+        with subprocess.Popen(
+            [sys.executable, "-c", script, str(tmp_path)], stdout=subprocess.PIPE, text=True
+        ) as holder:
             assert holder.stdout is not None
-            assert holder.stdout.readline() == b"held\n"
+            assert holder.stdout.readline() == "held\n"
             with pytest.raises(LaunchError), DataDirectoryLock(tmp_path).held():
                 pass
             holder.kill()
