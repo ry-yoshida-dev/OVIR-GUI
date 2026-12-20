@@ -55,7 +55,8 @@ class RunCommandLine:
             + "The data directory is only read; the GUI's open media, results and session stay as they are.",
             epilog=f"export formats:\n{formats}\n\nexamples:\n"
             + '  ovir-gui run ~/images --task detection --classes "cat,dog" --export coco --out ./export\n'
-            + "  ovir-gui run clip.mp4 --task segmentation --preset sam3/original --frame-step 10 --out ./masks",
+            + "  ovir-gui run clip.mp4 --task segmentation --preset sam3/original --frame-step 10 --out ./masks\n"
+            + "  ovir-gui run ~/images --classes person --min-confidence 0.5 --export yolo --out ./people",
             formatter_class=argparse.RawDescriptionHelpFormatter,
         )
         self._parser.add_argument("paths", nargs="+", type=Path, help="images, videos or folders to recognize")
@@ -113,6 +114,14 @@ class RunCommandLine:
         )
         self._parser.add_argument(
             "--device", choices=self.DEVICES, default=None, help="compute device (default: the GUI's choice)"
+        )
+        self._parser.add_argument(
+            "--min-confidence",
+            type=self._confidence,
+            default=None,
+            metavar="VALUE",
+            help="export only findings with at least this confidence, from 0 to 1, for every class; replaces the "
+            + "minimums set in the GUI (default: the GUI's minimums)",
         )
         self._parser.add_argument(
             "--no-confidence", action="store_true", help="leave the confidences out of formats that hold them"
@@ -176,6 +185,7 @@ class RunCommandLine:
         export_format: str = namespace.export
         frame_step: int | None = namespace.frame_step
         device: str | None = namespace.device
+        minimum_confidence: float | None = namespace.min_confidence
         is_saved_settings_ignored: bool = namespace.no_saved_settings
         is_confidence_left_out: bool = namespace.no_confidence
         is_annotated_image_saved: bool = namespace.annotated_images
@@ -196,6 +206,7 @@ class RunCommandLine:
             class_set_name=class_set_name,
             frame_step=frame_step,
             device=device,
+            minimum_confidence=minimum_confidence,
             is_saved_settings_used=not is_saved_settings_ignored,
             is_confidence_included=not is_confidence_left_out,
             is_annotated_image_saved=is_annotated_image_saved,
@@ -213,4 +224,11 @@ class RunCommandLine:
         value: int = int(text)
         if value < 1:
             raise argparse.ArgumentTypeError(f"must be at least 1, got {value}")
+        return value
+
+    @staticmethod
+    def _confidence(text: str) -> float:
+        value: float = float(text)
+        if not 0.0 <= value <= 1.0:
+            raise argparse.ArgumentTypeError(f"must be from 0 to 1, got {text}")
         return value

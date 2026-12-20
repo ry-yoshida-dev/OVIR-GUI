@@ -52,6 +52,8 @@ class TestRunCommandLine:
                 "--data-dir",
                 str(tmp_path / "data"),
                 "--no-confidence",
+                "--min-confidence",
+                "0.25",
             ],
             {},
         )
@@ -64,6 +66,7 @@ class TestRunCommandLine:
             preset=("owl_vit", "v2_base_patch16"),
             class_names=("cat", "dog"),
             frame_step=5,
+            minimum_confidence=0.25,
             is_confidence_included=False,
         )
 
@@ -73,6 +76,8 @@ class TestRunCommandLine:
             ["missing.png", "--out", "out"],
             ["{media}", "--out", "out", "--preset", "owl_vit"],
             ["{media}", "--out", "out", "--frame-step", "0"],
+            ["{media}", "--out", "out", "--min-confidence", "1.5"],
+            ["{media}", "--out", "out", "--min-confidence", "high"],
             ["{media}", "--out", "out", "--classes", "cat", "--class-set", "animals"],
             ["{media}", "--out", "out", "--class-set", "animals", "--no-saved-settings"],
             ["{media}"],
@@ -166,6 +171,21 @@ class TestBatchRun:
         rows: list[dict[str, str]] = self._rows_of(output / "images" / "results.csv")
         assert [(row["class"], row["confidence"]) for row in rows] == [("cat", "0.900000")]
         assert self._files_of(data_directory) == before
+
+    def test_minimum_confidence_replaces_the_minimums_of_the_gui(self, tmp_path: Path, media_directory: Path) -> None:
+        stores: WorkspaceStores = WorkspaceStores.in_directory(tmp_path / "data")
+        stores.class_threshold_store.save({RecognitionTask.DETECTION: ClassThresholds(0.0, {"cat": 0.95})})
+        output: Path = tmp_path / "out"
+        _ = self._run(
+            tmp_path,
+            [
+                str(media_directory / "a_first.png"),
+                *("--task", "detection", "--classes", "cat,dog", "--min-confidence", "0.8", "--out", str(output)),
+            ],
+        )
+        assert [(row["class"], row["confidence"]) for row in self._rows_of(output / "results.csv")] == [
+            ("cat", "0.900000")
+        ]
 
     def test_default_settings_are_used_when_asked(self, tmp_path: Path, media_directory: Path) -> None:
         stores: WorkspaceStores = WorkspaceStores.in_directory(tmp_path / "data")

@@ -22,5 +22,6 @@ ovir-gui --host 0.0.0.0 --root /data/images --root /data/exports
 ovir-gui --download-ffmpeg
 ovir-gui run ~/images --task detection --classes "cat,dog" --export coco --out ./export
 ovir-gui run clip.mp4 --classes-file classes.txt --frame-step 10 --out ./export --data-dir ./data
+ovir-gui run ~/images --classes person --min-confidence 0.5 --export yolo --out ./people
 OVIR_GUI_TOKEN=a-long-random-secret ovir-gui --no-browser --embed-origin http://localhost:3000
 ```

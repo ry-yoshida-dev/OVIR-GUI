@@ -34,6 +34,8 @@ class RunOptions:
         Distance between the recognized frames of videos; the GUI's choice for the task when ``None``.
     device : str | None
         Value of the compute device; the GUI's choice for the model when ``None``.
+    minimum_confidence : float | None
+        Minimum confidence of every class, replacing the class minimums of the GUI; theirs when ``None``.
     is_saved_settings_used : bool
         Whether the settings saved by the GUI are the starting point; otherwise the defaults are.
     is_confidence_included : bool
@@ -55,6 +57,7 @@ class RunOptions:
     class_set_name: str | None = None
     frame_step: int | None = None
     device: str | None = None
+    minimum_confidence: float | None = None
     is_saved_settings_used: bool = True
     is_confidence_included: bool = True
     is_annotated_image_saved: bool = False

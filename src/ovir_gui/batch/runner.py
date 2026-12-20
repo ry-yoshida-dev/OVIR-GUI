@@ -13,6 +13,7 @@ from ..inference import ComputeDevice, DeviceAvailability, ModelProfile, ModelSe
 from ..media import FrameKey, InferenceMode, MediaKind
 from ..result_library import ResultCatalog, StoredResult
 from ..results import RecognitionTask
+from ..review import ClassThresholds
 from ..storage import ClassSet, ClassSetStore
 from ..vocabulary import ClassDefinition
 from ..workspace import (
@@ -39,7 +40,7 @@ class BatchRunner:
     first. Options of the command line replace the copied settings, so a run reproduces what the GUI would recognize
     with the same choices, and the GUI's data directory, with its open media, results and session, is never written.
     Every picture of the given media is recognized with the chosen model, and every finding the review keeps (its
-    minimums and duplicate suppression) is exported.
+    minimums, or the one minimum of the command line, and duplicate suppression) is exported.
     """
 
     WORKER_STOP_SECONDS: ClassVar[float] = 10.0
@@ -140,6 +141,8 @@ class BatchRunner:
         self._apply_classes(workspace)
         if self._options.frame_step is not None:
             workspace.set_sampling(self._options.frame_step)
+        if self._options.minimum_confidence is not None:
+            workspace.review.set_class_thresholds(ClassThresholds(self._options.minimum_confidence))
         profile: ModelProfile = workspace.models.current_model().profile()
         class_names: str = ", ".join(workspace.class_names) or "none"
         self._print(

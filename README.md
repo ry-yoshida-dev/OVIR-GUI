@@ -64,6 +64,7 @@ options and export formats.
 ```bash
 ovir-gui run ~/images --task detection --classes "cat,dog" --export coco --out ./export
 ovir-gui run ~/footage --out ./export   # task, model and classes last used in the GUI
+ovir-gui run ~/images --classes person --min-confidence 0.5 --export yolo --out ./people
 ```
 
 Files uploaded from a browser are kept in the data directory until **Delete Closed Uploads** in the **+** menu of the
