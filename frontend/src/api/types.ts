@@ -25,6 +25,8 @@ export interface MediaEntry {
   readonly description: string;
   readonly frame_count: number | null;
   readonly fps: number | null;
+  // Changes whenever the file changes; null when the file cannot be inspected.
+  readonly version: string | null;
 }
 
 export interface CurrentPicture {

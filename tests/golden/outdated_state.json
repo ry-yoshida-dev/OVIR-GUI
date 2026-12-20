@@ -103,7 +103,8 @@
       "name": "a_first.png",
       "path": "<tmp>/media/a_first.png",
       "recognized_count": 0,
-      "state": "outdated"
+      "state": "outdated",
+      "version": "<volatile>"
     },
     {
       "description": "Inferred with other classes",
@@ -115,7 +116,8 @@
       "name": "b_second.png",
       "path": "<tmp>/media/b_second.png",
       "recognized_count": 0,
-      "state": "outdated"
+      "state": "outdated",
+      "version": "<volatile>"
     },
     {
       "description": "0/3 frames inferred · 3 outdated",
@@ -127,7 +129,8 @@
       "name": "c_clip.mp4",
       "path": "<tmp>/media/c_clip.mp4",
       "recognized_count": 0,
-      "state": "outdated"
+      "state": "outdated",
+      "version": "<volatile>"
     }
   ],
   "media_history": {

@@ -14,7 +14,7 @@ import type { TableRow } from "@/domain/resultTable";
 import { GalleryInspector } from "./GalleryInspector";
 import { GalleryShell } from "./GalleryShell";
 import { GalleryTileView } from "./GalleryTileView";
-import { panelSourceOf, tileSourceOf } from "./pictureSource";
+import { mediaByPathOf, panelSourceOf, tileSourceOf } from "./pictureSource";
 
 interface ClassificationGalleryProps {
   readonly rows: readonly TableRow[];
@@ -57,10 +57,7 @@ export function ClassificationGallery({
     () => buildGalleryGroups(shownRows, classColors, sort),
     [shownRows, classColors, sort],
   );
-  const videoPaths: Set<string> = useMemo(
-    () => new Set(media.filter((entry) => entry.kind === "video").map((entry) => entry.path)),
-    [media],
-  );
+  const mediaByPath: Map<string, MediaEntry> = useMemo(() => mediaByPathOf(media), [media]);
   const selectedPosition = useMemo(() => positionOf(groups, selectedKey), [groups, selectedKey]);
   const selectedTile: GalleryTile | null =
     selectedPosition === null ? null : (groups[selectedPosition.groupIndex]?.tiles[selectedPosition.tileIndex] ?? null);
@@ -98,7 +95,7 @@ export function ClassificationGallery({
           key={tile.row.key}
           tile={tile}
           color={group.color}
-          imageSource={tileSourceOf(tile.row, videoPaths)}
+          imageSource={tileSourceOf(tile.row, mediaByPath)}
           isSelected={tile.row.key === selectedTileKey}
           isCurrent={tile.pictureKey === currentPictureKey}
           isConfidenceShown={options.isConfidenceShown}
@@ -110,7 +107,7 @@ export function ClassificationGallery({
       inspector={
         <GalleryInspector
           tile={selectedTile}
-          imageSource={selectedTile === null ? null : panelSourceOf(selectedTile.row, videoPaths)}
+          imageSource={selectedTile === null ? null : panelSourceOf(selectedTile.row, mediaByPath)}
           colorOf={colorOf}
           onOpen={onOpenPicture}
           onSetAccepted={(tile, isAccepted) => onSetAccepted([tile.row], isAccepted)}

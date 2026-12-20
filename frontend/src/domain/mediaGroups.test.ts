@@ -14,6 +14,7 @@ function mediaEntry(path: string, kind: MediaKindValue): MediaEntry {
     description: "",
     frame_count: kind === "video" ? 100 : null,
     fps: kind === "video" ? 30 : null,
+    version: null,
   };
 }
 

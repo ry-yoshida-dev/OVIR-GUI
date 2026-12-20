@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Mapping
 from pathlib import Path
 
 from ...data_types import ImageSize, JsonObject, JsonValue
@@ -11,6 +12,7 @@ from ...review import DuplicateSuppression
 from ...storage import ClassThresholdStore
 from ...workspace import ExportActivity, MediaStatus, RunProgress, Workspace
 from ..previews.cache import PicturePreviewCache
+from ..previews.file_versions import FileVersions
 from ..previews.picture_info import PictureInfo
 from .class_view_builder import ClassViewBuilder
 from .marked_object import MarkedObject
@@ -55,13 +57,15 @@ class PageStateBuilder:
         self._class_views: ClassViewBuilder = class_views
         self._result_views: ResultViewBuilder = result_views
         self._media_entries: RevisedEntries = RevisedEntries()
+        self._file_versions: FileVersions = FileVersions()
 
     async def state(self, workspace: Workspace, media_since: str | None = None) -> JsonObject:
         """
         Describe everything the page shows except result lists.
 
-        The workspace is read at one moment on the event loop, once the file of the shown picture has been inspected on
-        another thread.
+        The workspace is read at one moment on the event loop, once the versions of the open files have been read and
+        the file of the shown picture has been inspected on other threads; a file opened meanwhile has no version until
+        the next state.
 
         Parameters
         ----------
@@ -77,13 +81,19 @@ class PageStateBuilder:
             file; otherwise only the files whose entry changed, in a list of the same files in the same order), shown
             picture, task, model settings, profiles, classes, minimums and status.
         """
+        versions: Mapping[Path, str | None] = await asyncio.to_thread(
+            self._file_versions.versions_of, [item.path for item in workspace.media]
+        )
         shown_file: ShownFile | None = await self._inspected_shown_file(workspace)
         statuses: dict[Path, MediaStatus] = workspace.read_model.media_statuses()
         background_key: FrameKey | None = workspace.jobs.background_key
         compared: ModelProfile | None = workspace.compared_profile
         shown: ModelProfile | None = workspace.shown_profile
         self._media_entries.update(
-            [(str(item.path), self._media_entry(item, statuses[item.path])) for item in workspace.media]
+            [
+                (str(item.path), self._media_entry(item, statuses[item.path], versions.get(item.path)))
+                for item in workspace.media
+            ]
         )
         followed: str | None
         media: list[JsonObject]
@@ -141,7 +151,7 @@ class PageStateBuilder:
         return {"path": str(frame_key.path), "frame": frame_key.frame_index}
 
     @staticmethod
-    def _media_entry(item: MediaItem, status: MediaStatus) -> JsonObject:
+    def _media_entry(item: MediaItem, status: MediaStatus, version: str | None) -> JsonObject:
         return {
             "path": str(item.path),
             "name": item.path.name,
@@ -153,6 +163,7 @@ class PageStateBuilder:
             "description": status.description,
             "frame_count": None if item.video is None else item.video.frame_count,
             "fps": None if item.video is None else item.video.fps,
+            "version": version,
         }
 
     async def _inspected_shown_file(self, workspace: Workspace) -> ShownFile | None:

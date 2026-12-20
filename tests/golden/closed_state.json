@@ -114,7 +114,8 @@
       "name": "b_second.png",
       "path": "<tmp>/media/b_second.png",
       "recognized_count": 1,
-      "state": "done"
+      "state": "done",
+      "version": "<volatile>"
     },
     {
       "description": "3/3 frames inferred",
@@ -126,7 +127,8 @@
       "name": "c_clip.mp4",
       "path": "<tmp>/media/c_clip.mp4",
       "recognized_count": 3,
-      "state": "done"
+      "state": "done",
+      "version": "<volatile>"
     }
   ],
   "media_history": {

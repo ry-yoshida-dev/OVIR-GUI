@@ -14,6 +14,7 @@ function entry(path: string, recognizedCount = 0): MediaEntry {
     description: "",
     frame_count: null,
     fps: null,
+    version: null,
   };
 }
 

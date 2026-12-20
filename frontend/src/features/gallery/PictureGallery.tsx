@@ -16,7 +16,7 @@ import type { FindingRow, TableRow } from "@/domain/resultTable";
 import type { TaskView } from "@/domain/taskViews";
 import "./PictureGallery.css";
 import { GalleryShell } from "./GalleryShell";
-import { panelSourceOf, tileSourceOf } from "./pictureSource";
+import { mediaByPathOf, panelSourceOf, tileSourceOf } from "./pictureSource";
 import { PictureGalleryInspector } from "./PictureGalleryInspector";
 import { PictureTileView } from "./PictureTileView";
 
@@ -65,10 +65,7 @@ export function PictureGallery({
     () => buildPictureGroups(shownRows, classColors, taskView.emptyPictureText, sort),
     [shownRows, classColors, taskView.emptyPictureText, sort],
   );
-  const videoPaths: Set<string> = useMemo(
-    () => new Set(media.filter((entry) => entry.kind === "video").map((entry) => entry.path)),
-    [media],
-  );
+  const mediaByPath: Map<string, MediaEntry> = useMemo(() => mediaByPathOf(media), [media]);
   const selectedPosition = useMemo(() => pictureTilePositionOf(groups, selectedKey), [groups, selectedKey]);
   const selectedTile: PictureTile | null =
     selectedPosition === null ? null : (groups[selectedPosition.groupIndex]?.tiles[selectedPosition.tileIndex] ?? null);
@@ -113,7 +110,7 @@ export function PictureGallery({
           <PictureTileView
             key={tile.key}
             tile={tile}
-            imageSource={tileSourceOf(tile.leadRow, videoPaths)}
+            imageSource={tileSourceOf(tile.leadRow, mediaByPath)}
             highlightedKey={isSelected ? (selectedFinding?.key ?? null) : null}
             isSelected={isSelected}
             isCurrent={tile.pictureKey === currentPictureKey}
@@ -131,7 +128,7 @@ export function PictureGallery({
           taskView={taskView}
           tile={selectedTile}
           selectedFinding={selectedFinding}
-          imageSource={selectedTile === null ? null : panelSourceOf(selectedTile.leadRow, videoPaths)}
+          imageSource={selectedTile === null ? null : panelSourceOf(selectedTile.leadRow, mediaByPath)}
           isMaskTask={isMaskTask}
           options={options}
           classColors={classColors}

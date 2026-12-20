@@ -38,6 +38,7 @@ const isMediaEntry = objectOf<Api.MediaEntry>({
   description: isString,
   frame_count: isNullableNumber,
   fps: isNullableNumber,
+  version: isNullableString,
 });
 
 const isCurrentPicture = objectOf<Api.CurrentPicture>({
