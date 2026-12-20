@@ -33,6 +33,40 @@ jobs:
       - run: uv run --no-sync basedpyright
       - run: uv run --no-sync pytest
 
+  # Tests on the other systems the app runs on, for their paths, file locks and FFmpeg setup; lint and type checks
+  # do not depend on the system, so the job above runs them alone.
+  python-os:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: "3.14"
+      - run: uv sync --locked --all-extras
+      # torchcodec loads the FFmpeg shared libraries found on PATH; on Windows a pinned shared build of gyan.dev.
+      - name: Install FFmpeg
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ProgressPreference = "SilentlyContinue"
+          $archive = Join-Path $env:RUNNER_TEMP "ffmpeg.zip"
+          $destination = Join-Path $env:RUNNER_TEMP "ffmpeg"
+          Invoke-WebRequest -OutFile $archive `
+            -Uri https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-full_build-shared.zip
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne "8d31e162f1616e37aab3fa2db991b97e1b8dbeb1c8465fd81a81be16ff91b328") {
+            throw "The FFmpeg archive does not match its SHA-256."
+          }
+          Expand-Archive $archive -DestinationPath $destination
+          (Get-Item (Join-Path $destination "*\bin")).FullName >> $env:GITHUB_PATH
+      - name: Install FFmpeg
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - run: uv run --no-sync pytest
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
