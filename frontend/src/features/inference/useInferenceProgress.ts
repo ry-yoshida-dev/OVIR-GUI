@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { WorkspaceState } from "@/api/types";
+import { showTabIconMark } from "@/behaviors/tabIconMark";
 import { useRemainingTime } from "@/behaviors/useRemainingTime";
 import { type InferenceProgress, inferenceProgressOf } from "@/domain/inferenceProgress";
 
@@ -12,13 +13,13 @@ export interface ShownInferenceProgress {
   readonly progress: InferenceProgress | null;
   /** E.g. "3 min left", or null until it can be told. */
   readonly remaining: string | null;
-  /** Cancels the run without saying in the tab's title that it is done. */
+  /** Cancels the run without marking the tab's icon as done. */
   readonly cancel: () => void;
 }
 
 /**
  * Progress of the running inference with the time it still takes, also shown in the title of the browser's tab;
- * a run that ends while the tab is in the background leaves "Done" there until the tab is shown again.
+ * a run that ends while the tab is in the background marks the tab's icon with a dot until the tab is shown again.
  */
 export function useInferenceProgress(source: ProgressSource, onCancel: () => void): ShownInferenceProgress {
   const progress = inferenceProgressOf(source);
@@ -51,8 +52,12 @@ export function useInferenceProgress(source: ProgressSource, onCancel: () => voi
 
   useEffect(() => {
     if (countText !== null) document.title = `${countText}${remaining === null ? "" : ` · ${remaining}`} – ${PAGE_TITLE}`;
-    else document.title = isDoneUnseen ? `Done – ${PAGE_TITLE}` : PAGE_TITLE;
-  }, [countText, remaining, isDoneUnseen]);
+    else document.title = PAGE_TITLE;
+  }, [countText, remaining]);
+
+  useEffect(() => {
+    showTabIconMark(isDoneUnseen);
+  }, [isDoneUnseen]);
 
   const cancel = () => {
     setIsCancelled(true);

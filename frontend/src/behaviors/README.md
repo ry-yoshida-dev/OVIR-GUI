@@ -11,6 +11,7 @@ Reusable logic built on React hooks, with no knowledge of a specific feature.
 | [download.ts](download.ts) | Saves data as a file through the browser. |
 | [errorReports.ts](errorReports.ts) | Records where each action started and holds the error to show beside it, passing errors with no place on screen on. |
 | [pressKeys.ts](pressKeys.ts) | Lets Enter and Space press a clickable element that is not a button. |
+| [tabIconMark.ts](tabIconMark.ts) | Shows or hides a dot on the tab icon telling that something finished while the tab was away. |
 | [typingTarget.ts](typingTarget.ts) | Tells whether keys are being typed into a field. |
 | [useActionRunner.ts](useActionRunner.ts) | Runs server requests, showing their errors beside the control that started them, and asks before skipping reference-only classes. |
 | [useAsyncResource.ts](useAsyncResource.ts) | Loads a value asynchronously per key, keeping the answer of the latest request that has settled; also an accumulating variant. |
