@@ -1,0 +1,55 @@
+.menu {
+  position: fixed;
+  z-index: var(--layer-floating);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-large);
+  box-shadow: var(--shadow);
+  padding: 4px;
+  min-width: 180px;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.menu-item:hover {
+  background: var(--accent-soft);
+}
+
+.menu-item.disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.menu-item .shortcut {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: var(--font-size-caption);
+}
+
+.menu-item.menu-control {
+  cursor: default;
+}
+
+.menu-item.menu-control:hover {
+  background: none;
+}
+
+.menu-control-slot {
+  margin-left: auto;
+  padding-left: 12px;
+}
+
+.menu-separator {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 2px;
+}
+

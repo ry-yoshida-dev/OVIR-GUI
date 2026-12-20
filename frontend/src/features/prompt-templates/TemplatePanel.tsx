@@ -5,6 +5,7 @@ import { PLAIN_TEMPLATE, wordsOf } from "@/domain/textTemplate";
 import { TrashGlyph } from "@/components/Glyphs";
 import { MixedCheckbox } from "@/components/MixedCheckbox";
 import { TemplateWordsField } from "./TemplateWordsField";
+import "./PromptTemplates.css";
 
 export interface TemplateChoice {
   readonly saved: readonly string[];

@@ -1,6 +1,7 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useDismiss } from "@/behaviors/useDismiss";
 import { placeInViewport } from "@/domain/viewportPlacement";
+import "./PopoverButton.css";
 
 interface PopoverButtonProps {
   readonly className: string;

@@ -1,0 +1,424 @@
+.popover.aggregation-panel {
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  padding: 0;
+  gap: 0;
+}
+
+.aggregation-controls {
+  display: grid;
+  grid-template-columns: 150px max-content 120px 1fr;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 10px 14px 12px;
+}
+
+.aggregation-row-label,
+.aggregation-row {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius);
+  margin: -3px -6px;
+  padding: 3px 6px;
+}
+
+.aggregation-row-label {
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.aggregation-row {
+  display: grid;
+  grid-column: 2 / -1;
+  grid-template-columns: subgrid;
+}
+
+.aggregation-heading {
+  color: var(--text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.aggregation-row-label.hl,
+.aggregation-row.hl {
+  background: var(--accent-soft);
+}
+
+.aggregation-row-label.drop-target,
+.aggregation-row.drop-target {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.aggregation-row .segmented {
+  flex: none;
+}
+
+.aggregation-row .segmented button {
+  flex: none;
+  padding: 3px 10px;
+  font-size: var(--font-size-small);
+}
+
+.drag-handle {
+  padding: 2px;
+  border-radius: var(--radius);
+  color: var(--text-faint);
+  font-size: 14px;
+  line-height: 1;
+  cursor: grab;
+}
+
+.drag-handle:hover {
+  background: var(--row-hover);
+  color: var(--text-muted);
+}
+
+.drag-handle.inactive {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.drag-handle.inactive:hover {
+  background: none;
+  color: var(--text-faint);
+}
+
+button.aggregation-method {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 3px 8px;
+  font-size: var(--font-size-small);
+  text-align: left;
+}
+
+button.aggregation-method.open {
+  border-color: var(--accent);
+}
+
+.aggregation-method-chevron {
+  color: var(--text-faint);
+  font-size: 10px;
+}
+
+.menu.aggregation-method-menu {
+  width: 300px;
+  outline: none;
+}
+
+.aggregation-method-menu-heading {
+  padding: 4px 10px 6px;
+  color: var(--text-faint);
+  font-size: var(--font-size-caption);
+}
+
+.menu-item.aggregation-method-option {
+  align-items: flex-start;
+  white-space: normal;
+}
+
+.menu-item.aggregation-method-option.active {
+  background: var(--accent-soft);
+}
+
+.aggregation-method-check {
+  flex: none;
+  width: 12px;
+  line-height: 18px;
+}
+
+.aggregation-method-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.aggregation-method-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-weight: 600;
+}
+
+.aggregation-method-formula {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.aggregation-method-text {
+  flex: 1;
+}
+
+.aggregation-method-description {
+  color: var(--text-muted);
+  font-size: var(--font-size-small);
+}
+
+.aggregation-together {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  font-size: var(--font-size-small);
+}
+
+.aggregation-together:has(input:disabled) {
+  color: var(--text-faint);
+}
+
+.aggregation-note {
+  grid-column: 1 / -1;
+  color: var(--text-faint);
+  font-size: var(--font-size-caption);
+}
+
+.aggregation-note.rerun {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.aggregation-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.aggregation-summary + .aggregation-summary {
+  margin-top: 2px;
+}
+
+.aggregation-summary-unit {
+  min-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  font-size: var(--font-size-small);
+}
+
+.aggregation-chip {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  line-height: 17px;
+}
+
+.aggregation-chip.idle {
+  background: var(--chip-bg);
+  color: var(--text-faint);
+}
+
+.aggregation-diagram {
+  --diagram-ink: oklch(0.24 0.02 270);
+  --diagram-muted: oklch(0.5 0.016 270);
+  --diagram-faint: oklch(0.82 0.008 270);
+  --diagram-band: oklch(0.965 0.004 270);
+  --diagram-surface: oklch(1 0 0);
+  --diagram-dog: oklch(0.52 0.16 262);
+  --diagram-dog-soft: oklch(0.52 0.16 262 / 0.13);
+  --diagram-puppy: oklch(0.56 0.13 228);
+  --diagram-puppy-soft: oklch(0.56 0.13 228 / 0.13);
+  --diagram-cat: oklch(0.52 0.13 152);
+  --diagram-cat-soft: oklch(0.52 0.13 152 / 0.13);
+  --diagram-agg: oklch(0.62 0.18 45);
+  padding: 12px 14px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+@media (prefers-color-scheme: dark) {
+  .aggregation-diagram {
+    --diagram-ink: oklch(0.9 0.006 270);
+    --diagram-muted: oklch(0.7 0.012 270);
+    --diagram-faint: oklch(0.42 0.01 270);
+    --diagram-band: oklch(0.26 0.006 265);
+    --diagram-surface: oklch(0.215 0.006 265);
+    --diagram-dog: oklch(0.72 0.13 262);
+    --diagram-dog-soft: oklch(0.72 0.13 262 / 0.16);
+    --diagram-puppy: oklch(0.76 0.11 228);
+    --diagram-puppy-soft: oklch(0.76 0.11 228 / 0.16);
+    --diagram-cat: oklch(0.74 0.12 152);
+    --diagram-cat-soft: oklch(0.74 0.12 152 / 0.16);
+    --diagram-agg: oklch(0.74 0.15 50);
+  }
+}
+
+.aggregation-diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--font);
+}
+
+.aggregation-diagram .mono {
+  font-family: var(--mono);
+}
+
+.aggregation-diagram .fill-ink {
+  fill: var(--diagram-ink);
+}
+
+.aggregation-diagram .fill-muted {
+  fill: var(--diagram-muted);
+}
+
+.aggregation-diagram .fill-faint {
+  fill: var(--diagram-faint);
+}
+
+.aggregation-diagram .fill-agg {
+  fill: var(--diagram-agg);
+}
+
+.aggregation-diagram .stroke-ink {
+  stroke: var(--diagram-ink);
+  stroke-width: 1.3;
+}
+
+.aggregation-diagram .stroke-faint {
+  stroke: var(--diagram-faint);
+  stroke-width: 1.2;
+}
+
+.aggregation-diagram .stroke-agg {
+  stroke: var(--diagram-agg);
+  stroke-width: 2;
+}
+
+.aggregation-diagram .box-object {
+  fill: var(--diagram-band);
+  stroke: var(--diagram-ink);
+  stroke-width: 1.3;
+}
+
+.aggregation-diagram .box-template {
+  fill: var(--diagram-surface);
+  stroke: var(--diagram-muted);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.aggregation-diagram .box-encoder {
+  fill: var(--diagram-band);
+  stroke: var(--diagram-ink);
+  stroke-width: 1.3;
+}
+
+.aggregation-diagram .box-image {
+  fill: var(--diagram-band);
+  stroke: var(--diagram-muted);
+  stroke-width: 1.2;
+}
+
+.aggregation-diagram .box-value {
+  fill: var(--diagram-surface);
+  stroke: var(--diagram-muted);
+  stroke-width: 1;
+}
+
+.aggregation-diagram .group-agg {
+  fill: none;
+  stroke: var(--diagram-agg);
+  stroke-width: 1.8;
+}
+
+.aggregation-diagram .pick {
+  fill: none;
+  stroke: var(--diagram-ink);
+  stroke-width: 1.6;
+}
+
+.aggregation-diagram .stroke-muted {
+  stroke: var(--diagram-muted);
+  stroke-width: 1.3;
+}
+
+.aggregation-diagram .op-node {
+  fill: var(--diagram-surface);
+  stroke: var(--diagram-ink);
+  stroke-width: 1.3;
+}
+
+.aggregation-diagram .cell-dog {
+  fill: var(--diagram-dog-soft);
+  stroke: var(--diagram-dog);
+  stroke-width: 1;
+}
+
+.aggregation-diagram .cell-puppy {
+  fill: var(--diagram-puppy-soft);
+  stroke: var(--diagram-puppy);
+  stroke-width: 1;
+}
+
+.aggregation-diagram .cell-cat {
+  fill: var(--diagram-cat-soft);
+  stroke: var(--diagram-cat);
+  stroke-width: 1;
+}
+
+.aggregation-diagram .merged-dog {
+  fill: var(--diagram-dog-soft);
+  stroke: var(--diagram-dog);
+  stroke-width: 2;
+}
+
+.aggregation-diagram .merged-puppy {
+  fill: var(--diagram-puppy-soft);
+  stroke: var(--diagram-puppy);
+  stroke-width: 2;
+}
+
+.aggregation-diagram .merged-cat {
+  fill: var(--diagram-cat-soft);
+  stroke: var(--diagram-cat);
+  stroke-width: 2;
+}
+
+.aggregation-diagram .class-dog {
+  fill: var(--diagram-surface);
+  stroke: var(--diagram-dog);
+  stroke-width: 1.8;
+}
+
+.aggregation-diagram .class-cat {
+  fill: var(--diagram-surface);
+  stroke: var(--diagram-cat);
+  stroke-width: 1.8;
+}
+
+.aggregation-diagram .bracket-dog {
+  stroke: var(--diagram-dog);
+  stroke-width: 1.5;
+}
+
+.aggregation-diagram .bracket-cat {
+  stroke: var(--diagram-cat);
+  stroke-width: 1.5;
+}
+
+.aggregation-diagram .ink-dog {
+  fill: var(--diagram-dog);
+}
+
+.aggregation-diagram .ink-puppy {
+  fill: var(--diagram-puppy);
+}
+
+.aggregation-diagram .ink-cat {
+  fill: var(--diagram-cat);
+}
+
+.aggregation-diagram svg.is-highlighting .diagram-step:not(.hl) {
+  opacity: 0.25;
+}
+

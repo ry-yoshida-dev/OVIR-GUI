@@ -11,6 +11,7 @@ Video playback with findings.
 | [CountChart.tsx](CountChart.tsx) | Chart of finding counts along a video. |
 | [FrameFindings.tsx](FrameFindings.tsx) | Findings kept on the frame in view, counted per class. |
 | [LivePlaybackGate.tsx](LivePlaybackGate.tsx) | Holds playback just behind a live run. |
+| [Playback.css](Playback.css) | Styles of video playback, the timeline and the video findings panel. |
 | [PlaybackCursor.tsx](PlaybackCursor.tsx) | Line over the count chart at the frame in view. |
 | [TimelineMarks.tsx](TimelineMarks.tsx) | Inferred frames and class rows of the timeline. |
 | [usePlayedFrame.ts](usePlayedFrame.ts) | Frame in view, for the components that draw every played frame. |

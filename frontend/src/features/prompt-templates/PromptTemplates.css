@@ -1,0 +1,209 @@
+.template-field,
+.aggregation-field {
+  min-width: 0;
+}
+
+.template-field-first {
+  white-space: nowrap;
+}
+
+.template-field-first .template-text {
+  overflow-wrap: normal;
+}
+
+.template-text {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.template-slot {
+  display: inline-block;
+  margin: 0 4px;
+  padding: 0 5px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: var(--font-size-caption);
+  line-height: 15px;
+  vertical-align: 1px;
+}
+
+.popover.template-panel {
+  width: 620px;
+  padding: 0;
+  gap: 0;
+}
+
+.template-panel-header,
+.template-panel-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.template-panel-header {
+  border-bottom: 1px solid var(--border);
+}
+
+.template-panel-footer {
+  border-top: 1px solid var(--border);
+}
+
+.template-panel-header .grow,
+.template-section-heading .grow {
+  flex: 1;
+}
+
+.template-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 4px;
+  color: var(--text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.template-section-heading .template-count {
+  color: var(--text-faint);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.template-section-heading input,
+.template-section-heading button {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.template-note {
+  color: var(--text-faint);
+  font-size: var(--font-size-caption);
+  font-weight: 400;
+}
+
+input.template-search {
+  width: 150px;
+  font-size: var(--font-size-small);
+}
+
+.template-table-wrap {
+  max-height: 380px;
+  overflow: auto;
+}
+
+table.grid.template-table td {
+  height: 32px;
+  white-space: normal;
+  overflow: visible;
+}
+
+table.grid.template-table th {
+  cursor: default;
+}
+
+table.grid.template-table .template-check {
+  width: 34px;
+  padding-left: 12px;
+  text-align: center;
+}
+
+table.grid.template-table .template-actions {
+  width: 36px;
+  text-align: right;
+}
+
+.template-remove {
+  color: var(--text-faint);
+  visibility: hidden;
+}
+
+table.grid.template-table tr:hover .template-remove,
+.template-remove:focus-visible {
+  visibility: visible;
+}
+
+table.grid.template-table tr.template-none td {
+  border-bottom-color: var(--border);
+}
+
+.template-none-name {
+  margin-right: 8px;
+  font-weight: 600;
+}
+
+tr.template-none.unused .template-none-name {
+  color: var(--text-muted);
+}
+
+.template-note code {
+  font-family: var(--mono);
+}
+
+table.grid.template-table tr.template-adding td {
+  background: var(--accent-soft);
+}
+
+table.grid.template-table td.template-empty {
+  color: var(--text-faint);
+  font-size: var(--font-size-small);
+}
+
+.template-words {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 2px 0;
+}
+
+.template-words-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.template-words input {
+  padding: 3px 3px;
+  flex: none;
+  max-width: 100%;
+  min-width: 0;
+  border-color: transparent;
+  background: transparent;
+  font-family: var(--mono);
+  font-size: var(--font-size-small);
+}
+
+.template-words:hover input,
+.template-words.focused input {
+  border-color: var(--border-strong);
+  background: var(--panel);
+}
+
+.template-words input:focus {
+  border-color: var(--accent);
+}
+
+.template-words .template-slot {
+  margin: 0 2px;
+}
+
+tr.unused .template-words input {
+  color: var(--text-muted);
+}
+
+.template-example {
+  color: var(--text-muted);
+  font-size: var(--font-size-caption);
+}
+
+.template-example code {
+  font-family: var(--mono);
+  color: var(--text);
+}
+

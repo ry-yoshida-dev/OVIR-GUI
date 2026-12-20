@@ -7,6 +7,7 @@ import { useAsyncResource } from "@/behaviors/useAsyncResource";
 import { onPressKeys } from "@/behaviors/pressKeys";
 import { Dialog } from "@/components/Dialog";
 import { commandKeyText } from "@/domain/shortcutText";
+import "./FileBrowser.css";
 
 export type BrowseMode = "media" | "images" | "directory";
 

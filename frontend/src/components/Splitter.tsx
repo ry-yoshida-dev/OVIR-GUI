@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useRef } from "react";
 import { usePointerDrag } from "@/behaviors/usePointerDrag";
+import "./Splitter.css";
 
 interface SplitterProps {
   /** What the splitter resizes, read out by screen readers. */

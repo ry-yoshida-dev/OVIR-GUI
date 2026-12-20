@@ -9,6 +9,7 @@ Class list editing and the dialogs around it.
 | Component | Responsibility |
 |---|---|
 | [ClassEditor.tsx](ClassEditor.tsx) | Tree editor of classes and their prompts: text, reference images and drawings on pictures. |
+| [Classes.css](Classes.css) | Styles of the class list, class sets and class dialogs. |
 | [ClassSetDialog.tsx](ClassSetDialog.tsx) | Saves and loads class sets. |
 | [ClassTextDialog.tsx](ClassTextDialog.tsx) | Edits the class list as text. |
 | [LabelModePicker.tsx](LabelModePicker.tsx) | Field choosing whether a classified picture gets its best class or every class reaching its minimum, pictured on class scores. |

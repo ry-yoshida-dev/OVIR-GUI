@@ -9,6 +9,7 @@ import {
   unplaceError,
 } from "@/behaviors/errorReports";
 import { type BubblePlacement, placeBubble } from "@/domain/viewportPlacement";
+import "./ErrorLayer.css";
 
 const VIEWPORT_MARGIN = 8;
 const MAXIMUM_BUBBLE_WIDTH = 360;

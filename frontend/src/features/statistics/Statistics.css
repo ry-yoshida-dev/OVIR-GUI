@@ -223,7 +223,6 @@
   margin-top: auto;
 }
 
-
 .statistics-card {
   background: var(--panel);
   border: 1px solid var(--border);
@@ -578,7 +577,6 @@ button.threshold-card-reset {
   position: relative;
   height: 104px;
   cursor: ew-resize;
-  outline: none;
   touch-action: none;
 }
 

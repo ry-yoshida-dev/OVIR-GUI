@@ -22,6 +22,7 @@ import { DistributionChartRow } from "./DistributionChartRow";
 import { ResultsHeading } from "@/features/findings/ResultsHeading";
 import { BoxPairGlyph, ReviewAxis } from "./ReviewAxis";
 import { ScoreChartRow } from "./ScoreChartRow";
+import "./Review.css";
 
 interface ReviewPanelProps {
   readonly classes: readonly ClassEntry[];

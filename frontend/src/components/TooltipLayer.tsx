@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { placeAtAnchor, type ViewportPosition } from "@/domain/viewportPlacement";
+import "./TooltipLayer.css";
 
 const SHOW_DELAY_MS = 250;
 const WARM_PERIOD_MS = 600;

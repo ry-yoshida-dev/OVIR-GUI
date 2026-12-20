@@ -15,6 +15,7 @@ import { PlayerErrorBoundary } from "./PlayerErrorBoundary";
 import { ScorePanel } from "@/features/findings/ScorePanel";
 import { type HighlightedFinding, type VideoPlayback, VideoResultPlayer } from "@/features/playback/VideoResultPlayer";
 import { ZoomableImage } from "./ZoomableImage";
+import "./Canvas.css";
 
 interface ResultViewerProps {
   readonly current: CurrentPicture | null;

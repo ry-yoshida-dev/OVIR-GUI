@@ -1,0 +1,462 @@
+.result-table .template-text {
+  font-family: inherit;
+}
+
+table.grid th .funnel {
+  display: inline-block;
+  vertical-align: -2px;
+  color: var(--accent);
+  margin-left: 4px;
+}
+
+table.grid th .funnel .icon-glyph {
+  width: 12px;
+  height: 12px;
+}
+
+td.ellipsis {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.score-panel {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  min-width: 240px;
+  max-width: 46%;
+  max-height: calc(100% - 20px);
+  overflow-y: auto;
+  background: var(--overlay-bg);
+  color: var(--overlay-text);
+  box-shadow: 0 0 0 1px var(--canvas-line), 0 4px 14px rgba(15, 20, 30, 0.12);
+  border-radius: var(--radius-large);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--font-size-small);
+  pointer-events: auto;
+  backdrop-filter: blur(4px);
+}
+
+.score-line {
+  display: grid;
+  grid-template-columns: 10px minmax(60px, 1fr) 90px 44px;
+  align-items: center;
+  gap: 6px;
+  cursor: default;
+}
+
+.score-line .swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.score-line .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.score-line .bar {
+  height: 6px;
+  background: var(--overlay-track);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.score-line .bar > span {
+  display: block;
+  height: 100%;
+}
+
+.score-line .value {
+  text-align: right;
+  font-family: var(--mono);
+}
+
+.score-line.top .name {
+  font-weight: 700;
+}
+
+.score-line.top {
+  cursor: pointer;
+}
+
+.score-line.rejected .name {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.score-more {
+  align-self: flex-start;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: var(--overlay-muted);
+  font-size: var(--font-size-caption);
+  cursor: pointer;
+}
+
+.score-more:hover {
+  color: var(--overlay-text);
+  text-decoration: underline;
+}
+
+.score-line.compared {
+  grid-template-columns: 10px 1fr;
+  border-top: 1px solid var(--canvas-line);
+  padding-top: 4px;
+  opacity: 0.85;
+  font-style: italic;
+}
+
+.results-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 4px 12px;
+  min-height: 36px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  user-select: none;
+}
+
+.results-heading .media-kind-glyph {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.results-heading-title {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.results-heading button.small {
+  padding: 1px 6px;
+}
+
+.results-heading .export-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-large);
+  background: var(--action-fill);
+  color: var(--accent-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.results-heading .export-button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+/* Stands where the Export button was, as tall as it, so that the heading keeps its height while an export runs. */
+.results-heading .export-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 30px;
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+
+.results-heading .filter-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+
+.results-heading .filter-button .icon-glyph {
+  width: 13px;
+  height: 13px;
+}
+
+.results-heading .filter-button.active {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.results-heading .filter-button.open {
+  border-color: var(--accent);
+}
+
+.filter-panel {
+  position: fixed;
+  z-index: var(--layer-floating);
+  width: 520px;
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  cursor: default;
+}
+
+.filter-panel-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 6px;
+  background: var(--panel-alt);
+  border-right: 1px solid var(--border);
+}
+
+.filter-panel-tally {
+  padding: 4px 8px 8px;
+  font-size: var(--font-size-small);
+  color: var(--text-muted);
+}
+
+.filter-panel-tally b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-panel-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+}
+
+.filter-panel-item:hover:not(:disabled) {
+  background: var(--row-hover);
+}
+
+.filter-panel-item.selected,
+.filter-panel-item.selected:hover:not(:disabled) {
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.filter-panel-item-label {
+  font-weight: 500;
+}
+
+.filter-panel-item-state {
+  font-size: var(--font-size-caption);
+  color: var(--text-faint);
+}
+
+.filter-panel-item.filtered .filter-panel-item-state {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.filter-panel-clear {
+  align-self: flex-start;
+  margin: 6px 4px 0;
+  color: var(--text-muted);
+}
+
+.filter-panel-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 12px 16px 14px;
+  overflow: auto;
+  contain: size;
+}
+
+.filter-panel-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-panel-detail-title {
+  font-weight: 600;
+}
+
+.filter-value-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.filter-value-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 96px) minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.filter-value-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.filter-value-bar {
+  height: 6px;
+  border-radius: var(--radius);
+  background: var(--timeline-bg);
+  overflow: hidden;
+}
+
+.filter-value-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius);
+}
+
+.filter-value-share {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.filter-value-row.off {
+  color: var(--text-faint);
+}
+
+.filter-value-row.off .filter-value-bar > span {
+  opacity: 0.25;
+}
+
+.filter-range-track {
+  position: relative;
+  flex: none;
+  height: 72px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.filter-range-track .score-chart-bars rect.muted {
+  fill: var(--border-strong);
+}
+
+.filter-range-handle {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  border-left: 2px solid var(--accent);
+  transform: translateX(-1px);
+  pointer-events: none;
+}
+
+.filter-range-handle::after {
+  content: "";
+  position: absolute;
+  left: -7px;
+  bottom: -8px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+}
+
+.filter-range-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-range-fields {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-small);
+  color: var(--text-muted);
+}
+
+.results-heading .export-button .panel-glyph {
+  width: 16px;
+  height: 16px;
+}
+
+.result-table {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.results-heading .chevron {
+  transition: transform 0.15s;
+  display: inline-block;
+  color: var(--text-muted);
+}
+
+.results-heading.collapsed .chevron {
+  transform: rotate(-90deg);
+}
+
+.results-heading-controls {
+  display: contents;
+  cursor: default;
+}
+
+.swatch.inline-swatch {
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+
+.outdated-mark {
+  color: var(--warning);
+  margin-right: 4px;
+}
+
+.score-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+  margin-left: 8px;
+  border-bottom: 1px solid var(--overlay-track);
+  vertical-align: -2px;
+}
+
+.score-bar {
+  position: relative;
+  flex: none;
+  width: 4px;
+  height: 100%;
+}
+
+.score-bar-fill {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 1px 1px 0 0;
+  background: currentColor;
+}
+
+.score-bar.below .score-bar-fill {
+  background: var(--text-faint);
+}
+

@@ -9,6 +9,7 @@ import { PromptKindTile } from "@/features/classes/class-tree/PromptKindTile";
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from "./PromptOverlay";
 import { PromptList } from "./PromptList";
 import { commandKeyText, shortcutText } from "@/domain/shortcutText";
+import "./PicturePrompts.css";
 
 interface PromptToolbarProps {
   readonly editor: PicturePromptEditor;

@@ -9,6 +9,7 @@ Result table of the results pane and the compared result profiles.
 | Component | Responsibility |
 |---|---|
 | [FilterPanel.tsx](FilterPanel.tsx) | Filter popover of a result table column. |
+| [Findings.css](Findings.css) | Styles of the result table, its filters and the results heading. |
 | [ProfileTable.tsx](ProfileTable.tsx) | Table of result profiles to show and compare. |
 | [RangeFacet.tsx](RangeFacet.tsx) | Range filter over a numeric column. |
 | [ResultTable.tsx](ResultTable.tsx) | Table of findings. |

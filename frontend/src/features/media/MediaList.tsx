@@ -11,6 +11,7 @@ import { onPressKeys } from "@/behaviors/pressKeys";
 import { useStableCallback } from "@/behaviors/useStableCallback";
 import { useMenu } from "@/components/Menu";
 import { MixedCheckbox } from "@/components/MixedCheckbox";
+import "./Media.css";
 
 interface MediaListProps {
   readonly media: readonly MediaEntry[];

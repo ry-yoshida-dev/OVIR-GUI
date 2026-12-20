@@ -40,6 +40,7 @@ import type { UnusedPromptKind } from "@/domain/unusedPrompt";
 import { LabelModePicker } from "./LabelModePicker";
 import { type MenuEntry, useMenu } from "@/components/Menu";
 import { useClassSetLoader } from "./useClassSetLoader";
+import "./Classes.css";
 
 interface ClassEditorProps {
   readonly isUsed: boolean;

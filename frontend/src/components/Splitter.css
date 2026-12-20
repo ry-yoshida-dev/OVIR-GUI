@@ -1,0 +1,20 @@
+.splitter {
+  width: 8px;
+  cursor: col-resize;
+  flex: none;
+  background: transparent;
+  border-radius: var(--radius);
+  z-index: 2;
+}
+
+.splitter:hover,
+.splitter.active {
+  background: var(--accent-soft);
+}
+
+.splitter.horizontal {
+  width: auto;
+  height: 8px;
+  cursor: row-resize;
+}
+

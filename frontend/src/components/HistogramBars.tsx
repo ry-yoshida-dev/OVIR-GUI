@@ -1,4 +1,5 @@
 import { ScoreHistogram } from "@/domain/scoreHistogram";
+import "./HistogramBars.css";
 
 interface HistogramBarsProps {
   readonly histogram: ScoreHistogram;

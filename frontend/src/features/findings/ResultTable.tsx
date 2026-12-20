@@ -29,6 +29,7 @@ import { ResultsHeading } from "./ResultsHeading";
 import { ScoreBars } from "./ScoreBars";
 import { TemplateText } from "@/features/prompt-templates/TemplateText";
 import { shortcutText } from "@/domain/shortcutText";
+import "./Findings.css";
 
 interface ResultTableProps {
   readonly task: TaskValue;

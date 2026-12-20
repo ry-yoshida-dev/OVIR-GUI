@@ -1,6 +1,7 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { placeAtAnchor } from "@/domain/viewportPlacement";
 import { InfoGlyph } from "./Glyphs";
+import "./InfoTip.css";
 
 interface InfoTipProps {
   readonly label: string;

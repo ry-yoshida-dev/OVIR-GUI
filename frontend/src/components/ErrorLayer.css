@@ -1,0 +1,58 @@
+.field-error {
+  color: var(--danger);
+  font-size: var(--font-size-small);
+  white-space: normal;
+}
+
+.field-error.floating {
+  position: fixed;
+  z-index: var(--layer-error);
+  max-width: 360px;
+  padding: 0 4px;
+  margin-left: -4px;
+  background: var(--panel);
+  border-radius: var(--radius);
+}
+
+/* The error of a button or a click, pointing at it from above, or from below with the class below. */
+.error-bubble {
+  position: fixed;
+  z-index: var(--layer-error);
+  box-sizing: border-box;
+  max-width: 360px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--danger);
+  border-radius: var(--radius-large);
+  box-shadow: var(--shadow);
+}
+
+.error-bubble .body {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.error-bubble-arrow {
+  position: absolute;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  transform: rotate(45deg);
+}
+
+.error-bubble.below .error-bubble-arrow {
+  top: -7px;
+  bottom: auto;
+  transform: rotate(225deg);
+}
+

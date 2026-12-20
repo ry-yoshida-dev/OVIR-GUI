@@ -9,6 +9,7 @@ Picture viewer of the center pane.
 | Component | Responsibility |
 |---|---|
 | [BoxShape.tsx](BoxShape.tsx) | Box drawn over a picture as SVG, used for reference boxes. |
+| [Canvas.css](Canvas.css) | Styles of the picture viewer, its view settings and the car pictures explaining settings. |
 | [CopyPictureButton.tsx](CopyPictureButton.tsx) | Copies the shown picture with its annotations. |
 | [PlayerErrorBoundary.tsx](PlayerErrorBoundary.tsx) | Catches video player errors so the viewer can fall back. |
 | [ResultViewer.tsx](ResultViewer.tsx) | Shows the current picture or video frame with its findings. |

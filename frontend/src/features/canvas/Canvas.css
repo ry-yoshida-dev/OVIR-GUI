@@ -1,0 +1,366 @@
+.viewer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+}
+
+.viewer.panning {
+  cursor: grabbing;
+}
+
+.viewer.drawing {
+  cursor: crosshair;
+}
+
+.viewer.over-finding {
+  cursor: pointer;
+}
+
+.viewer svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.viewer .viewer-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.viewer .viewer-overlay {
+  pointer-events: visiblePainted;
+}
+
+.viewer-hud {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: var(--font-size-small);
+  color: var(--overlay-muted);
+  background: var(--overlay-bg);
+  box-shadow: 0 0 0 1px var(--canvas-line);
+  padding: 3px 8px;
+  border-radius: var(--radius);
+  pointer-events: none;
+}
+
+.viewer-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: var(--overlay-bg);
+  color: var(--overlay-text);
+  box-shadow: 0 0 0 1px var(--canvas-line), var(--shadow);
+  font-size: var(--font-size-small);
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+}
+
+.viewer-banner > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.viewer-banner .lead {
+  font-weight: 600;
+}
+
+.viewer-banner .muted {
+  color: var(--overlay-muted);
+}
+
+.viewer-banner .hint-pin {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+}
+
+.viewer-banner .hint-pin.positive {
+  background: #16a34a;
+}
+
+.viewer-banner .hint-pin.negative {
+  background: #dc2626;
+}
+
+.viewer-anchored {
+  position: absolute;
+  transform: translate(16px, 12px);
+}
+
+.view-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.view-settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.view-settings-section + .view-settings-section {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.view-settings-heading {
+  margin: 0;
+  font-size: var(--font-size-caption);
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.view-choice-tiles {
+  display: grid;
+  gap: 6px;
+}
+
+.view-choice {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px 5px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  font-size: var(--font-size-caption);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.view-choice:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.view-choice[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 600;
+}
+
+.view-choice:disabled {
+  cursor: default;
+}
+
+.view-choice-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 156px;
+  align-items: center;
+  gap: 10px;
+}
+
+.view-choice-row.disabled {
+  opacity: 0.45;
+}
+
+.view-choice-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1.25;
+}
+
+.view-choice-note {
+  font-size: var(--font-size-caption);
+  color: var(--text-faint);
+}
+
+.view-settings-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: var(--font-size-caption);
+  color: var(--text-muted);
+}
+
+.view-settings-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.view-settings-sliders {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 8px;
+}
+
+.view-settings-sliders label {
+  color: var(--text-muted);
+}
+
+.view-settings-sliders input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.view-settings-sliders output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.view-settings-sliders .disabled {
+  opacity: 0.45;
+}
+
+.car-picture {
+  display: block;
+  flex: none;
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.car-picture.bare {
+  box-shadow: none;
+  background: none;
+}
+
+.car-picture-frame {
+  fill: var(--panel);
+  stroke: var(--border-strong);
+}
+
+.car-picture-time {
+  stroke: var(--text-muted);
+  stroke-width: 1.4;
+}
+
+.car-picture-time-head {
+  fill: var(--text-muted);
+}
+
+.car-picture-plus {
+  font: 600 12px var(--font);
+  fill: var(--text-muted);
+  text-anchor: middle;
+}
+
+.car-picture-car {
+  fill: oklch(0.72 0.012 260);
+}
+
+.car-picture-car-window {
+  fill: oklch(0.92 0.005 260);
+}
+
+.car-picture-car-wheel {
+  fill: oklch(0.4 0.012 260);
+}
+
+.car-picture-mask {
+  fill: var(--picture-finding);
+  fill-opacity: 0.5;
+  stroke: var(--picture-finding);
+  stroke-width: 1.3;
+}
+
+.car-picture-mask.second {
+  fill: oklch(0.62 0.17 15);
+  stroke: oklch(0.62 0.17 15);
+}
+
+.car-picture-mask.third {
+  fill: oklch(0.55 0.17 290);
+  stroke: oklch(0.55 0.17 290);
+}
+
+.car-picture-box,
+.car-picture-frame-box {
+  fill: none;
+  stroke: var(--picture-finding);
+  stroke-width: 1.8;
+}
+
+.car-picture-box.filled {
+  fill: var(--picture-finding);
+  fill-opacity: 0.22;
+}
+
+.car-picture-box.dashed {
+  stroke-dasharray: 5 3;
+}
+
+.car-picture-box.compared {
+  stroke: var(--picture-compared);
+  stroke-width: 1.6;
+  stroke-dasharray: 2.5 2;
+}
+
+.car-picture-frame-box {
+  stroke-width: 1.6;
+}
+
+.car-picture-tag {
+  fill: var(--picture-finding);
+}
+
+.car-picture-tag.compared {
+  fill: var(--picture-compared);
+}
+
+.car-picture-tag-text {
+  font: 600 8px var(--font);
+  fill: #ffffff;
+}
+
+.car-picture-key-line {
+  stroke: var(--picture-finding);
+  stroke-width: 2;
+}
+
+.car-picture-key-line.compared {
+  stroke: var(--picture-compared);
+  stroke-dasharray: 2.5 2;
+}
+
+.car-picture-panel {
+  fill: var(--panel);
+  stroke: var(--border-strong);
+}
+
+.car-picture-bar {
+  fill: var(--picture-finding);
+}
+
+.car-picture-timeline {
+  stroke: var(--timeline-mark);
+}
+
+.car-picture-tick {
+  stroke: var(--text-faint);
+  stroke-width: 1.2;
+}
+

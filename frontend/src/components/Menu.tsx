@@ -2,6 +2,7 @@ import { type KeyboardEvent, type ReactNode, useLayoutEffect, useState } from "r
 import { useDismiss } from "@/behaviors/useDismiss";
 import { restoreFocus } from "@/behaviors/useFocusScope";
 import { useViewportPosition } from "@/behaviors/useViewportPosition";
+import "./Menu.css";
 
 export interface MenuEntry {
   readonly label: ReactNode;

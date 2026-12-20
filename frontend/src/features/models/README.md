@@ -12,6 +12,7 @@ Model selection, model library, license consent and access to weights shared on 
 | [ModelBenchmarkChart.tsx](ModelBenchmarkChart.tsx) | Chart comparing model benchmarks. |
 | [ModelLibraryDialog.tsx](ModelLibraryDialog.tsx) | Dialog browsing and choosing models. |
 | [ModelPanel.tsx](ModelPanel.tsx) | Model settings of the setup pane. |
+| [Models.css](Models.css) | Styles of model selection, the model library and license consent. |
 | [SegmentationUsageFields.tsx](SegmentationUsageFields.tsx) | What a segmentation model segments and whether it tracks objects through videos. |
 | [TargetPicker.tsx](TargetPicker.tsx) | Field choosing what a segmentation model segments, from a table picturing each target. |
 | [TrackingPicker.tsx](TrackingPicker.tsx) | Field choosing whether objects are found in each video frame separately or tracked, pictured on three frames. |

@@ -1,0 +1,24 @@
+.chevron-glyph {
+  width: 16px;
+  height: 16px;
+  display: block;
+  transition: transform 0.15s;
+}
+
+.icon-glyph {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.save-glyph {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.panel-glyph {
+  width: 17px;
+  height: 17px;
+}
+

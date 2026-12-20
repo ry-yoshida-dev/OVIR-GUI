@@ -19,6 +19,7 @@ import type { PlaybackPosition } from "@/domain/playbackPosition";
 import { pictureKeyOf } from "@/domain/resultTable";
 import { type LiveRun, LivePlaybackGate } from "./LivePlaybackGate";
 import { ScorePanel } from "@/features/findings/ScorePanel";
+import "./Playback.css";
 
 export interface HighlightedFinding {
   readonly frame: number | null;

@@ -8,6 +8,7 @@ import { SegmentationUsageFields } from "./SegmentationUsageFields";
 import { AggregationField } from "@/features/aggregation/AggregationField";
 import { TemplateField } from "@/features/prompt-templates/TemplateField";
 import type { TemplateChoice } from "@/features/prompt-templates/TemplatePanel";
+import "./Models.css";
 
 interface ModelPanelProps {
   readonly model: ModelState;

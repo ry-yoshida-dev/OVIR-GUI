@@ -1,0 +1,12 @@
+.file-browser {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.file-browser .list {
+  height: 340px;
+  flex: none;
+}
+

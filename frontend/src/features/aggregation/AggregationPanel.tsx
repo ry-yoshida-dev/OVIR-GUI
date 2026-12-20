@@ -17,6 +17,7 @@ import { placeInViewport } from "@/domain/viewportPlacement";
 import { AggregationDiagram } from "./AggregationDiagram";
 import { AggregationMethodPicker } from "./AggregationMethodPicker";
 import { ResetGlyph } from "@/components/Glyphs";
+import "./Aggregation.css";
 
 interface AggregationPanelProps {
   readonly anchor: RefObject<HTMLElement | null>;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
+import "@/features/shell/Shell.css";
 import type { ClassDrawing, DrawingKindValue, TaskValue } from "@/api/types";
 import { type AppDialog, AppDialogs } from "@/features/shell/AppDialogs";
 import { BinderShape } from "@/features/shell/BinderShape";

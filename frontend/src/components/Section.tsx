@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { onPressKeys } from "@/behaviors/pressKeys";
 import { ChevronGlyph } from "./Glyphs";
+import "./Section.css";
 
 interface SectionProps {
   readonly title: string;

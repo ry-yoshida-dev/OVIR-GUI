@@ -2,6 +2,7 @@ import type { InferenceModeValue, InferenceState } from "@/api/types";
 import { GearGlyph } from "@/components/Glyphs";
 import { InferenceModeSettings } from "./InferenceModeSettings";
 import { PopoverButton } from "@/components/PopoverButton";
+import "./Inference.css";
 
 interface InferControlProps {
   /** Why inference cannot start now; null while it can. */

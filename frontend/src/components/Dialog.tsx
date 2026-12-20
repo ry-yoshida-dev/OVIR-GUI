@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useEffectEvent, useId, useRef } from "react";
 import { useFocusScope } from "@/behaviors/useFocusScope";
+import "./Dialog.css";
 
 const openDialogs: string[] = [];
 

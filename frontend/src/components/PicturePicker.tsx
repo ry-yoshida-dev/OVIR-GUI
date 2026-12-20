@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
 import { useDismiss } from "@/behaviors/useDismiss";
 import { useViewportPosition } from "@/behaviors/useViewportPosition";
+import "./PicturePicker.css";
 
 export interface PictureOption<T extends string> {
   readonly value: T;

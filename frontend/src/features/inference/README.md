@@ -9,6 +9,7 @@ Run controls and inference settings.
 | Component | Responsibility |
 |---|---|
 | [InferControl.tsx](InferControl.tsx) | Run button and its options; the button says why while it is disabled. |
+| [Inference.css](Inference.css) | Styles of the run controls and inference settings. |
 | [InferProgress.tsx](InferProgress.tsx) | Progress of the running inference under the run button, with its cancel button. |
 | [InferenceModeSettings.tsx](InferenceModeSettings.tsx) | Settings of the inference mode. |
 | [InferenceSettings.tsx](InferenceSettings.tsx) | Inference settings of the current task. |
