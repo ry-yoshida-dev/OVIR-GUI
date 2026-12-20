@@ -96,7 +96,7 @@ export function ResultViewer({
           <div className="drop-zone">
             <MediaKindBadges />
             <div className="headline">Drop images, videos or folders here</div>
-            <div className="small" style={{ color: "#aab0b8" }}>
+            <div className="small muted">
               Dropped files are uploaded to the server. Files already on the server can be opened by path.
             </div>
             <div className="row">

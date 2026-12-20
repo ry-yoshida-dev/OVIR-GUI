@@ -151,7 +151,7 @@ describe("FindingPainter.draw", () => {
       { isLabelShown: false },
       scene([instance(0, [0, 0, 10, 10], { color: "#00ff00" }), instance(1, [0, 0, 10, 10], { class_name: "dog" })]),
     );
-    expect(surface.callsOf("strokeRect").map((call) => call.stroke.color)).toEqual(["#00ff00", "#e6194b"]);
+    expect(surface.callsOf("strokeRect").map((call) => call.stroke.color)).toEqual(["#00ff00", "#0072b2"]);
   });
 
   it("fades rejected and below-minimum instances", () => {

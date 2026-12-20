@@ -6,7 +6,7 @@
   --border-strong: oklch(0.87 0.004 260);
   --text: oklch(0.23 0.02 260);
   --text-muted: oklch(0.47 0.018 260);
-  --text-faint: oklch(0.58 0.014 260);
+  --text-faint: oklch(0.53 0.014 260);
   --accent: oklch(0.63 0.19 42);
   --accent-soft: oklch(0.63 0.19 42 / 0.14);
   --accent-text: oklch(1 0 0);
@@ -258,11 +258,16 @@ textarea {
 
 input:focus,
 select:focus,
-textarea:focus,
-button:focus-visible {
+textarea:focus {
   outline: 2px solid var(--accent-soft);
   outline-offset: 0;
   border-color: var(--accent);
+}
+
+/* Buttons have no border of their own to light up, so the ring itself has to be seen. */
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 /* A field whose input the server refused, until it is changed; the message is shown by ErrorLayer or in place. */
@@ -5119,7 +5124,7 @@ button.picture-picker.open {
 }
 
 .score-chart:focus-visible .score-chart-area {
-  outline: 2px solid var(--accent-soft);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 

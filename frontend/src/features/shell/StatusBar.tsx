@@ -13,7 +13,7 @@ export function StatusBar({ state, localMessage, upload }: StatusBarProps) {
   const isExporting = state.export_activity !== "";
   return (
     <div className="statusbar">
-      <span className="message" title={localMessage ?? state.status.message}>
+      <span className="message" role="status" title={localMessage ?? state.status.message}>
         {localMessage ?? state.status.message}
       </span>
       {state.summary !== "" && (

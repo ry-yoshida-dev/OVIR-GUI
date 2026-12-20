@@ -1,7 +1,7 @@
 {
   "classes": [
     {
-      "color": "#e6194b",
+      "color": "#0072b2",
       "name": "person",
       "values": [
         0.9,
@@ -19,7 +19,7 @@
       ]
     },
     {
-      "color": "#4363d8",
+      "color": "#42d4f4",
       "name": "dog",
       "values": [
         0.5,

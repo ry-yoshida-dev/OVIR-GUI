@@ -2,25 +2,30 @@ from typing import ClassVar
 
 
 class ClassColors:
-    """Distinct, stable colors of class ids, shared by every view and by the images saved with boxes drawn."""
+    """
+    Distinct, stable colors of class ids, shared by every view and by the images saved with boxes drawn.
+
+    The first colors stay apart also for red-green color blindness, so that the first classes differ for everyone.
+    """
 
     HEX_COLORS: ClassVar[tuple[str, ...]] = (
-        "#e6194b",
+        "#0072b2",
         "#3cb44b",
-        "#4363d8",
+        "#42d4f4",
+        "#800000",
+        "#9a6324",
+        "#469990",
+        "#f032e6",
+        "#e6194b",
         "#f58231",
         "#911eb4",
-        "#42d4f4",
-        "#f032e6",
         "#bfef45",
+        "#4363d8",
         "#fabed4",
-        "#469990",
         "#dcbeff",
-        "#9a6324",
-        "#fffac8",
-        "#800000",
-        "#aaffc3",
         "#808000",
+        "#fffac8",
+        "#aaffc3",
         "#ffd8b1",
         "#000075",
     )

@@ -51,7 +51,8 @@ function restoreTitle(anchor: HTMLElement): void {
  *
  * While the pointer rests on an element with a `title`, the attribute is moved aside so the
  * browser's slow tooltip stays hidden, and it is put back when the pointer leaves. A control disabled inside a
- * `waits-for-job` group shows the title of the group beside itself, which says why it is disabled.
+ * `waits-for-job` group shows the title of the group beside itself, which says why it is disabled. A control
+ * reached with the keyboard shows its tooltip too.
  */
 export function TooltipLayer() {
   const [shown, setShown] = useState<ShownTooltip | null>(null);
@@ -106,18 +107,44 @@ export function TooltipLayer() {
       if (event.relatedTarget === null) release();
     };
 
+    // A control reached with the keyboard tells its title as if the pointer rested on it.
+    let isKeyboardUsed = false;
+    const onKeyDown = (): void => {
+      isKeyboardUsed = true;
+      hide();
+    };
+    const onPointerDown = (): void => {
+      isKeyboardUsed = false;
+      hide();
+    };
+    const onFocusIn = (event: FocusEvent): void => {
+      if (!isKeyboardUsed) return;
+      const hovered = hoveredOf(event.target);
+      release();
+      if (hovered === null) return;
+      current = hovered;
+      showTimer = window.setTimeout(() => show(hovered), SHOW_DELAY_MS);
+    };
+    const onFocusOut = (): void => {
+      if (isKeyboardUsed) release();
+    };
+
     document.addEventListener("pointerover", onPointerOver);
     document.addEventListener("pointerout", onPointerOut);
-    document.addEventListener("pointerdown", hide, true);
-    document.addEventListener("keydown", hide, true);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
     document.addEventListener("wheel", hide, { capture: true, passive: true });
     document.addEventListener("scroll", hide, true);
     window.addEventListener("blur", release);
     return () => {
       document.removeEventListener("pointerover", onPointerOver);
       document.removeEventListener("pointerout", onPointerOut);
-      document.removeEventListener("pointerdown", hide, true);
-      document.removeEventListener("keydown", hide, true);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("wheel", hide, true);
       document.removeEventListener("scroll", hide, true);
       window.removeEventListener("blur", release);

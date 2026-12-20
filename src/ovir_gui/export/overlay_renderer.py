@@ -23,7 +23,7 @@ class OverlayRenderer:
     MASK_OPACITY: ClassVar[float] = 0.45
     CLASSIFICATION_LINES: ClassVar[int] = 3
     LIGHT_LUMINANCE: ClassVar[float] = 0.6
-    FALLBACK_COLOR: ClassVar[str] = "#e6194b"
+    FALLBACK_COLOR: ClassVar[str] = "#0072b2"
 
     def __init__(self, class_colors: Mapping[str, str], is_confidence_shown: bool = True) -> None:
         """

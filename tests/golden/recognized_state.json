@@ -29,7 +29,7 @@
   },
   "classes": [
     {
-      "color": "#e6194b",
+      "color": "#0072b2",
       "drawings": [],
       "exemplar_count": 0,
       "name": "person",
@@ -51,7 +51,7 @@
       "references": []
     },
     {
-      "color": "#4363d8",
+      "color": "#42d4f4",
       "drawings": [],
       "exemplar_count": 0,
       "name": "dog",

@@ -22,4 +22,4 @@ Generic UI primitives shared by features. They know nothing about recognition ta
 | [Section.tsx](Section.tsx) | Collapsible titled section. |
 | [Splitter.tsx](Splitter.tsx) | Divider between panes, moved by dragging or by arrow keys. |
 | [TeX.tsx](TeX.tsx) | Renders a TeX formula with KaTeX; loaded lazily. |
-| [TooltipLayer.tsx](TooltipLayer.tsx) | Single tooltip layer serving every `title`-like hint. |
+| [TooltipLayer.tsx](TooltipLayer.tsx) | Single tooltip layer serving every `title`-like hint, on hover and on reaching a control with the keyboard. |

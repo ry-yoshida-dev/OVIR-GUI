@@ -1,7 +1,7 @@
 import type { Finding, FrameInstance, FramePayload } from "@/api/types";
 import type { DisplayOptions } from "./displayOptions";
 
-export const FALLBACK_CLASS_COLOR = "#e6194b";
+export const FALLBACK_CLASS_COLOR = "#0072b2";
 export const SWATCH_FALLBACK_COLOR = "var(--border-strong)";
 
 export type ClassColors = Readonly<Record<string, string>>;
