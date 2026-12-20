@@ -162,7 +162,7 @@ class WebApplication:
         workspace: Workspace = Workspace(self._model_selector, self._stores, scheduler, session)
         self._context.attach(workspace)
         if self._initial_paths:
-            workspace.media_list.open_paths(self._initial_paths)
+            workspace.media_list.open_paths(self._initial_paths, is_undoable=False)
         else:
             workspace.media_list.restore_session()
         await self._context.media_opened()

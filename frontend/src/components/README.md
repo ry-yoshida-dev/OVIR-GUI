@@ -20,6 +20,7 @@ Generic UI primitives shared by features. They know nothing about recognition ta
 | [PicturePicker.tsx](PicturePicker.tsx) | One-line fields opening a list that pictures each option, choosing one or, with check boxes, several. |
 | [PopoverButton.tsx](PopoverButton.tsx) | Button that opens a popover. |
 | [Section.tsx](Section.tsx) | Collapsible titled section. |
+| [UndoRedoButtons.tsx](UndoRedoButtons.tsx) | Undo and redo buttons of a section header, each saying what it would take back or apply again. |
 | [Splitter.tsx](Splitter.tsx) | Divider between panes, moved by dragging or by arrow keys. |
 | [TeX.tsx](TeX.tsx) | Renders a TeX formula with KaTeX; loaded lazily. |
-| [TooltipLayer.tsx](TooltipLayer.tsx) | Single tooltip layer serving every `title`-like hint, on hover and on reaching a control with the keyboard. |
+| [TooltipLayer.tsx](TooltipLayer.tsx) | Single tooltip layer serving every `title`-like hint, on hover and on reaching a control with the keyboard, following a title that changes meanwhile. |

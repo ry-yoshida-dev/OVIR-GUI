@@ -99,6 +99,14 @@ class PageStateBuilder:
             "progress": self._progress(workspace.progress),
             "background_progress": self._progress(workspace.jobs.background_progress),
             "is_busy": workspace.is_busy,
+            "media_history": {
+                "undo": workspace.media_list.undo_description,
+                "redo": workspace.media_list.redo_description,
+            },
+            "acceptance_history": {
+                "undo": workspace.profiles.acceptance_undo_description,
+                "redo": workspace.profiles.acceptance_redo_description,
+            },
             "inference": {
                 "mode": workspace.inference_mode.value,
                 "is_auto": workspace.is_auto_inference,

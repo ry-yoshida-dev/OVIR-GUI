@@ -274,6 +274,58 @@ class TestWorkspaceFlow:
         assert client.post("/api/media/close", json={"paths": [str(media_directory / "a_first.png")]}).is_success
         golden.assert_matches("closed_state", self._state(client))
 
+    def test_undoing_a_close_puts_the_file_back_in_place(self, client: TestClient, media_directory: Path) -> None:
+        paths: list[object] = self._media_paths(client)
+        shown: tuple[object, object] = self._current_frame(client)
+        assert client.post("/api/media/close", json={"paths": [shown[0]]}).is_success
+        assert self._history(client, "media_history") == {"undo": "closing 1 file", "redo": None}
+        assert client.post("/api/media/undo").is_success
+        assert self._media_paths(client) == paths
+        assert self._current_frame(client) == shown
+        assert self._history(client, "media_history")["redo"] == "closing 1 file"
+        assert client.post("/api/media/redo").is_success
+        assert shown[0] not in self._media_paths(client)
+
+    def test_media_of_another_task_are_not_undone(self, client: TestClient, media_directory: Path) -> None:
+        assert client.post("/api/media/close", json={"paths": [str(media_directory / "a_first.png")]}).is_success
+        assert client.put("/api/task", json={"task": "classification"}).is_success
+        assert self._history(client, "media_history") == {"undo": None, "redo": None}
+        assert client.post("/api/media/undo").status_code == 400
+
+    def test_undoing_a_bulk_rejection_restores_the_earlier_rejections(
+        self, client: TestClient, media_directory: Path
+    ) -> None:
+        image_path: str = str(media_directory / "a_first.png")
+        indices: list[int] = [int(finding["index"]) for finding in self._findings_of(client, image_path)]
+        assert len(indices) >= 2
+
+        def set_accepted(chosen: list[int], is_accepted: bool) -> None:
+            assert client.post(
+                "/api/findings/acceptance",
+                json={"findings": [{"path": image_path, "frame": None, "indices": chosen}], "is_accepted": is_accepted},
+            ).is_success
+
+        set_accepted(indices[:1], False)
+        set_accepted(indices, False)
+        assert self._history(client, "acceptance_history")["undo"] == f"rejecting {len(indices)} findings"
+        assert client.post("/api/findings/acceptance/undo").is_success
+        accepted: list[bool] = [bool(finding["is_accepted"]) for finding in self._findings_of(client, image_path)]
+        assert accepted == [index != indices[0] for index in indices]
+        assert client.post("/api/findings/acceptance/redo").is_success
+        assert not any(finding["is_accepted"] for finding in self._findings_of(client, image_path))
+
+    def _history(self, client: TestClient, name: str) -> JsonDict:
+        history: object = self._state(client)[name]
+        assert isinstance(history, dict)
+        return cast(JsonDict, history)
+
+    @staticmethod
+    def _findings_of(client: TestClient, path: str) -> list[JsonDict]:
+        results: JsonDict = client.get("/api/results").json()
+        pictures: list[JsonDict] = cast(list[JsonDict], results["pictures"])
+        [picture] = [picture for picture in pictures if picture["path"] == path and picture["frame"] is None]
+        return cast(list[JsonDict], picture["findings"])
+
     def _assert_payloads(self, client: TestClient, media_directory: Path, golden: GoldenSnapshot, name: str) -> None:
         image_path: str = str(media_directory / "a_first.png")
         video_path: str = str(media_directory / "c_clip.mp4")

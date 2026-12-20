@@ -169,6 +169,8 @@ export const api = {
 
   openPaths: (paths: readonly string[]) => post("/api/media/open", { paths }),
   closeMedia: (paths: readonly string[]) => post("/api/media/close", { paths }),
+  undoMedia: () => post("/api/media/undo"),
+  redoMedia: () => post("/api/media/redo"),
   show: (
     path: string,
     frame: number | null,
@@ -262,6 +264,8 @@ export const api = {
   compare: (key: string | null) => put("/api/comparison", { key }),
   setAccepted: (findings: readonly PictureFindings[], isAccepted: boolean) =>
     post("/api/findings/acceptance", { findings, is_accepted: isAccepted }),
+  undoAcceptance: () => post("/api/findings/acceptance/undo"),
+  redoAcceptance: () => post("/api/findings/acceptance/redo"),
   setThresholds: (thresholds: Thresholds) => put("/api/thresholds", thresholds),
   setSuppression: (suppression: DuplicateSuppression) =>
     put("/api/suppression", suppression),

@@ -383,11 +383,20 @@ export interface WorkspaceState {
   readonly progress: Progress | null;
   readonly background_progress: Progress | null;
   readonly is_busy: boolean;
+  /** What undoing and redoing would take back or apply again to the open media, e.g. "closing 3 files". */
+  readonly media_history: UndoHistory;
+  /** What undoing and redoing would do to the findings kept and rejected in the shown results. */
+  readonly acceptance_history: UndoHistory;
   readonly inference: InferenceState;
   readonly sampling: { frame_step: number };
   readonly last_export: ExportSummary | null;
   readonly upload_directory: string;
   readonly accepted_suffixes: readonly string[];
+}
+
+export interface UndoHistory {
+  readonly undo: string | null;
+  readonly redo: string | null;
 }
 
 export interface Finding {

@@ -72,7 +72,22 @@ export function TooltipLayer() {
       setShown(null);
     };
 
+    // A title changed while the pointer rests, such as that of Undo once pressed, is told instead of the earlier one.
+    const titleChanges = new MutationObserver(() => {
+      if (current === null || !current.source.hasAttribute("title")) return;
+      const text = textOf(current.source);
+      if (!isVisible) return;
+      if (text.trim() === "") hide();
+      else setShown({ text, anchor: current.place.getBoundingClientRect() });
+    });
+
+    const follow = (hovered: Hovered): void => {
+      current = hovered;
+      titleChanges.observe(hovered.source, { attributes: true, attributeFilter: ["title"] });
+    };
+
     const release = (): void => {
+      titleChanges.disconnect();
       if (current !== null) restoreTitle(current.source);
       current = null;
       hide();
@@ -96,7 +111,7 @@ export function TooltipLayer() {
       const wasVisible = isVisible;
       release();
       if (hovered === null) return;
-      current = hovered;
+      follow(hovered);
       if (textOf(hovered.source).trim() === "") return;
       const isWarm = wasVisible || performance.now() - lastHiddenAt < WARM_PERIOD_MS;
       if (isWarm) show(hovered);
@@ -122,7 +137,7 @@ export function TooltipLayer() {
       const hovered = hoveredOf(event.target);
       release();
       if (hovered === null) return;
-      current = hovered;
+      follow(hovered);
       showTimer = window.setTimeout(() => show(hovered), SHOW_DELAY_MS);
     };
     const onFocusOut = (): void => {

@@ -17,6 +17,7 @@ import type * as Api from "./types";
 
 const isNullableString = nullable(isString);
 const isNullableNumber = nullable(isNumber);
+const isUndoHistory = objectOf<Api.UndoHistory>({ undo: isNullableString, redo: isNullableString });
 const isStrings = arrayOf(isString);
 const isNumbers = arrayOf(isNumber);
 const isBox = tupleOf<Api.Box>([isNumber, isNumber, isNumber, isNumber]);
@@ -283,6 +284,8 @@ export const isWorkspaceState = objectOf<Api.WorkspaceState>({
   progress: nullable(isProgress),
   background_progress: nullable(isProgress),
   is_busy: isBoolean,
+  media_history: isUndoHistory,
+  acceptance_history: isUndoHistory,
   inference: objectOf<Api.InferenceState>({
     mode: isInferenceMode,
     is_auto: isBoolean,

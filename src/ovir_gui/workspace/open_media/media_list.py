@@ -10,8 +10,10 @@ from ..messages.topic import WorkspaceTopic
 from ..recognition.settings import RecognitionSettings
 from ..scheduling.task_scheduler import TaskScheduler
 from ..session_mapper import SessionMapper
+from ..step_history import StepHistory
 from ..working_state import WorkingState
 from .addition import OpenedMedia
+from .media_change import MediaChange
 
 
 class MediaList:
@@ -19,7 +21,8 @@ class MediaList:
     Opens and closes the images and videos of the current task.
 
     Files are found and read off the owning thread, so a large or slow folder never holds up the other requests; they
-    are added on the owning thread afterwards, unless the task changed meanwhile.
+    are added on the owning thread afterwards, unless the task changed meanwhile. Opening and closing files can be
+    undone and redone while the task stays the same.
     """
 
     def __init__(
@@ -31,7 +34,7 @@ class MediaList:
         notifier: StatusNotifier,
         show: Callable[[Path, int | None], None],
         resume_background: Callable[[], None],
-        media_closed: Callable[[], None],
+        media_changed: Callable[[], None],
     ) -> None:
         """
         Connect the list to the open media and to what follows their changes.
@@ -52,8 +55,9 @@ class MediaList:
             Shows an open file at a frame, as ``Workspace.show`` does.
         resume_background : Callable[[], None]
             Lets background recognition continue with the added files.
-        media_closed : Callable[[], None]
-            Saves the session, tells the views the state and results changed and restarts background recognition.
+        media_changed : Callable[[], None]
+            Saves the session, tells the views the state and results changed and restarts background recognition, after
+            files were closed or an opening or closing was undone or redone.
         """
         self._scheduler: TaskScheduler = scheduler
         self._working: WorkingState = working
@@ -62,11 +66,12 @@ class MediaList:
         self._notifier: StatusNotifier = notifier
         self._show: Callable[[Path, int | None], None] = show
         self._resume_background: Callable[[], None] = resume_background
-        self._media_closed: Callable[[], None] = media_closed
+        self._media_changed: Callable[[], None] = media_changed
+        self._history: StepHistory[MediaChange] = StepHistory()
         self._opening_count: int = 0
         self._opening_waiters: list[Callable[[], None]] = []
 
-    def open_paths(self, paths: Iterable[Path], is_first_shown: bool = True) -> None:
+    def open_paths(self, paths: Iterable[Path], is_first_shown: bool = True, is_undoable: bool = True) -> None:
         """
         Add image and video files, or every one inside directories, to the open media.
 
@@ -78,8 +83,10 @@ class MediaList:
             Files and directories.
         is_first_shown : bool, optional
             Whether the first added file is shown; otherwise only when nothing was shown.
+        is_undoable : bool, optional
+            Whether the opening can be undone; False for files opened at start rather than by the user.
         """
-        self._open_in_background(tuple(paths), lambda opened: self._add_opened(opened, is_first_shown))
+        self._open_in_background(tuple(paths), lambda opened: self._add_opened(opened, is_first_shown, is_undoable))
 
     def when_opened(self, callback: Callable[[], None]) -> None:
         """
@@ -119,13 +126,77 @@ class MediaList:
         if not closed:
             return
         current: FrameKey | None = self._working.current_key
+        removed: tuple[tuple[int, MediaItem], ...] = tuple(
+            (position, item) for position, item in enumerate(self._working.media.values()) if item.path in closed
+        )
         if current is not None and current.path in closed:
             following: Path | None = self._working.next_remaining_path(closed)
             self._working.show_key(None if following is None else self._working.media[following].key_at(0))
         for path in closed:
             del self._working.media[path]
+        description: str = f"closing {CountedNoun('file').of(len(closed))}"
+        self._history.record(
+            self._settings.task, MediaChange(description, (), removed, current, self._working.current_key)
+        )
         self._notifier.inform(f"Closed {CountedNoun('file').of(len(closed))}.")
-        self._media_closed()
+        self._media_changed()
+
+    @property
+    def undo_description(self) -> str | None:
+        """What undoing would take back, such as ``closing 3 files``; ``None`` when there is nothing to undo."""
+        return self._history.undo_description(self._settings.task)
+
+    @property
+    def redo_description(self) -> str | None:
+        """What redoing would apply again; ``None`` when there is nothing to redo."""
+        return self._history.redo_description(self._settings.task)
+
+    def undo(self) -> None:
+        """
+        Take back the last opening or closing of files of the current task.
+
+        Closed files return to their positions in the list, and the picture shown before is shown again unless another
+        one was chosen since.
+
+        Raises
+        ------
+        IndexError
+            If there is nothing to undo.
+        """
+        change: MediaChange = self._history.take_undo(self._settings.task)
+        self._apply(change.reversed())
+        self._notifier.inform(f"Undid {change.description}.")
+        self._media_changed()
+
+    def redo(self) -> None:
+        """
+        Apply the last undone opening or closing of files of the current task again.
+
+        Raises
+        ------
+        IndexError
+            If there is nothing to redo.
+        """
+        change: MediaChange = self._history.take_redo(self._settings.task)
+        self._apply(change)
+        self._notifier.inform(f"Redid {change.description}.")
+        self._media_changed()
+
+    def _apply(self, change: MediaChange) -> None:
+        items: list[MediaItem] = change.applied_to(list(self._working.media.values()))
+        self._working.media.clear()
+        self._working.media.update((item.path, item) for item in items)
+        current: FrameKey | None = self._working.current_key
+        is_current_open: bool = current is not None and current.path in self._working.media
+        if is_current_open and current != change.shown_before:
+            return
+        target: FrameKey | None = change.shown_after
+        if target is None or target.path not in self._working.media:
+            target = current if is_current_open else None
+        if target is None and items:
+            target = items[0].key_at(0)
+        if target != current:
+            self._working.show_key(target)
 
     def _add_remembered(self, remembered: SessionMedia, opened: OpenedMedia) -> None:
         if opened.missing_count == len(remembered.paths):
@@ -167,24 +238,33 @@ class MediaList:
                 for waiter in waiters:
                     waiter()
 
-    def _add_opened(self, opened: OpenedMedia, is_first_shown: bool) -> None:
+    def _add_opened(self, opened: OpenedMedia, is_first_shown: bool, is_undoable: bool) -> None:
         collection: MediaCollection = opened.collection
         missing_note: str = f" ({opened.missing_count} not found)" if opened.missing_count else ""
-        added: list[MediaItem] = self._add(opened.items, is_first_shown)
+        added: list[MediaItem] = self._add(opened.items, is_first_shown, is_undoable)
         if not added and not opened.unreadable:
             self._notifier.inform(collection.describe(f"No new images or videos found{missing_note}"))
             return
         headline: str = f"{self._headline(added)}{self._unreadable_note(opened)}{missing_note}"
         self._notifier.inform(collection.describe(headline))
 
-    def _add(self, items: Sequence[MediaItem], is_first_shown: bool) -> list[MediaItem]:
+    def _add(self, items: Sequence[MediaItem], is_first_shown: bool, is_recorded: bool = False) -> list[MediaItem]:
         added: list[MediaItem] = [item for item in items if item.path not in self._working.media]
         if not added:
             return added
+        shown_before: FrameKey | None = self._working.current_key
+        first_position: int = len(self._working.media)
         for item in added:
             self._working.media[item.path] = item
         if is_first_shown or self._working.current_key is None:
             self._working.show_key(added[0].key_at(0))
+        if is_recorded:
+            description: str = f"opening {CountedNoun('file').of(len(added))}"
+            positioned: tuple[tuple[int, MediaItem], ...] = tuple(enumerate(added, first_position))
+            self._history.record(
+                self._settings.task,
+                MediaChange(description, positioned, (), shown_before, self._working.current_key),
+            )
         self._session.save()
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
         self._resume_background()

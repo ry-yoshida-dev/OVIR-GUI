@@ -1,16 +1,20 @@
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import replace
 
 from ...inference import ModelProfile, RecognitionModel
 from ...media import FrameKey
-from ...result_library import ResultCatalog, ResultLibrary
+from ...result_library import ResultCatalog, ResultLibrary, StoredResult
 from ...storage import ResultsSnapshot
+from ...wording import CountedNoun
 from ..jobs.background_planner import BackgroundPlanner
 from ..messages.status_notifier import StatusNotifier
 from ..messages.topic import WorkspaceTopic
 from ..recognition.settings import RecognitionSettings
 from ..result_read_model import ResultReadModel
 from ..scheduling.deferred_save import DeferredSave
+from ..step_history import StepHistory
 from ..working_state import WorkingState
+from .acceptance_change import AcceptanceChange, PictureRejections
 
 
 class ResultProfiles:
@@ -18,7 +22,8 @@ class ResultProfiles:
     Which stored profile is shown and compared, and the user's review of its findings.
 
     Showing a profile other than the chosen model's keeps the background away from it until the user runs that model
-    again. Results are saved shortly after every change.
+    again. Results are saved shortly after every change. Keeping and rejecting findings can be undone and redone while
+    the same results are shown.
     """
 
     def __init__(
@@ -70,6 +75,7 @@ class ResultProfiles:
         self._current_model: Callable[[], RecognitionModel] = current_model
         self._interrupt_background: Callable[[], None] = interrupt_background
         self._resume_background: Callable[[], None] = resume_background
+        self._acceptance_history: StepHistory[AcceptanceChange] = StepHistory()
 
     def select(self, profile: ModelProfile) -> None:
         """
@@ -172,8 +178,70 @@ class ResultProfiles:
         catalog: ResultCatalog | None = self._read_model.shown_catalog()
         if catalog is None:
             raise KeyError("No results are shown.")
+        pictures: dict[FrameKey, PictureRejections] = {}
+        finding_count: int = 0
         for frame_key, indices in findings.items():
-            catalog.set_accepted(frame_key, indices, is_accepted)
+            index_set: frozenset[int] = frozenset(indices)
+            before: StoredResult | None = catalog.stored_of(frame_key)
+            catalog.set_accepted(frame_key, index_set, is_accepted)
+            after: StoredResult | None = catalog.stored_of(frame_key)
+            finding_count += len(index_set)
+            if before is not None and after is not None and before.rejected_indices != after.rejected_indices:
+                pictures[frame_key] = PictureRejections(after.result, before.rejected_indices, after.rejected_indices)
+        if pictures:
+            verb: str = "keeping" if is_accepted else "rejecting"
+            description: str = f"{verb} {CountedNoun('finding').of(finding_count)}"
+            self._acceptance_history.record(catalog, AcceptanceChange(description, pictures))
+        self._results_save.schedule()
+        self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
+
+    @property
+    def acceptance_undo_description(self) -> str | None:
+        """What undoing would take back, such as ``rejecting 67 findings``; ``None`` when there is nothing to undo."""
+        return self._acceptance_history.undo_description(self._read_model.shown_catalog())
+
+    @property
+    def acceptance_redo_description(self) -> str | None:
+        """What redoing would apply again; ``None`` when there is nothing to redo."""
+        return self._acceptance_history.redo_description(self._read_model.shown_catalog())
+
+    def undo_acceptance(self) -> None:
+        """
+        Take back the last keeping or rejecting of findings of the shown results.
+
+        Every changed picture gets its earlier rejections back, unless it was recognized again since.
+
+        Raises
+        ------
+        IndexError
+            If there is nothing to undo.
+        """
+        catalog: ResultCatalog | None = self._read_model.shown_catalog()
+        change: AcceptanceChange = self._acceptance_history.take_undo(catalog)
+        self._apply_acceptance(catalog, change.reversed())
+        self._notifier.inform(f"Undid {change.description}.")
+
+    def redo_acceptance(self) -> None:
+        """
+        Apply the last undone keeping or rejecting of findings of the shown results again.
+
+        Raises
+        ------
+        IndexError
+            If there is nothing to redo.
+        """
+        catalog: ResultCatalog | None = self._read_model.shown_catalog()
+        change: AcceptanceChange = self._acceptance_history.take_redo(catalog)
+        self._apply_acceptance(catalog, change)
+        self._notifier.inform(f"Redid {change.description}.")
+
+    def _apply_acceptance(self, catalog: ResultCatalog | None, change: AcceptanceChange) -> None:
+        if catalog is None:
+            return
+        for frame_key, rejections in change.pictures.items():
+            stored: StoredResult | None = catalog.stored_of(frame_key)
+            if stored is not None and stored.result is rejections.result:
+                catalog.restore(frame_key, replace(stored, rejected_indices=rejections.after))
         self._results_save.schedule()
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
 

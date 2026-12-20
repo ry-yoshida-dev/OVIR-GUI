@@ -17,6 +17,7 @@ import { classUseNoteOf } from "@/domain/classUse";
 import { effectiveMediaSelection } from "@/domain/mediaSelection";
 import { unusedPromptReasonOf } from "@/domain/unusedPrompt";
 import { ClassesGlyph, GearGlyph, MediaGlyph, ModelGlyph, TrashGlyph } from "@/components/Glyphs";
+import { UndoRedoButtons } from "@/components/UndoRedoButtons";
 import { InferControl } from "@/features/inference/InferControl";
 import { InferProgress } from "@/features/inference/InferProgress";
 import { useInferenceProgress } from "@/features/inference/useInferenceProgress";
@@ -181,11 +182,16 @@ export function SetupPane({
           isStretched
           actions={
             <>
+              <UndoRedoButtons
+                history={state.media_history}
+                onUndo={() => void call(() => api.undoMedia())}
+                onRedo={() => void call(() => api.redoMedia())}
+              />
               <button
                 className="section-action"
                 disabled={checkedPaths.length === 0}
                 onClick={() => removeMedia(checkedPaths)}
-                title="Remove the checked files from the list; their results are kept (Delete)"
+                title="Remove the checked files from the list; their results are kept and Undo brings them back (Delete)"
                 aria-label="Remove the checked files"
               >
                 <TrashGlyph />

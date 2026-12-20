@@ -20,7 +20,8 @@ from ovir_gui.workspace import (
 class TestMediaList:
     """
     Files are added only after they are read off the owning thread, waiters run once every opening finished, files
-    opened for a task that is no longer shown are dropped, and closing the shown file shows the next remaining one.
+    opened for a task that is no longer shown are dropped, closing the shown file shows the next remaining one, and
+    opening and closing are undone and redone in place.
     """
 
     @pytest.fixture(autouse=True)
@@ -35,7 +36,7 @@ class TestMediaList:
         self.notifier: StatusNotifier = StatusNotifier()
         self.shown: list[tuple[Path, int | None]] = []
         self.resume_count: int = 0
-        self.closed_count: int = 0
+        self.changed_count: int = 0
         session: SessionMapper = SessionMapper(
             ModelSelector(PresetCatalog.from_packages(), DeviceAvailability.detect()),
             LicenseConsent(),
@@ -52,15 +53,15 @@ class TestMediaList:
             self.notifier,
             lambda path, frame_index: self.shown.append((path, frame_index)),
             self._resume,
-            self._close,
+            self._changed,
         )
         return self.media_list
 
     def _resume(self) -> None:
         self.resume_count += 1
 
-    def _close(self) -> None:
-        self.closed_count += 1
+    def _changed(self) -> None:
+        self.changed_count += 1
 
     def _open_all(self) -> None:
         self.media_list.open_paths([self.media_directory])
@@ -114,10 +115,60 @@ class TestMediaList:
         assert list(self.working.media) == paths[2:]
         assert self.working.current_key is not None
         assert self.working.current_key.path == paths[2]
-        assert self.closed_count == 1
+        assert self.changed_count == 1
 
     def test_closing_files_that_are_not_open_does_nothing(self) -> None:
         self._open_all()
         self.media_list.close([self.media_directory / "missing.png"])
         assert len(self.working.media) == 3
-        assert self.closed_count == 0
+        assert self.changed_count == 0
+
+    def test_undoing_a_close_puts_the_files_back_where_they_were(self) -> None:
+        self._open_all()
+        paths: list[Path] = list(self.working.media)
+        self.media_list.close([paths[0], paths[2]])
+        assert self.media_list.undo_description == "closing 2 files"
+        self.media_list.undo()
+        assert list(self.working.media) == paths
+        assert self.working.current_key is not None
+        assert self.working.current_key.path == paths[0]
+        assert self.notifier.status_message == "Undid closing 2 files."
+        assert self.media_list.redo_description == "closing 2 files"
+
+    def test_redoing_a_close_closes_the_files_again(self) -> None:
+        self._open_all()
+        paths: list[Path] = list(self.working.media)
+        self.media_list.close(paths[:1])
+        self.media_list.undo()
+        self.media_list.redo()
+        assert list(self.working.media) == paths[1:]
+        assert self.media_list.redo_description is None
+
+    def test_undoing_an_opening_closes_the_added_files(self) -> None:
+        self.media_list.open_paths([self.media_directory / "a.png"])
+        self.scheduler.run_blocking_work()
+        self.media_list.open_paths([self.media_directory / "b.png", self.media_directory / "c.png"])
+        self.scheduler.run_blocking_work()
+        assert self.media_list.undo_description == "opening 2 files"
+        self.media_list.undo()
+        assert [path.name for path in self.working.media] == ["a.png"]
+        assert self.working.current_key is not None
+        assert self.working.current_key.path.name == "a.png"
+
+    def test_a_new_change_forgets_the_undone_ones(self) -> None:
+        self._open_all()
+        paths: list[Path] = list(self.working.media)
+        self.media_list.close(paths[:1])
+        self.media_list.undo()
+        self.media_list.close(paths[1:2])
+        assert self.media_list.redo_description is None
+        with pytest.raises(IndexError):
+            self.media_list.redo()
+
+    def test_changes_of_another_task_are_not_undone(self) -> None:
+        self._open_all()
+        self.media_list.close(list(self.working.media)[:1])
+        self.settings.task = RecognitionTask.CLASSIFICATION
+        assert self.media_list.undo_description is None
+        with pytest.raises(IndexError):
+            self.media_list.undo()

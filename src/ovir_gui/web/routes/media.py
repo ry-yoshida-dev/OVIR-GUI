@@ -72,6 +72,16 @@ class MediaRoutes:
             context.workspace.media_list.close(context.open_paths_of(body.paths))
             return {}
 
+        @router.post("/media/undo")
+        async def undo_media() -> JsonObject:
+            context.workspace.media_list.undo()
+            return {}
+
+        @router.post("/media/redo")
+        async def redo_media() -> JsonObject:
+            context.workspace.media_list.redo()
+            return {}
+
         @router.post("/media/show")
         async def show(body: ShowBody) -> JsonObject:
             [path] = context.open_paths_of([body.path])

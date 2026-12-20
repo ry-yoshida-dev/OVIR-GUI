@@ -18,6 +18,7 @@ import type { TableRow } from "@/domain/resultTable";
 import type { TaskView } from "@/domain/taskViews";
 import { busyReasonOf } from "@/domain/busyReason";
 import { shortcutText } from "@/domain/shortcutText";
+import { UndoRedoButtons } from "@/components/UndoRedoButtons";
 import { FindingsGlyph, StatisticsGlyph } from "@/components/Glyphs";
 import { PaneHeader } from "./PaneHeader";
 import { ProfileTable } from "@/features/findings/ProfileTable";
@@ -136,6 +137,13 @@ export function ResultsPane({
           onToggle={() => toggleSection("results")}
           isStretched
           isFlush
+          actions={
+            <UndoRedoButtons
+              history={state.acceptance_history}
+              onUndo={() => void call(() => api.undoAcceptance())}
+              onRedo={() => void call(() => api.redoAcceptance())}
+            />
+          }
         >
           {state.model.tuning.is_minimum_confidence_shown &&
             reviewFilter !== null && (

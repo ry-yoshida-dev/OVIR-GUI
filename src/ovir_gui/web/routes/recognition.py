@@ -206,6 +206,16 @@ class RecognitionRoutes:
             context.workspace.profiles.set_accepted(PictureFindings.grouped(body.findings), body.is_accepted)
             return {}
 
+        @router.post("/findings/acceptance/undo")
+        async def undo_acceptance() -> JsonObject:
+            context.workspace.profiles.undo_acceptance()
+            return {}
+
+        @router.post("/findings/acceptance/redo")
+        async def redo_acceptance() -> JsonObject:
+            context.workspace.profiles.redo_acceptance()
+            return {}
+
         @router.put("/thresholds")
         async def set_thresholds(body: ThresholdsBody) -> JsonObject:
             context.workspace.review.set_class_thresholds(

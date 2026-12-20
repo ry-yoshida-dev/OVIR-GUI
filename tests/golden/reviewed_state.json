@@ -1,4 +1,8 @@
 {
+  "acceptance_history": {
+    "redo": null,
+    "undo": "rejecting 1 finding"
+  },
   "accepted_suffixes": [
     ".avi",
     ".bmp",
@@ -137,6 +141,10 @@
       "state": "done"
     }
   ],
+  "media_history": {
+    "redo": null,
+    "undo": null
+  },
   "model": {
     "aggregation": null,
     "aggregation_methods": [
