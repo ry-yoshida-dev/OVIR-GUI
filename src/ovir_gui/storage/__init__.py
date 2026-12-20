@@ -9,6 +9,7 @@ from .files.name import FileName
 from .license_consent import LicenseConsentStore
 from .media_copies.playback import PlaybackStore
 from .media_copies.uploads import UploadStore
+from .model_unloading import ModelUnloadingStore
 from .picture_prompts.codec import PicturePromptCodec
 from .picture_prompts.store import PicturePromptStore
 from .results.archive import ResultsArchive
@@ -36,6 +37,7 @@ __all__ = [
     "JsonFields",
     "LabelModeStore",
     "LicenseConsentStore",
+    "ModelUnloadingStore",
     "PicturePromptCodec",
     "PicturePromptStore",
     "PlaybackStore",

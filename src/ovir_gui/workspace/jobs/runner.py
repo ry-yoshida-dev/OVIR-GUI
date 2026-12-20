@@ -1,9 +1,11 @@
 from collections.abc import Callable
+from typing import ClassVar
 
 from ...inference import ModelProfile, RecognitionModel
 from ...media import FrameKey, MediaItem
 from ...prompting import LabeledPrompt, PromptMode
 from ...result_library import ResultCatalog
+from ...storage import ModelUnloadingStore
 from ..classes.prompt_assembler import PromptAssembler
 from ..classes.prompt_preparation import PromptPreparation
 from ..classes.workbench import ClassWorkbench
@@ -37,7 +39,11 @@ class InferenceRunner:
     media first, frames ahead of a playing video before the others. A model needing weights the Hugging Face account
     may not download yet pauses the background until the user logs in, switches models or retries, and the job the
     user asked for runs again once they log in.
+
+    The loaded model is unloaded after the remembered minutes without inference, if the user chose any.
     """
+
+    IDLE_MINUTE_CHOICES: ClassVar[tuple[int, ...]] = (5, 15, 60)
 
     def __init__(
         self,
@@ -54,6 +60,7 @@ class InferenceRunner:
         profiles: ResultProfiles,
         session: SessionMapper,
         current_model: Callable[[], RecognitionModel],
+        unloading_store: ModelUnloadingStore,
     ) -> None:
         """
         Connect the runner to the worker and to what the jobs are built from.
@@ -86,6 +93,9 @@ class InferenceRunner:
             Session saved when automatic inference is turned off.
         current_model : Callable[[], RecognitionModel]
             Model chosen for the current task.
+        unloading_store : ModelUnloadingStore
+            Minutes without inference before the model is unloaded; a stored value not among ``IDLE_MINUTE_CHOICES``
+            keeps the model loaded.
         """
         self._engine: InferenceEngine = engine
         self._planner: BackgroundPlanner = planner
@@ -100,6 +110,10 @@ class InferenceRunner:
         self._profiles: ResultProfiles = profiles
         self._session: SessionMapper = session
         self._current_model: Callable[[], RecognitionModel] = current_model
+        self._unloading_store: ModelUnloadingStore = unloading_store
+        stored_minutes: int | None = unloading_store.load()
+        self._idle_unload_minutes: int | None = stored_minutes if stored_minutes in self.IDLE_MINUTE_CHOICES else None
+        self._apply_idle_unload()
 
     @property
     def is_busy(self) -> bool:
@@ -112,6 +126,41 @@ class InferenceRunner:
             True while the user waits for a job.
         """
         return self._engine.is_busy or self._exports.is_exporting
+
+    @property
+    def idle_unload_minutes(self) -> int | None:
+        """
+        Minutes without inference after which the loaded model is unloaded.
+
+        Returns
+        -------
+        int | None
+            One of ``IDLE_MINUTE_CHOICES``; ``None`` while the model stays loaded.
+        """
+        return self._idle_unload_minutes
+
+    def set_idle_unload_minutes(self, minutes: int | None) -> None:
+        """
+        Change and remember after how many minutes without inference the loaded model is unloaded.
+
+        Parameters
+        ----------
+        minutes : int | None
+            One of ``IDLE_MINUTE_CHOICES``; ``None`` keeps the model loaded.
+
+        Raises
+        ------
+        ValueError
+            If ``minutes`` is not one of the choices.
+        """
+        if minutes is not None and minutes not in self.IDLE_MINUTE_CHOICES:
+            raise ValueError(f"The model can be unloaded after {self.IDLE_MINUTE_CHOICES} minutes, not {minutes}.")
+        self._idle_unload_minutes = minutes
+        self._apply_idle_unload()
+        self._notifier.save_reporting_failure(
+            lambda: self._unloading_store.save(minutes), "Could not save when to unload the model"
+        )
+        self._notifier.changed(WorkspaceTopic.STATE)
 
     @property
     def is_worker_idle(self) -> bool:
@@ -470,6 +519,10 @@ class InferenceRunner:
             Whether the worker has quit.
         """
         return self._engine.join(timeout_seconds)
+
+    def _apply_idle_unload(self) -> None:
+        minutes: int | None = self._idle_unload_minutes
+        self._engine.unload_when_idle(None if minutes is None else minutes * 60.0)
 
     def _report_unstarted(self, reply: ActionReply) -> None:
         if reply.status is ActionStatus.DONE:

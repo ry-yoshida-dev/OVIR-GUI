@@ -855,6 +855,12 @@
       }
     ],
     "family": "owl_vit",
+    "idle_unload_choices": [
+      5,
+      15,
+      60
+    ],
+    "idle_unload_minutes": null,
     "image_poolings": [],
     "is_box_prompted": false,
     "is_image_prompt_supported": true,

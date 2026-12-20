@@ -8,6 +8,7 @@ from ..storage import (
     DuplicateSuppressionStore,
     LabelModeStore,
     LicenseConsentStore,
+    ModelUnloadingStore,
     PicturePromptStore,
     PlaybackStore,
     ResultsStore,
@@ -31,6 +32,7 @@ class WorkspaceStores:
     ├── duplicate_suppression.json  # review suppression of overlapping boxes per task
     ├── label_mode.json         # label mode chosen for classifications
     ├── license_consent.json    # licenses of optional modules the user accepted
+    ├── model_unloading.json    # minutes without inference before the model is unloaded
     ├── picture_prompts.json    # exemplar boxes and object marks drawn on pictures per task
     ├── session.json            # open media, shown picture, task, sampling, model choices
     ├── text_templates.json     # text templates saved for reuse by classifiers
@@ -56,6 +58,8 @@ class WorkspaceStores:
         Label mode chosen for classifications.
     license_consent_store : LicenseConsentStore
         Licenses of optional modules the user accepted.
+    model_unloading_store : ModelUnloadingStore
+        Minutes without inference before the model is unloaded.
     picture_prompt_store : PicturePromptStore
         Exemplar boxes and object marks drawn on pictures per task.
     session_store : SessionStore
@@ -76,6 +80,7 @@ class WorkspaceStores:
     duplicate_suppression_store: DuplicateSuppressionStore
     label_mode_store: LabelModeStore
     license_consent_store: LicenseConsentStore
+    model_unloading_store: ModelUnloadingStore
     picture_prompt_store: PicturePromptStore
     session_store: SessionStore
     text_template_store: TextTemplateStore
@@ -106,6 +111,7 @@ class WorkspaceStores:
             duplicate_suppression_store=DuplicateSuppressionStore(root_directory),
             label_mode_store=LabelModeStore(root_directory),
             license_consent_store=LicenseConsentStore(root_directory),
+            model_unloading_store=ModelUnloadingStore(root_directory),
             picture_prompt_store=PicturePromptStore(root_directory),
             session_store=SessionStore(root_directory),
             text_template_store=TextTemplateStore(root_directory),

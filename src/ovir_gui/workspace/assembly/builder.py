@@ -195,6 +195,7 @@ class WorkspaceBuilder:
             profiles,
             session,
             models.current_model,
+            stores.model_unloading_store,
         )
         return WorkspaceParts(
             notifier=self._notifier,

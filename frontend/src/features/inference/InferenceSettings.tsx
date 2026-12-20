@@ -10,6 +10,14 @@ interface InferenceSettingsProps {
   /** Why the settings cannot be changed now; null while they can. */
   readonly disabledReason: string | null;
   readonly onChange: (update: Partial<ModelSelection>) => void;
+  /** Chooses the minutes without inference before the model is unloaded; null keeps it loaded. */
+  readonly onUnloadingChange: (idleMinutes: number | null) => void;
+}
+
+const NEVER_UNLOADED = "never";
+
+function idleTimeTitle(minutes: number): string {
+  return minutes % 60 === 0 ? `After ${minutes / 60} h idle` : `After ${minutes} min idle`;
 }
 
 export function InferenceSettings({
@@ -17,6 +25,7 @@ export function InferenceSettings({
   task,
   disabledReason,
   onChange: change,
+  onUnloadingChange,
 }: InferenceSettingsProps) {
   const isDisabled = disabledReason !== null;
   const selection = model.selection;
@@ -74,6 +83,21 @@ export function InferenceSettings({
           </span>
         </>
       )}
+      <span>Unload model</span>
+      <select
+        value={model.idle_unload_minutes === null ? NEVER_UNLOADED : String(model.idle_unload_minutes)}
+        title="Unload the model from memory when no inference has run for this long, so that other programs can use the GPU; it loads again at the next inference"
+        onChange={(event) =>
+          onUnloadingChange(event.target.value === NEVER_UNLOADED ? null : Number(event.target.value))
+        }
+      >
+        <option value={NEVER_UNLOADED}>Never</option>
+        {model.idle_unload_choices.map((minutes) => (
+          <option key={minutes} value={String(minutes)}>
+            {idleTimeTitle(minutes)}
+          </option>
+        ))}
+      </select>
       {taskView.isEmbeddingTuningShown && (
         <>
           <span>Pooling</span>

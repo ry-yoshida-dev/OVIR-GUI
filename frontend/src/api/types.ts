@@ -211,6 +211,9 @@ export interface ModelState {
   readonly tuning: ModelTuning;
   readonly devices: readonly DeviceEntry[];
   readonly precisions: readonly PrecisionEntry[];
+  /** Minutes without inference before the model is unloaded; null while it stays loaded. */
+  readonly idle_unload_minutes: number | null;
+  readonly idle_unload_choices: readonly number[];
   readonly box_detectors: readonly BoxDetectorEntry[];
   readonly licenses: readonly LicenseEntry[];
   readonly selection: ModelSelection;

@@ -60,7 +60,8 @@ class ModelPanelBuilder:
         JsonObject
             Families with their presets, how a segmentation model is used, the drawings of the task and whether the
             chosen model reads each, what the chosen model takes, the text templates in use and saved, devices,
-            precisions, box detectors, licenses and the current selection.
+            precisions, the minutes without inference before the model is unloaded with their choices, box detectors,
+            licenses and the current selection.
         """
         selector: ModelSelector = workspace.models.model_selector
         selection: ModelSelection = workspace.models.selection
@@ -118,6 +119,8 @@ class ModelPanelBuilder:
                 }
                 for precision in ComputePrecision
             ],
+            "idle_unload_minutes": workspace.jobs.idle_unload_minutes,
+            "idle_unload_choices": list[JsonValue](workspace.jobs.IDLE_MINUTE_CHOICES),
             "box_detectors": [
                 self._box_detector_entry(label, selector.box_detector_model(label))
                 for label in selector.box_detector_labels_of(task)

@@ -26,6 +26,7 @@ from ..request_bodies.picture_findings import PictureFindings
 from ..request_bodies.recognition.approval import ApprovalBody
 from ..request_bodies.recognition.model_settings.label_mode import LabelModeBody
 from ..request_bodies.recognition.model_settings.license import LicenseBody
+from ..request_bodies.recognition.model_settings.model_unloading import ModelUnloadingBody
 from ..request_bodies.recognition.model_settings.preset import PresetBody
 from ..request_bodies.recognition.model_settings.selection import ModelSelectionBody
 from ..request_bodies.recognition.model_settings.task import TaskBody
@@ -233,6 +234,11 @@ class RecognitionRoutes:
         @router.put("/text-templates")
         async def set_text_templates(body: TextTemplatesBody) -> JsonObject:
             context.workspace.text_templates.replace(tuple(body.templates))
+            return {}
+
+        @router.put("/model-unloading")
+        async def set_model_unloading(body: ModelUnloadingBody) -> JsonObject:
+            context.workspace.jobs.set_idle_unload_minutes(body.idle_minutes)
             return {}
 
         @router.put("/label-mode")

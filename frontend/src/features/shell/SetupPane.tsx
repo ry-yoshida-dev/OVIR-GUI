@@ -106,7 +106,7 @@ export function SetupPane({
               <PopoverButton
                 className="section-action runtime-button"
                 label="Runtime settings"
-                title="Runtime settings: device, precision, batch size"
+                title="Runtime settings: device, precision, batch size, unloading the model"
                 trigger={<GearGlyph />}
               >
                 <div className="popover-title">Runtime</div>
@@ -115,6 +115,7 @@ export function SetupPane({
                   task={task}
                   disabledReason={busyReason}
                   onChange={modelSelector.changeSettings}
+                  onUnloadingChange={(idleMinutes) => void call(() => api.setModelUnloading(idleMinutes))}
                 />
               </PopoverButton>
             </>

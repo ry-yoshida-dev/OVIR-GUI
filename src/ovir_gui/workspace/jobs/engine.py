@@ -1,8 +1,9 @@
 import faulthandler
 import logging
 import tempfile
+from enum import Enum, auto
 from functools import partial
-from queue import SimpleQueue
+from queue import Empty, SimpleQueue
 from threading import Thread
 from typing import ClassVar
 
@@ -18,6 +19,13 @@ from .summary import JobSummary
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
 
+class _WorkerSignal(Enum):
+    """Request other than a job sent to the worker."""
+
+    WAKE = auto()
+    """Wait again, with the idle time changed."""
+
+
 class InferenceEngine:
     """
     Runs recognition jobs on one worker thread, foreground jobs first and background jobs in between.
@@ -30,7 +38,9 @@ class InferenceEngine:
     reported per mini-batch, so a long video fills in as it is recognized. The pictures of up to
     ``READ_AHEAD_BATCH_COUNT`` mini-batches are decoded ahead on a thread of their own while a mini-batch is recognized,
     so the model does not wait for them; that thread ends with the job. A job whose model needs weights the Hugging
-    Face account may not download yet stops before loading it and is reported apart from failures.
+    Face account may not download yet stops before loading it and is reported apart from failures. With an idle time
+    set, the worker unloads the model once no job came for that long, handing its GPU memory back; the next job loads it
+    again.
 
     When the GPU runs out of memory, the same pictures are recognized again in mini-batches half as large, down to one
     picture; only a single picture that does not fit fails the job. The size that fits is reported once and kept, with
@@ -64,7 +74,8 @@ class InferenceEngine:
         self._running_job: InferenceJob | None = None
         self._foreground_job: InferenceJob | None = None
         self._is_stopped: bool = False
-        self._inbox: SimpleQueue[InferenceJob | None] = SimpleQueue()
+        self._idle_unload_seconds: float | None = None
+        self._inbox: SimpleQueue[InferenceJob | _WorkerSignal | None] = SimpleQueue()
         # Used by the worker thread only.
         self._fitting_batch_sizes: dict[tuple[tuple[str, ...], int], int] = {}
         self._thread: Thread = Thread(target=self._work, name="inference-worker", daemon=True)
@@ -105,6 +116,19 @@ class InferenceEngine:
             ``None`` while the worker is idle.
         """
         return self._running_job
+
+    def unload_when_idle(self, idle_seconds: float | None) -> None:
+        """
+        Set how long the worker waits for a job before unloading the model.
+
+        Parameters
+        ----------
+        idle_seconds : float | None
+            Time without a job before unloading, counted from the end of the last job or from now when the worker is
+            idle; ``None`` keeps the model loaded.
+        """
+        self._idle_unload_seconds = idle_seconds
+        self._inbox.put(_WorkerSignal.WAKE)
 
     def is_accepting(self, job: InferenceJob) -> bool:
         """
@@ -277,8 +301,19 @@ class InferenceEngine:
         self._scheduler.dispatch(partial(self._on_activity, message))
 
     def _work(self) -> None:
-        while (job := self._inbox.get()) is not None:
-            self._run(job)
+        while True:
+            idle_seconds: float | None = self._idle_unload_seconds
+            timeout: float | None = None if self._session.loaded_model is None else idle_seconds
+            try:
+                request: InferenceJob | _WorkerSignal | None = self._inbox.get(timeout=timeout)
+            except Empty:
+                LOGGER.info("Unloading the model after %s seconds without inference.", idle_seconds)
+                self._session.unload()
+                continue
+            if request is None:
+                return
+            if isinstance(request, InferenceJob):
+                self._run(request)
 
     @staticmethod
     def _batch_key(model: RecognitionModel) -> tuple[tuple[str, ...], int]:

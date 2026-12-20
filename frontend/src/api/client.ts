@@ -281,6 +281,8 @@ export const api = {
     put("/api/suppression", suppression),
   setTextTemplates: (templates: readonly string[]) =>
     put("/api/text-templates", { templates }),
+  setModelUnloading: (idleMinutes: number | null) =>
+    put("/api/model-unloading", { idle_minutes: idleMinutes }),
   setLabelMode: (labelMode: LabelModeValue) =>
     put("/api/label-mode", { label_mode: labelMode }),
   tableCsv: (findings: { path: string; frame: number | null; index: number }[]) =>

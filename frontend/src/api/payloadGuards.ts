@@ -126,6 +126,8 @@ const isModelState = objectOf<Api.ModelState>({
   }),
   devices: arrayOf(objectOf<Api.DeviceEntry>({ value: isString, is_available: isBoolean })),
   precisions: arrayOf(objectOf<Api.PrecisionEntry>({ value: isString, label: isString, is_available: isBoolean })),
+  idle_unload_minutes: isNullableNumber,
+  idle_unload_choices: isNumbers,
   box_detectors: arrayOf(
     objectOf<Api.BoxDetectorEntry>({ label: isString, licenses: isStrings, weights_path: isString }),
   ),
