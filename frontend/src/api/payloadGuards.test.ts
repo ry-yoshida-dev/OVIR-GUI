@@ -4,6 +4,8 @@ import {
   isFramePayload,
   isObjectDocument,
   isResults,
+  isServerEvent,
+  isShowReply,
   isStatistics,
   isTimeline,
   isVideoFrames,
@@ -22,6 +24,8 @@ const GUARD_OF_SUFFIX: readonly (readonly [string, Guard<unknown>])[] = [
   ["_frame_image", isFramePayload],
   ["_frame_video", isFramePayload],
   ["export_plan", isExportPlan],
+  ["show_reply", isShowReply],
+  ["changed_event", isServerEvent],
 ];
 
 /** Replies of the server recorded by its own tests; they show when a guard and the server disagree. */

@@ -330,6 +330,21 @@ class TestWorkspaceFlow:
         assert client.put("/api/task", json={"task": "detection"}).is_success
         assert self._state(client)["compared_profile_key"] == first_key
 
+    def test_show_reply(self, client: TestClient, media_directory: Path, golden: GoldenSnapshot) -> None:
+        video_path: str = str(media_directory / "c_clip.mp4")
+        reply: object = client.post("/api/media/show", json={"path": video_path, "frame": FRAME_STEP}).json()
+        golden.assert_matches("show_reply", reply)
+
+    def test_changed_event(self, client: TestClient, golden: GoldenSnapshot) -> None:
+        assert client.put("/api/inference", json={"mode": "all", "is_auto": False}).is_success
+        self._wait_idle(client)
+        with client.websocket_connect("/api/events") as events:
+            assert client.put(
+                "/api/thresholds",
+                json={"default_minimum": 0.6, "class_minimums": {}, "prompt_minimums": {}},
+            ).is_success
+            golden.assert_matches("changed_event", events.receive_json())
+
     def test_closing_media(self, client: TestClient, media_directory: Path, golden: GoldenSnapshot) -> None:
         assert client.post("/api/media/close", json={"paths": [str(media_directory / "a_first.png")]}).is_success
         golden.assert_matches("closed_state", self._state(client))
