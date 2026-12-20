@@ -5,7 +5,7 @@ from typing import ClassVar
 
 from ..data_types import JsonValue
 from ..inference import LicensedDependency
-from .files.json_object import JsonFile
+from .files.lenient_json import LenientJsonFile
 
 
 class LicenseConsentStore:
@@ -28,7 +28,7 @@ class LicenseConsentStore:
         root_directory : Path
             Data directory holding the file.
         """
-        self._file: JsonFile = JsonFile(root_directory / self.FILE_NAME)
+        self._file: LenientJsonFile = LenientJsonFile(root_directory / self.FILE_NAME)
 
     def load(self) -> frozenset[LicensedDependency]:
         """

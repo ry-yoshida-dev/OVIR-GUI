@@ -7,9 +7,9 @@ from pathlib import Path
 from typing import ClassVar
 
 import numpy as np
+from file_handler import AtomicFile
 
 from ...data_types import JsonValue, UInt8Array
-from ..files.atomic import AtomicFile
 from ..files.zip_manifest import ZipManifest
 
 

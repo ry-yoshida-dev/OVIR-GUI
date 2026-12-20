@@ -65,6 +65,7 @@ Pytest suite of `ovir_gui`. It runs without model weights: `FakeRecognizerSessio
 | [test_class_sets.py](./test_class_sets.py) | `TestClassSetStore`: class sets keep their prompts, boxes and pixels, one reference image is read alone, hidden and damaged files are handled, and names are checked. |
 | [test_damaged_results_startup.py](./test_damaged_results_startup.py) | `TestDamagedResultsStartup`: a damaged results archive of an earlier version, or a damaged part of the results folder, is set aside and the application starts. |
 | [test_file_versions.py](./test_file_versions.py) | `TestFileVersions`: versions of the open files are read once, again after the refresh interval, at once for a new file, and as none for a missing file. |
+| [test_damaged_settings.py](./test_damaged_settings.py) | `TestDamagedSettings`: a damaged settings file reads as absent so the defaults apply, and the next save replaces it. |
 | [test_file_names.py](./test_file_names.py) | `TestFileNames`: long and non-ASCII names stay usable as files, and a class list with a byte order mark is read. |
 | [test_label_annotation_export.py](./test_label_annotation_export.py) | `TestLabelAnnotationExport`: classifications are written as class-column and label-list CSV, Hugging Face imagefolder, Pascal VOC image sets and Open Images labels, with or without scores. |
 | [test_label_fonts.py](./test_label_fonts.py) | `TestLabelFonts`: drawn labels use a font holding their characters. |

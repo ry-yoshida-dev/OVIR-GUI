@@ -1,9 +1,10 @@
 from pathlib import Path
 from typing import ClassVar
 
+from file_handler import JsonFields
+
 from ..data_types import JsonValue
-from .files.json_fields import JsonFields
-from .files.json_object import JsonFile
+from .files.lenient_json import LenientJsonFile
 
 
 class TextTemplateStore:
@@ -26,7 +27,7 @@ class TextTemplateStore:
         root_directory : Path
             Data directory holding the file.
         """
-        self._file: JsonFile = JsonFile(root_directory / self.FILE_NAME)
+        self._file: LenientJsonFile = LenientJsonFile(root_directory / self.FILE_NAME)
 
     def load(self) -> tuple[str, ...] | None:
         """

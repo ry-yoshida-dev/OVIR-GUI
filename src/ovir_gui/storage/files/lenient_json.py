@@ -1,17 +1,14 @@
-import json
 from pathlib import Path
 
-from ...data_types import JsonValue
-from .atomic import AtomicFile
-from .json_fields import JsonFields
+from file_handler import JsonFile, JsonObject, JsonValue
 
 
-class JsonFile:
+class LenientJsonFile:
     """
-    JSON object stored in one file.
+    JSON object of settings stored in one file, read as absent when the file is missing or damaged.
 
-    It is read leniently, so a missing or unreadable file reads as absent, and written atomically with two-space
-    indentation and non-ASCII characters kept.
+    Settings fall back to their defaults instead of stopping the start of the application, and the next save replaces
+    a damaged file.
     """
 
     def __init__(self, path: Path) -> None:
@@ -23,9 +20,9 @@ class JsonFile:
         path : Path
             Location of the file.
         """
-        self._path: Path = path
+        self._file: JsonFile = JsonFile(path)
 
-    def read_object(self, description: str) -> dict[str, JsonValue] | None:
+    def read_object(self, description: str) -> JsonObject | None:
         """
         Read the stored object.
 
@@ -36,14 +33,12 @@ class JsonFile:
 
         Returns
         -------
-        dict[str, JsonValue] | None
+        JsonObject | None
             The object; ``None`` when the file is missing, unreadable, not JSON or not an object.
         """
-        if not self._path.is_file():
-            return None
         try:
-            return JsonFields.object_of(JsonFields.parse(self._path.read_text(encoding="utf-8")), description)
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError):
+            return self._file.read_object(description)
+        except (OSError, ValueError, TypeError, RecursionError):
             return None
 
     def write(self, content: JsonValue) -> None:
@@ -57,7 +52,9 @@ class JsonFile:
 
         Raises
         ------
+        ValueError
+            If a number is NaN or infinite, which JSON cannot express.
         OSError
             If the directory or the file cannot be written.
         """
-        AtomicFile(self._path).write_text(json.dumps(content, ensure_ascii=False, indent=2))
+        self._file.write(content)

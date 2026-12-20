@@ -3,8 +3,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import ClassVar
 
+from file_handler import FileName
+
 from ...results import PixelBox, RecognizedInstance
-from ...storage import FileName
 from ..choices.crop import CropOptions
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem

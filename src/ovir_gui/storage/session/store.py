@@ -1,14 +1,14 @@
 from pathlib import Path
 from typing import ClassVar
 
+from file_handler import JsonFields
 from open_vocabulary_classification import AggregationStep, PromptAggregation
 
 from ...data_types import JsonValue
 from ...inference import ComputeDevice, ComputePrecision, ModelSelection
 from ...media import InferenceMode
 from ...results import RecognitionTask
-from ..files.json_fields import JsonFields
-from ..files.json_object import JsonFile
+from ..files.lenient_json import LenientJsonFile
 from .media import SessionMedia
 from .state import Session
 from .task_settings import SessionTaskSettings
@@ -35,7 +35,7 @@ class SessionStore:
         root_directory : Path
             Data directory holding the file.
         """
-        self._file: JsonFile = JsonFile(root_directory / self.FILE_NAME)
+        self._file: LenientJsonFile = LenientJsonFile(root_directory / self.FILE_NAME)
 
     def load(self) -> Session:
         """

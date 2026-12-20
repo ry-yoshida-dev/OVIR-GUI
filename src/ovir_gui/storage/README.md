@@ -9,7 +9,7 @@ Persistence of the application state in a data directory (`ovir_gui_data` by def
 | Component | Description |
 | --- | --- |
 | [class_sets/](./class_sets/README.md) | Saved class sets as self-contained ZIP archives. |
-| [files/](./files/README.md) | File primitives the stores read and write through. |
+| [files/](./files/README.md) | Per-task settings files and ZIP archives the stores read and write through. |
 | [media_copies/](./media_copies/README.md) | Copies of media files: browser uploads and browser-playable videos. |
 | [picture_prompts/](./picture_prompts/README.md) | Exemplar boxes and object marks drawn on pictures. |
 | [results/](./results/README.md) | The results folder with its index and part files, saved incrementally, and the archive of earlier versions. |

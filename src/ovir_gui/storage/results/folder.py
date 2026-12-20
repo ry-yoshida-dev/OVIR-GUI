@@ -7,11 +7,11 @@ from pathlib import Path
 from threading import Lock
 from typing import ClassVar
 
+from file_handler import AtomicFile, JsonFields
+
 from ...inference import ModelProfile
 from ...media import FrameKey
 from ...result_library import ResultCatalog, ResultLibrary, StoredResult
-from ..files.atomic import AtomicFile
-from ..files.json_fields import JsonFields
 from .archive import ResultsArchive
 from .captured_catalog import CapturedCatalog
 from .manifest_reader import ResultsManifestReader

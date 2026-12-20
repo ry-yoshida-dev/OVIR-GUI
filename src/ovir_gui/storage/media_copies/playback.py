@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import ClassVar
 
-from ..files.name import FileName
+from file_handler import FileName
 
 
 class PlaybackStore:

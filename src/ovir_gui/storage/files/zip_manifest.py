@@ -4,8 +4,9 @@ import zlib
 from collections.abc import Callable
 from pathlib import Path
 
+from file_handler import JsonFields
+
 from ...data_types import JsonValue
-from .json_fields import JsonFields
 
 
 class ZipManifest:

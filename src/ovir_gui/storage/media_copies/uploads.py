@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import BinaryIO, ClassVar
 
-from ..files.atomic import AtomicFile
+from file_handler import AtomicFile
 
 
 class UploadStore:

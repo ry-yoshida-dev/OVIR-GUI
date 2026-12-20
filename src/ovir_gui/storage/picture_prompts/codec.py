@@ -1,9 +1,10 @@
 from pathlib import Path
 
+from file_handler import JsonFields
+
 from ...data_types import JsonValue
 from ...media import FrameKey
 from ...prompting import ExemplarBox, ObjectMark
-from ..files.json_fields import JsonFields
 
 
 class PicturePromptCodec:

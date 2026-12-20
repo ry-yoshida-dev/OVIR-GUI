@@ -1,6 +1,8 @@
 from pathlib import Path
 
-from ovir_gui.storage import FileName, PlaybackStore
+from file_handler import FileName
+
+from ovir_gui.storage import PlaybackStore
 from ovir_gui.vocabulary import ClassDefinition, ClassListFile
 
 

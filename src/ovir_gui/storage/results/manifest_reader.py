@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import ClassVar
 
 import numpy as np
+from file_handler import JsonFields
 
 from ...data_types import FloatArray, ImageSize, JsonValue, UInt8Array
 from ...inference import ClassificationModel, ModelProfile, ProfileOption
@@ -22,7 +23,6 @@ from ...results import (
     RecognitionTask,
     RecognizedInstance,
 )
-from ..files.json_fields import JsonFields
 from ..picture_prompts.codec import PicturePromptCodec
 from .manifest_writer import ResultsManifestWriter
 from .recorded_media import RecordedMedia

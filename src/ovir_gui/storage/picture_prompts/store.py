@@ -2,10 +2,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
+from file_handler import JsonFields
+
 from ...data_types import JsonValue
 from ...prompting import ExemplarBox, ObjectMark, PicturePrompts
 from ...results import RecognitionTask
-from ..files.json_fields import JsonFields
 from ..files.task_settings import TaskSettingsFile
 from .codec import PicturePromptCodec
 

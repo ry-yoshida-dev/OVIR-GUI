@@ -3,10 +3,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar
 
+from file_handler import AtomicFile, FileName
 from PIL import Image
 
-from ..files.atomic import AtomicFile
-from ..files.name import FileName
 from .archive import ClassSetArchive
 from .classes import ClassSet
 from .entry import ClassSetEntry

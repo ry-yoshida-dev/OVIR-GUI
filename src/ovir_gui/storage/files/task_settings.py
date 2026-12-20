@@ -1,10 +1,11 @@
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from file_handler import JsonFields
+
 from ...data_types import JsonValue
 from ...results import RecognitionTask
-from .json_fields import JsonFields
-from .json_object import JsonFile
+from .lenient_json import LenientJsonFile
 
 
 class TaskSettingsFile[SettingsT]:
@@ -35,7 +36,7 @@ class TaskSettingsFile[SettingsT]:
         content_of : Callable[[SettingsT], JsonValue]
             Entry storing the settings of one task.
         """
-        self._file: JsonFile = JsonFile(path)
+        self._file: LenientJsonFile = LenientJsonFile(path)
         self._description: str = description
         self._settings_of: Callable[[dict[str, JsonValue]], SettingsT] = settings_of
         self._content_of: Callable[[SettingsT], JsonValue] = content_of

@@ -5,13 +5,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import ClassVar
 
+from file_handler import AtomicFile, JsonFields
 from PIL import Image
 
 from ...data_types import JsonValue
 from ...prompting import ReferenceBox, ReferenceImage
 from ...vocabulary import ClassDefinition
-from ..files.atomic import AtomicFile
-from ..files.json_fields import JsonFields
 from ..files.zip_manifest import ZipManifest
 from .classes import ClassSet
 from .reference_image import StoredReferenceImage

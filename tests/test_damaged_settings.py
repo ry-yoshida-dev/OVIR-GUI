@@ -1,0 +1,44 @@
+from pathlib import Path
+
+import pytest
+
+from ovir_gui.storage import (
+    ClassThresholdStore,
+    LabelModeStore,
+    LicenseConsentStore,
+    Session,
+    SessionStore,
+    TextTemplateStore,
+)
+
+DAMAGED_CONTENTS: tuple[bytes, ...] = (b'{"media": [', b"[1, 2]", b"\xff\xfe", b"[" * 100_000)
+
+
+class TestDamagedSettings:
+    """
+    A damaged settings file of the data directory reads as absent, so the application starts with the defaults.
+    """
+
+    @pytest.mark.parametrize("content", DAMAGED_CONTENTS)
+    def test_damaged_session_reads_as_empty(self, tmp_path: Path, content: bytes) -> None:
+        _ = (tmp_path / SessionStore.FILE_NAME).write_bytes(content)
+        assert SessionStore(tmp_path).load() == Session()
+
+    @pytest.mark.parametrize("content", DAMAGED_CONTENTS)
+    def test_damaged_preferences_read_as_absent(self, tmp_path: Path, content: bytes) -> None:
+        for name in (LabelModeStore.FILE_NAME, TextTemplateStore.FILE_NAME, LicenseConsentStore.FILE_NAME):
+            _ = (tmp_path / name).write_bytes(content)
+        assert LabelModeStore(tmp_path).load() is None
+        assert TextTemplateStore(tmp_path).load() is None
+        assert LicenseConsentStore(tmp_path).load() == frozenset()
+
+    @pytest.mark.parametrize("content", DAMAGED_CONTENTS)
+    def test_damaged_task_settings_keep_their_defaults(self, tmp_path: Path, content: bytes) -> None:
+        defaults = ClassThresholdStore(tmp_path / "empty").load()
+        _ = (tmp_path / ClassThresholdStore.FILE_NAME).write_bytes(content)
+        assert ClassThresholdStore(tmp_path).load() == defaults
+
+    def test_next_save_replaces_a_damaged_file(self, tmp_path: Path) -> None:
+        _ = (tmp_path / TextTemplateStore.FILE_NAME).write_bytes(b"{")
+        TextTemplateStore(tmp_path).save(("a photo of {}",))
+        assert TextTemplateStore(tmp_path).load() == ("a photo of {}",)

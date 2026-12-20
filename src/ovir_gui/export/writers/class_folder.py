@@ -3,7 +3,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import ClassVar
 
-from ...storage import FileName
+from file_handler import FileName
+
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
 
