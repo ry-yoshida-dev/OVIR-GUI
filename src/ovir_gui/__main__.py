@@ -22,6 +22,7 @@ def main() -> None:
             options.data_directory,
             options.embed_origins,
             options.access_token,
+            options.root_directories,
         ).run(options.paths)
     except LaunchError as error:
         sys.exit(f"ovir-gui: error: {error}")

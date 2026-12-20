@@ -43,6 +43,15 @@ class CommandLine:
             + "0.0.0.0 exposes it to the network)",
         )
         self._parser.add_argument(
+            "--root",
+            action="append",
+            default=[],
+            type=Path,
+            metavar="FOLDER",
+            help="limit browsing, opening and exporting from the browser to this folder; repeat for several "
+            + "(the paths given above and the last session are not limited)",
+        )
+        self._parser.add_argument(
             "--port", type=int, default=self.DEFAULT_PORT, help=f"port of the web server (default {self.DEFAULT_PORT})"
         )
         self._parser.add_argument(
@@ -96,6 +105,11 @@ class CommandLine:
         is_browser_disabled: bool = namespace.no_browser
         data_directory: Path | None = namespace.data_dir
         is_ffmpeg_download_requested: bool = namespace.download_ffmpeg
+        given_root_directories: list[Path] = namespace.root
+        root_directories: list[Path] = [directory.expanduser().resolve() for directory in given_root_directories]
+        for directory in root_directories:
+            if not directory.is_dir():
+                self._parser.error(f"--root {directory} is not a folder")
         return LaunchOptions(
             paths=tuple(paths),
             host=host,
@@ -109,4 +123,5 @@ class CommandLine:
             embed_origins=tuple(embed_origins),
             access_token=access_token,
             is_ffmpeg_download_requested=is_ffmpeg_download_requested,
+            root_directories=tuple(root_directories),
         )

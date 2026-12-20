@@ -24,7 +24,6 @@ from ..context import WebContext
 from ..request_bodies.export.preview import ExportPreviewBody
 from ..request_bodies.export.settings import ExportBody
 from ..request_bodies.picture_findings import PictureFindings
-from ..server_files.server_path import ServerPath
 
 
 class ExportRoutes:
@@ -59,12 +58,13 @@ class ExportRoutes:
         async def export_plan(media: str) -> JsonObject:
             workspace: Workspace = context.workspace
             return context.replies.export_plan(
-                workspace.exports.plan(MediaKind(media)), ExportCoordinator.default_directory(context.working_directory)
+                workspace.exports.plan(MediaKind(media)),
+                ExportCoordinator.default_directory(context.folders.start_directory),
             )
 
         @router.get("/export/folder")
         async def export_folder(path: str) -> JsonObject:
-            directory: Path = ServerPath.resolved(path)
+            directory: Path = context.folders.resolved(path)
             if directory.exists() and not directory.is_dir():
                 raise NotADirectoryError(f"{directory} is a file, not a folder.")
             entry_count: int = (
@@ -102,7 +102,7 @@ class ExportRoutes:
         async def export(body: ExportBody) -> JsonObject:
             options: ExportOptions = ExportOptions(
                 export_format=ExportFormat(body.export_format),
-                output_directory=ServerPath.resolved(body.output_directory),
+                output_directory=context.folders.resolved(body.output_directory),
                 is_confidence_included=body.is_confidence_included,
                 is_annotated_image_saved=body.is_annotated_image_saved,
                 is_annotated_video_saved=body.is_annotated_video_saved,

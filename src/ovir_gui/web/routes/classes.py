@@ -27,7 +27,6 @@ from ..request_bodies.classes.removal import RemoveClassesBody
 from ..request_bodies.classes.row import ClassRowBody
 from ..request_bodies.classes.text import TextBody
 from ..request_bodies.path import PathBody
-from ..server_files.server_path import ServerPath
 from ..server_files.temporary_upload import TemporaryUpload
 
 
@@ -153,7 +152,7 @@ class ClassRoutes:
 
         @router.post("/references/drafts/path")
         async def open_reference(body: PathBody) -> JsonObject:
-            path: Path = ServerPath.resolved(body.path)
+            path: Path = context.folders.resolved(body.path)
             loaded: LoadedImage = await asyncio.to_thread(LoadedImage.open, path)
             return self._draft_payload(context.drafts.add(path.name, loaded.image))
 

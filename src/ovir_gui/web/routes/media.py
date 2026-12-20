@@ -18,7 +18,6 @@ from ..request_bodies.media.paths import PathsBody
 from ..request_bodies.media.sampling import SamplingBody
 from ..request_bodies.media.show import ShowBody
 from ..request_bodies.path import PathBody
-from ..server_files.server_path import ServerPath
 
 type MaxSide = Annotated[
     int | None, Query(ge=PicturePreviewCache.THUMBNAIL_MIN_SIDE, le=PicturePreviewCache.IMAGE_MAX_SIDE)
@@ -62,7 +61,7 @@ class MediaRoutes:
         @router.post("/media/open")
         async def open_media(body: PathsBody) -> JsonObject:
             workspace: Workspace = context.workspace
-            paths: list[Path] = [ServerPath.resolved(path) for path in body.paths]
+            paths: list[Path] = [context.folders.resolved(path) for path in body.paths]
             workspace.media_list.open_paths(paths)
             await context.media_opened()
             return {}
@@ -154,7 +153,7 @@ class MediaRoutes:
 
         @router.get("/files")
         async def files(path: Annotated[str | None, Query()] = None) -> JsonObject:
-            directory: Path | None = None if path is None else ServerPath.resolved(path)
+            directory: Path | None = None if path is None else context.folders.resolved(path)
             return await asyncio.to_thread(context.browser.listing_of, directory)
 
         return router

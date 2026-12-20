@@ -1,4 +1,5 @@
 import contextlib
+import ipaddress
 import socket
 import sys
 import webbrowser
@@ -47,6 +48,7 @@ class WebLauncher:
         data_directory: Path,
         embed_origins: Sequence[str],
         access_token: str | None,
+        root_directories: Sequence[Path] = (),
     ) -> None:
         """
         Check the embedding origins and choose the access token.
@@ -65,6 +67,8 @@ class WebLauncher:
             Origins of the pages allowed to show the interface in a frame, e.g. ``http://localhost:3000``.
         access_token : str | None
             Secret of the printed address; a new one for this run when ``None``.
+        root_directories : Sequence[Path], optional
+            Folders the browser is limited to listing, opening and exporting into; every folder when empty.
 
         Raises
         ------
@@ -80,6 +84,7 @@ class WebLauncher:
         except ValueError as error:
             raise LaunchError(str(error)) from error
         self._access_token: str = AccessGuard.new_token() if access_token is None else access_token
+        self._root_directories: tuple[Path, ...] = tuple(root_directories)
 
     @property
     def url(self) -> str:
@@ -94,6 +99,34 @@ class WebLauncher:
         shown_host: str = "localhost" if self._host in {"0.0.0.0", "::"} else self._host
         token: str = quote(self._access_token, safe="")
         return f"{self._origin_of(shown_host)}/?{AccessGuard.TOKEN_PARAMETER}={token}"
+
+    @property
+    def notices(self) -> tuple[str, ...]:
+        """
+        What is printed under the address at start.
+
+        Returns
+        -------
+        tuple[str, ...]
+            A warning when other computers can reach the server, and the root folders when the browser is limited.
+        """
+        notices: list[str] = []
+        if not self._is_loopback(self._host):
+            notices.append(
+                "\n".join(
+                    (
+                        f"Warning: other computers can reach OVIR GUI on {self._host}, over plain HTTP.",
+                        "  Anyone with the address above can browse and open the server's files and export into its "
+                        + "folders.",
+                        f"  Prefer SSH port forwarding (ssh -L {self._port}:localhost:{self._port} <host>), "
+                        + "or limit the folders with --root.",
+                    )
+                )
+            )
+        if self._root_directories:
+            folders: str = ", ".join(str(directory) for directory in self._root_directories)
+            notices.append(f"Only these folders can be browsed, opened and exported to: {folders}")
+        return tuple(notices)
 
     def run(self, initial_paths: Sequence[Path]) -> None:
         """
@@ -122,8 +155,11 @@ class WebLauncher:
             self._access_token,
             f"{self.COOKIE_NAME_PREFIX}{self._port}",
             self._embedding_policy,
+            root_directories=self._root_directories,
         )
         print(f"OVIR GUI is running at {self.url}", flush=True)
+        for notice in self.notices:
+            print(notice, flush=True)
         if self._embedding_policy.is_embedding_allowed:
             print(f"Pages of {', '.join(self._embedding_policy.parent_origins)} may embed it.", flush=True)
         if self._is_browser_opened:
@@ -137,6 +173,16 @@ class WebLauncher:
             server.run(listening_sockets)
         if not server.started:
             sys.exit(1)
+
+    @staticmethod
+    def _is_loopback(host: str) -> bool:
+        """Whether only this machine can reach the host, e.g. ``127.0.0.1``, ``::1`` or ``localhost``."""
+        if host.lower() == "localhost":
+            return True
+        try:
+            return ipaddress.ip_address(host).is_loopback
+        except ValueError:
+            return False
 
     def _listening_sockets(self) -> list[socket.socket]:
         """One socket per address of the host, e.g. of both IP versions for ``localhost``."""

@@ -69,6 +69,7 @@ class WebApplication:
         cookie_name: str,
         embedding_policy: EmbeddingPolicy,
         session: RecognizerSession | None = None,
+        root_directories: Sequence[Path] = (),
     ) -> None:
         """
         Prepare the application; the workspace is created when the server starts.
@@ -91,6 +92,8 @@ class WebApplication:
             Pages of other applications allowed to show the interface in a frame.
         session : RecognizerSession | None, optional
             Session keeping the loaded model; by default a new one checking the Hugging Face account first.
+        root_directories : Sequence[Path], optional
+            Folders the browser is limited to listing, opening and exporting into; every folder when empty.
         """
         self._model_selector: ModelSelector = model_selector
         self._embedding_policy: EmbeddingPolicy = embedding_policy
@@ -99,7 +102,7 @@ class WebApplication:
         self._session: RecognizerSession | None = session
         self._access_token: str = access_token
         self._cookie_name: str = cookie_name
-        self._context: WebContext = WebContext(working_directory)
+        self._context: WebContext = WebContext(working_directory, root_directories)
 
     @property
     def context(self) -> WebContext:
@@ -184,7 +187,8 @@ class WebApplication:
     @staticmethod
     async def _client_error(request: Request, error: Exception) -> JSONResponse:
         message: str = str(error.args[0]) if isinstance(error, KeyError) and error.args else str(error)
-        if not isinstance(error, ValueError):
-            # A missing key, a bad index or a full disk may be a bug rather than a mistake in the request.
+        if not isinstance(error, ValueError | PermissionError):
+            # A missing key, a bad index or a full disk may be a bug rather than a mistake in the request; a refused
+            # path, outside the root folders or not readable, is not.
             LOGGER.warning("%s %s answered 400: %r", request.method, request.url.path, error, exc_info=error)
         return JSONResponse(status_code=400, content={"detail": message})

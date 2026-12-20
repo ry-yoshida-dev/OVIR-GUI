@@ -52,7 +52,8 @@ ovir-gui --port 8080 --no-browser
 ```
 
 Open the address printed in the terminal. On a remote machine, keep the default loopback host and forward the port
-(`ssh -L 8000:localhost:8000 host`). `ovir-gui --help` lists every option.
+(`ssh -L 8000:localhost:8000 host`); a server reachable from other computers (`--host 0.0.0.0`) warns at start, and
+`--root <folder>` limits the folders the browser may list, open and export into. `ovir-gui --help` lists every option.
 
 To embed the interface in another application, start the server with the origin of the embedding page and a fixed
 token, as described in [docs/embedding.md](docs/embedding.md):

@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from ..inference import BenchmarkCatalog, ModelHubAccount
@@ -14,6 +14,7 @@ from .payloads.statistics_view_builder import StatisticsViewBuilder
 from .previews.cache import PicturePreviewCache
 from .reference_drafts.store import ReferenceDraftStore
 from .server_files.directory_browser import DirectoryBrowser
+from .server_files.server_folders import ServerFolders
 from .server_files.server_path import ServerPath
 from .workspace_adapters.event_hub import EventHub
 
@@ -21,7 +22,7 @@ from .workspace_adapters.event_hub import EventHub
 class WebContext:
     """What the request handlers share: the workspace, created once the event loop runs, and the helpers around it."""
 
-    def __init__(self, working_directory: Path) -> None:
+    def __init__(self, working_directory: Path, root_directories: Sequence[Path] = ()) -> None:
         """
         Create the helpers; ``attach`` adds the workspace.
 
@@ -29,6 +30,8 @@ class WebContext:
         ----------
         working_directory : Path
             Directory the server was started in, listed first when browsing the server.
+        root_directories : Sequence[Path], optional
+            Folders the browser is limited to listing, opening and exporting into; every folder when empty.
         """
         self._workspace: Workspace | None = None
         self.working_directory: Path = working_directory
@@ -43,7 +46,8 @@ class WebContext:
         )
         self.drafts: ReferenceDraftStore = ReferenceDraftStore()
         self.documents: ObjectDocumentBuilder = ObjectDocumentBuilder()
-        self.browser: DirectoryBrowser = DirectoryBrowser(working_directory, {})
+        self.folders: ServerFolders = ServerFolders(working_directory, root_directories)
+        self.browser: DirectoryBrowser = DirectoryBrowser(self.folders, {})
         self.model_hub_account: ModelHubAccount = ModelHubAccount()
 
     @property
@@ -76,14 +80,23 @@ class WebContext:
         """
         self._workspace = workspace
         workspace.notifier.add_observer(self.hub)
+        upload_directory: Path = workspace.stores.upload_store.directory
+        self.folders.allow(upload_directory)
         self.browser = DirectoryBrowser(
-            self.working_directory,
+            self.folders,
             {
                 "Working directory": self.working_directory,
                 "Home": Path.home(),
-                "Uploads": workspace.stores.upload_store.directory,
+                **self._root_shortcuts(),
+                "Uploads": upload_directory,
             },
         )
+
+    def _root_shortcuts(self) -> dict[str, Path]:
+        roots: tuple[Path, ...] = self.folders.root_directories
+        if len(roots) == 1:
+            return {"Root folder": roots[0]}
+        return {f"Root folder ({root.name or root})": root for root in roots}
 
     def open_paths_of(self, texts: Iterable[str]) -> list[Path]:
         """

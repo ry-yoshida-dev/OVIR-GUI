@@ -3,6 +3,7 @@ from typing import ClassVar
 
 from ...data_types import JsonObject, JsonValue
 from ...media import MediaKind
+from .server_folders import ServerFolders
 
 
 class DirectoryBrowser:
@@ -10,23 +11,24 @@ class DirectoryBrowser:
     Folders, images and videos on the server, listed so that the browser can choose what to open.
 
     The browser cannot see the file system of the server, e.g. of a remote machine reached over SSH, so the user
-    picks server paths from these listings. Hidden entries are left out.
+    picks server paths from these listings. Hidden entries are left out, and so are the parent and the shortcuts outside
+    the folders the browser may use.
     """
 
     HIDDEN_PREFIX: ClassVar[str] = "."
 
-    def __init__(self, start_directory: Path, shortcuts: dict[str, Path]) -> None:
+    def __init__(self, folders: ServerFolders, shortcuts: dict[str, Path]) -> None:
         """
         Choose the directories the user starts from.
 
         Parameters
         ----------
-        start_directory : Path
-            Directory listed when no path is given.
+        folders : ServerFolders
+            Folders the browser may use, and the one listed when no path is given.
         shortcuts : dict[str, Path]
             Named directories offered for quick access, e.g. the home and upload directories.
         """
-        self._start_directory: Path = start_directory
+        self._folders: ServerFolders = folders
         self._shortcuts: dict[str, Path] = shortcuts
 
     def listing_of(self, directory: Path | None) -> JsonObject:
@@ -47,10 +49,13 @@ class DirectoryBrowser:
         ------
         NotADirectoryError
             If the path is not a directory.
+        PermissionError
+            If the path lies outside the folders the browser may use.
         OSError
             If the directory cannot be read.
         """
-        resolved: Path = (directory or self._start_directory).resolve()
+        resolved: Path = (directory or self._folders.start_directory).resolve()
+        self._folders.require(resolved)
         if not resolved.is_dir():
             raise NotADirectoryError(f"Not a directory: {resolved}")
         directory_names: list[str] = []
@@ -65,7 +70,9 @@ class DirectoryBrowser:
                 if kind is not None:
                     files.append((entry.name, kind))
         shortcuts: list[JsonValue] = [
-            {"name": name, "path": str(path.resolve())} for name, path in self._shortcuts.items()
+            {"name": name, "path": str(path.resolve())}
+            for name, path in self._shortcuts.items()
+            if self._folders.contains(path.resolve())
         ]
         directory_names_by_case: list[str] = sorted(directory_names, key=str.casefold)
         sorted_directory_names: list[JsonValue] = list[JsonValue](directory_names_by_case)
@@ -74,7 +81,11 @@ class DirectoryBrowser:
         ]
         return {
             "path": str(resolved),
-            "parent": None if resolved.parent == resolved else str(resolved.parent),
+            "parent": (
+                None
+                if resolved.parent == resolved or not self._folders.contains(resolved.parent)
+                else str(resolved.parent)
+            ),
             "directories": sorted_directory_names,
             "files": sorted_files,
             "shortcuts": shortcuts,

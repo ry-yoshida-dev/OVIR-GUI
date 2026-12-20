@@ -123,6 +123,7 @@ export function ExportDialog({
   const [planError, setPlanError] = useState("");
   const [previewError, setPreviewError] = useState("");
   const [submitError, setSubmitError] = useState("");
+  const [folderError, setFolderError] = useState("");
   const [isBrowsing, setIsBrowsing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stored, setStored] = useStoredState<StoredExportOptions>(
@@ -183,6 +184,7 @@ export function ExportDialog({
     if (previewChoice === undefined) return;
     setIsSubmitting(true);
     setSubmitError("");
+    setFolderError("");
     const isFolderAccepted = await confirmFolder();
     if (!isFolderAccepted) {
       setIsSubmitting(false);
@@ -201,12 +203,17 @@ export function ExportDialog({
     }
   };
 
+  const chooseFolder = (path: string) => {
+    setOutputDirectory(path);
+    setFolderError("");
+  };
+
   const confirmFolder = async () => {
     let entryCount: number;
     try {
       entryCount = (await api.exportFolderEntryCount(outputDirectory)).entry_count;
     } catch (caught) {
-      setSubmitError(errorMessage(caught));
+      setFolderError(errorMessage(caught));
       return false;
     }
     if (entryCount === 0) return true;
@@ -379,7 +386,7 @@ export function ExportDialog({
                   type="text"
                   className="grow mono"
                   value={outputDirectory}
-                  onChange={(event) => setOutputDirectory(event.target.value)}
+                  onChange={(event) => chooseFolder(event.target.value)}
                   title="Folder on the server"
                 />
                 <button onClick={() => setIsBrowsing(true)}>Browse…</button>
@@ -388,13 +395,19 @@ export function ExportDialog({
                   that refer to image files save video frames as JPEG under <span className="snippet">frames/</span>.
                 </InfoTip>
               </div>
+              {folderError !== "" && (
+                <>
+                  <span />
+                  <div className="error-text">{folderError}</div>
+                </>
+              )}
               {stored.output_directory !== "" && stored.output_directory !== outputDirectory && (
                 <>
                   <span />
                   <button
                     className="ghost small"
                     style={{ justifySelf: "start" }}
-                    onClick={() => setOutputDirectory(stored.output_directory)}
+                    onClick={() => chooseFolder(stored.output_directory)}
                   >
                     Use last: {stored.output_directory}
                   </button>
@@ -438,7 +451,7 @@ export function ExportDialog({
           title="Choose Output Folder"
           onChoose={(paths) => {
             const chosen = paths[0];
-            if (chosen !== undefined) setOutputDirectory(chosen);
+            if (chosen !== undefined) chooseFolder(chosen);
             setIsBrowsing(false);
           }}
           onClose={() => setIsBrowsing(false)}

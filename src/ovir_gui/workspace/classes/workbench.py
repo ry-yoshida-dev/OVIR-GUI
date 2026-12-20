@@ -1,4 +1,5 @@
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from pathlib import Path
 
 from PIL import Image
 
@@ -112,6 +113,18 @@ class ClassWorkbench:
             Drawings; they follow renamed classes and are dropped with removed ones.
         """
         return self._current.picture_board
+
+    def forget_drawing_steps_except(self, paths: Mapping[RecognitionTask, frozenset[Path]]) -> None:
+        """
+        Forget the undo and redo steps of the drawings on every media file but the given ones of each task.
+
+        Parameters
+        ----------
+        paths : Mapping[RecognitionTask, frozenset[Path]]
+            Files whose steps are kept, per task; a task left out keeps none.
+        """
+        for task, classes in self._task_classes.items():
+            classes.picture_board.forget_steps_except(paths.get(task, frozenset()))
 
     @property
     def reference_board(self) -> ReferenceBoard:

@@ -21,5 +21,5 @@ FastAPI web server exposing the `workspace` package to a browser: a JSON API und
 | [context.py](./context.py) | `WebContext` holds what the request handlers share: the workspace and the helpers around it. |
 | [json_response.py](./json_response.py) | `JsonResponse` sends large JSON documents without checking every value. |
 | [launch_error.py](./launch_error.py) | `LaunchError` tells why the web server cannot be started. |
-| [launcher.py](./launcher.py) | `WebLauncher` locks the data directory, takes the port, starts the web server and optionally opens the user interface in the default browser. |
+| [launcher.py](./launcher.py) | `WebLauncher` locks the data directory, takes the port, starts the web server and optionally opens the user interface in the default browser; it warns when other computers can reach the server and names the root folders. |
 | [static/](./static/) | Built frontend served at `/`, produced from `../../../frontend` with `npm run build`. |

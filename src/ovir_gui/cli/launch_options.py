@@ -25,6 +25,8 @@ class LaunchOptions:
         Secret of the printed address given by the environment; ``None`` creates one for the run.
     is_ffmpeg_download_requested : bool
         Whether FFmpeg is downloaded at start without a question.
+    root_directories : tuple[Path, ...]
+        Folders the browser is limited to listing, opening and exporting into; empty for every folder.
     """
 
     paths: tuple[Path, ...]
@@ -35,3 +37,4 @@ class LaunchOptions:
     embed_origins: tuple[str, ...] = ()
     access_token: str | None = None
     is_ffmpeg_download_requested: bool = False
+    root_directories: tuple[Path, ...] = ()
