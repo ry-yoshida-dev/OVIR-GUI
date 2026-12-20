@@ -2,6 +2,7 @@ from .classes.picture_prompt_editor import PicturePromptEditor
 from .classes.prompt_assembler import PromptAssembler
 from .classes.prompt_preparation import PromptPreparation
 from .classes.workbench import ClassWorkbench
+from .exporting.activity import ExportActivity
 from .exporting.coordinator import ExportCoordinator
 from .exporting.plan import ExportPlan
 from .exporting.preview_source import ExportPreviewSource
@@ -49,6 +50,7 @@ __all__ = [
     "BackgroundPlanner",
     "ClassWorkbench",
     "DeferredSave",
+    "ExportActivity",
     "ExportCoordinator",
     "ExportPlan",
     "ExportPreviewSource",

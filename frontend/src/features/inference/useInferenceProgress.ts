@@ -1,38 +1,12 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import type { WorkspaceState } from "@/api/types";
+import { useRemainingTime } from "@/behaviors/useRemainingTime";
 import { type InferenceProgress, inferenceProgressOf } from "@/domain/inferenceProgress";
-import { ProgressPace, remainingTimeText } from "@/domain/progressPace";
 
 type ProgressSource = Readonly<Pick<WorkspaceState, "activity" | "progress" | "background_progress">>;
 
 /** The page's own title, which the progress is put in front of. */
 const PAGE_TITLE = document.title;
-
-/** Keeps the time left of the running inference for the components that show it. */
-class RemainingTimeStore {
-  private readonly pace = new ProgressPace();
-  private text: string | null = null;
-  private isBackground = false;
-  private readonly listeners = new Set<() => void>();
-
-  readonly subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-
-  readonly snapshot = (): string | null => this.text;
-
-  observe(count: number | null, total: number, isBackground: boolean, at: number): void {
-    if (count === null || isBackground !== this.isBackground) this.pace.reset();
-    this.isBackground = isBackground;
-    if (count !== null && count > 0) this.pace.record(count, total, at);
-    const remaining = this.pace.remainingMilliseconds();
-    const text = remaining === null ? null : remainingTimeText(remaining);
-    if (text === this.text) return;
-    this.text = text;
-    for (const listener of this.listeners) listener();
-  }
-}
 
 export interface ShownInferenceProgress {
   readonly progress: InferenceProgress | null;
@@ -52,11 +26,8 @@ export function useInferenceProgress(source: ProgressSource, onCancel: () => voi
   const isBackground = source.progress === null;
   const count = running?.processed_count ?? null;
   const total = running?.total_count ?? 0;
-  const [store] = useState(() => new RemainingTimeStore());
   const [isCancelled, setIsCancelled] = useState(false);
-  const remaining = useSyncExternalStore(store.subscribe, store.snapshot);
-
-  useEffect(() => store.observe(count, total, isBackground, Date.now()), [store, count, total, isBackground]);
+  const remaining = useRemainingTime(count, total, isBackground ? "background" : "foreground");
 
   const isRunning = running !== null;
   const countText = progress?.count ?? null;

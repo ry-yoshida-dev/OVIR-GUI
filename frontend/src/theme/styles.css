@@ -2260,13 +2260,6 @@ table.grid tr.status td {
   gap: 6px;
 }
 
-.progress-activity {
-  max-width: 320px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .progress-bar {
   width: 140px;
   height: 6px;
@@ -4719,6 +4712,27 @@ button.picture-picker.open {
 
 .results-heading .export-button:hover:not(:disabled) {
   filter: brightness(1.08);
+}
+
+/* Stands where the Export button was, as tall as it, so that the heading keeps its height while an export runs. */
+.results-heading .export-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 30px;
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+
+.export-progress .progress-bar {
+  flex: none;
+  width: 64px;
+}
+
+.export-progress-text {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .results-heading .filter-button {

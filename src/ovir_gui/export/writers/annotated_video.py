@@ -11,6 +11,7 @@ from ...media import MediaItem, VideoFrameReader
 from ..overlay_renderer import OverlayRenderer
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
+from ..progress import ExportProgress
 
 
 class AnnotatedVideoWriter:
@@ -23,7 +24,7 @@ class AnnotatedVideoWriter:
 
     DIRECTORY_NAME: ClassVar[str] = "annotated"
 
-    def __init__(self, renderer: OverlayRenderer) -> None:
+    def __init__(self, renderer: OverlayRenderer, progress: ExportProgress | None = None) -> None:
         """
         Save videos drawn by a renderer.
 
@@ -31,8 +32,11 @@ class AnnotatedVideoWriter:
         ----------
         renderer : OverlayRenderer
             Drawing of the findings.
+        progress : ExportProgress | None
+            Progress of the export, advanced by every frame and stopping it once cancelled; ``None`` follows nothing.
         """
         self._renderer: OverlayRenderer = renderer
+        self._progress: ExportProgress = progress or ExportProgress()
 
     def write(
         self,
@@ -59,6 +63,11 @@ class AnnotatedVideoWriter:
         -------
         tuple[Path, ...]
             Written videos.
+
+        Raises
+        ------
+        ExportCancelled
+            If the export was cancelled meanwhile.
         """
         by_video: dict[Path, dict[int, ExportItem]] = {}
         for item in items:
@@ -66,9 +75,13 @@ class AnnotatedVideoWriter:
                 by_video.setdefault(item.frame_key.path, {})[item.frame_key.frame_index] = item
         target_directory: Path = directory / self.DIRECTORY_NAME
         written: list[Path] = []
+        drawn: dict[Path, MediaItem] = {
+            path: video for path in by_video if (video := media.get(path)) is not None and video.video is not None
+        }
+        self._progress.begin("Drawing frame", sum(item.video_info.frame_count for item in drawn.values()))
         for path, frame_items in by_video.items():
-            media_item: MediaItem | None = media.get(path)
-            if media_item is None or media_item.video is None:
+            media_item: MediaItem | None = drawn.get(path)
+            if media_item is None:
                 continue
             if not path.is_file():
                 for item in frame_items.values():
@@ -94,4 +107,5 @@ class AnnotatedVideoWriter:
                     item: ExportItem = frame_items[frame_indices[position - 1]]
                     annotated = self._renderer.render(picture, item.result, item.labels)
                 writer.write(np.ascontiguousarray(np.asarray(annotated, dtype=np.uint8)[:, :, ::-1]))
+                self._progress.advance()
         return target

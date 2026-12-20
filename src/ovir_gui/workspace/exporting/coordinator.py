@@ -1,11 +1,21 @@
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
-from ...export import ExportItem, ExportReport, ExportSelection, ResultExporter
+from ...export import (
+    ExportCancelled,
+    ExportItem,
+    ExportProgress,
+    ExportReport,
+    ExportSelection,
+    ExportStep,
+    ResultExporter,
+)
 from ...inference import ModelProfile
 from ...media import FrameKey, MediaKind
 from ...result_library import ResultCatalog, ResultLibrary, StoredResult
+from ...wording import CountedNoun
 from ..classes.workbench import ClassWorkbench
 from ..messages.action_reply import ActionReply
 from ..messages.status_notifier import StatusNotifier
@@ -14,6 +24,7 @@ from ..result_read_model import ResultReadModel
 from ..review.settings import ReviewSettings
 from ..scheduling.task_scheduler import TaskScheduler
 from ..working_state import WorkingState
+from .activity import ExportActivity
 from .plan import ExportPlan
 from .preview_source import ExportPreviewSource
 from .request import ExportRequest
@@ -24,7 +35,9 @@ class ExportCoordinator:
     Plans exports of the stored results of the images or the videos and writes them off the owning thread.
 
     Only pictures with a stored result are written; pictures still to be inferred are counted in the plan and left out.
-    While the files are written the workspace counts as busy; the last finished export is kept for downloading.
+    While the files are written the workspace counts as busy and the views follow the stage and count reached; a
+    cancelled export stops at the next picture and removes the files it created. The last finished export is kept for
+    downloading.
     """
 
     def __init__(
@@ -76,7 +89,8 @@ class ExportCoordinator:
         self._current_profile: Callable[[], ModelProfile] = current_profile
         self._is_busy: Callable[[], bool] = is_busy
         self._resume_background: Callable[[], None] = resume_background
-        self._activity_message: str = ""
+        self._progress: ExportProgress | None = None
+        self._activity: ExportActivity | None = None
         self._last_export: ExportReport | None = None
 
     @property
@@ -89,19 +103,19 @@ class ExportCoordinator:
         bool
             True from the start of writing until it ends.
         """
-        return self._activity_message != ""
+        return self._activity is not None
 
     @property
-    def activity_message(self) -> str:
+    def activity(self) -> ExportActivity | None:
         """
-        What is being written, apart from what the inference worker is doing meanwhile.
+        Export being written, apart from what the inference worker is doing meanwhile.
 
         Returns
         -------
-        str
-            Names the format; empty while nothing is written.
+        ExportActivity | None
+            Media kind, stage and count reached; ``None`` while nothing is written.
         """
-        return self._activity_message
+        return self._activity
 
     @property
     def last_export(self) -> ExportReport | None:
@@ -225,6 +239,14 @@ class ExportCoordinator:
         self.write(plan.profile, request, self._resume_background)
         return ActionReply.done()
 
+    def cancel(self) -> None:
+        """Stop the running export at the next picture; it removes the files it created. Nothing runs: no-op."""
+        if self._progress is None or self._activity is None or self._activity.is_cancelling:
+            return
+        self._progress.cancel()
+        self._activity = replace(self._activity, is_cancelling=True)
+        self._notifier.changed(WorkspaceTopic.STATE)
+
     def write(self, profile: ModelProfile, request: ExportRequest, on_ended: Callable[[], None]) -> None:
         """
         Write the stored results of a profile off the owning thread.
@@ -246,10 +268,16 @@ class ExportCoordinator:
             self._working.media, self._workbench.class_colors(), request.is_label_confidence_shown
         )
         class_names: tuple[str, ...] = self._workbench.class_names
-        self._activity_message = f"Writing {request.options.export_format.label} ..."
+        progress: ExportProgress = ExportProgress(
+            lambda step: self._scheduler.dispatch(lambda: self._on_step(progress, step))
+        )
+        self._progress = progress
+        self._activity = ExportActivity(
+            media_kind=request.media_kind, step=ExportStep("Preparing", None, None), is_cancelling=False
+        )
         self._notifier.changed(WorkspaceTopic.STATE)
         self._scheduler.run_blocking(
-            lambda: exporter.write(items, profile.task, request.options, class_names),
+            lambda: exporter.write(items, profile.task, request.options, class_names, progress),
             lambda report: self._on_written(report, on_ended),
             lambda error: self._on_failed(error, on_ended),
         )
@@ -275,8 +303,18 @@ class ExportCoordinator:
                 items.append(selection.item_of(frame_key, stored, seconds))
         return items
 
+    def _on_step(self, progress: ExportProgress, step: ExportStep) -> None:
+        if progress is not self._progress or self._activity is None:
+            return
+        self._activity = replace(self._activity, step=step)
+        self._notifier.changed(WorkspaceTopic.STATE)
+
+    def _ended(self) -> None:
+        self._progress = None
+        self._activity = None
+
     def _on_written(self, report: ExportReport, on_ended: Callable[[], None]) -> None:
-        self._activity_message = ""
+        self._ended()
         self._last_export = report
         annotated_note: str = "" if report.annotated_count is None else f", {report.annotated_count} annotated"
         skipped_note: str = f" ({report.skipped_count} unreadable skipped)" if report.skipped_count else ""
@@ -288,6 +326,24 @@ class ExportCoordinator:
         on_ended()
 
     def _on_failed(self, error: Exception, on_ended: Callable[[], None]) -> None:
-        self._activity_message = ""
-        self._notifier.alert("Export failed", str(error))
+        self._ended()
+        if isinstance(error, ExportCancelled):
+            self._notifier.inform(self._cancelled_message(error))
+        else:
+            self._notifier.alert("Export failed", str(error))
         on_ended()
+
+    @staticmethod
+    def _cancelled_message(cancelled: ExportCancelled) -> str:
+        files: CountedNoun = CountedNoun("file")
+        removed: str = (
+            "nothing had been written"
+            if cancelled.removed_count == 0
+            else f"removed the {files.of(cancelled.removed_count)} it had written"
+        )
+        replaced: str = (
+            ""
+            if cancelled.replaced_count == 0
+            else f"; {files.of(cancelled.replaced_count)} it had already replaced cannot be restored"
+        )
+        return f"Export cancelled; {removed}{replaced}."

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { TaskValue } from "@/api/types";
 import { onPressKeys } from "@/behaviors/pressKeys";
 import { useVisibleRows } from "@/behaviors/useVisibleRows";
@@ -51,6 +51,8 @@ interface ResultTableProps {
   readonly exportCount: number;
   /** Why the listed pictures cannot be exported now; null while they can. */
   readonly exportDisabledReason: string | null;
+  /** Shown in place of the Export button while the images are exported. */
+  readonly exportProgress: ReactNode;
   readonly onExport: () => void;
 }
 
@@ -86,6 +88,7 @@ export function ResultTable({
   classColors,
   exportCount,
   exportDisabledReason,
+  exportProgress,
   onExport,
 }: ResultTableProps) {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
@@ -266,15 +269,17 @@ export function ResultTable({
           {filteredCount > 0 ? `${findingRows.length} of ${totalFindingCount}` : findingRows.length} listed
         </span>
         <span className="grow" />
-        <button
-          className="export-button"
-          disabled={exportDisabledReason !== null}
-          onClick={onExport}
-          title={exportDisabledReason ?? `Export the listed pictures with their kept findings (${shortcutText("E")})`}
-        >
-          <ExportGlyph />
-          Export {exportCount}
-        </button>
+        {exportProgress ?? (
+          <button
+            className="export-button"
+            disabled={exportDisabledReason !== null}
+            onClick={onExport}
+            title={exportDisabledReason ?? `Export the listed pictures with their kept findings (${shortcutText("E")})`}
+          >
+            <ExportGlyph />
+            Export {exportCount}
+          </button>
+        )}
       </ResultsHeading>
       {!isCollapsed && (
         <div

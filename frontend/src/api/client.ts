@@ -394,6 +394,7 @@ export const api = {
     get(`/api/export/folder?path=${encodeURIComponent(path)}`, isFolderEntryCount),
   exportResults: (body: ExportRequest) =>
     ask("/api/export", isActionReply, body),
+  cancelExport: () => post("/api/export/cancel"),
   exportDownloadUrl: "/api/export/download",
 };
 

@@ -27,6 +27,7 @@ import { ReviewPanel } from "@/features/review/ReviewPanel";
 import { Section } from "@/components/Section";
 import { Splitter } from "@/components/Splitter";
 import { VideoFindingsPanel } from "@/features/playback/VideoFindingsPanel";
+import { ExportProgress } from "@/features/export/ExportProgress";
 
 interface ResultsPaneProps {
   readonly state: WorkspaceState;
@@ -85,6 +86,11 @@ export function ResultsPane({
   const { layout, isCollapsed, toggleSection, splitterOf } = layoutState;
   const { reviewFilter } = review;
   const busyReason = busyReasonOf(state);
+  // The running export stands in for the Export button of its media kind.
+  const exportProgressOf = (media: MediaKindValue) =>
+    state.export_progress?.media === media ? (
+      <ExportProgress activity={state.export_progress} onCancel={() => void call(() => api.cancelExport())} />
+    ) : null;
   return (
     <div className="pane" style={{ width: layout.rightWidth, flex: "none" }}>
       <PaneHeader title="Results">
@@ -206,6 +212,7 @@ export function ResultsPane({
                 classColors={classColors}
                 exportCount={resultRows.imageExportRows.length}
                 exportDisabledReason={busyReason}
+                exportProgress={exportProgressOf("image")}
                 onExport={() => onOpenExport("image")}
               />
             </div>
@@ -245,6 +252,7 @@ export function ResultsPane({
                   onSeek={onSeekChartedVideo}
                   exportCount={resultRows.videoExportRows.length}
                   exportDisabledReason={busyReason}
+                  exportProgress={exportProgressOf("video")}
                   onExport={() => onOpenExport("video")}
                 />
               )}

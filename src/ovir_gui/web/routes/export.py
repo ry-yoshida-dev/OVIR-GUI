@@ -119,6 +119,11 @@ class ExportRoutes:
             )
             return context.replies.reply(context.workspace.exports.start(request))
 
+        @router.post("/export/cancel")
+        async def cancel_export() -> JsonObject:
+            context.workspace.exports.cancel()
+            return {}
+
         @router.get("/export/download")
         async def download(background_tasks: BackgroundTasks) -> FileResponse:
             report: ExportReport | None = context.workspace.exports.last_export

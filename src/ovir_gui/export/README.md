@@ -15,6 +15,8 @@ Writing reviewed results to disk in the chosen format, optionally with annotated
 | [label_fonts.py](./label_fonts.py) | `LabelFonts` finds a font holding the characters of a drawn label. |
 | [listed_findings.py](./listed_findings.py) | `ListedFindingsWriter` writes the findings a result table lists, in display order, as CSV text. |
 | [options.py](./options.py) | `ExportOptions` holds how and where results are written. |
+| [output_snapshot.py](./output_snapshot.py) | `OutputSnapshot` notes what an output directory held before an export, so that a cancelled export removes only the files and folders it created. |
 | [overlay_renderer.py](./overlay_renderer.py) | `OverlayRenderer` draws a result over its picture as tinted masks, labeled boxes or top classes. |
+| [progress.py](./progress.py) | `ExportProgress` tells the stage and count an export reached and stops it at the next picture once cancelled, raising `ExportCancelled`; `ExportStep` is one reported step. |
 | [report.py](./report.py) | `ExportReport` describes what an export wrote. |
-| [results.py](./results.py) | `ResultExporter` writes exported pictures in the chosen format with optional annotated images and videos. |
+| [results.py](./results.py) | `ResultExporter` writes exported pictures in the chosen format with optional annotated images and videos, telling its progress, and removes the files it created when cancelled. |

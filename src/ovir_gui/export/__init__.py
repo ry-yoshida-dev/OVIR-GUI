@@ -9,18 +9,22 @@ from .pictures.item import ExportItem
 from .pictures.selection import ExportSelection
 from .preview.label import LabelPreview
 from .preview.previewer import LabelPreviewer
+from .progress import ExportCancelled, ExportProgress, ExportStep
 from .report import ExportReport
 from .results import ResultExporter
 
 __all__ = [
     "CropImageFormat",
     "CropOptions",
+    "ExportCancelled",
     "ExportFormat",
     "ExportItem",
     "ExportOptions",
+    "ExportProgress",
     "ExportPurpose",
     "ExportReport",
     "ExportSelection",
+    "ExportStep",
     "LabelPreview",
     "LabelPreviewer",
     "ListedFindingsWriter",

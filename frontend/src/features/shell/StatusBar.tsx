@@ -8,9 +8,9 @@ interface StatusBarProps {
 }
 
 export function StatusBar({ state, localMessage, upload }: StatusBarProps) {
-  // The progress of inference is shown under the Infer button; what remains here is the writing of an export.
+  // The progress of inference is shown under the Infer button, and that of an export in place of its Export button.
   const isInferring = state.progress !== null || state.background_progress !== null;
-  const isExporting = state.export_activity !== "";
+  const isExporting = state.export_progress !== null;
   return (
     <div className="statusbar">
       <span className="message" role="status" title={localMessage ?? state.status.message}>
@@ -26,16 +26,6 @@ export function StatusBar({ state, localMessage, upload }: StatusBarProps) {
           Uploading {upload.done}/{upload.total}
           <span className="progress-bar">
             <div style={{ width: `${(100 * upload.done) / Math.max(1, upload.total)}%` }} />
-          </span>
-        </span>
-      )}
-      {isExporting && (
-        <span className="progress">
-          <span className="muted progress-activity" title={state.export_activity}>
-            {state.export_activity}
-          </span>
-          <span className="progress-bar indeterminate">
-            <div />
           </span>
         </span>
       )}

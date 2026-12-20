@@ -21,6 +21,7 @@ Reusable logic built on React hooks, with no knowledge of a specific feature.
 | [useKeyedInstance.ts](useKeyedInstance.ts) | Keeps one instance per key, creating a fresh one when the key changes. |
 | [usePointerDrag.ts](usePointerDrag.ts) | Drag with the main button, ending also when the system cancels the pointer. |
 | [usePreloadedSource.ts](usePreloadedSource.ts) | Preloads an image source and returns it once it is ready. |
+| [useRemainingTime.ts](useRemainingTime.ts) | Time a running count still takes, measured anew for every run or stage. |
 | [useStableCallback.ts](useStableCallback.ts) | Callback whose identity never changes and that always runs the latest code. |
 | [useStoredState.ts](useStoredState.ts) | React state persisted in browser storage; stored fields of another type fall back to the default. |
 | [useViewportPosition.ts](useViewportPosition.ts) | Positions a popup next to its anchor inside the viewport. |

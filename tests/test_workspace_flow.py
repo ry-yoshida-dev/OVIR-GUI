@@ -113,6 +113,12 @@ class TestWorkspaceFlow:
         assert isinstance(last_export, dict)
         assert last_export["picture_count"] == FRAME_COUNT // FRAME_STEP
 
+    def test_cancelling_without_an_export_changes_nothing(self, client: TestClient) -> None:
+        before: JsonDict = self._state(client)
+        assert client.post("/api/export/cancel").json() == {}
+        assert self._state(client)["export_progress"] is None
+        assert self._state(client)["status"] == before["status"]
+
     def test_image_export_needs_listed_pictures(self, client: TestClient, tmp_path: Path) -> None:
         body: JsonDict = {"export_format": "csv", "output_directory": str(tmp_path / "unlisted"), "media": "image"}
         assert client.post("/api/export", json=body).status_code == 400

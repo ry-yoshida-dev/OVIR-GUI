@@ -10,10 +10,12 @@ from ..media import FrameKey, MediaItem
 from ..results import RecognitionTask
 from .choices.format import ExportFormat
 from .options import ExportOptions
+from .output_snapshot import OutputSnapshot
 from .overlay_renderer import OverlayRenderer
 from .pictures.files import PictureFiles
 from .pictures.item import ExportItem
 from .pictures.names import PictureNames
+from .progress import ExportCancelled, ExportProgress
 from .report import ExportReport
 from .writers.annotated_image import AnnotatedImageWriter
 from .writers.annotated_video import AnnotatedVideoWriter
@@ -52,10 +54,18 @@ class ResultExporter:
         self._renderer: OverlayRenderer = OverlayRenderer(class_colors, is_label_confidence_shown)
 
     def write(
-        self, items: Sequence[ExportItem], task: RecognitionTask, options: ExportOptions, class_names: Sequence[str]
+        self,
+        items: Sequence[ExportItem],
+        task: RecognitionTask,
+        options: ExportOptions,
+        class_names: Sequence[str],
+        progress: ExportProgress | None = None,
     ) -> ExportReport:
         """
         Export the pictures.
+
+        A cancelled export removes the files it created; files that were there before are kept, though the ones it had
+        already replaced keep their new contents.
 
         Parameters
         ----------
@@ -67,6 +77,8 @@ class ResultExporter:
             Format, destination and extras.
         class_names : Sequence[str]
             Current classes in id order.
+        progress : ExportProgress | None
+            Told every stage, picture and frame, and able to cancel the export; ``None`` follows nothing.
 
         Returns
         -------
@@ -79,32 +91,52 @@ class ResultExporter:
             If nothing is exported or the format does not fit the task.
         OSError
             If a file cannot be written.
+        ExportCancelled
+            If the export was cancelled, with the files removed and the ones already replaced.
         """
         self._require_exportable(items, task, options)
+        snapshot: OutputSnapshot = OutputSnapshot.of(options.output_directory)
+        try:
+            return self._write(items, task, options, class_names, progress or ExportProgress())
+        except ExportCancelled:
+            removed_count, replaced_count = snapshot.remove_new_files()
+            raise ExportCancelled(removed_count, replaced_count) from None
+
+    def _write(
+        self,
+        items: Sequence[ExportItem],
+        task: RecognitionTask,
+        options: ExportOptions,
+        class_names: Sequence[str],
+        progress: ExportProgress,
+    ) -> ExportReport:
         directory: Path = options.output_directory
         export_format: ExportFormat = options.export_format
         directory.mkdir(parents=True, exist_ok=True)
-        pictures: PictureFiles = PictureFiles(self._media, PictureNames(item.frame_key for item in items))
+        pictures: PictureFiles = PictureFiles(self._media, PictureNames(item.frame_key for item in items), progress)
         frame_keys: list[FrameKey] = [item.frame_key for item in items]
         written: list[Path] = []
         if export_format.is_picture_copied:
             with tempfile.TemporaryDirectory(prefix="ovir_export_") as temporary:
                 pictures.prepare(frame_keys, export_format.picture_identity, Path(temporary))
                 pictures.skip_missing()
+                progress.begin("Writing labels", None)
                 written.extend(self._write_format(items, task, options, class_names, pictures))
         else:
             if export_format.is_picture_file_needed:
                 pictures.prepare(frame_keys, export_format.picture_identity, directory)
             written.extend(pictures.written_paths)
+            progress.begin("Writing labels", None)
             written.extend(self._write_format(items, task, options, class_names, pictures))
         exported: list[ExportItem] = [item for item in items if item.frame_key not in pictures.skipped_keys]
         annotated_count: int | None = None
         if options.is_annotated_image_saved:
+            progress.begin("Drawing", len({item.frame_key for item in items}))
             annotated_paths: tuple[Path, ...] = AnnotatedImageWriter(self._renderer).write(items, pictures, directory)
             written.extend(annotated_paths)
             annotated_count = len(annotated_paths)
         if options.is_annotated_video_saved:
-            video_paths: tuple[Path, ...] = AnnotatedVideoWriter(self._renderer).write(
+            video_paths: tuple[Path, ...] = AnnotatedVideoWriter(self._renderer, progress).write(
                 items, self._media, pictures, directory
             )
             written.extend(video_paths)

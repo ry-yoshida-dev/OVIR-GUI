@@ -6,6 +6,7 @@ from typing import ClassVar
 from PIL import Image
 
 from ...media import FrameKey, MediaItem, PictureLoader
+from ..progress import ExportProgress
 from .identity import PictureIdentity
 from .item import ExportItem
 from .names import PictureNames
@@ -18,14 +19,17 @@ class PictureFiles:
 
     Video frames are written to ``frames/<video>/<video>_f<frame>.jpg``, read in one pass per video. An image clashing
     with another one in the exported format is copied to ``images/`` under its unique name, so the format can refer to
-    it. Pictures that cannot be read are remembered as skipped.
+    it. Pictures that cannot be read are remembered as skipped. Every picture copied or read advances the progress of
+    the export, which stops it there once it was cancelled.
     """
 
     FRAME_DIRECTORY_NAME: ClassVar[str] = "frames"
     IMAGE_DIRECTORY_NAME: ClassVar[str] = "images"
     JPEG_QUALITY: ClassVar[int] = 92
 
-    def __init__(self, media: Mapping[Path, MediaItem], names: PictureNames) -> None:
+    def __init__(
+        self, media: Mapping[Path, MediaItem], names: PictureNames, progress: ExportProgress | None = None
+    ) -> None:
         """
         Prepare for pictures of the open media; no file is written yet.
 
@@ -35,7 +39,10 @@ class PictureFiles:
             Open media, telling videos apart.
         names : PictureNames
             Unique name of every exported picture.
+        progress : ExportProgress | None
+            Progress of the export advanced by every picture copied or read; ``None`` follows nothing.
         """
+        self._progress: ExportProgress = progress or ExportProgress()
         self._media: dict[Path, MediaItem] = dict(media)
         self._names: PictureNames = names
         self._targets: ExportTargets = ExportTargets(self._media)
@@ -54,6 +61,18 @@ class PictureFiles:
             Names given at construction.
         """
         return self._names
+
+    @property
+    def progress(self) -> ExportProgress:
+        """
+        Progress of the export.
+
+        Returns
+        -------
+        ExportProgress
+            Advanced by every picture copied or read.
+        """
+        return self._progress
 
     @property
     def targets(self) -> ExportTargets:
@@ -119,20 +138,29 @@ class PictureFiles:
         ------
         OSError
             If a file cannot be written.
+        ExportCancelled
+            If the export was cancelled meanwhile.
         """
         self.plan(frame_keys, identity, directory)
-        for frame_key, target in self._paths.items():
-            if frame_key.frame_index is not None or target == frame_key.path:
-                continue
-            if not frame_key.path.is_file():
-                self.skip(frame_key)
-                continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(frame_key.path, target)
-            self._written_paths.append(target)
+        copied: list[tuple[FrameKey, Path]] = [
+            (frame_key, target)
+            for frame_key, target in self._paths.items()
+            if frame_key.frame_index is None and target != frame_key.path
+        ]
         frames: list[FrameKey] = sorted(
             (key for key in self._paths if key.frame_index is not None), key=FrameKey.sort_key
         )
+        if not copied and not frames:
+            return
+        self._progress.begin("Copying", len(copied) + len(frames))
+        for frame_key, target in copied:
+            if frame_key.path.is_file():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(frame_key.path, target)
+                self._written_paths.append(target)
+            else:
+                self.skip(frame_key)
+            self._progress.advance()
         for frame_key, picture in self._loaded(frames):
             frame_target: Path = self._paths[frame_key]
             frame_target.parent.mkdir(parents=True, exist_ok=True)
@@ -213,6 +241,11 @@ class PictureFiles:
         ------
         tuple[ExportItem, Image.Image]
             Each readable picture with its RGB pixels, ordered by path and frame.
+
+        Raises
+        ------
+        ExportCancelled
+            If the export was cancelled meanwhile.
         """
         by_key: dict[FrameKey, ExportItem] = {item.frame_key: item for item in items}
         for frame_key, picture in self._loaded(sorted(by_key, key=FrameKey.sort_key)):
@@ -220,6 +253,7 @@ class PictureFiles:
 
     def _loaded(self, frame_keys: Sequence[FrameKey]) -> Iterator[tuple[FrameKey, Image.Image]]:
         for loaded in PictureLoader(self._media).load(frame_keys):
+            self._progress.advance()
             picture: Image.Image | Exception = loaded.image_or_error
             if isinstance(picture, Exception):
                 self.skip(loaded.frame_key)

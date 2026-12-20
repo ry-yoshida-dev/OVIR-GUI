@@ -279,7 +279,15 @@ export const isWorkspaceState = objectOf<Api.WorkspaceState>({
   standard_overlap_threshold: isNumber,
   status: objectOf({ message: isString, serial: isNumber }),
   activity: isString,
-  export_activity: isString,
+  export_progress: nullable(
+    objectOf<Api.ExportActivity>({
+      media: isMediaKind,
+      title: isString,
+      processed_count: isNullableNumber,
+      total_count: isNullableNumber,
+      is_cancelling: isBoolean,
+    }),
+  ),
   summary: isString,
   progress: nullable(isProgress),
   background_progress: nullable(isProgress),

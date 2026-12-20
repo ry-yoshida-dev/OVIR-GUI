@@ -308,6 +308,17 @@ export interface Progress {
   readonly total_count: number;
 }
 
+/** Export being written, shown in place of the Export button of its media kind. */
+export interface ExportActivity {
+  readonly media: MediaKindValue;
+  /** Stage, e.g. "Copying" or "Drawing frame". */
+  readonly title: string;
+  /** Pictures or frames of the stage done so far; null when the stage is not counted. */
+  readonly processed_count: number | null;
+  readonly total_count: number | null;
+  readonly is_cancelling: boolean;
+}
+
 export interface ExportSummary {
   readonly format_name: string;
   readonly output_directory: string;
@@ -378,7 +389,7 @@ export interface WorkspaceState {
   readonly standard_overlap_threshold: number;
   readonly status: { message: string; serial: number };
   readonly activity: string;
-  readonly export_activity: string;
+  readonly export_progress: ExportActivity | null;
   readonly summary: string;
   readonly progress: Progress | null;
   readonly background_progress: Progress | null;

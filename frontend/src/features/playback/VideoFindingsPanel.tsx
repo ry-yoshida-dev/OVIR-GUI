@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import type { CurrentPicture, MediaEntry } from "@/api/types";
 import type { FrameResultIndex } from "@/domain/frameResultIndex";
 import type { ClassColors } from "@/domain/frameView";
@@ -30,6 +30,8 @@ interface VideoFindingsPanelProps {
   readonly exportCount: number;
   /** Why the videos cannot be exported now; null while they can. */
   readonly exportDisabledReason: string | null;
+  /** Shown in place of the Export button while the videos are exported. */
+  readonly exportProgress: ReactNode;
   readonly onExport: () => void;
 }
 
@@ -49,6 +51,7 @@ export function VideoFindingsPanel({
   onSeek,
   exportCount,
   exportDisabledReason,
+  exportProgress,
   onExport,
 }: VideoFindingsPanelProps) {
   const [allowedMissCount, setAllowedMissCount] = useState(1);
@@ -103,15 +106,17 @@ export function VideoFindingsPanel({
         <span className="muted small">
           {summary.events.length} events · {summary.recognizedCount} sampled frames
         </span>
-        <button
-          className="export-button"
-          disabled={exportDisabledReason !== null}
-          onClick={onExport}
-          title={exportDisabledReason ?? `Export the kept findings of every video (${shortcutText("E")} when no images are open)`}
-        >
-          <ExportGlyph />
-          Export {exportCount}
-        </button>
+        {exportProgress ?? (
+          <button
+            className="export-button"
+            disabled={exportDisabledReason !== null}
+            onClick={onExport}
+            title={exportDisabledReason ?? `Export the kept findings of every video (${shortcutText("E")} when no images are open)`}
+          >
+            <ExportGlyph />
+            Export {exportCount}
+          </button>
+        )}
       </ResultsHeading>
       {isCollapsed ? null : results === null || summary.recognizedCount === 0 ? (
         <div className="video-findings-empty muted">

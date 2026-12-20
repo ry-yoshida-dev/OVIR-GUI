@@ -71,7 +71,7 @@
     "version": "<volatile>",
     "width": 64
   },
-  "export_activity": "",
+  "export_progress": null,
   "inference": {
     "access_repository": null,
     "is_auto": true,

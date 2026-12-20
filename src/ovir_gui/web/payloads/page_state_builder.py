@@ -9,7 +9,7 @@ from ...prompting import FramePrompt, ObjectMark, PicturePrompts
 from ...results import LabelMode, RecognitionTask
 from ...review import DuplicateSuppression
 from ...storage import ClassThresholdStore
-from ...workspace import MediaStatus, RunProgress, Workspace
+from ...workspace import ExportActivity, MediaStatus, RunProgress, Workspace
 from ..previews.cache import PicturePreviewCache
 from ..previews.picture_info import PictureInfo
 from .class_view_builder import ClassViewBuilder
@@ -94,7 +94,7 @@ class PageStateBuilder:
             "label_mode": self._label_mode(workspace),
             "status": {"message": workspace.notifier.status_message, "serial": workspace.notifier.status_serial},
             "activity": workspace.notifier.activity_message,
-            "export_activity": workspace.exports.activity_message,
+            "export_progress": self._export_activity(workspace.exports.activity),
             "summary": workspace.summary,
             "progress": self._progress(workspace.progress),
             "background_progress": self._progress(workspace.jobs.background_progress),
@@ -255,6 +255,18 @@ class PageStateBuilder:
             "title": progress.title,
             "processed_count": progress.processed_count,
             "total_count": progress.total_count,
+        }
+
+    @staticmethod
+    def _export_activity(activity: ExportActivity | None) -> JsonValue:
+        if activity is None:
+            return None
+        return {
+            "media": activity.media_kind.value,
+            "title": activity.step.title,
+            "processed_count": activity.step.processed_count,
+            "total_count": activity.step.total_count,
+            "is_cancelling": activity.is_cancelling,
         }
 
     @staticmethod
