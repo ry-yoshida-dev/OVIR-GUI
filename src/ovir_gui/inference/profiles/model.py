@@ -50,7 +50,7 @@ class ModelProfile:
     @property
     def key(self) -> str:
         """
-        Stable text naming the profile, e.g. in the browser and the results archive.
+        Stable text naming the profile, e.g. in the browser and the folder of the saved results.
 
         Returns
         -------

@@ -12,8 +12,9 @@ from ovir_gui.prompting import PromptSignature, QueriedClass
 from ovir_gui.result_library import ResultLibrary, StoredResult
 from ovir_gui.results import ClassScore, FrameResult, LabelMode, RecognitionTask
 from ovir_gui.review import ClassThresholds, DuplicateSuppression, ReviewFilter
-from ovir_gui.storage import LabelModeStore, ResultsSnapshot, ResultsStore
+from ovir_gui.storage import LabelModeStore, ResultsStore
 from ovir_gui.storage.results.manifest_reader import ResultsManifestReader
+from ovir_gui.storage.results.manifest_writer import ResultsManifestWriter
 
 CLASS_NAMES: tuple[str, ...] = ("cat", "dog", "bird")
 
@@ -130,19 +131,27 @@ class TestLabelModes:
             PromptSignature(()),
             MediaStamp.of(image_path),
         )
-        snapshot: ResultsSnapshot = ResultsStore(tmp_path / "data").snapshot(library)
-        manifest: dict[str, JsonValue] = json.loads(json.dumps(snapshot.manifest))
-        manifest["version"] = 1
-        profiles: JsonValue = manifest["profiles"]
+        part, mask_bits = ResultsManifestWriter().convert(
+            [(FrameKey(image_path), library.catalog_of(profile).stored_in(image_path)[0])]
+        )
+        index: dict[str, JsonValue] = ResultsManifestWriter.index_of([profile])
+        profiles: JsonValue = index["profiles"]
         assert isinstance(profiles, list)
         profile_entry: JsonValue = profiles[0]
         assert isinstance(profile_entry, dict)
-        frames: JsonValue = profile_entry["frames"]
+        frames: JsonValue = json.loads(json.dumps(part["frames"]))
         assert isinstance(frames, list)
         frame_entry: JsonValue = frames[0]
         assert isinstance(frame_entry, dict)
         frame_entry["rejected"] = [0]
-        read_back: ResultLibrary = ResultsManifestReader(snapshot.mask_bits).read(manifest)
+        manifest: dict[str, JsonValue] = {
+            "format": ResultsManifestWriter.FORMAT_NAME,
+            "version": 1,
+            "media": part["media"],
+            "signatures": part["signatures"],
+            "profiles": [{**profile_entry, "frames": frames}],
+        }
+        read_back: ResultLibrary = ResultsManifestReader().read(manifest, mask_bits)
         stored: StoredResult | None = read_back.catalog_of(profile).stored_of(FrameKey(image_path))
         assert stored is not None
         assert stored.rejected_indices == frozenset({1})

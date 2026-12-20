@@ -7,81 +7,113 @@ from ...inference import ModelProfile
 from ...media import FrameKey, MediaStamp
 from ...prompting import PromptSignature, QueriedClass, ReferenceBox
 from ...result_library import StoredResult
-from ...results import ClassifierLogits, FrameResult, InstanceMask, RecognizedInstance
+from ...results import ClassifierLogits, FrameResult, InstanceMask, LogitLayout, RecognizedInstance
 from ..picture_prompts.codec import PicturePromptCodec
 
 
 class ResultsManifestWriter:
     """
-    Converts the stored results of every profile into a JSON manifest and the packed bits of every mask.
+    Converts the profiles of the results folder into its index, and stored pictures into the manifest of one part.
 
-    Prompt signatures shared by many pictures are written once and referenced by index. Each media file is recorded
-    with the modification time and size it had when its pictures were read, so results of files changed since are
-    dropped when read back; a file changed between two recognitions is listed once per stamp.
+    Prompt signatures and logit layouts shared by many pictures are written once per part and referenced by index, and
+    so are the bits of every mask. Each media file is recorded with the modification time and size it had when its
+    pictures were read, so results of files changed since are dropped when read back; a file changed between two
+    recognitions is listed once per stamp.
 
-    The manifest looks like::
+    The index lists the profiles in order::
+
+        {"format": "ovir-gui-results", "version": 5, "profiles": [{"task": "detection", "backend": ..., ...}]}
+
+    A part holds pictures of one profile::
 
         {
-          "format": "ovir-gui-results", "version": 4,
+          "format": "ovir-gui-results", "version": 5,
           "media": [{"path": "/data/a.mp4", "mtime_ns": 1, "size": 2}],
           "signatures": [{"classes": [{"name": "car", "phrases": ["car"], "boxes": [...]}]}],
-          "profiles": [{"task": "detection", ..., "frames": [
+          "layouts": [{"classes": ["dog"], "scale": 100.0, "bias": 0.0, "prompts": ["dog"],
+                       "embeddings": [[0, 0, "{}"]]}],
+          "frames": [
             {"media": 0, "frame": 30, "size": [1280, 720], "signature": 0, "rejected": [1],
              "instances": [["car", "car", 0.8, [10, 20, 200, 120], -1]]}
-          ]}]
+          ]
         }
+
+    Versions up to 4 kept every result in one manifest, each profile entry holding its ``"frames"``.
 
     A classification frame holds ``"scores": [[class, score, logit, matched prompt, similarity, matched template],
     ...]`` instead of instances, ``similarity`` and ``matched template`` being ``null`` or left out for results stored
     before they were recorded; ``matched prompt`` is ``null`` once the prompts of the class were merged, ``matched
     template`` for a reference image and once the templates were merged. Rejected findings are indexed by the position
     of their class score or instance; version 1 indexed the only finding of a classification, its best class, by 0. A
-    classification frame also holds ``"logits": {"scale": 100.0, "bias": 0.0, "prompts": ["dog"], "embeddings":
-    [[class, prompt, template, logit], ...]}``, the logit of every text vector the scores were computed from;
-    ``class`` and ``prompt`` index the classes of ``scores`` and ``prompts``, ``prompt`` and ``template`` being
-    ``null`` once merged. Version 3 held the sentences alone, under ``"sentences"``. The last
-    field of an instance indexes ``mask_bits`` (``-1`` without a mask) and is followed by the crop
-    ``[left, top, width, height, area]`` of the mask.
+    classification frame also holds ``"logits": {"layout": 0, "values": [...]}``, the logit of every text vector of
+    the layout the scores were computed from. A layout lists every text vector as ``[class, prompt, template]``,
+    ``class`` and ``prompt`` indexing its ``classes`` and ``prompts``, ``prompt`` and ``template`` being
+    ``null`` once merged. Up to version 4 the logits held their layout inline, ``"embeddings"`` listing ``[class,
+    prompt, template, logit]``; version 3 held the sentences alone, under ``"sentences"``. The fifth field of an
+    instance indexes ``mask_bits`` (``-1`` without a mask) and is followed by the crop ``[left, top, width, height,
+    area]`` of the mask.
     """
 
     FORMAT_NAME: ClassVar[str] = "ovir-gui-results"
-    FORMAT_VERSION: ClassVar[int] = 4
+    FORMAT_VERSION: ClassVar[int] = 5
 
     def __init__(self) -> None:
         self._media_indices: dict[tuple[Path, MediaStamp], int] = {}
         self._media_entries: list[JsonValue] = []
         self._signature_indices: dict[PromptSignature, int] = {}
         self._signature_entries: list[JsonValue] = []
+        self._layout_indices: dict[LogitLayout, int] = {}
+        self._layout_entries: list[JsonValue] = []
         self._mask_bits: list[UInt8Array] = []
 
-    def convert(
-        self, profiles: Sequence[tuple[ModelProfile, Sequence[tuple[FrameKey, StoredResult]]]]
-    ) -> tuple[dict[str, JsonValue], tuple[UInt8Array, ...]]:
+    @classmethod
+    def index_of(cls, profiles: Sequence[ModelProfile]) -> dict[str, JsonValue]:
         """
-        Convert stored results.
+        Convert the profiles into the index of the results folder.
 
         Parameters
         ----------
-        profiles : Sequence[tuple[ModelProfile, Sequence[tuple[FrameKey, StoredResult]]]]
-            Every profile with its pictures and their results, in order.
+        profiles : Sequence[ModelProfile]
+            Every profile, in order.
 
         Returns
         -------
-        tuple[dict[str, JsonValue], tuple[UInt8Array, ...]]
-            Manifest and mask bits.
+        dict[str, JsonValue]
+            Index manifest.
         """
-        entries: list[JsonValue] = [self._profile_entry(profile, stored) for profile, stored in profiles]
+        return {
+            "format": cls.FORMAT_NAME,
+            "version": cls.FORMAT_VERSION,
+            "profiles": [cls._profile_entry(profile) for profile in profiles],
+        }
+
+    def convert(self, stored: Sequence[tuple[FrameKey, StoredResult]]) -> tuple[dict[str, JsonValue], list[UInt8Array]]:
+        """
+        Convert the stored pictures of one part; use a new writer for each part.
+
+        Parameters
+        ----------
+        stored : Sequence[tuple[FrameKey, StoredResult]]
+            Pictures with their results, in order.
+
+        Returns
+        -------
+        tuple[dict[str, JsonValue], list[UInt8Array]]
+            Part manifest and the bits of every mask it indexes.
+        """
+        frames: list[JsonValue] = [self._frame_entry(frame_key, result) for frame_key, result in stored]
         manifest: dict[str, JsonValue] = {
             "format": self.FORMAT_NAME,
             "version": self.FORMAT_VERSION,
             "media": self._media_entries,
             "signatures": self._signature_entries,
-            "profiles": entries,
+            "layouts": self._layout_entries,
+            "frames": frames,
         }
-        return manifest, tuple(self._mask_bits)
+        return manifest, self._mask_bits
 
-    def _profile_entry(self, profile: ModelProfile, stored: Sequence[tuple[FrameKey, StoredResult]]) -> JsonValue:
-        frames: list[JsonValue] = [self._frame_entry(frame_key, result) for frame_key, result in stored]
+    @staticmethod
+    def _profile_entry(profile: ModelProfile) -> JsonValue:
         return {
             "task": profile.task.value,
             "backend": profile.backend,
@@ -92,7 +124,6 @@ class ResultsManifestWriter:
             "options": [[option.name, option.value] for option in profile.options],
             "query_kinds": list[JsonValue](sorted(kind.value for kind in profile.query_kinds)),
             "is_sequential": profile.is_sequential,
-            "frames": frames,
         }
 
     def _frame_entry(self, frame_key: FrameKey, stored: StoredResult) -> JsonValue:
@@ -122,17 +153,23 @@ class ResultsManifestWriter:
             entry["instances"] = [self._instance_entry(instance) for instance in result.instances]
         return entry
 
-    @staticmethod
-    def _logits_entry(logits: ClassifierLogits) -> JsonValue:
-        return {
-            "scale": logits.layout.logit_scale,
-            "bias": logits.layout.logit_bias,
-            "prompts": list[JsonValue](logits.layout.prompt_labels),
-            "embeddings": [
-                [embedding.class_index, embedding.prompt_index, embedding.template, logit]
-                for embedding, logit in zip(logits.layout.embeddings, logits.values.tolist(), strict=True)
-            ],
-        }
+    def _logits_entry(self, logits: ClassifierLogits) -> JsonValue:
+        layout: LogitLayout = logits.layout
+        if layout not in self._layout_indices:
+            self._layout_indices[layout] = len(self._layout_entries)
+            self._layout_entries.append(
+                {
+                    "classes": list[JsonValue](layout.class_names),
+                    "scale": layout.logit_scale,
+                    "bias": layout.logit_bias,
+                    "prompts": list[JsonValue](layout.prompt_labels),
+                    "embeddings": [
+                        [embedding.class_index, embedding.prompt_index, embedding.template]
+                        for embedding in layout.embeddings
+                    ],
+                }
+            )
+        return {"layout": self._layout_indices[layout], "values": logits.values.tolist()}
 
     def _instance_entry(self, instance: RecognizedInstance) -> JsonValue:
         fields: list[JsonValue] = [

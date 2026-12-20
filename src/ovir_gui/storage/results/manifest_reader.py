@@ -1,14 +1,15 @@
+import json
 from collections.abc import Sequence
 from pathlib import Path
 from typing import ClassVar
 
 import numpy as np
 
-from ...data_types import ImageSize, JsonValue, UInt8Array
+from ...data_types import FloatArray, ImageSize, JsonValue, UInt8Array
 from ...inference import ClassificationModel, ModelProfile, ProfileOption
 from ...media import FrameKey, MediaStamp
 from ...prompting import PromptSignature, QueriedClass, QueryKind, ReferenceBox, ReferenceImage
-from ...result_library import ResultLibrary, StoredResult
+from ...result_library import ResultCatalog, ResultLibrary, StoredResult
 from ...results import (
     ClassifierLogits,
     ClassScore,
@@ -25,47 +26,47 @@ from ..files.json_fields import JsonFields
 from ..picture_prompts.codec import PicturePromptCodec
 from .manifest_writer import ResultsManifestWriter
 from .recorded_media import RecordedMedia
+from .restored_part import RestoredPart
 
 
 class ResultsManifestReader:
     """
-    Rebuilds a ``ResultLibrary`` from a manifest written by ``ResultsManifestWriter`` and its mask bits.
+    Rebuilds results from manifests written by ``ResultsManifestWriter`` and their mask bits.
 
-    Results of media files that changed since (other modification time or size) are dropped; results of media files
-    that cannot be reached now, such as ones on a disconnected drive, are kept.
-    Rejections of classifications in a version 1 manifest, which indexed the best class by 0, are moved to the
-    position of that class. Classifications of a manifest before version 3 have no logits, so they keep the scores
-    they were stored with; version 3 named the logits of the sentences ``"sentences"``.
+    Reads the index and the parts of the results folder, and the single archive of earlier versions. Results of media
+    files that changed since (other modification time or size) are dropped; results of media files that cannot be
+    reached now, such as ones on a disconnected drive, are kept. Rejections of classifications in a version 1
+    manifest, which indexed the best class by 0, are moved to the position of that class. Classifications of a manifest
+    before version 3 have no logits, so they keep the scores they were stored with; version 3 named the logits of the
+    sentences ``"sentences"``. Equal signatures and logit layouts read from several parts are kept once.
     """
 
     CLASS_INDEXED_VERSION: ClassVar[int] = 2
     SENTENCES_KEY: ClassVar[str] = "sentences"
 
-    def __init__(self, mask_bits: Sequence[UInt8Array]) -> None:
-        """
-        Read manifests referring to masks.
-
-        Parameters
-        ----------
-        mask_bits : Sequence[UInt8Array]
-            Packed bits of every mask, indexed by the instances.
-        """
-        self._mask_bits: Sequence[UInt8Array] = mask_bits
+    def __init__(self) -> None:
         self._layouts: dict[LogitLayout, LogitLayout] = {}
+        self._signatures: dict[PromptSignature, PromptSignature] = {}
+        # Parts repeat the signatures, layouts and media files of their run, so each is read once by its text.
+        self._layouts_by_text: dict[str, LogitLayout] = {}
+        self._signatures_by_text: dict[str, PromptSignature] = {}
+        self._media_by_text: dict[str, RecordedMedia] = {}
 
-    def read(self, manifest: dict[str, JsonValue]) -> ResultLibrary:
+    def read(self, manifest: dict[str, JsonValue], mask_bits: Sequence[UInt8Array]) -> ResultLibrary:
         """
-        Rebuild the stored results.
+        Rebuild the profiles of the index, or every stored result of an archive of an earlier version.
 
         Parameters
         ----------
         manifest : dict[str, JsonValue]
-            Parsed manifest.
+            Parsed index, whose profiles hold no pictures, or manifest of an earlier version.
+        mask_bits : Sequence[UInt8Array]
+            Packed bits of every mask, indexed by the instances.
 
         Returns
         -------
         ResultLibrary
-            Results of every profile for the unchanged and unreachable media files.
+            Every profile in order, with the results of the unchanged and unreachable media files.
 
         Raises
         ------
@@ -74,48 +75,134 @@ class ResultsManifestReader:
         TypeError
             If a field has the wrong type.
         """
+        version: int = self._version_of(manifest)
+        media: list[RecordedMedia] = self._recorded_media_of(manifest)
+        signatures: list[PromptSignature] = self._signatures_of(manifest)
+        library: ResultLibrary = ResultLibrary()
+        for entry in JsonFields.list_of(manifest.get("profiles"), "profiles"):
+            profile_entry: dict[str, JsonValue] = JsonFields.object_of(entry, "profile")
+            profile: ModelProfile = self._profile_of(profile_entry)
+            catalog: ResultCatalog = library.add(profile)
+            for frame_key, stored in self._stored_of(
+                profile, profile_entry.get("frames", []), version, media, signatures, [], mask_bits
+            ):
+                if stored is not None:
+                    catalog.restore(frame_key, stored)
+        return library
+
+    def read_part(
+        self, manifest: dict[str, JsonValue], mask_bits: Sequence[UInt8Array], profile: ModelProfile
+    ) -> RestoredPart:
+        """
+        Rebuild the pictures of one part of the results folder.
+
+        Parameters
+        ----------
+        manifest : dict[str, JsonValue]
+            Parsed part manifest.
+        mask_bits : Sequence[UInt8Array]
+            Packed bits of every mask, indexed by the instances.
+        profile : ModelProfile
+            Profile the part belongs to.
+
+        Returns
+        -------
+        RestoredPart
+            Pictures of the unchanged and unreachable media files.
+
+        Raises
+        ------
+        ValueError
+            If the manifest is of another format or version, or its content is invalid.
+        TypeError
+            If a field has the wrong type.
+        """
+        version: int = self._version_of(manifest)
+        layouts: list[LogitLayout] = []
+        for entry in JsonFields.list_of(manifest.get("layouts", []), "layouts"):
+            text: str = json.dumps(entry)
+            if text not in self._layouts_by_text:
+                self._layouts_by_text[text] = self._layout_of(JsonFields.object_of(entry, "layout"))
+            layouts.append(self._layouts_by_text[text])
+        read: list[tuple[FrameKey, StoredResult | None]] = self._stored_of(
+            profile,
+            manifest.get("frames"),
+            version,
+            self._recorded_media_of(manifest),
+            self._signatures_of(manifest),
+            layouts,
+            mask_bits,
+        )
+        stored: tuple[tuple[FrameKey, StoredResult], ...] = tuple(
+            (frame_key, result) for frame_key, result in read if result is not None
+        )
+        return RestoredPart(stored=stored, is_complete=len(stored) == len(read))
+
+    @staticmethod
+    def _version_of(manifest: dict[str, JsonValue]) -> int:
         if manifest.get("format") != ResultsManifestWriter.FORMAT_NAME:
             raise ValueError("the file is not an OVIR GUI results archive.")
         version: JsonValue = manifest.get("version")
         if not isinstance(version, int) or version > ResultsManifestWriter.FORMAT_VERSION:
             raise ValueError(f"unsupported results archive version {version!r}.")
-        media: list[RecordedMedia] = [
-            self._media_of(JsonFields.object_of(entry, "media"))
-            for entry in JsonFields.list_of(manifest.get("media"), "media")
-        ]
-        signatures: list[PromptSignature] = [
-            self._signature_of(JsonFields.object_of(entry, "signature"))
-            for entry in JsonFields.list_of(manifest.get("signatures"), "signatures")
-        ]
-        library: ResultLibrary = ResultLibrary()
-        for entry in JsonFields.list_of(manifest.get("profiles"), "profiles"):
-            profile_entry: dict[str, JsonValue] = JsonFields.object_of(entry, "profile")
-            profile: ModelProfile = self._profile_of(profile_entry)
-            catalog = library.add(profile)
-            for frame_value in JsonFields.list_of(profile_entry.get("frames"), "frames"):
-                frame_entry: dict[str, JsonValue] = JsonFields.object_of(frame_value, "frame")
-                media_index: int = JsonFields.integer_of(frame_entry.get("media"), "media")
-                if not 0 <= media_index < len(media):
-                    raise ValueError(f"frame media must index media. got {media_index}")
-                recorded: RecordedMedia = media[media_index]
-                if recorded.is_changed:
-                    continue
-                frame_value_index: JsonValue = frame_entry.get("frame")
-                frame_key: FrameKey = FrameKey(
-                    recorded.path,
-                    None if frame_value_index is None else JsonFields.integer_of(frame_value_index, "frame"),
-                )
-                signature_index: int = JsonFields.integer_of(frame_entry.get("signature"), "signature")
-                if not 0 <= signature_index < len(signatures):
-                    raise ValueError(f"frame signature must index signatures. got {signature_index}")
-                result: FrameResult = self._result_of(profile, frame_entry)
-                rejected: frozenset[int] = frozenset(
-                    JsonFields.integer_of(index, "rejected")
-                    for index in JsonFields.list_of(frame_entry.get("rejected", []), "rejected")
-                )
-                if result.class_scores and version < self.CLASS_INDEXED_VERSION:
-                    rejected = self._class_indexed(result, rejected)
-                catalog.restore(
+        return version
+
+    def _recorded_media_of(self, manifest: dict[str, JsonValue]) -> list[RecordedMedia]:
+        media: list[RecordedMedia] = []
+        for entry in JsonFields.list_of(manifest.get("media", []), "media"):
+            text: str = json.dumps(entry)
+            if text not in self._media_by_text:
+                self._media_by_text[text] = self._media_of(JsonFields.object_of(entry, "media"))
+            media.append(self._media_by_text[text])
+        return media
+
+    def _signatures_of(self, manifest: dict[str, JsonValue]) -> list[PromptSignature]:
+        signatures: list[PromptSignature] = []
+        for entry in JsonFields.list_of(manifest.get("signatures", []), "signatures"):
+            text: str = json.dumps(entry)
+            if text not in self._signatures_by_text:
+                signature: PromptSignature = self._signature_of(JsonFields.object_of(entry, "signature"))
+                self._signatures_by_text[text] = self._signatures.setdefault(signature, signature)
+            signatures.append(self._signatures_by_text[text])
+        return signatures
+
+    def _stored_of(
+        self,
+        profile: ModelProfile,
+        frames: JsonValue,
+        version: int,
+        media: list[RecordedMedia],
+        signatures: list[PromptSignature],
+        layouts: list[LogitLayout],
+        mask_bits: Sequence[UInt8Array],
+    ) -> list[tuple[FrameKey, StoredResult | None]]:
+        read: list[tuple[FrameKey, StoredResult | None]] = []
+        for frame_value in JsonFields.list_of(frames, "frames"):
+            frame_entry: dict[str, JsonValue] = JsonFields.object_of(frame_value, "frame")
+            media_index: int = JsonFields.integer_of(frame_entry.get("media"), "media")
+            if not 0 <= media_index < len(media):
+                raise ValueError(f"frame media must index media. got {media_index}")
+            recorded: RecordedMedia = media[media_index]
+            frame_value_index: JsonValue = frame_entry.get("frame")
+            frame_key: FrameKey = FrameKey(
+                recorded.path,
+                None if frame_value_index is None else JsonFields.integer_of(frame_value_index, "frame"),
+            )
+            if recorded.is_changed:
+                read.append((frame_key, None))
+                continue
+            signature_index: int = JsonFields.integer_of(frame_entry.get("signature"), "signature")
+            if not 0 <= signature_index < len(signatures):
+                raise ValueError(f"frame signature must index signatures. got {signature_index}")
+            result: FrameResult = self._result_of(profile, frame_entry, layouts, mask_bits)
+            rejected: frozenset[int] = frozenset(
+                JsonFields.integer_of(index, "rejected")
+                for index in JsonFields.list_of(frame_entry.get("rejected", []), "rejected")
+            )
+            if result.class_scores and version < self.CLASS_INDEXED_VERSION:
+                rejected = self._class_indexed(result, rejected)
+            read.append(
+                (
                     frame_key,
                     StoredResult(
                         result=result,
@@ -124,7 +211,8 @@ class ResultsManifestReader:
                         rejected_indices=rejected,
                     ),
                 )
-        return library
+            )
+        return read
 
     @staticmethod
     def _media_of(entry: dict[str, JsonValue]) -> RecordedMedia:
@@ -213,7 +301,13 @@ class ResultsManifestReader:
             return frozenset()
         return frozenset({result.findings_of(LabelMode.SINGLE_LABEL)[0].index})
 
-    def _result_of(self, profile: ModelProfile, entry: dict[str, JsonValue]) -> FrameResult:
+    def _result_of(
+        self,
+        profile: ModelProfile,
+        entry: dict[str, JsonValue],
+        layouts: list[LogitLayout],
+        mask_bits: Sequence[UInt8Array],
+    ) -> FrameResult:
         task: RecognitionTask = profile.task
         size: list[JsonValue] = JsonFields.list_of(entry.get("size"), "size")
         if len(size) != 2:
@@ -248,19 +342,54 @@ class ResultsManifestReader:
                 embedding_logits=None
                 if logits_value is None
                 else self._logits_of(
-                    JsonFields.object_of(logits_value, "logits"), tuple(score.class_name for score in scores)
+                    JsonFields.object_of(logits_value, "logits"), tuple(score.class_name for score in scores), layouts
                 ),
             )
         return FrameResult(
             task=task,
             image_size=image_size,
             instances=tuple(
-                self._instance_of(JsonFields.list_of(value, "instance"))
+                self._instance_of(JsonFields.list_of(value, "instance"), mask_bits)
                 for value in JsonFields.list_of(entry.get("instances"), "instances")
             ),
         )
 
-    def _logits_of(self, entry: dict[str, JsonValue], class_names: tuple[str, ...]) -> ClassifierLogits:
+    def _logits_of(
+        self, entry: dict[str, JsonValue], class_names: tuple[str, ...], layouts: list[LogitLayout]
+    ) -> ClassifierLogits:
+        # Logits of version 4 and earlier hold their layout, taking the class names from the scores.
+        if "layout" not in entry:
+            return self._inline_logits_of(entry, class_names)
+        layout_index: int = JsonFields.integer_of(entry.get("layout"), "layout")
+        if not 0 <= layout_index < len(layouts):
+            raise ValueError(f"logits must index layouts. got {layout_index}")
+        values: FloatArray = self._number_array_of(entry.get("values"), "logits")
+        layout: LogitLayout = layouts[layout_index]
+        if values.shape[0] != len(layout.embeddings):
+            raise ValueError(
+                f"logits need one value per text vector. got {values.shape[0]} for {len(layout.embeddings)}"
+            )
+        return ClassifierLogits(layout=layout, values=values)
+
+    def _layout_of(self, entry: dict[str, JsonValue]) -> LogitLayout:
+        embeddings: list[EmbeddingLabel] = []
+        for embedding_value in JsonFields.list_of(entry.get("embeddings"), "embeddings"):
+            fields: list[JsonValue] = JsonFields.list_of(embedding_value, "embedding")
+            if len(fields) != 3:
+                raise ValueError(f"a text vector of a layout needs 3 fields. got {fields}")
+            embeddings.append(self._embedding_of(fields))
+        layout: LogitLayout = LogitLayout(
+            class_names=tuple(
+                JsonFields.string_of(name, "class") for name in JsonFields.list_of(entry.get("classes"), "classes")
+            ),
+            prompt_labels=self._prompt_labels_of(entry),
+            embeddings=tuple(embeddings),
+            logit_scale=JsonFields.number_of(entry.get("scale"), "scale"),
+            logit_bias=JsonFields.number_of(entry.get("bias"), "bias"),
+        )
+        return self._interned(layout)
+
+    def _inline_logits_of(self, entry: dict[str, JsonValue], class_names: tuple[str, ...]) -> ClassifierLogits:
         embeddings_value: JsonValue = entry.get("embeddings", entry.get(self.SENTENCES_KEY))
         embeddings: list[EmbeddingLabel] = []
         values: list[float] = []
@@ -268,35 +397,51 @@ class ResultsManifestReader:
             fields: list[JsonValue] = JsonFields.list_of(embedding_value, "embedding")
             if len(fields) != 4:
                 raise ValueError(f"a text vector needs 4 fields. got {fields}")
-            embeddings.append(
-                EmbeddingLabel(
-                    class_index=JsonFields.integer_of(fields[0], "vector class"),
-                    prompt_index=None if fields[1] is None else JsonFields.integer_of(fields[1], "vector prompt"),
-                    template=None if fields[2] is None else JsonFields.string_of(fields[2], "template"),
-                )
-            )
+            embeddings.append(self._embedding_of(fields))
             values.append(JsonFields.number_of(fields[3], "logit"))
         layout: LogitLayout = LogitLayout(
             class_names=class_names,
-            prompt_labels=tuple(
-                JsonFields.string_of(label, "prompt") for label in JsonFields.list_of(entry.get("prompts"), "prompts")
-            ),
+            prompt_labels=self._prompt_labels_of(entry),
             embeddings=tuple(embeddings),
             logit_scale=JsonFields.number_of(entry.get("scale"), "scale"),
             logit_bias=JsonFields.number_of(entry.get("bias"), "bias"),
         )
+        return ClassifierLogits(layout=self._interned(layout), values=np.array(values, dtype=np.float64))
+
+    def _interned(self, layout: LogitLayout) -> LogitLayout:
         # The pictures of a run share one layout instead of keeping thousands of equal labels each.
-        return ClassifierLogits(
-            layout=self._layouts.setdefault(layout, layout), values=np.array(values, dtype=np.float64)
+        return self._layouts.setdefault(layout, layout)
+
+    @staticmethod
+    def _number_array_of(value: JsonValue, description: str) -> FloatArray:
+        """Read a JSON array of numbers of any length at once, e.g. thousands of logits, rejecting booleans."""
+        values: list[JsonValue] = JsonFields.list_of(value, description)
+        if not all(type(item) is float or type(item) is int for item in values):
+            raise TypeError(f"{description} must hold numbers only.")
+        return np.array(values, dtype=np.float64)
+
+    @staticmethod
+    def _embedding_of(fields: list[JsonValue]) -> EmbeddingLabel:
+        return EmbeddingLabel(
+            class_index=JsonFields.integer_of(fields[0], "vector class"),
+            prompt_index=None if fields[1] is None else JsonFields.integer_of(fields[1], "vector prompt"),
+            template=None if fields[2] is None else JsonFields.string_of(fields[2], "template"),
         )
 
-    def _instance_of(self, fields: list[JsonValue]) -> RecognizedInstance:
+    @staticmethod
+    def _prompt_labels_of(entry: dict[str, JsonValue]) -> tuple[str, ...]:
+        return tuple(
+            JsonFields.string_of(label, "prompt") for label in JsonFields.list_of(entry.get("prompts"), "prompts")
+        )
+
+    @staticmethod
+    def _instance_of(fields: list[JsonValue], mask_bits: Sequence[UInt8Array]) -> RecognizedInstance:
         if len(fields) < 5:
             raise ValueError(f"an instance needs at least 5 fields. got {fields}")
         mask_index: int = JsonFields.integer_of(fields[4], "mask")
         mask: InstanceMask | None = None
         if mask_index >= 0:
-            if mask_index >= len(self._mask_bits) or len(fields) < 6:
+            if mask_index >= len(mask_bits) or len(fields) < 6:
                 raise ValueError(f"mask {mask_index} is missing.")
             crop: list[int] = [
                 JsonFields.integer_of(value, "mask crop") for value in JsonFields.list_of(fields[5], "crop")
@@ -308,7 +453,7 @@ class ResultsManifestReader:
                 top=crop[1],
                 width=crop[2],
                 height=crop[3],
-                packed_bits=np.asarray(self._mask_bits[mask_index], dtype=np.uint8),
+                packed_bits=np.asarray(mask_bits[mask_index], dtype=np.uint8),
                 area=crop[4],
             )
         return RecognizedInstance(

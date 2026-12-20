@@ -3,6 +3,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 from open_vocabulary_classification import (
     AggregationMethod,
     AggregationStep,
@@ -11,11 +12,11 @@ from open_vocabulary_classification import (
     PromptAggregation,
 )
 
-from ovir_gui.data_types import ImageSize
+from ovir_gui.data_types import ImageSize, JsonValue
 from ovir_gui.inference import ComputeDevice, ComputePrecision, ModelProfile, ModelSelection, ProfileOption
 from ovir_gui.media import FrameKey, InferenceMode, MediaStamp
 from ovir_gui.prompting import PromptSignature, QueriedClass
-from ovir_gui.result_library import ResultLibrary
+from ovir_gui.result_library import ResultCatalog, ResultLibrary, StoredResult
 from ovir_gui.results import (
     ClassifierLogits,
     ClassScore,
@@ -33,7 +34,6 @@ from ovir_gui.storage import (
     ClassThresholdStore,
     DuplicateSuppressionStore,
     ResultsArchive,
-    ResultsSnapshot,
     ResultsStore,
     Session,
     SessionMedia,
@@ -41,6 +41,7 @@ from ovir_gui.storage import (
     SessionTaskSettings,
     TextTemplateStore,
 )
+from ovir_gui.storage.results.manifest_writer import ResultsManifestWriter
 
 
 class TestStoreRoundTrips:
@@ -210,14 +211,9 @@ class TestStoreRoundTrips:
         library.record(profile, FrameKey(image_path), result, signature, MediaStamp.of(image_path))
         library.catalog_of(profile).set_accepted(FrameKey(image_path), [1], False)
         store: ResultsStore = ResultsStore(tmp_path / "data")
-        written: ResultsSnapshot = store.snapshot(library)
-        store.write(written)
-        read_back: ResultsSnapshot = store.snapshot(store.load())
-        assert read_back.manifest == written.manifest
-        assert len(read_back.mask_bits) == len(written.mask_bits)
-        for read_bits, written_bits in zip(read_back.mask_bits, written.mask_bits, strict=True):
-            assert np.array_equal(read_bits, written_bits)
-        assert not store.path.with_name(f".{store.path.name}.partial").exists()
+        store.write(store.snapshot(library))
+        assert self._converted(ResultsStore(tmp_path / "data").load()) == self._converted(library)
+        assert not any(path.name.endswith(".partial") for path in store.path.rglob("*"))
 
     def test_results_of_unreachable_media_survive_a_save(self, tmp_path: Path) -> None:
         image_path: Path = tmp_path / "drive" / "picture.png"
@@ -294,16 +290,17 @@ class TestStoreRoundTrips:
         store: ResultsStore = ResultsStore(tmp_path / "data")
         store.write(store.snapshot(library))
         reported_count: int = 0
-        intact: bytes = store.path.read_bytes()
+        part_path: Path = next(store.path.rglob("*.ovirresults"))
+        intact: bytes = part_path.read_bytes()
         compressed_start: int = 30 + len(ResultsArchive.MANIFEST_NAME)
         for position in range(compressed_start, intact.index(b"PK\x01\x02")):
             damaged: bytearray = bytearray(intact)
             damaged[position] ^= 0xFF
-            _ = store.path.write_bytes(damaged)
+            _ = part_path.write_bytes(damaged)
             try:
-                restored: ResultLibrary = store.load()
+                restored: ResultLibrary = ResultsStore(tmp_path / "data").load()
             except ValueError as error:
-                assert store.path.name in str(error)
+                assert part_path.name in str(error)
                 reported_count += 1
             else:
                 # Damage behind the last compressed character leaves the content whole.
@@ -312,11 +309,38 @@ class TestStoreRoundTrips:
 
     def test_unreadable_results_archive_is_set_aside(self, tmp_path: Path) -> None:
         store: ResultsStore = ResultsStore(tmp_path / "data")
-        store.path.parent.mkdir()
-        store.path.write_bytes(b"not a zip file")
+        store.earlier_archive_path.parent.mkdir()
+        _ = store.earlier_archive_path.write_bytes(b"not a zip file")
         kept_path: Path = store.set_aside()
-        assert not store.path.exists()
+        assert not store.earlier_archive_path.exists()
         assert kept_path.read_bytes() == b"not a zip file"
+
+    def test_unreadable_results_folder_is_set_aside(self, tmp_path: Path) -> None:
+        image_path: Path = tmp_path / "picture.png"
+        _ = cv2.imwrite(str(image_path), np.zeros((16, 24, 3), dtype=np.uint8))
+        library: ResultLibrary = ResultLibrary()
+        self._record_detection(library, self._detection_profile(), image_path)
+        store: ResultsStore = ResultsStore(tmp_path / "data")
+        store.write(store.snapshot(library))
+        _ = (store.path / "profiles.json").write_text("{", "utf-8")
+        with pytest.raises(ValueError, match=r"profiles\.json"):
+            _ = ResultsStore(tmp_path / "data").load()
+        kept_path: Path = ResultsStore(tmp_path / "data").set_aside()
+        assert not store.path.exists()
+        assert (kept_path / "profiles.json").read_text("utf-8") == "{"
+
+    @staticmethod
+    def _converted(library: ResultLibrary) -> list[JsonValue]:
+        converted: list[JsonValue] = [ResultsManifestWriter.index_of(library.profiles)]
+        for profile in library.profiles:
+            catalog: ResultCatalog = library.catalog_of(profile)
+            pictures: list[tuple[FrameKey, StoredResult]] = sorted(
+                ((frame_key, stored) for frame_key in catalog.frame_keys if (stored := catalog.stored_of(frame_key))),
+                key=lambda picture: picture[0].sort_key(),
+            )
+            manifest, mask_bits = ResultsManifestWriter().convert(pictures)
+            converted.append({"manifest": manifest, "masks": [bits.tolist() for bits in mask_bits]})
+        return converted
 
     @staticmethod
     def _detection_profile() -> ModelProfile:

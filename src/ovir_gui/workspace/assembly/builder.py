@@ -250,7 +250,7 @@ class WorkspaceBuilder:
                     + f"nor set aside ({rename_error}); move the file away and start again."
                 ) from error
             self._notifier.replace_status(
-                f"Could not restore the saved results: {error}. The file was kept as {kept_path.name}."
+                f"Could not restore the saved results: {error}. They were kept as {kept_path.name}."
             )
             return ResultLibrary()
 

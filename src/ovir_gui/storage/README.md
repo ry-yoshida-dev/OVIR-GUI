@@ -12,7 +12,7 @@ Persistence of the application state in a data directory (`ovir_gui_data` by def
 | [files/](./files/README.md) | File primitives the stores read and write through. |
 | [media_copies/](./media_copies/README.md) | Copies of media files: browser uploads and browser-playable videos. |
 | [picture_prompts/](./picture_prompts/README.md) | Exemplar boxes and object marks drawn on pictures. |
-| [results/](./results/README.md) | The results archive with its manifest, snapshot and media stamps. |
+| [results/](./results/README.md) | The results folder with its index and part files, saved incrementally, and the archive of earlier versions. |
 | [review/](./review/README.md) | Review criteria remembered between runs: class minimums, duplicate suppression and label mode. |
 | [session/](./session/README.md) | What the user was working on, restored at the next start. |
 | [class_lists.py](./class_lists.py) | `ClassListStore` remembers the classes of each task in the last run with their reference images in `last_classes_<task>.ovirset`. |

@@ -15,7 +15,7 @@ class InstanceMask:
     Pixels of one instance, kept compact: only its bounding box, one bit per pixel.
 
     A full-resolution boolean mask of a video frame takes megabytes; cropping to the instance and packing eight pixels
-    per byte keeps hundreds of masked frames in memory and in the results archive.
+    per byte keeps hundreds of masked frames in memory and in the saved results.
 
     Attributes
     ----------

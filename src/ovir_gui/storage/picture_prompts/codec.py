@@ -10,7 +10,7 @@ class PicturePromptCodec:
     """
     JSON form of the exemplar boxes and object marks drawn on pictures.
 
-    The results archive and the remembered drawings share it.
+    The saved results and the remembered drawings share it.
 
     ```text
     exemplar: {"path": "/data/a.jpg", "frame": null, "class": "car", "xyxy": [10, 20, 200, 120], "positive": true}

@@ -26,7 +26,7 @@ class WorkspaceStores:
     ovir_gui_data/
     ├── last_classes_<task>.ovirset  # classes of each task in the last run with their reference images
     ├── classes/<name>.ovirset  # saved class sets with their reference images
-    ├── results.ovirresults     # results of every model profile
+    ├── results/                # results of every model profile: profiles.json and one file per image or run of frames
     ├── class_thresholds.json   # minimum confidence per task, class and phrase
     ├── duplicate_suppression.json  # review suppression of overlapping boxes per task
     ├── label_mode.json         # label mode chosen for classifications

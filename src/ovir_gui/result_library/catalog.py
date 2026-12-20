@@ -21,6 +21,7 @@ class ResultCatalog:
         self._results: dict[FrameKey, StoredResult] = {}
         self._frame_indices: dict[Path, list[int]] = {}
         self._revisions: dict[Path, int] = {}
+        self._revision: int = 0
 
     def __len__(self) -> int:
         return len(self._results)
@@ -61,7 +62,7 @@ class ResultCatalog:
 
     def restore(self, frame_key: FrameKey, stored: StoredResult) -> None:
         """
-        Store a result with its rejections, e.g. one read from the results archive.
+        Store a result with its rejections, e.g. one read from the saved results.
 
         Parameters
         ----------
@@ -90,6 +91,29 @@ class ResultCatalog:
             Count growing with every recorded, reviewed, scored or removed result of the file.
         """
         return self._revisions.get(path, 0)
+
+    @property
+    def revision(self) -> int:
+        """
+        Count the changes to every result, so that what was computed from the catalog can be kept.
+
+        Returns
+        -------
+        int
+            Count growing with every recorded, reviewed, scored or removed result.
+        """
+        return self._revision
+
+    def media_revisions(self) -> dict[Path, int]:
+        """
+        Count the changes to the results of every media file that ever had one.
+
+        Returns
+        -------
+        dict[Path, int]
+            ``revision_of`` of every such file, including those whose results were all removed; a copy.
+        """
+        return dict(self._revisions)
 
     def stored_in(self, path: Path) -> tuple[StoredResult, ...]:
         """
@@ -221,13 +245,17 @@ class ResultCatalog:
         """
         Replace every result by a copy scored again, keeping its signature and rejections.
 
+        A result that scoring leaves as it is stays stored as it is, so savers see it unchanged.
+
         Parameters
         ----------
         rescored : Callable[[FrameResult], FrameResult]
             Result scored again from a stored one.
         """
         for frame_key, stored in self._results.items():
-            self._results[frame_key] = replace(stored, result=rescored(stored.result))
+            result: FrameResult = rescored(stored.result)
+            if result is not stored.result:
+                self._results[frame_key] = replace(stored, result=result)
             self._mark_changed(frame_key.path)
 
     def prompt_change_of(self, frame_key: FrameKey, current: PromptSignature) -> PromptChange | None:
@@ -272,3 +300,4 @@ class ResultCatalog:
 
     def _mark_changed(self, path: Path) -> None:
         self._revisions[path] = self._revisions.get(path, 0) + 1
+        self._revision += 1

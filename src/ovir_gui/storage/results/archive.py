@@ -1,6 +1,7 @@
 import io
 import json
 import zipfile
+from collections.abc import Callable, Sequence
 from itertools import pairwise
 from pathlib import Path
 from typing import ClassVar
@@ -8,24 +9,25 @@ from typing import ClassVar
 import numpy as np
 
 from ...data_types import JsonValue, UInt8Array
-from ...result_library import ResultLibrary
 from ..files.atomic import AtomicFile
 from ..files.zip_manifest import ZipManifest
-from .manifest_reader import ResultsManifestReader
-from .snapshot import ResultsSnapshot
 
 
 class ResultsArchive:
     """
-    Every stored result in one ZIP file: ``manifest.json`` and, with masks, ``masks.npz``.
+    ZIP file of results: ``manifest.json`` and, with masks, ``mask_bits.bin`` and ``mask_offsets.bin``.
 
-    ``masks.npz`` holds ``bits`` (the packed bits of every mask, concatenated) and ``offsets`` (where each mask starts
-    in ``bits``, with the total length last). Writing goes through a temporary file, so a failed write leaves the
-    previous archive intact.
+    Each part of the results folder is one, and so was the single archive of every result written by earlier versions.
+    ``mask_bits.bin`` holds the packed bits of every mask, concatenated, and ``mask_offsets.bin`` where each mask
+    starts in them, with the total length last, as little-endian 64-bit integers. Archives of earlier versions held
+    both in ``masks.npz`` as ``bits`` and ``offsets``. Writing goes through a temporary file, so a failed write leaves
+    the previous archive intact.
     """
 
     MANIFEST_NAME: ClassVar[str] = "manifest.json"
-    MASKS_NAME: ClassVar[str] = "masks.npz"
+    MASK_BITS_NAME: ClassVar[str] = "mask_bits.bin"
+    MASK_OFFSETS_NAME: ClassVar[str] = "mask_offsets.bin"
+    EARLIER_MASKS_NAME: ClassVar[str] = "masks.npz"
 
     def __init__(self, path: Path) -> None:
         """
@@ -50,38 +52,41 @@ class ResultsArchive:
         """
         return self._path
 
-    def read(self) -> ResultLibrary:
+    def read_with[ContentT](self, reader: Callable[[dict[str, JsonValue], list[UInt8Array]], ContentT]) -> ContentT:
         """
-        Read every stored result.
+        Read the manifest and the mask bits, and convert them while the file is open.
+
+        Parameters
+        ----------
+        reader : Callable[[dict[str, JsonValue], list[UInt8Array]], ContentT]
+            Converts the parsed manifest and the bits of every mask; a field of another type may raise ``TypeError``.
 
         Returns
         -------
-        ResultLibrary
-            Results of unchanged and unreachable media files.
+        ContentT
+            What ``reader`` returned.
 
         Raises
         ------
         OSError
             If the file cannot be read.
         ValueError
-            If the file is not a valid results archive.
+            If the file is not a valid results archive; the message names the file.
         """
-        return ZipManifest(self._path, self.MANIFEST_NAME, "results archive").read_with(self._library_from)
-
-    def _library_from(self, archive: zipfile.ZipFile, manifest: dict[str, JsonValue]) -> ResultLibrary:
-        mask_bits: list[UInt8Array] = (
-            self._read_masks(archive.read(self.MASKS_NAME)) if self.MASKS_NAME in archive.namelist() else []
+        return ZipManifest(self._path, self.MANIFEST_NAME, "results archive").read_with(
+            lambda archive, manifest: reader(manifest, self._mask_bits_of(archive))
         )
-        return ResultsManifestReader(mask_bits).read(manifest)
 
-    def write(self, snapshot: ResultsSnapshot) -> None:
+    def write(self, manifest: dict[str, JsonValue], mask_bits: Sequence[UInt8Array]) -> None:
         """
-        Write a snapshot, replacing the file.
+        Write a manifest and the mask bits it indexes, replacing the file.
 
         Parameters
         ----------
-        snapshot : ResultsSnapshot
-            Results captured on the owning thread.
+        manifest : dict[str, JsonValue]
+            Content of ``manifest.json``.
+        mask_bits : Sequence[UInt8Array]
+            Packed bits of every mask; the mask entries are left out without any.
 
         Raises
         ------
@@ -92,25 +97,28 @@ class ResultsArchive:
             AtomicFile(self._path).replacing() as partial_path,
             zipfile.ZipFile(partial_path, "w", compression=zipfile.ZIP_DEFLATED) as archive,
         ):
-            archive.writestr(self.MANIFEST_NAME, json.dumps(snapshot.manifest, ensure_ascii=False))
-            if snapshot.mask_bits:
-                archive.writestr(
-                    self.MASKS_NAME, self._masks_bytes(snapshot.mask_bits), compress_type=zipfile.ZIP_STORED
-                )
+            archive.writestr(self.MANIFEST_NAME, json.dumps(manifest, ensure_ascii=False))
+            if mask_bits:
+                lengths: list[int] = [int(bits.shape[0]) for bits in mask_bits]
+                offsets: np.ndarray = np.concatenate(([0], np.cumsum(lengths))).astype("<i8")
+                archive.writestr(self.MASK_BITS_NAME, np.concatenate(mask_bits).astype(np.uint8).tobytes())
+                archive.writestr(self.MASK_OFFSETS_NAME, offsets.tobytes())
+
+    def _mask_bits_of(self, archive: zipfile.ZipFile) -> list[UInt8Array]:
+        names: list[str] = archive.namelist()
+        if self.MASK_BITS_NAME in names:
+            return self._split(
+                np.frombuffer(archive.read(self.MASK_BITS_NAME), dtype=np.uint8),
+                np.frombuffer(archive.read(self.MASK_OFFSETS_NAME), dtype="<i8").tolist(),
+            )
+        if self.EARLIER_MASKS_NAME in names:
+            with np.load(io.BytesIO(archive.read(self.EARLIER_MASKS_NAME)), allow_pickle=False) as arrays:
+                return self._split(np.asarray(arrays["bits"], dtype=np.uint8), np.asarray(arrays["offsets"]).tolist())
+        return []
 
     @staticmethod
-    def _masks_bytes(mask_bits: tuple[UInt8Array, ...]) -> bytes:
-        lengths: list[int] = [int(bits.shape[0]) for bits in mask_bits]
-        offsets: np.ndarray = np.concatenate(([0], np.cumsum(lengths))).astype(np.int64)
-        buffer: io.BytesIO = io.BytesIO()
-        np.savez_compressed(buffer, bits=np.concatenate(mask_bits).astype(np.uint8), offsets=offsets)
-        return buffer.getvalue()
-
-    @staticmethod
-    def _read_masks(content: bytes) -> list[UInt8Array]:
-        with np.load(io.BytesIO(content), allow_pickle=False) as arrays:
-            bits: UInt8Array = np.asarray(arrays["bits"], dtype=np.uint8)
-            offsets: list[int] = [int(offset) for offset in np.asarray(arrays["offsets"]).tolist()]
+    def _split(bits: UInt8Array, offset_values: list[int]) -> list[UInt8Array]:
+        offsets: list[int] = [int(offset) for offset in offset_values]
         if not offsets or offsets[-1] != bits.shape[0]:
             raise ValueError("mask offsets do not match the mask bits.")
         return [bits[start:end] for start, end in pairwise(offsets)]
