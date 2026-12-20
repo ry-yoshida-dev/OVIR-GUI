@@ -3,7 +3,7 @@
 ## Overview
 
 App-wide styles. Features and components keep their own styles next to them; the files here hold what they all
-build on. Colors are written only in the tokens.
+build on. Colors are written only in the tokens, and Stylelint rejects them anywhere else.
 
 ## Components
 

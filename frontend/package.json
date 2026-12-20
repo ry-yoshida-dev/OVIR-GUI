@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "lint": "lint/node_modules/.bin/eslint --config lint/eslint.config.js --max-warnings 0 src e2e vite.config.ts playwright.config.ts",
+    "lint": "lint/node_modules/.bin/eslint --config lint/eslint.config.js --max-warnings 0 src e2e vite.config.ts playwright.config.ts && lint/node_modules/.bin/stylelint --config lint/stylelint.config.js --max-warnings 0 \"src/**/*.css\"",
     "e2e": "playwright test",
     "postinstall": "npm --prefix lint install --no-audit --no-fund"
   },

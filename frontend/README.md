@@ -11,7 +11,7 @@ React + TypeScript user interface built with Vite. `npm run build` type-checks a
 |---|---|
 | [src/](src/README.md) | Application source. |
 | [e2e/](e2e/README.md) | Browser tests of the built interface against the server. |
-| [lint/](lint/README.md) | ESLint toolchain, kept as its own package. |
+| [lint/](lint/README.md) | ESLint and Stylelint toolchain, kept as its own package. |
 | [index.html](index.html) | HTML entry of the app. |
 | [package.json](package.json) | Dependencies and the `dev`, `build`, `typecheck`, `lint`, `test` and `e2e` scripts. |
 | [playwright.config.ts](playwright.config.ts) | Playwright settings: the server the browser tests start and the browser they use. |
