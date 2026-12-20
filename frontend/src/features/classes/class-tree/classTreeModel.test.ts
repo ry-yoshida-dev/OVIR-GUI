@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClassEntry } from "@/api/types";
 import { parsedOrNull } from "@/domain/guards";
-import { isDragPayload, rowStepsAway, shownRowsOf, type TreeRow } from "./classTreeModel";
+import { contentsTextOf, isDragPayload, rowStepsAway, shownRowsOf, type TreeRow } from "./classTreeModel";
 
 function classOf(name: string, phrases: readonly string[]): ClassEntry {
   return { name, color: "#ffffff", phrases, references: [], exemplar_count: 0, object_count: 0, drawings: [] };
@@ -45,5 +45,18 @@ describe("isDragPayload", () => {
     expect(parsedOrNull(isDragPayload, '{"kind":"phrase","classIndex":0,"phraseIndex":1}')).not.toBeNull();
     expect(parsedOrNull(isDragPayload, '{"kind":"phrase","classIndex":"0"}')).toBeNull();
     expect(parsedOrNull(isDragPayload, "")).toBeNull();
+  });
+});
+
+describe("contentsTextOf", () => {
+  it("names only what the class holds", () => {
+    expect(contentsTextOf(classOf("cat", ["cat"]))).toBe("1 prompt");
+    expect(contentsTextOf(classOf("cat", []))).toBeNull();
+    const reference = { name: "cat.png", digest: "abc" } as unknown as ClassEntry["references"][number];
+    const drawing = {} as ClassEntry["drawings"][number];
+    expect(contentsTextOf({ ...classOf("cat", ["cat", "kitten"]), references: [reference], drawings: [drawing, drawing] })).toBe(
+      "2 prompts, 1 reference image and 2 drawings",
+    );
+    expect(contentsTextOf({ ...classOf("cat", []), drawings: [drawing] })).toBe("1 drawing");
   });
 });

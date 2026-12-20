@@ -14,4 +14,4 @@ Rows and model of the class tree in the class editor.
 | [PhraseRow.tsx](PhraseRow.tsx) | Row of a class prompt. |
 | [PromptKindTile.tsx](PromptKindTile.tsx) | Colored tile marking the kind of a prompt (text, image, point, box, exemplar). |
 | [ReferenceRow.tsx](ReferenceRow.tsx) | Row of a reference image. |
-| [classTreeModel.ts](classTreeModel.ts) | Tree rows, editing state and drag payloads. |
+| [classTreeModel.ts](classTreeModel.ts) | Tree rows, editing state, drag payloads and what a class holds. |

@@ -15,6 +15,7 @@ import { toggledMembership } from "@/domain/sets";
 import { ClassRow } from "@/features/classes/class-tree/ClassRow";
 import {
   type DragPayload,
+  contentsTextOf,
   drawingKeyOf,
   type DropTarget,
   type Editing,
@@ -100,8 +101,7 @@ export function ClassEditor({
 
   const loadClassSet = useClassSetLoader(classSet, reportError);
 
-  const run = (action: () => Promise<unknown>): Promise<boolean> => {
-    const origin = takeOrigin();
+  const run = (action: () => Promise<unknown>, origin = takeOrigin()): Promise<boolean> => {
     return attempt(action, (message) => reportError(message, origin));
   };
 
@@ -157,7 +157,19 @@ export function ClassEditor({
       return;
     }
     const body = removalOf(selected);
-    if (await run(() => api.removeClassRows(body))) select(null);
+    const origin = takeOrigin();
+    const entry = selected.kind === "class" ? classes[selected.classIndex] : undefined;
+    const contents = entry === undefined ? null : contentsTextOf(entry);
+    if (entry !== undefined && contents !== null) {
+      const isConfirmed = await dialogs.confirm({
+        title: "Remove Class",
+        message: `Remove the class '${entry.name}' with its ${contents}?`,
+        confirmLabel: "Remove",
+        isDanger: true,
+      });
+      if (!isConfirmed) return;
+    }
+    if (await run(() => api.removeClassRows(body), origin)) select(null);
   };
 
   const commitEditing = async (value: string): Promise<boolean> => {

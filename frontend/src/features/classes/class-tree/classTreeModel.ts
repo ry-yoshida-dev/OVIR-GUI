@@ -2,6 +2,7 @@ import type { HTMLAttributes } from "react";
 import type { ClassDrawing, ClassEntry } from "@/api/types";
 import { type Guard, isNumber, isString, objectOf, oneOf, variantOf } from "@/domain/guards";
 import { clamp } from "@/domain/numbers";
+import { countedNoun } from "@/domain/statisticsFormat";
 
 export type TreeRow =
   | { kind: "class"; classIndex: number }
@@ -126,6 +127,20 @@ export function rowStepsAway(rows: readonly TreeRow[], selected: TreeRow | null,
   const index = rows.findIndex((row) => isSameRow(selected, row));
   if (index < 0) return (steps > 0 ? rows[0] : rows.at(-1)) ?? null;
   return rows[clamp(index + steps, 0, rows.length - 1)] ?? null;
+}
+
+/**
+ * Says what a class holds, such as "3 prompts, 1 reference image and 2 drawings", or null when it holds nothing.
+ */
+export function contentsTextOf(entry: ClassEntry): string | null {
+  const parts = [
+    entry.phrases.length > 0 ? countedNoun(entry.phrases.length, "prompt") : null,
+    entry.references.length > 0 ? countedNoun(entry.references.length, "reference image") : null,
+    entry.drawings.length > 0 ? countedNoun(entry.drawings.length, "drawing") : null,
+  ].filter((part) => part !== null);
+  const last = parts.pop();
+  if (last === undefined) return null;
+  return parts.length === 0 ? last : `${parts.join(", ")} and ${last}`;
 }
 
 export function removalOf(row: TreeRow): RemovalBody {
