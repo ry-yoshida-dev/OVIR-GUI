@@ -7,6 +7,7 @@ from ...media import KeyedPicture
 from ...prompting import LabeledPrompt
 from ...results import FrameResult
 from ..compute.device_availability import DeviceAvailability
+from ..compute.device_memory_error import DeviceMemoryError
 from ..model_hub.account import ModelHubAccount
 from ..model_hub.offline import HubOfflineSwitch
 from ..models.recognition_model import RecognitionModel
@@ -106,12 +107,26 @@ class RecognizerSession:
         ------
         WeightsAccessError
             If downloading the model needs a Hugging Face login or the owner's approval; the loaded model is kept.
+        DeviceMemoryError
+            If the GPU ran out of memory; the model stays loaded and the memory the pictures took is released first, so
+            fewer pictures can be tried right away.
         """
         recognizer: Recognizer[RecognitionModel] = self._prepare(model)
         is_model_reloaded: bool = self._is_newly_loaded
         self._is_newly_loaded = False
         started_at: float = perf_counter()
-        results: tuple[FrameResult, ...] = tuple(recognizer.recognize(pictures, prompt))
+        results: tuple[FrameResult, ...] | None = None
+        memory_error_message: str = ""
+        try:
+            results = tuple(recognizer.recognize(pictures, prompt))
+        except RuntimeError as error:
+            if not DeviceMemoryError.describes(error):
+                raise
+            memory_error_message = str(error)
+        if results is None:
+            # Released only after the except block, whose traceback keeps the tensors of the failed pass alive.
+            self._release_device_memory()
+            raise DeviceMemoryError(memory_error_message)
         return RecognitionOutcome(
             results=results,
             inference_seconds=perf_counter() - started_at,
@@ -121,6 +136,10 @@ class RecognizerSession:
     def unload(self) -> None:
         """Release the loaded model and the GPU memory it held."""
         self._recognizer = None
+        self._release_device_memory()
+
+    @staticmethod
+    def _release_device_memory() -> None:
         gc.collect()
         DeviceAvailability.release_cached_memory()
 

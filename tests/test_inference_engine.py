@@ -28,7 +28,9 @@ def is_reading_thread_alive() -> bool:
 class TestInferenceEngine:
     """
     Pictures read ahead of the recognition keep their order and their per-picture errors, a reading failure fails the
-    job as before, and a cancelled job stops reading without leaving the reading thread behind.
+    job as before, and a cancelled job stops reading without leaving the reading thread behind. When the GPU runs out of
+    memory, the same pictures are recognized again in halved mini-batches, the size that fits is reported once and kept
+    for later jobs of the model, and only a single picture that does not fit fails the job.
     """
 
     @pytest.fixture(autouse=True)
@@ -38,14 +40,25 @@ class TestInferenceEngine:
         self.listener: RecordingInferenceListener = RecordingInferenceListener()
         self.session: HeldRecognizerSession = HeldRecognizerSession()
         self.engine: InferenceEngine = InferenceEngine(self.scheduler, self.listener, self.session)
-        selector: ModelSelector = ModelSelector(PresetCatalog.from_packages(), DeviceAvailability.detect())
-        selection: ModelSelection = selector.selection_of(RecognitionTask.DETECTION, "grounding_dino", "llmdet_tiny")
-        self.model: RecognitionModel = selector.model_of(replace(selection, batch_size=BATCH_SIZE))
+        self.selector: ModelSelector = ModelSelector(PresetCatalog.from_packages(), DeviceAvailability.detect())
+        self.selection: ModelSelection = self.selector.selection_of(
+            RecognitionTask.DETECTION, "grounding_dino", "llmdet_tiny"
+        )
+        self.model: RecognitionModel = self._model_of(BATCH_SIZE)
         yield
         self.session.gate.set()
         self.engine.stop()
         assert self.engine.join(10.0)
         assert not is_reading_thread_alive()
+
+    def _model_of(self, batch_size: int) -> RecognitionModel:
+        return self.selector.model_of(replace(self.selection, batch_size=batch_size))
+
+    def _run(self, frame_keys: Sequence[FrameKey]) -> None:
+        self.listener.summaries.clear()
+        self.listener.failures.clear()
+        self.engine.submit(self._job(frame_keys))
+        self.scheduler.run_until(lambda: self.listener.is_ended)
 
     def _image(self, name: str) -> Path:
         path: Path = self.directory / name
@@ -131,3 +144,56 @@ class TestInferenceEngine:
         assert self.engine.join(10.0)
         assert not is_reading_thread_alive()
         assert len(read_keys) <= BATCH_SIZE * (1 + InferenceEngine.READ_AHEAD_BATCH_COUNT) + 1
+
+    def test_pictures_out_of_gpu_memory_are_recognized_in_halved_mini_batches(self) -> None:
+        self.model = self._model_of(8)
+        self.session.memory_limit = 2
+        frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(10)]
+        self._run(frame_keys)
+        assert self.listener.failures == []
+        assert self.session.batch_sizes == [8, 4, 2, 2, 2, 2, 2]
+        assert self.listener.recognized_keys == frame_keys
+        assert self.listener.summaries[0].recognized_count == len(frame_keys)
+        assert self.listener.reduced_batch_sizes == [2]
+
+    def test_size_that_fits_is_kept_for_later_jobs_of_the_model(self) -> None:
+        self.model = self._model_of(8)
+        self.session.memory_limit = 2
+        self._run([FrameKey(self._image(f"{index}.png"), None) for index in range(8)])
+        self.session.batch_sizes.clear()
+        self._run([FrameKey(self._image(f"later{index}.png"), None) for index in range(4)])
+        assert self.session.batch_sizes == [2, 2]
+        assert self.listener.reduced_batch_sizes == [2]
+        self.model = self._model_of(4)
+        self.session.batch_sizes.clear()
+        self._run([FrameKey(self._image(f"other{index}.png"), None) for index in range(4)])
+        assert self.session.batch_sizes == [4, 2, 2]
+        assert self.listener.reduced_batch_sizes == [2, 2]
+
+    def test_last_pictures_fewer_than_a_mini_batch_are_halved_below_their_count(self) -> None:
+        self.model = self._model_of(8)
+        self.session.memory_limit = 2
+        self._run([FrameKey(self._image(f"{index}.png"), None) for index in range(3)])
+        assert self.session.batch_sizes == [3, 2, 1]
+        assert self.listener.failures == []
+        assert self.listener.reduced_batch_sizes == [2]
+
+    def test_video_frames_out_of_gpu_memory_are_recognized_one_at_a_time(self) -> None:
+        self.model = self._model_of(4)
+        self.session.memory_limit = 1
+        frame_keys: list[FrameKey] = [FrameKey(self._video(), index) for index in range(FRAME_COUNT)]
+        self._run(frame_keys)
+        assert self.listener.failures == []
+        assert self.listener.recognized_keys == frame_keys
+        assert self.listener.reduced_batch_sizes == [1]
+
+    def test_single_picture_out_of_gpu_memory_fails_the_job(self) -> None:
+        self.model = self._model_of(4)
+        self.session.memory_limit = 0
+        frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(4)]
+        self._run(frame_keys)
+        assert self.session.batch_sizes == [4, 2, 1]
+        assert self.listener.recognized_keys == []
+        assert len(self.listener.failures) == 1
+        assert self.listener.failures[0].startswith(f"{frame_keys[0].label}: DeviceMemoryError: MPS backend out of")
+        assert self.listener.reduced_batch_sizes == []

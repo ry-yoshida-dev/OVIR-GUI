@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import cv2
@@ -107,6 +108,17 @@ class TestWorkspaceJobs:
         self.scheduler.run_until(self._is_everything_recognized)
         assert self.workspace.jobs.background_pause_reason is None
         assert self.workspace.jobs.access_repository is None
+
+    def test_gpu_out_of_memory_is_told_in_the_status(self) -> None:
+        self.workspace.models.select_model(replace(self.workspace.models.selection, batch_size=4))
+        self.session.memory_limit = 1
+        self.workspace.set_inference(InferenceMode.ALL, True)
+        self.scheduler.run_until(self._is_everything_recognized)
+        assert self.workspace.jobs.background_pause_reason is None
+        assert (
+            self.workspace.notifier.status_message
+            == "GPU memory ran out; recognizing 1 picture at a time instead of 4."
+        )
 
     def test_job_resumed_after_a_login_uses_the_current_classes(self) -> None:
         model: RecognitionModel = self.workspace.models.current_model()

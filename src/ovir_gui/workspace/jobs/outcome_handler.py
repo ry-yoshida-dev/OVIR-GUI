@@ -143,6 +143,22 @@ class InferenceOutcomeHandler:
         )
         self._notifier.changed(WorkspaceTopic.STATE)
 
+    def on_batch_reduced(self, job: InferenceJob, batch_size: int) -> None:
+        """
+        Tell the user that the GPU ran out of memory and fewer pictures are recognized at a time.
+
+        Parameters
+        ----------
+        job : InferenceJob
+            Job going on with smaller mini-batches.
+        batch_size : int
+            Pictures per mini-batch that fit.
+        """
+        noun: str = "picture" if batch_size == 1 else "pictures"
+        self._notifier.inform(
+            f"GPU memory ran out; recognizing {batch_size} {noun} at a time instead of {job.model.batch_size}."
+        )
+
     def on_finished(self, job: InferenceJob, summary: JobSummary) -> None:
         """
         Report an ended job and continue in the background.

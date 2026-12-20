@@ -11,7 +11,7 @@ Recognition jobs: `InferenceRunner` starts foreground jobs at the user's request
 | [access_wait.py](./access_wait.py) | `WeightsAccessWait` holds back recognition whose model needs a Hugging Face login, keeping what the user asked for to start it again. |
 | [background_planner.py](./background_planner.py) | `BackgroundPlanner` chooses what to recognize next in the background for the inference mode, frames ahead of a playing video first, and remembers what failed. |
 | [control.py](./control.py) | `JobControl` is shared with the worker and tells whether a job should stop and how far it has come. |
-| [engine.py](./engine.py) | `InferenceEngine` runs recognition jobs on one worker thread, foreground jobs first and background jobs in between, decoding the next pictures while a mini-batch is recognized. |
+| [engine.py](./engine.py) | `InferenceEngine` runs recognition jobs on one worker thread, foreground jobs first and background jobs in between, decoding the next pictures while a mini-batch is recognized and halving the mini-batches when the GPU runs out of memory. |
 | [inference.py](./inference.py) | `InferenceJob` holds the pictures to recognize with one model and prompt. |
 | [listener.py](./listener.py) | `InferenceListener` receives what the `InferenceEngine` reports, always on the owning thread. |
 | [outcome_handler.py](./outcome_handler.py) | `InferenceOutcomeHandler` is the `InferenceListener` of the workspace: it stores recognized results, reports progress and job ends, and continues in the background. |

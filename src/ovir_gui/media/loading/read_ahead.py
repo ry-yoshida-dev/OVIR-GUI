@@ -122,6 +122,28 @@ class PictureReadAhead:
         """
         self.close()
 
+    def hold_at_most(self, held_count: int) -> None:
+        """
+        Change how many pictures may wait to be taken, e.g. when they are used in smaller groups.
+
+        Pictures already waiting beyond the new count stay; reading resumes once fewer wait.
+
+        Parameters
+        ----------
+        held_count : int
+            Most pictures waiting to be taken from now on.
+
+        Raises
+        ------
+        ValueError
+            If ``held_count`` is below 1.
+        """
+        if held_count < 1:
+            raise ValueError(f"held_count must be at least 1. got {held_count}")
+        with self._condition:
+            self._held_count = held_count
+            self._condition.notify_all()
+
     def close(self) -> None:
         """
         Stop reading, drop the pictures not taken, and wait until the reading thread has ended.

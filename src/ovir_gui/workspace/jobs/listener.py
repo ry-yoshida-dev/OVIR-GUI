@@ -65,6 +65,19 @@ class InferenceListener(Protocol):
         """
         ...
 
+    def on_batch_reduced(self, job: InferenceJob, batch_size: int) -> None:
+        """
+        Receive that the GPU ran out of memory and a job now recognizes fewer pictures at a time.
+
+        Parameters
+        ----------
+        job : InferenceJob
+            Job going on with smaller mini-batches; its model still tells the batch size it asked for.
+        batch_size : int
+            Pictures per mini-batch that fit.
+        """
+        ...
+
     def on_finished(self, job: InferenceJob, summary: JobSummary) -> None:
         """
         Receive the end of a job, completed or not.

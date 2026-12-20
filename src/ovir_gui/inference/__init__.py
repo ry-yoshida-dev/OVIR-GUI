@@ -3,6 +3,7 @@ from .benchmarks.lvis_split import LvisSplit
 from .benchmarks.model import ModelBenchmark
 from .compute.device import ComputeDevice
 from .compute.device_availability import DeviceAvailability
+from .compute.device_memory_error import DeviceMemoryError
 from .compute.precision import ComputePrecision
 from .execution.outcome import RecognitionOutcome
 from .execution.session import RecognizerSession
@@ -52,6 +53,7 @@ __all__ = [
     "ConceptTrackingModel",
     "DetectionModel",
     "DeviceAvailability",
+    "DeviceMemoryError",
     "LicenseConsent",
     "LicensedDependency",
     "LvisSplit",

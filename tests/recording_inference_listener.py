@@ -18,11 +18,14 @@ class RecordingInferenceListener:
         Summaries of the jobs that finished.
     failures : list[str]
         Messages of the jobs that failed.
+    reduced_batch_sizes : list[int]
+        Mini-batch sizes the jobs went on with after the GPU ran out of memory, in the order they were reported.
     """
 
     recognized_keys: list[FrameKey] = field(default_factory=list[FrameKey])
     summaries: list[JobSummary] = field(default_factory=list[JobSummary])
     failures: list[str] = field(default_factory=list[str])
+    reduced_batch_sizes: list[int] = field(default_factory=list[int])
 
     @property
     def is_ended(self) -> bool:
@@ -88,6 +91,19 @@ class RecordingInferenceListener:
         job : InferenceJob
             Job that handed back more pictures.
         """
+
+    def on_batch_reduced(self, job: InferenceJob, batch_size: int) -> None:
+        """
+        Keep the reduced mini-batch size.
+
+        Parameters
+        ----------
+        job : InferenceJob
+            Job going on with smaller mini-batches.
+        batch_size : int
+            Pictures per mini-batch that fit.
+        """
+        self.reduced_batch_sizes.append(batch_size)
 
     def on_finished(self, job: InferenceJob, summary: JobSummary) -> None:
         """

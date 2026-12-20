@@ -9,7 +9,7 @@ Bridge between the GUI and the model libraries `open_vocabulary_classification`,
 | Component | Description |
 | --- | --- |
 | [benchmarks/](./benchmarks/README.md) | LVIS AP and GFLOPs of the detection checkpoints, read from `catalog.json`. |
-| [compute/](./compute/README.md) | Compute device, precision and the GPU backends available on this machine. |
+| [compute/](./compute/README.md) | Compute device, precision, the GPU backends available on this machine and the error of a GPU out of memory. |
 | [execution/](./execution/README.md) | The session keeping one model loaded, the outcome of each mini-batch and the position of a tracker's stream. |
 | [licensing/](./licensing/README.md) | Licensed optional modules and their terms. |
 | [model_hub/](./model_hub/README.md) | The Hugging Face account weights are downloaded with, access to repositories shared on request, and logging in. |

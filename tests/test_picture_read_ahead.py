@@ -73,6 +73,21 @@ class TestPictureReadAhead:
             wait_until_read(pictures, 5)
             assert pictures.read_count == 5
 
+    def test_held_count_can_shrink_while_reading(self) -> None:
+        pictures: CountedPictures = CountedPictures(None)
+        with PictureReadAhead(pictures.generate(), 4) as read_ahead:
+            wait_until_read(pictures, 4)
+            read_ahead.hold_at_most(2)
+            for _ in range(2):
+                _ = next(read_ahead)
+            time.sleep(0.05)
+            assert pictures.read_count == 4
+            _ = next(read_ahead)
+            wait_until_read(pictures, 5)
+            assert pictures.read_count == 5
+            with pytest.raises(ValueError, match="held_count"):
+                read_ahead.hold_at_most(0)
+
     def test_large_pictures_are_read_ahead_one_at_a_time(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(PictureReadAhead, "MAXIMUM_HELD_BYTES", 100)
         pictures: CountedPictures = CountedPictures(None, side=8)
