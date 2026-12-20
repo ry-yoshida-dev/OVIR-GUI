@@ -8,3 +8,5 @@ __pycache__/
 ovir_gui_data/
 frontend/node_modules/
 *.tsbuildinfo
+frontend/test-results/
+frontend/playwright-report/

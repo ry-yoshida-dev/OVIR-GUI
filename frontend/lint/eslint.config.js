@@ -25,4 +25,12 @@ export default typescript.config(
       ],
     },
   },
+  {
+    files: ["e2e/**/*.ts", "playwright.config.ts"],
+    extends: [javascript.configs.recommended, typescript.configs.recommended],
+    languageOptions: {
+      ecmaVersion: 2022,
+      globals: globals.node,
+    },
+  },
 );

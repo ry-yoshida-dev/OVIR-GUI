@@ -2,12 +2,13 @@
 
 ## Overview
 
-Pytest suite of `ovir_gui`. It runs without model weights: `FakeRecognizerSession` stands in for the models, and the web API is exercised through FastAPI's `TestClient` on generated media.
+Pytest suite of `ovir_gui`. It runs without model weights: `FakeRecognizerSession` stands in for the models, and the web API is exercised through FastAPI's `TestClient` on generated media. It also starts the server of the browser tests in `frontend/e2e`.
 
 ## Components
 
 | Component | Description |
 | --- | --- |
+| [end_to_end_server.py](./end_to_end_server.py) | `EndToEndServer`: the application with `FakeRecognizerSession` and generated images for the browser tests in `frontend/e2e`. |
 | [fake_object_tracking_recognizer.py](./fake_object_tracking_recognizer.py) | `FakeObjectTrackingRecognizer`: one marked object on every frame without loading weights. |
 | [fake_recognizer_session.py](./fake_recognizer_session.py) | `FakeRecognizerSession`: deterministic detection and classification results without loading weights. |
 | [golden_snapshot.py](./golden_snapshot.py) | `GoldenSnapshot`: compares API documents with the files recorded under `golden/` (`OVIR_GUI_UPDATE_GOLDEN=1` records them again). |
