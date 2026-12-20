@@ -21,8 +21,7 @@ class TestMediaList:
     """
     Files are added only after they are read off the owning thread, waiters run once every opening finished, files
     opened for a task that is no longer shown are dropped, closing the shown file shows the next remaining one, and
-    opening and closing are undone and redone in place, and every recorded change tells which files each task can
-    still bring back.
+    opening and closing are undone and redone in place.
     """
 
     @pytest.fixture(autouse=True)
@@ -38,7 +37,6 @@ class TestMediaList:
         self.shown: list[tuple[Path, int | None]] = []
         self.resume_count: int = 0
         self.changed_count: int = 0
-        self.released: list[dict[RecognitionTask, frozenset[Path]]] = []
         session: SessionMapper = SessionMapper(
             ModelSelector(PresetCatalog.from_packages(), DeviceAvailability.detect()),
             LicenseConsent(),
@@ -56,7 +54,6 @@ class TestMediaList:
             lambda path, frame_index: self.shown.append((path, frame_index)),
             self._resume,
             self._changed,
-            self.released.append,
         )
         return self.media_list
 
@@ -175,15 +172,3 @@ class TestMediaList:
         assert self.media_list.undo_description is None
         with pytest.raises(IndexError):
             self.media_list.undo()
-
-    def test_closed_files_are_released_once_undoing_cannot_bring_them_back(self) -> None:
-        self._open_all()
-        a_path, b_path, c_path = self.working.media
-        self.media_list.close([a_path])
-        assert self.released[-1][RecognitionTask.DETECTION] == {a_path, b_path, c_path}
-        self.working.switch_media(RecognitionTask.DETECTION, RecognitionTask.CLASSIFICATION)
-        self.settings.task = RecognitionTask.CLASSIFICATION
-        self.media_list.open_paths([a_path])
-        self.scheduler.run_blocking_work()
-        assert self.released[-1][RecognitionTask.DETECTION] == {b_path, c_path}
-        assert self.released[-1][RecognitionTask.CLASSIFICATION] == {a_path}

@@ -91,17 +91,6 @@ class TestPicturePromptBoard:
         with pytest.raises(IndexError):
             board.redo(first.path)
 
-    def test_steps_of_other_files_are_forgotten_but_their_drawings_kept(self) -> None:
-        board: PicturePromptBoard = PicturePromptBoard()
-        first: FrameKey = FrameKey(Path("/media/a.jpg"))
-        second: FrameKey = FrameKey(Path("/media/b.jpg"))
-        board.edit(first.path, lambda drawn: drawn.add_exemplar(ExemplarBox(first, "car", 0.0, 0.0, 5.0, 5.0)))
-        board.edit(second.path, lambda drawn: drawn.add_exemplar(ExemplarBox(second, "car", 0.0, 0.0, 6.0, 6.0)))
-        board.forget_steps_except(frozenset({second.path}))
-        assert not board.can_undo(first.path)
-        assert len(board.prompts.of(first).exemplars) == 1
-        assert board.can_undo(second.path)
-
     def test_a_new_edit_drops_the_undone_ones(self) -> None:
         board: PicturePromptBoard = PicturePromptBoard()
         image: FrameKey = FrameKey(Path("/media/a.jpg"))

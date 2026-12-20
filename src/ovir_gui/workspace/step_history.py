@@ -76,22 +76,6 @@ class StepHistory[S: Step]:
         """
         return self._undone[-1].description if self._undone and owner is self._owner else None
 
-    def steps(self, owner: object) -> tuple[S, ...]:
-        """
-        Every change of an owner that can still be undone or redone.
-
-        Parameters
-        ----------
-        owner : object
-            What the changes must apply to.
-
-        Returns
-        -------
-        tuple[S, ...]
-            Changes to undo, oldest first, then those to redo; empty for another owner than the history's.
-        """
-        return (*self._done, *self._undone) if owner is self._owner else ()
-
     def take_undo(self, owner: object) -> S:
         """
         Take the last change to undo it, keeping it for redoing.

@@ -14,7 +14,6 @@ from ..step_history import StepHistory
 from ..working_state import WorkingState
 from .addition import OpenedMedia
 from .media_change import MediaChange
-from .task import TaskMedia
 
 
 class MediaList:
@@ -36,7 +35,6 @@ class MediaList:
         show: Callable[[Path, int | None], None],
         resume_background: Callable[[], None],
         media_changed: Callable[[], None],
-        media_released: Callable[[dict[RecognitionTask, frozenset[Path]]], None],
     ) -> None:
         """
         Connect the list to the open media and to what follows their changes.
@@ -60,9 +58,6 @@ class MediaList:
         media_changed : Callable[[], None]
             Saves the session, tells the views the state and results changed and restarts background recognition, after
             files were closed or an opening or closing was undone or redone.
-        media_released : Callable[[dict[RecognitionTask, frozenset[Path]]], None]
-            Told, after every recorded opening or closing, the files of each task that are open or can be brought back
-            by undoing or redoing, so that what is kept for undoing on other files is dropped.
         """
         self._scheduler: TaskScheduler = scheduler
         self._working: WorkingState = working
@@ -72,7 +67,6 @@ class MediaList:
         self._show: Callable[[Path, int | None], None] = show
         self._resume_background: Callable[[], None] = resume_background
         self._media_changed: Callable[[], None] = media_changed
-        self._media_released: Callable[[dict[RecognitionTask, frozenset[Path]]], None] = media_released
         self._history: StepHistory[MediaChange] = StepHistory()
         self._opening_count: int = 0
         self._opening_waiters: list[Callable[[], None]] = []
@@ -141,7 +135,9 @@ class MediaList:
         for path in closed:
             del self._working.media[path]
         description: str = f"closing {CountedNoun('file').of(len(closed))}"
-        self._record(MediaChange(description, (), removed, current, self._working.current_key))
+        self._history.record(
+            self._settings.task, MediaChange(description, (), removed, current, self._working.current_key)
+        )
         self._notifier.inform(f"Closed {CountedNoun('file').of(len(closed))}.")
         self._media_changed()
 
@@ -201,20 +197,6 @@ class MediaList:
             target = items[0].key_at(0)
         if target != current:
             self._working.show_key(target)
-
-    def _record(self, change: MediaChange) -> None:
-        self._history.record(self._settings.task, change)
-        self._media_released(self._reachable_paths())
-
-    def _reachable_paths(self) -> dict[RecognitionTask, frozenset[Path]]:
-        reachable: dict[RecognitionTask, frozenset[Path]] = {}
-        for task in RecognitionTask:
-            parked: TaskMedia | None = self._working.parked_media.get(task)
-            open_paths: Iterable[Path] = (
-                self._working.media if task is self._settings.task else () if parked is None else parked.media
-            )
-            reachable[task] = frozenset(open_paths).union(*(change.paths for change in self._history.steps(task)))
-        return reachable
 
     def _add_remembered(self, remembered: SessionMedia, opened: OpenedMedia) -> None:
         if opened.missing_count == len(remembered.paths):
@@ -279,7 +261,10 @@ class MediaList:
         if is_recorded:
             description: str = f"opening {CountedNoun('file').of(len(added))}"
             positioned: tuple[tuple[int, MediaItem], ...] = tuple(enumerate(added, first_position))
-            self._record(MediaChange(description, positioned, (), shown_before, self._working.current_key))
+            self._history.record(
+                self._settings.task,
+                MediaChange(description, positioned, (), shown_before, self._working.current_key),
+            )
         self._session.save()
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
         self._resume_background()

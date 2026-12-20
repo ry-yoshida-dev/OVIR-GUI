@@ -50,12 +50,3 @@ class TestStepHistory:
             undone.append(history.take_undo(owner).description)
         assert len(undone) == StepHistory.STEP_LIMIT
         assert undone[-1] == "5"
-
-    def test_steps_list_what_can_still_be_undone_or_redone(self) -> None:
-        history: StepHistory[NamedStep] = StepHistory()
-        owner: object = object()
-        history.record(owner, NamedStep("first"))
-        history.record(owner, NamedStep("second"))
-        _ = history.take_undo(owner)
-        assert [step.description for step in history.steps(owner)] == ["first", "second"]
-        assert history.steps(object()) == ()
