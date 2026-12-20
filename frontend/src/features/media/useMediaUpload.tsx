@@ -66,30 +66,40 @@ export function useMediaUpload(
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
 
-  const uploadFiles = useCallback(
-    async (files: readonly DroppedFile[]) => {
-      const origin = takeOrigin();
-      if (files.length === 0) {
-        reportError("No images or videos found.", origin);
-        return;
-      }
-      setProgress({ done: 0, total: files.length });
+  // Uploads started while others are sent wait for them, and the progress counts the files of all of them.
+  const uploadQueue = useRef<Promise<void>>(Promise.resolve());
+  const queuedCounts = useRef<UploadProgress>({ done: 0, total: 0 });
+  const uploadFiles = useCallback(async (files: readonly DroppedFile[]) => {
+    const origin = takeOrigin();
+    if (files.length === 0) {
+      reportError("No images or videos found.", origin);
+      return;
+    }
+    queuedCounts.current = { ...queuedCounts.current, total: queuedCounts.current.total + files.length };
+    setProgress(queuedCounts.current);
+    const send = async () => {
+      let start = 0;
       try {
-        let start = 0;
         while (start < files.length) {
           const chunk = nextChunk(files, start);
           await api.upload(chunk, start === 0);
           start += chunk.length;
-          setProgress({ done: start, total: files.length });
+          queuedCounts.current = { ...queuedCounts.current, done: queuedCounts.current.done + chunk.length };
+          setProgress(queuedCounts.current);
         }
       } catch (error) {
         reportError(`Upload failed: ${errorMessage(error)}`, origin);
-      } finally {
-        setProgress(null);
+        queuedCounts.current = { ...queuedCounts.current, done: queuedCounts.current.done + files.length - start };
       }
-    },
-    [],
-  );
+      if (queuedCounts.current.done >= queuedCounts.current.total) {
+        queuedCounts.current = { done: 0, total: 0 };
+        setProgress(null);
+      } else setProgress(queuedCounts.current);
+    };
+    const sent = uploadQueue.current.then(send);
+    uploadQueue.current = sent;
+    await sent;
+  }, []);
 
   const uploadDropped = useCallback(
     async (transfer: DataTransfer) => {

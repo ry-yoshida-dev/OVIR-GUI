@@ -9,6 +9,7 @@ import type {
   LabelModeState,
   LabelModeValue,
 } from "@/api/types";
+import { isSameClassSetName } from "@/domain/classSetNames";
 import { SWATCH_FALLBACK_COLOR } from "@/domain/frameView";
 import { parsedOrNull } from "@/domain/guards";
 import { toggledMembership } from "@/domain/sets";
@@ -313,7 +314,9 @@ export function ClassEditor({
       hint: `Saved with the prompts and reference images in ${classSet.directory}.`,
     });
     if (name === null) return;
-    if (classSet.names.includes(name) && name !== classSet.name) {
+    const isReplacing =
+      classSet.names.some((saved) => isSameClassSetName(saved, name)) && !isSameClassSetName(name, classSet.name);
+    if (isReplacing) {
       const isConfirmed = await dialogs.confirm({
         title: "Replace Class Set",
         message: `A class set named '${name}' exists. Replace it?`,

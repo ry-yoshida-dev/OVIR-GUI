@@ -84,7 +84,7 @@ export function ZoomableImage({
   const isUserZoomed = useRef(false);
   const gesture = useRef<
     | { kind: "pan"; startX: number; startY: number; view: View; hasMoved: boolean; isPictureClick: boolean }
-    | { kind: "draw"; start: [number, number]; isInverted: boolean }
+    | { kind: "draw"; start: [number, number]; isInverted: boolean; isPictureClick: boolean }
     | null
   >(null);
 
@@ -232,7 +232,8 @@ export function ZoomableImage({
     if (event.button === 0 && isDrawing) {
       const start = toImage(event.clientX, event.clientY);
       const isInverted = event.ctrlKey || event.metaKey;
-      gesture.current = { kind: "draw", start, isInverted };
+      const isPictureClick = event.target instanceof SVGImageElement && target.kind === "none";
+      gesture.current = { kind: "draw", start, isInverted, isPictureClick };
       setDraft([start[0], start[1], start[0], start[1]]);
       event.currentTarget.setPointerCapture(event.pointerId);
     }
@@ -283,8 +284,12 @@ export function ZoomableImage({
       const shorterSide = Math.min(box[2] - box[0], box[3] - box[1]) * view.scale;
       if (shorterSide >= MIN_DRAWN_SIDE) {
         onDrawn?.(box, current.isInverted);
-      } else {
-        onPointClicked?.(current.start, current.isInverted, view.scale);
+      } else if (onPointClicked !== undefined) {
+        onPointClicked(current.start, current.isInverted, view.scale);
+      } else if (current.isPictureClick) {
+        // A tool drawing boxes only takes a click on the bare picture as one there, to let the chosen drawing go.
+        onBackgroundClick?.();
+        onEmptyClick?.();
       }
     }
   };

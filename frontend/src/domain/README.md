@@ -15,6 +15,7 @@ Pure TypeScript logic without React: computations, formatting and data models us
 | [busyReason.ts](busyReason.ts) | Why the controls waiting for a running inference or export are disabled. |
 | [classMinimum.ts](classMinimum.ts) | Minimum confidence of a class. |
 | [classPairs.ts](classPairs.ts) | Ranks class pairs from a class matrix. |
+| [classSetNames.ts](classSetNames.ts) | Whether two class set names name the same saved set. |
 | [classUse.ts](classUse.ts) | Says which class prompts the chosen model leaves out. |
 | [columnFacets.ts](columnFacets.ts) | Value and range facets of result table columns, used by filters. |
 | [columnWidths.ts](columnWidths.ts) | Fits result table column widths to their content. |

@@ -99,7 +99,8 @@ export function StatisticsDialog({
     LAYOUT_FIELDS,
   );
   const [focusedClass, setFocusedClass] = useState<string | null>(null);
-  const payload = useAsyncResource(refreshToken, api.statistics, {
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const payload = useAsyncResource(`${refreshToken}:${loadAttempt}`, api.statistics, {
     debounceMilliseconds: STATISTICS_DEBOUNCE_MILLISECONDS,
     onLoaded: () => setError(""),
     onError: (caught) => setError(errorMessage(caught)),
@@ -117,6 +118,15 @@ export function StatisticsDialog({
   };
 
   const content = (() => {
+    if (payload === null && error !== "")
+      return (
+        <div className="statistics-placeholder">
+          <strong>The statistics could not be loaded</strong>
+          <button type="button" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+            Retry
+          </button>
+        </div>
+      );
     if (payload === null) return <div className="statistics-placeholder">Loading statistics…</div>;
     if (layout.view === "comparison")
       return (

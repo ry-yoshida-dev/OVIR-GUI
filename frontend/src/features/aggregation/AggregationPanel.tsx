@@ -1,4 +1,4 @@
-import { type DragEvent, type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { type DragEvent, type RefObject, useLayoutEffect, useRef, useState } from "react";
 import type { AggregationMethodValue, AggregationStep, ScoreActivationValue } from "@/api/types";
 import {
   type AggregationRows,
@@ -13,6 +13,7 @@ import {
   withMethod,
   withTiming,
 } from "@/domain/aggregationRows";
+import { useEscapeLayer } from "@/behaviors/useEscapeLayer";
 import { placeInViewport } from "@/domain/viewportPlacement";
 import { AggregationDiagram } from "./AggregationDiagram";
 import { AggregationMethodPicker } from "./AggregationMethodPicker";
@@ -73,14 +74,7 @@ export function AggregationPanel({
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
 
-  const close = useEffectEvent(() => onClose());
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  useEscapeLayer(() => onClose());
 
   useLayoutEffect(() => {
     const place = () => {

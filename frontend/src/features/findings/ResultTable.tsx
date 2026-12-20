@@ -294,7 +294,8 @@ export function ResultTable({
             } else if (event.key === "ArrowUp") {
               event.preventDefault();
               moveSelection(-1);
-            } else if (event.key === " ") {
+            } else if (event.key === " " && event.target === event.currentTarget) {
+              // Space on a control inside the table, such as a checkbox or a sort header, belongs to that control.
               event.preventDefault();
               const row = rows[selectedIndex];
               if (row?.kind === "finding") onSetAccepted([row], !row.finding.is_accepted);

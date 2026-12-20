@@ -8,8 +8,14 @@ export function downloadFrom(url: string, fileName = ""): void {
   anchor.click();
 }
 
+// Firefox and Safari read the address after the click returns, so it is released only once they surely have.
+const BLOB_RELEASE_DELAY_MILLISECONDS = 60_000;
+
+/**
+ * Has the browser save data under the given name.
+ */
 export function downloadBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
   downloadFrom(url, fileName);
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), BLOB_RELEASE_DELAY_MILLISECONDS);
 }

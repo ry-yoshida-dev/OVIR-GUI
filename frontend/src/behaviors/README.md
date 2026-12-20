@@ -17,6 +17,7 @@ Reusable logic built on React hooks, with no knowledge of a specific feature.
 | [useAsyncResource.ts](useAsyncResource.ts) | Loads a value asynchronously per key, keeping the answer of the latest request that has settled; also an accumulating variant. |
 | [useDismiss.ts](useDismiss.ts) | Closes a popup on outside clicks and Escape. |
 | [useDraftValue.ts](useDraftValue.ts) | Shows an edited value at once and commits it after a pause or on request. |
+| [useEscapeLayer.ts](useEscapeLayer.ts) | Lets Escape close only the popup, panel or dialog opened last. |
 | [useEditableText.ts](useEditableText.ts) | Text typed into a field, starting over whenever the committed text changes. |
 | [useFocusScope.ts](useFocusScope.ts) | Keeps the keyboard focus inside a dialog or menu and gives it back on closing. |
 | [useKeyedInstance.ts](useKeyedInstance.ts) | Keeps one instance per key, creating a fresh one when the key changes. |

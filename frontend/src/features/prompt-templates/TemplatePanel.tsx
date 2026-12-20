@@ -1,5 +1,6 @@
-import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { reportError } from "@/behaviors/errorReports";
+import { useEscapeLayer } from "@/behaviors/useEscapeLayer";
 import { placeInViewport } from "@/domain/viewportPlacement";
 import { PLAIN_TEMPLATE, wordsOf } from "@/domain/textTemplate";
 import { TrashGlyph } from "@/components/Glyphs";
@@ -44,14 +45,9 @@ export function TemplatePanel({
   const [search, setSearch] = useState("");
   const [isAdding, setIsAdding] = useState(false);
 
-  const close = useEffectEvent(() => onClose());
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !(event.target instanceof HTMLInputElement)) close();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  useEscapeLayer((event) => {
+    if (!(event.target instanceof HTMLInputElement)) onClose();
+  });
 
   useLayoutEffect(() => {
     const field = anchor.current;

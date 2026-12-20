@@ -106,8 +106,8 @@ export function PromptToolbar({ editor, classes, frameStep }: PromptToolbarProps
     if (key === "p") editor.toggleTool("mark");
     else if (key === "e") editor.toggleTool("exemplar");
     else if (key === "n" && editor.activeObjectId !== null) editor.finishObject();
-    else if (event.key === "Escape" && editor.selected !== null) editor.selectItem(null);
-    else if (event.key === "Escape" && editor.tool !== "select") editor.stopDrawing();
+    else if (event.key === "Escape" && !event.defaultPrevented && editor.selected !== null) editor.selectItem(null);
+    else if (event.key === "Escape" && !event.defaultPrevented && editor.tool !== "select") editor.stopDrawing();
     else if (
       (event.key === "Delete" || event.key === "Backspace") &&
       editor.selected !== null &&

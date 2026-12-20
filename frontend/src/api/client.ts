@@ -115,8 +115,9 @@ async function requestBlob(
   method: string,
   url: string,
   body?: unknown,
+  isEditAnnounced = true,
 ): Promise<Blob> {
-  const response = await send(method, url, body);
+  const response = await send(method, url, body, isEditAnnounced);
   return response.blob();
 }
 
@@ -130,6 +131,9 @@ const get = <T>(url: string, guard: Guard<T>): Promise<T> =>
   request("GET", url, guard);
 const ask = <T>(url: string, guard: Guard<T>, body: unknown = {}): Promise<T> =>
   request("POST", url, guard, body);
+// A POST that only reads, e.g. because its body is too large for an address; it is not announced as an edit.
+const inquire = <T>(url: string, guard: Guard<T>, body: unknown = {}): Promise<T> =>
+  request("POST", url, guard, body, false);
 const post = async (url: string, body: unknown = {}): Promise<void> => {
   await send("POST", url, body);
 };
@@ -286,7 +290,7 @@ export const api = {
   setLabelMode: (labelMode: LabelModeValue) =>
     put("/api/label-mode", { label_mode: labelMode }),
   tableCsv: (findings: { path: string; frame: number | null; index: number }[]) =>
-    requestBlob("POST", "/api/findings/csv", { findings }),
+    requestBlob("POST", "/api/findings/csv", { findings }, false),
 
   addClassRow: (text: string, classIndex: number | null, position: number) =>
     post("/api/classes/rows", { text, class_index: classIndex, position }),
@@ -330,11 +334,11 @@ export const api = {
   referenceImageUrl: (name: string, digest: string) =>
     `/api/references/image?${query({ name, digest })}`,
   uploadReference: (file: File) =>
-    ask("/api/references/drafts", isReferenceDraft, singleFileForm(file)),
+    inquire("/api/references/drafts", isReferenceDraft, singleFileForm(file)),
   openReference: (path: string) =>
-    ask("/api/references/drafts/path", isReferenceDraft, { path }),
+    inquire("/api/references/drafts/path", isReferenceDraft, { path }),
   currentReference: () =>
-    ask("/api/references/drafts/current", isReferenceDraft),
+    inquire("/api/references/drafts/current", isReferenceDraft),
   draftImageUrl: (draftId: string) =>
     `/api/references/drafts/${encodeURIComponent(draftId)}/image`,
   addReference: (draftId: string, classIndex: number, boxes: readonly (readonly number[])[]) =>
@@ -396,12 +400,12 @@ export const api = {
 
   embedding: () => get("/api/embedding", isEmbeddingPolicy),
   resultDocument: (paths: readonly string[] | null) =>
-    ask("/api/results/document", isObjectDocument, { paths }),
+    inquire("/api/results/document", isObjectDocument, { paths }),
 
   exportPlan: (media: MediaKindValue) =>
     get(`/api/export/plan?media=${media}`, isExportPlan),
   exportPreview: (body: ExportPreviewRequest) =>
-    ask("/api/export/preview", isLabelPreview, body),
+    inquire("/api/export/preview", isLabelPreview, body),
   exportFolderEntryCount: (path: string) =>
     get(`/api/export/folder?path=${encodeURIComponent(path)}`, isFolderEntryCount),
   exportResults: (body: ExportRequest) =>

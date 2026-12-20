@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useEffectEvent, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
+import { useEscapeLayer } from "@/behaviors/useEscapeLayer";
 import { useFocusScope } from "@/behaviors/useFocusScope";
 import "./Dialog.css";
 
@@ -32,17 +33,7 @@ export function Dialog({ title, onClose, children, footer, width, height, classN
       openDialogs.splice(openDialogs.indexOf(id), 1);
     };
   }, [id]);
-  const close = useEffectEvent(() => onClose());
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && openDialogs[openDialogs.length - 1] === id) {
-        event.stopPropagation();
-        close();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [id]);
+  useEscapeLayer(() => onClose());
 
   return (
     <div

@@ -5,6 +5,7 @@ import { downloadFrom } from "@/behaviors/download";
 import { useAsyncResource } from "@/behaviors/useAsyncResource";
 import { Dialog } from "@/components/Dialog";
 import { useDialogs } from "@/components/DialogHost";
+import { isSameClassSetName } from "@/domain/classSetNames";
 import { clamp } from "@/domain/numbers";
 import { useClassSetLoader } from "./useClassSetLoader";
 
@@ -77,7 +78,7 @@ export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSe
 
   const importFile = async (file: File) => {
     const name = file.name.replace(/\.ovirset$/i, "").trim();
-    const isExisting = entries.some((entry) => entry.name.toLowerCase() === name.toLowerCase());
+    const isExisting = entries.some((entry) => isSameClassSetName(entry.name, name));
     if (isExisting) {
       const isConfirmed = await dialogs.confirm({
         title: "Replace Class Set",
