@@ -6,6 +6,7 @@ import { MediaStatusNote } from "./MediaStatusNote";
 
 interface MediaListRowProps {
   readonly entry: MediaEntry;
+  readonly height: number;
   readonly isCurrent: boolean;
   readonly isChecked: boolean;
   readonly isInferring: boolean;
@@ -21,6 +22,7 @@ interface MediaListRowProps {
 export const MediaListRow = memo(
   function MediaListRow({
     entry,
+    height,
     isCurrent,
     isChecked,
     isInferring,
@@ -32,6 +34,7 @@ export const MediaListRow = memo(
       <div
         data-path={entry.path}
         className={`list-item${isCurrent ? " current" : ""}${isChecked && !isCurrent ? " selected" : ""}`}
+        style={{ height }}
         title={`${entry.path}\n${entry.description}${entry.frame_count === null ? "" : `\n${entry.frame_count} frames at ${entry.fps?.toFixed(2)} fps`}`}
         onClick={() => onSelect(entry.path)}
         onContextMenu={(event) => onOpenMenu(event, entry.path)}
@@ -50,6 +53,7 @@ export const MediaListRow = memo(
     );
   },
   (previous, next) =>
+    previous.height === next.height &&
     previous.isCurrent === next.isCurrent &&
     previous.isChecked === next.isChecked &&
     previous.isInferring === next.isInferring &&

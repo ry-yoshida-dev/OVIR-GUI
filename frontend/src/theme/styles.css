@@ -1987,12 +1987,6 @@ tr.unused .template-words input {
   white-space: nowrap;
 }
 
-/* A folder can hold thousands of files; those out of view are not laid out. */
-.list-group > .list-item {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 19px;
-}
-
 .list-item:hover {
   background: var(--row-hover);
 }

@@ -1,4 +1,4 @@
-import { type MouseEvent, useEffect, useEffectEvent, useMemo, useRef } from "react";
+import { type MouseEvent, useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { MediaEntry, PictureKey } from "@/api/types";
 import type { SectionName } from "@/state/useLayoutState";
 import { groupMedia } from "@/domain/mediaGroups";
@@ -6,7 +6,7 @@ import { effectiveMediaSelection } from "@/domain/mediaSelection";
 import { clamp } from "@/domain/numbers";
 import { withMembership } from "@/domain/sets";
 import { MediaKindGlyph } from "./MediaKindGlyph";
-import { MediaListRow } from "./MediaListRow";
+import { MediaGroupRows } from "./MediaGroupRows";
 import { onPressKeys } from "@/behaviors/pressKeys";
 import { useStableCallback } from "@/behaviors/useStableCallback";
 import { useMenu } from "@/components/Menu";
@@ -35,7 +35,7 @@ export function MediaList({
   onSelect,
   onRemove,
 }: MediaListProps) {
-  const container = useRef<HTMLDivElement>(null);
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const menu = useMenu();
   const groups = useMemo(() => groupMedia(media), [media]);
   const shownMedia = groups.filter((group) => !isCollapsed(group.section)).flatMap((group) => group.entries);
@@ -50,12 +50,6 @@ export function MediaList({
   useEffect(() => {
     unfoldCurrentGroup();
   }, [currentPath]);
-
-  useEffect(() => {
-    if (currentPath === null || isCurrentFolded) return;
-    const element = container.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(currentPath)}"]`);
-    element?.scrollIntoView({ block: "nearest" });
-  }, [currentPath, isCurrentFolded]);
 
   const step = (delta: number) => {
     const index = shownMedia.findIndex((entry) => entry.path === currentPath);
@@ -92,7 +86,7 @@ export function MediaList({
   return (
     <>
       <div
-        ref={container}
+        ref={setScroller}
         className="list"
         tabIndex={0}
         onKeyDown={(event) => {
@@ -140,19 +134,18 @@ export function MediaList({
                 {doneCount}/{group.entries.length} inferred
               </span>
             </div>
-            {!isGroupCollapsed &&
-              group.entries.map((entry) => (
-                <MediaListRow
-                  key={entry.path}
-                  entry={entry}
-                  isCurrent={entry.path === currentPath}
-                  isChecked={checkedPaths.has(entry.path)}
-                  isInferring={backgroundKey?.path === entry.path}
-                  onSelect={select}
-                  onCheck={check}
-                  onOpenMenu={openRowMenu}
-                />
-              ))}
+            {!isGroupCollapsed && (
+              <MediaGroupRows
+                entries={group.entries}
+                scroller={scroller}
+                currentPath={currentPath}
+                backgroundKey={backgroundKey}
+                checkedPaths={checkedPaths}
+                onSelect={select}
+                onCheck={check}
+                onOpenMenu={openRowMenu}
+              />
+            )}
           </div>
           );
         })}
