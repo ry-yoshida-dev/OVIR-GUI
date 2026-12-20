@@ -75,8 +75,8 @@ class RecognitionRoutes:
         context: WebContext = self._context
 
         @router.get("/state")
-        async def state() -> JsonResponse:
-            return JsonResponse(await context.page_state.state(context.workspace))
+        async def state(media_since: str | None = None) -> JsonResponse:
+            return JsonResponse(await context.page_state.state(context.workspace, media_since))
 
         @router.get("/results")
         async def results(since: str | None = None) -> JsonResponse:

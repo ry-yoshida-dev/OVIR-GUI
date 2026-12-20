@@ -376,6 +376,16 @@ export interface PicturePrompt {
   readonly can_redo: boolean;
 }
 
+/**
+ * State as the server sends it: with every open file, or only the files whose entry changed since the revision of the
+ * media list the browser holds, in a list of the same files in the same order.
+ */
+export interface StateUpdate extends WorkspaceState {
+  readonly media_revision: string;
+  /** Revision the media follow; `null` when they are every open file. */
+  readonly media_since: string | null;
+}
+
 export interface WorkspaceState {
   readonly media: readonly MediaEntry[];
   readonly current: CurrentPicture | null;

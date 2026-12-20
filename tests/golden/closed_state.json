@@ -133,6 +133,8 @@
     "redo": null,
     "undo": "closing 1 file"
   },
+  "media_revision": "<volatile>",
+  "media_since": null,
   "model": {
     "aggregation": null,
     "aggregation_methods": [

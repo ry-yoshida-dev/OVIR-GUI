@@ -149,7 +149,12 @@ const maxSideQuery = (maxSide: number | undefined): Record<string, string> =>
   maxSide === undefined ? {} : { max_side: String(maxSide) };
 
 export const api = {
-  state: () => get("/api/state", isWorkspaceState),
+  /** The state, with every open file or only those whose entry changed since the media list the browser holds. */
+  state: (mediaSince: string | null) =>
+    get(
+      mediaSince === null ? "/api/state" : `/api/state?media_since=${encodeURIComponent(mediaSince)}`,
+      isWorkspaceState,
+    ),
   /** The result table, or only what changed since the revision of the table the browser holds. */
   results: (since: string | null) =>
     get(since === null ? "/api/results" : `/api/results?since=${encodeURIComponent(since)}`, isResults),

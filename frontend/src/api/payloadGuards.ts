@@ -241,8 +241,10 @@ const isProgress = objectOf<Api.Progress>({ title: isString, processed_count: is
 const isLabelMode = oneOf<Api.LabelModeValue>("single_label", "multi_label");
 const isInferenceMode = oneOf<Api.InferenceModeValue>("shown", "all");
 
-export const isWorkspaceState = objectOf<Api.WorkspaceState>({
+export const isWorkspaceState = objectOf<Api.StateUpdate>({
   media: arrayOf(isMediaEntry),
+  media_revision: isString,
+  media_since: isNullableString,
   current: nullable(isCurrentPicture),
   picture_prompt: nullable(isPicturePrompt),
   background_key: nullable(isPictureKey),

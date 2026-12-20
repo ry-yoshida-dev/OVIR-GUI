@@ -111,6 +111,23 @@ class TestWorkspaceFlow:
         assert whole["paths"] == self._media_paths(client)
         assert whole["pictures"] == client.get("/api/results").json()["pictures"]
 
+    def test_state_since_a_media_revision_holds_only_the_changed_files(
+        self, client: TestClient, media_directory: Path
+    ) -> None:
+        held: JsonDict = self._state(client)
+        revision: object = held["media_revision"]
+        unchanged: JsonDict = client.get("/api/state", params={"media_since": revision}).json()
+        assert unchanged["media_since"] == revision
+        assert unchanged["media"] == []
+        assert client.put("/api/sampling", json={"frame_step": FRAME_STEP * 2}).is_success
+        changes: JsonDict = client.get("/api/state", params={"media_since": revision}).json()
+        assert changes["media_since"] == revision
+        assert [entry["name"] for entry in cast(list[JsonDict], changes["media"])] == ["c_clip.mp4"]
+        assert client.post("/api/media/close", json={"paths": [str(media_directory / "a_first.png")]}).is_success
+        whole: JsonDict = client.get("/api/state", params={"media_since": changes["media_revision"]}).json()
+        assert whole["media_since"] is None
+        assert whole["media"] == self._state(client)["media"]
+
     def test_comparison(self, client: TestClient, golden: GoldenSnapshot) -> None:
         first_key: object = self._state(client)["shown_profile_key"]
         assert client.put("/api/model/preset", json={"family": "owl_vit", "preset_name": "v2_base_patch16"}).is_success

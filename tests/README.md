@@ -52,6 +52,7 @@ Pytest suite of `ovir_gui`. It runs without model weights: `FakeRecognizerSessio
 | [test_result_library.py](./test_result_library.py) | `TestResultLibrary`: a profile stored before its model read object marks is described anew once it receives results. |
 | [test_result_read_model_cache.py](./test_result_read_model_cache.py) | `TestResultReadModelCache`: kept counts equal freshly computed ones after random edits, and drawings are found as by a scan. |
 | [test_result_statistics.py](./test_result_statistics.py) | `TestThresholdCurve`, `TestConfidenceSummary`, `TestSizeDistribution`, `TestResultStatistics`, `TestProfileComparison`: threshold curves, quantiles, size bands, class relations, picture rankings and the comparison of kept findings. |
+| [test_revised_entries.py](./test_revised_entries.py) | `TestRevisedEntries`: a browser holding a list gets the entries changed since its revision, and the whole list when the keys change or the revision is unknown. |
 | [test_class_sets.py](./test_class_sets.py) | `TestClassSetStore`: class sets keep their prompts, boxes and pixels, one reference image is read alone, hidden and damaged files are handled, and names are checked. |
 | [test_damaged_results_startup.py](./test_damaged_results_startup.py) | `TestDamagedResultsStartup`: a damaged results archive is set aside and the application starts. |
 | [test_file_names.py](./test_file_names.py) | `TestFileNames`: long and non-ASCII names stay usable as files, and a class list with a byte order mark is read. |

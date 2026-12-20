@@ -16,6 +16,7 @@ from .class_view_builder import ClassViewBuilder
 from .marked_object import MarkedObject
 from .model_panel_builder import ModelPanelBuilder
 from .result_view_builder import ResultViewBuilder
+from .revised_entries import RevisedEntries
 from .shown_file import ShownFile
 
 
@@ -24,7 +25,8 @@ class PageStateBuilder:
     JSON document of everything the page shows except result lists.
 
     It holds the open media, the shown picture with its drawings, task and model settings, profiles, classes, review
-    settings, progress and status.
+    settings, progress and status. A browser that holds the media list of a revision is sent only the files whose entry
+    changed since, so that a recognition of thousands of images does not send all of them every second.
     """
 
     def __init__(
@@ -52,8 +54,9 @@ class PageStateBuilder:
         self._model_panel: ModelPanelBuilder = model_panel
         self._class_views: ClassViewBuilder = class_views
         self._result_views: ResultViewBuilder = result_views
+        self._media_entries: RevisedEntries = RevisedEntries()
 
-    async def state(self, workspace: Workspace) -> JsonObject:
+    async def state(self, workspace: Workspace, media_since: str | None = None) -> JsonObject:
         """
         Describe everything the page shows except result lists.
 
@@ -64,19 +67,31 @@ class PageStateBuilder:
         ----------
         workspace : Workspace
             Workspace of the server.
+        media_since : str | None, optional
+            Revision of the media list the browser holds.
 
         Returns
         -------
         JsonObject
-            Media, shown picture, task, model settings, profiles, classes, minimums and status.
+            Media, the revision of their list and the revision the media follow (``null`` when they are every open
+            file; otherwise only the files whose entry changed, in a list of the same files in the same order), shown
+            picture, task, model settings, profiles, classes, minimums and status.
         """
         shown_file: ShownFile | None = await self._inspected_shown_file(workspace)
         statuses: dict[Path, MediaStatus] = workspace.read_model.media_statuses()
         background_key: FrameKey | None = workspace.jobs.background_key
         compared: ModelProfile | None = workspace.compared_profile
         shown: ModelProfile | None = workspace.shown_profile
+        self._media_entries.update(
+            [(str(item.path), self._media_entry(item, statuses[item.path])) for item in workspace.media]
+        )
+        followed: str | None
+        media: list[JsonObject]
+        followed, media = self._media_entries.since(media_since)
         return {
-            "media": [self._media_entry(item, statuses[item.path]) for item in workspace.media],
+            "media": list[JsonValue](media),
+            "media_revision": self._media_entries.revision,
+            "media_since": followed,
             "current": None if shown_file is None else self._current(workspace, shown_file),
             "picture_prompt": self._picture_prompt(workspace),
             "background_key": None if background_key is None else self._key(background_key),

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage, onEdited, SHOW_URL } from "@/api/client";
 import { isServerEvent } from "@/api/payloadGuards";
-import type { ResultsPayload, ResultsUpdate, WorkspaceState } from "@/api/types";
+import type { ResultsPayload, ResultsUpdate, StateUpdate, WorkspaceState } from "@/api/types";
 import { FollowingValue } from "@/domain/followingValue";
 import { parsedOrNull } from "@/domain/guards";
 import { RateLimitedLoader } from "@/domain/rateLimitedLoader";
 import { updatedResults } from "@/domain/resultsUpdate";
+import { updatedState } from "@/domain/stateUpdate";
 
 export type ConnectionState = "connecting" | "open" | "closed";
 
@@ -67,10 +68,14 @@ export function useWorkspace(): Workspace {
       setResults(loaded);
       setResultsVersion((version) => version + 1);
     });
+    // Likewise only the open files whose entry changed come with the state.
+    let heldState: StateUpdate | null = null;
     const stateLoader = new RateLimitedLoader({
-      load: () => {
+      load: async () => {
         shownResults.startLeader();
-        return api.state();
+        const update = await api.state(heldState?.media_revision ?? null);
+        heldState = updatedState(heldState, update) ?? (await api.state(null));
+        return heldState;
       },
       onLoaded: (loaded) => {
         setState(loaded);

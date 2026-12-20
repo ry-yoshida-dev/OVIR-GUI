@@ -145,6 +145,8 @@
     "redo": null,
     "undo": null
   },
+  "media_revision": "<volatile>",
+  "media_since": null,
   "model": {
     "aggregation": null,
     "aggregation_methods": [

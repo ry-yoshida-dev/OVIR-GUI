@@ -18,7 +18,7 @@ class GoldenSnapshot:
     DIRECTORY: ClassVar[Path] = Path(__file__).parent / "golden"
     UPDATE_VARIABLE: ClassVar[str] = "OVIR_GUI_UPDATE_GOLDEN"
     VOLATILE_KEYS: ClassVar[frozenset[str]] = frozenset(
-        {"version", "revision", "default_directory", "devices", "precisions", "is_installed"}
+        {"version", "revision", "media_revision", "default_directory", "devices", "precisions", "is_installed"}
     )
     TIMING_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r"\d+ ms/picture")
 

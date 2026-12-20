@@ -61,6 +61,7 @@ Pure TypeScript logic without React: computations, formatting and data models us
 | [sets.ts](sets.ts) | Immutable set membership helpers. |
 | [shortcutList.ts](shortcutList.ts) | Every keyboard shortcut of the app, grouped by where it acts, for the shortcut list. |
 | [shortcutText.ts](shortcutText.ts) | Writes Command or Ctrl shortcuts the way the platform does, such as ⌘E on a Mac and Ctrl+E elsewhere. |
+| [stateUpdate.ts](stateUpdate.ts) | Puts the open files whose entry changed since the held media list into it. |
 | [statisticsFormat.ts](statisticsFormat.ts) | Number formatting for statistics. |
 | [taskViews.ts](taskViews.ts) | Per-task view definitions (tabs, display toggles, columns). |
 | [textTemplate.ts](textTemplate.ts) | Prompt template text and its words. |
