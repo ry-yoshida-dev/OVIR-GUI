@@ -452,6 +452,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "edit-history"
+version = "0.0.1"
+source = { git = "https://github.com/ry-yoshida-dev/EditHistory.git#592df5dec15be685dbc12f5e0610cd56fbf834b3" }
+
+[[package]]
 name = "fastapi"
 version = "0.165.2"
 source = { registry = "https://pypi.org/simple" }
@@ -1701,6 +1706,7 @@ source = { editable = "." }
 dependencies = [
     { name = "classification-format" },
     { name = "dataclass-initializer" },
+    { name = "edit-history" },
     { name = "fastapi" },
     { name = "file-handler" },
     { name = "geometry" },
@@ -1743,6 +1749,7 @@ requires-dist = [
     { name = "basedpyright", marker = "extra == 'dev'" },
     { name = "classification-format", git = "https://github.com/ry-yoshida-dev/ClassificationFormat.git" },
     { name = "dataclass-initializer", git = "https://github.com/ry-yoshida-dev/DataclassInitializer.git" },
+    { name = "edit-history", git = "https://github.com/ry-yoshida-dev/EditHistory.git" },
     { name = "fastapi" },
     { name = "file-handler", git = "https://github.com/ry-yoshida-dev/FileHandler.git" },
     { name = "geometry", git = "https://github.com/ry-yoshida-dev/Geometry.git" },

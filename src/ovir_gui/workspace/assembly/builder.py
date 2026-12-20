@@ -226,6 +226,7 @@ class WorkspaceBuilder:
                 self._show,
                 jobs.resume_background,
                 self._settings_changed,
+                workbench.forget_drawing_steps_except,
             ),
             picture_prompts=PicturePromptEditor(
                 self._working,

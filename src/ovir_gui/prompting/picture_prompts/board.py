@@ -2,9 +2,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
 
+from edit_history import EditHistory
+
 from ...media import FrameKey
 from .exemplar_box import ExemplarBox
-from .history import EditHistory
 from .object_mark import ObjectMark
 from .snapshot import PicturePrompts
 
@@ -15,12 +16,14 @@ class PicturePromptBoard:
 
     Drawings are attached to class names like reference boxes, so they follow renames and are dropped with their
     class. Objects are numbered per media file, so a video tracker follows one object across every frame it is marked
-    on. Edits made through ``edit`` are remembered per media file and can be undone and redone.
+    on. Edits made through ``edit`` are remembered per media file and can be undone and redone, until
+    ``forget_steps_except`` drops those of a file.
     """
 
     def __init__(self) -> None:
         self._prompts: PicturePrompts = PicturePrompts()
-        self._history: EditHistory = EditHistory()
+        self._history: EditHistory[Path, PicturePrompts] = EditHistory()
+        self._stepped_paths: set[Path] = set()
 
     @property
     def prompts(self) -> PicturePrompts:
@@ -65,6 +68,7 @@ class PicturePromptBoard:
         change(self)
         if not before.has_same_drawings(self.drawings_of(path)):
             self._history.record(path, before)
+            self._stepped_paths.add(path)
 
     def can_undo(self, path: Path) -> bool:
         """
@@ -129,6 +133,19 @@ class PicturePromptBoard:
             If the file has no undone edit.
         """
         self._restore(path, self._history.redo(path, self.drawings_of(path)))
+
+    def forget_steps_except(self, paths: frozenset[Path]) -> None:
+        """
+        Forget the edit steps of every media file but the given ones, keeping the drawings themselves.
+
+        Parameters
+        ----------
+        paths : frozenset[Path]
+            Files whose steps are kept, e.g. those open or brought back by undoing their closing.
+        """
+        for path in self._stepped_paths - paths:
+            self._history.forget(path)
+        self._stepped_paths &= paths
 
     def next_object_id(self, path: Path) -> int:
         """
@@ -286,6 +303,7 @@ class PicturePromptBoard:
         """
         self._prompts = prompts
         self._history.clear()
+        self._stepped_paths.clear()
 
     def rename_class(self, old_name: str, new_name: str) -> None:
         """
