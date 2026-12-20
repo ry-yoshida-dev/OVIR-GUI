@@ -92,8 +92,9 @@ class LoadedImage:
         with cls.opened(path) as source:
             if shown_side is not None:
                 _ = source.draft("RGB", (shown_side, shown_side))
-            upright: Image.Image = ImageOps.exif_transpose(source)
-            rgb_image: Image.Image = upright.convert("RGB")
+            # Turned upright in place, the decoded pixels are copied only once, into the RGB image kept after closing.
+            _ = ImageOps.exif_transpose(source, in_place=True)
+            rgb_image: Image.Image = source.convert("RGB")
         return cls(path=path, image=rgb_image)
 
 

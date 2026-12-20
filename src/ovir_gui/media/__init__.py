@@ -7,6 +7,7 @@ from .kind import MediaKind
 from .loading.image import LoadedImage
 from .loading.loader import PictureLoader
 from .loading.picture import LoadedPicture
+from .loading.read_ahead import PictureReadAhead
 from .loading.too_large import PictureTooLargeError
 from .stamp import MediaStamp
 from .video.frame_reader import VideoFrameReader
@@ -25,6 +26,7 @@ __all__ = [
     "MediaKind",
     "MediaStamp",
     "PictureLoader",
+    "PictureReadAhead",
     "PictureTooLargeError",
     "PlaybackProxyWriter",
     "VideoFrameReader",

@@ -1,7 +1,6 @@
 import faulthandler
 import logging
 import tempfile
-from collections.abc import Generator
 from functools import partial
 from queue import SimpleQueue
 from threading import Thread
@@ -10,7 +9,7 @@ from typing import ClassVar
 from PIL import Image
 
 from ...inference import RecognitionOutcome, RecognizerSession, WeightsAccessError
-from ...media import FrameKey, KeyedPicture, LoadedPicture, MediaStamp, PictureLoader
+from ...media import FrameKey, KeyedPicture, MediaStamp, PictureLoader, PictureReadAhead
 from ..scheduling.task_scheduler import TaskScheduler
 from .inference import InferenceJob
 from .listener import InferenceListener
@@ -28,13 +27,16 @@ class InferenceEngine:
     request until it ends. A background job never makes the engine busy and always yields: it is refused while a
     foreground job is requested, and a foreground job requested while it runs interrupts it after the current
     mini-batch and starts right after. Jobs are processed in mini-batches of the model's batch size; results are
-    reported per mini-batch, so a long video fills in as it is recognized. A job whose model needs weights the Hugging
+    reported per mini-batch, so a long video fills in as it is recognized. The pictures of up to
+    ``READ_AHEAD_BATCH_COUNT`` mini-batches are decoded ahead on a thread of their own while a mini-batch is recognized,
+    so the model does not wait for them; that thread ends with the job. A job whose model needs weights the Hugging
     Face account may not download yet stops before loading it and is reported apart from failures.
 
     Call ``stop`` and then ``join`` before the application quits.
     """
 
     STALL_WARNING_SECONDS: ClassVar[float] = 30.0
+    READ_AHEAD_BATCH_COUNT: ClassVar[int] = 2
 
     def __init__(
         self, scheduler: TaskScheduler, listener: InferenceListener, session: RecognizerSession | None = None
@@ -276,7 +278,9 @@ class InferenceEngine:
         batch_images: list[Image.Image] = []
         batch_stamps: list[MediaStamp] = []
         loader: PictureLoader = PictureLoader(dict(job.media))
-        pictures: Generator[LoadedPicture] = loader.load(job.frame_keys)
+        pictures: PictureReadAhead = PictureReadAhead(
+            loader.load(job.frame_keys), job.model.batch_size * self.READ_AHEAD_BATCH_COUNT
+        )
         try:
             for loaded in pictures:
                 if job.control.is_stop_requested:

@@ -3,6 +3,7 @@ from collections.abc import Iterator, Sequence
 from itertools import pairwise
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PIL import Image
 from time_series_iterator import IndexBase, VideoBackend, VideoIterationParameters, VideoIterator
@@ -134,4 +135,4 @@ class VideoFrameReader:
         pixels: UInt8Array = np.asarray(frame, dtype=np.uint8)
         if pixels.ndim != 3 or pixels.shape[2] != 3:
             raise ValueError(f"expected a (H, W, 3) BGR frame. got shape {pixels.shape}")
-        return Image.fromarray(np.ascontiguousarray(pixels[:, :, ::-1]).astype(np.uint8), mode="RGB")
+        return Image.fromarray(cv2.cvtColor(pixels, cv2.COLOR_BGR2RGB), mode="RGB")
