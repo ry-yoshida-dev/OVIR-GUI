@@ -1,4 +1,9 @@
 {
+  "paths": [
+    "<tmp>/media/a_first.png",
+    "<tmp>/media/b_second.png",
+    "<tmp>/media/c_clip.mp4"
+  ],
   "pictures": [
     {
       "findings": [
@@ -402,5 +407,7 @@
     }
   ],
   "profile_key": "327359f3cf1ca3e8",
+  "revision": "<volatile>",
+  "since": null,
   "task": "detection"
 }

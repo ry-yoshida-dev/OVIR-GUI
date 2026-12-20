@@ -150,7 +150,9 @@ const maxSideQuery = (maxSide: number | undefined): Record<string, string> =>
 
 export const api = {
   state: () => get("/api/state", isWorkspaceState),
-  results: () => get("/api/results", isResults),
+  /** The result table, or only what changed since the revision of the table the browser holds. */
+  results: (since: string | null) =>
+    get(since === null ? "/api/results" : `/api/results?since=${encodeURIComponent(since)}`, isResults),
   frame: (path: string, frame: number | null) =>
     get(
       `/api/frame?${query(frame === null ? { path } : { path, frame: String(frame) })}`,

@@ -370,9 +370,12 @@ export const isFramePayload = objectOf<Api.FramePayload>({
 
 export const isVideoFrames = objectOf<Api.VideoFramesPayload>({ path: isString, frames: arrayOf(isFramePayload) });
 
-export const isResults = objectOf<Api.ResultsPayload>({
+export const isResults = objectOf<Api.ResultsUpdate>({
   profile_key: isNullableString,
   task: isTask,
+  revision: isString,
+  since: isNullableString,
+  paths: nullable(arrayOf(isString)),
   pictures: arrayOf(
     objectOf<Api.ResultPicture>({
       path: isString,

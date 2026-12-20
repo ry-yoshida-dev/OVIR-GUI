@@ -514,6 +514,18 @@ export interface ResultsPayload {
   readonly pictures: readonly ResultPicture[];
 }
 
+/**
+ * Result table as the server sends it: the whole table, or only the pictures that changed since the revision of the
+ * table the browser holds.
+ */
+export interface ResultsUpdate extends ResultsPayload {
+  readonly revision: string;
+  /** Revision the changed pictures follow; `null` when the pictures are the whole table. */
+  readonly since: string | null;
+  /** Open files in list order, which orders the pictures; `null` with only the changed pictures. */
+  readonly paths: readonly string[] | null;
+}
+
 export interface TimelinePayload {
   readonly path: string;
   readonly frame_count: number;

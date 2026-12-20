@@ -79,8 +79,8 @@ class RecognitionRoutes:
             return JsonResponse(await context.page_state.state(context.workspace))
 
         @router.get("/results")
-        async def results() -> JsonResponse:
-            return JsonResponse(await context.result_views.results(context.workspace))
+        async def results(since: str | None = None) -> JsonResponse:
+            return JsonResponse(await context.result_views.results(context.workspace, since))
 
         @router.get("/frame")
         async def frame(path: str, frame: int | None = None) -> JsonResponse:

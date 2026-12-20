@@ -76,6 +76,41 @@ class TestWorkspaceFlow:
         ).is_success
         self._assert_payloads(client, media_directory, golden, "reviewed")
 
+    def test_results_since_a_revision_hold_only_the_changed_pictures(
+        self, client: TestClient, media_directory: Path
+    ) -> None:
+        held: JsonDict = client.get("/api/results").json()
+        revision: object = held["revision"]
+        unchanged: JsonDict = client.get("/api/results", params={"since": revision}).json()
+        assert unchanged == {**held, "since": revision, "paths": None, "pictures": []}
+        image_path: str = str(media_directory / "a_first.png")
+        assert client.post(
+            "/api/findings/acceptance",
+            json={"findings": [{"path": image_path, "frame": None, "indices": [0]}], "is_accepted": False},
+        ).is_success
+        changes: JsonDict = client.get("/api/results", params={"since": revision}).json()
+        assert changes["since"] == revision
+        assert changes["revision"] != revision
+        assert changes["paths"] is None
+        changed: list[JsonDict] = cast(list[JsonDict], changes["pictures"])
+        assert [(picture["path"], picture["frame"]) for picture in changed] == [(image_path, None)]
+        whole: JsonDict = client.get("/api/results").json()
+        pictures: list[JsonDict] = cast(list[JsonDict], held["pictures"])
+        assert [changed[0] if picture["path"] == image_path else picture for picture in pictures] == whole["pictures"]
+
+    def test_results_are_sent_whole_when_pictures_leave_the_table(
+        self, client: TestClient, media_directory: Path
+    ) -> None:
+        revision: object = client.get("/api/results").json()["revision"]
+        unknown: JsonDict = client.get("/api/results", params={"since": "elsewhere.1"}).json()
+        assert unknown["since"] is None
+        assert unknown["paths"] == self._media_paths(client)
+        assert client.post("/api/media/close", json={"paths": [str(media_directory / "a_first.png")]}).is_success
+        whole: JsonDict = client.get("/api/results", params={"since": revision}).json()
+        assert whole["since"] is None
+        assert whole["paths"] == self._media_paths(client)
+        assert whole["pictures"] == client.get("/api/results").json()["pictures"]
+
     def test_comparison(self, client: TestClient, golden: GoldenSnapshot) -> None:
         first_key: object = self._state(client)["shown_profile_key"]
         assert client.put("/api/model/preset", json={"family": "owl_vit", "preset_name": "v2_base_patch16"}).is_success
@@ -191,11 +226,13 @@ class TestWorkspaceFlow:
     def test_restart_restores_results(self, tmp_path: Path, media_directory: Path, golden: GoldenSnapshot) -> None:
         with self._client_of(tmp_path, [media_directory]) as client:
             self._recognize_everything(client)
-            results_before: object = client.get("/api/results").json()
+            results_before: JsonDict = client.get("/api/results").json()
             state_before: JsonDict = self._state(client)
         with self._client_of(tmp_path, []) as restarted:
             _ = restarted.get(f"/?token={ACCESS_TOKEN}")
-            assert restarted.get("/api/results").json() == results_before
+            results_after: JsonDict = restarted.get("/api/results").json()
+            assert results_after["revision"] != results_before["revision"]  # A browser held the table of another run.
+            assert {**results_after, "revision": None} == {**results_before, "revision": None}
             state_after: JsonDict = self._state(restarted)
             for key in ("media", "profiles", "shown_profile_key", "sampling", "inference", "task", "thresholds"):
                 assert state_after[key] == state_before[key], key

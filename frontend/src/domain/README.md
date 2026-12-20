@@ -53,6 +53,7 @@ Pure TypeScript logic without React: computations, formatting and data models us
 | [records.ts](records.ts) | Immutable record update helpers. |
 | [resultColumns.ts](resultColumns.ts) | Result table column keys and kinds. |
 | [resultTable.ts](resultTable.ts) | Result table rows, columns and scopes. |
+| [resultsUpdate.ts](resultsUpdate.ts) | Puts the pictures that changed since the held result table into it. |
 | [reviewFilter.ts](reviewFilter.ts) | Thresholds and filters applied when reviewing findings. |
 | [reviewModes.ts](reviewModes.ts) | Review modes and histogram highlights. |
 | [scoreBars.ts](scoreBars.ts) | Geometry of score bars in the result table. |

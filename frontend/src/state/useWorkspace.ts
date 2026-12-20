@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage, onEdited, SHOW_URL } from "@/api/client";
 import { isServerEvent } from "@/api/payloadGuards";
-import type { ResultsPayload, WorkspaceState } from "@/api/types";
+import type { ResultsPayload, ResultsUpdate, WorkspaceState } from "@/api/types";
 import { FollowingValue } from "@/domain/followingValue";
 import { parsedOrNull } from "@/domain/guards";
 import { RateLimitedLoader } from "@/domain/rateLimitedLoader";
+import { updatedResults } from "@/domain/resultsUpdate";
 
 export type ConnectionState = "connecting" | "open" | "closed";
 
@@ -59,7 +60,10 @@ export function useWorkspace(): Workspace {
   }, []);
 
   useEffect(() => {
+    let shown: ResultsPayload | null = null;
     const shownResults = new FollowingValue<ResultsPayload>((loaded) => {
+      if (loaded === shown) return;
+      shown = loaded;
       setResults(loaded);
       setResultsVersion((version) => version + 1);
     });
@@ -75,10 +79,14 @@ export function useWorkspace(): Workspace {
       },
       onFailed: (error) => setStateError(errorMessage(error)),
     });
+    // Only the pictures that changed since the held table come during a job, rather than thousands every second.
+    let held: ResultsUpdate | null = null;
     const resultsLoader = new RateLimitedLoader({
-      load: () => {
+      load: async () => {
         shownResults.startFollower();
-        return api.results();
+        const update = await api.results(held?.revision ?? null);
+        held = updatedResults(held, update) ?? (await api.results(null));
+        return held;
       },
       onLoaded: (loaded) => {
         shownResults.settleFollower(loaded, stateLoader.isSettled);
