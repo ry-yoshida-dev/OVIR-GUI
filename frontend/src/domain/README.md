@@ -46,6 +46,7 @@ Pure TypeScript logic without React: computations, formatting and data models us
 | [overlapOverview.ts](overlapOverview.ts) | Overlap statistics between findings for the review panel. |
 | [pictureGallery.ts](pictureGallery.ts) | Tiles and sorting of the picture gallery. |
 | [playbackPosition.ts](playbackPosition.ts) | Playback position of a video in frames and seconds. |
+| [playbackRequests.ts](playbackRequests.ts) | Frames, live runs and followed playback asked for in the browser until the server settles them. |
 | [polygonPath.ts](polygonPath.ts) | SVG path of polygons. |
 | [progressPace.ts](progressPace.ts) | Estimates the time a run still takes from how fast it went lately. |
 | [promptInputs.ts](promptInputs.ts) | Prompt inputs a model accepts. |
