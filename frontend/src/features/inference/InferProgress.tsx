@@ -2,11 +2,13 @@ import type { InferenceProgress } from "@/domain/inferenceProgress";
 
 interface InferProgressProps {
   readonly progress: InferenceProgress | null;
+  /** E.g. "3 min left", shown after the count. */
+  readonly remaining: string | null;
   readonly onCancel: () => void;
 }
 
 /** Keeps its height while nothing runs, so that the Infer button does not move when inference starts or ends. */
-export function InferProgress({ progress, onCancel }: InferProgressProps) {
+export function InferProgress({ progress, remaining, onCancel }: InferProgressProps) {
   if (progress === null) return <div className="infer-progress" />;
   const { label, count, fraction, isBackground } = progress;
   return (
@@ -32,7 +34,9 @@ export function InferProgress({ progress, onCancel }: InferProgressProps) {
         >
           {label}
         </span>
-        {count !== null && <span className="infer-progress-count">{count}</span>}
+        {count !== null && (
+          <span className="infer-progress-count">{remaining === null ? count : `${count} · ${remaining}`}</span>
+        )}
         <button className="small" onClick={onCancel}>
           Cancel
         </button>

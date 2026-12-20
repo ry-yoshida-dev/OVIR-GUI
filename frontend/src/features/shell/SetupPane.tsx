@@ -15,11 +15,11 @@ import type { AppDialog } from "./AppDialogs";
 import { ClassEditor } from "@/features/classes/ClassEditor";
 import { classUseNoteOf } from "@/domain/classUse";
 import { effectiveMediaSelection } from "@/domain/mediaSelection";
-import { inferenceProgressOf } from "@/domain/inferenceProgress";
 import { unusedPromptReasonOf } from "@/domain/unusedPrompt";
 import { ClassesGlyph, GearGlyph, MediaGlyph, ModelGlyph, TrashGlyph } from "@/components/Glyphs";
 import { InferControl } from "@/features/inference/InferControl";
 import { InferProgress } from "@/features/inference/InferProgress";
+import { useInferenceProgress } from "@/features/inference/useInferenceProgress";
 import { InferenceSettings } from "@/features/inference/InferenceSettings";
 import { InfoTip } from "@/components/InfoTip";
 import { MediaList } from "@/features/media/MediaList";
@@ -82,6 +82,7 @@ export function SetupPane({
   const checkedPaths = effectiveMediaSelection(orderedMedia, checkedMediaPaths, null);
   const model = modelSelector.model ?? state.model;
   const removeMedia = (paths: readonly string[]) => void call(() => api.closeMedia(paths));
+  const inference = useInferenceProgress(state, onCancel);
 
   return (
     <div className="pane" style={{ width, flex: "none" }}>
@@ -223,10 +224,7 @@ export function SetupPane({
             void call(() => api.setSampling(frameStep))
           }
         />
-        <InferProgress
-          progress={inferenceProgressOf(state)}
-          onCancel={onCancel}
-        />
+        <InferProgress progress={inference.progress} remaining={inference.remaining} onCancel={inference.cancel} />
       </div>
     </div>
   );

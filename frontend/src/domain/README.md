@@ -46,6 +46,7 @@ Pure TypeScript logic without React: computations, formatting and data models us
 | [pictureGallery.ts](pictureGallery.ts) | Tiles and sorting of the picture gallery. |
 | [playbackPosition.ts](playbackPosition.ts) | Playback position of a video in frames and seconds. |
 | [polygonPath.ts](polygonPath.ts) | SVG path of polygons. |
+| [progressPace.ts](progressPace.ts) | Estimates the time a run still takes from how fast it went lately. |
 | [promptInputs.ts](promptInputs.ts) | Prompt inputs a model accepts. |
 | [rateLimitedLoader.ts](rateLimitedLoader.ts) | Loads again when something changed, about once a second at most, and tries again after a failure. |
 | [records.ts](records.ts) | Immutable record update helpers. |

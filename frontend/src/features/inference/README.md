@@ -14,4 +14,5 @@ Run controls and inference settings.
 | [InferenceSettings.tsx](InferenceSettings.tsx) | Inference settings of the current task. |
 | [PoolingPicker.tsx](PoolingPicker.tsx) | Field choosing whether the patches of each input count as the model weighs them or all alike, each pictured and the trained one marked. |
 | [TilingPicker.tsx](TilingPicker.tsx) | Field choosing the grids of tiles a classifier also looks at besides the whole picture, several at once, each pictured. |
+| [useInferenceProgress.ts](useInferenceProgress.ts) | Progress of the running inference with the time it still takes, also put in the title of the browser's tab. |
 | [useInfer.ts](useInfer.ts) | Starts inference in the chosen mode; a whole-video run starts from the shown frame and plays along. |
