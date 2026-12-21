@@ -13,7 +13,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-13T09:12:07.574426Z"
+exclude-newer = "2026-12-14T23:25:21.49491Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -1600,7 +1600,7 @@ wheels = [
 [[package]]
 name = "open-vocabulary-classification"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyClassification.git#767b642694f6daa7aa92fa3c8ade0eb5930a8832" }
+source = { git = "https://github.com/ry-yoshida-dev/OpenVocabularyClassification.git#0a3b62dabf6a0299aff95c0f9d281b969df85854" }
 dependencies = [
     { name = "inference-engine" },
     { name = "numpy" },

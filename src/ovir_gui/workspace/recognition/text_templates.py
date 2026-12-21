@@ -90,13 +90,5 @@ class TextTemplateLibrary:
         return tuple(
             template
             for template in dict.fromkeys(templates)
-            if template != cls.PLAIN_TEMPLATE and cls._is_valid(template)
+            if template != cls.PLAIN_TEMPLATE and TextTemplates.is_valid_template(template)
         )
-
-    @staticmethod
-    def _is_valid(template: str) -> bool:
-        try:
-            TextTemplates((template,))
-        except ValueError:
-            return False
-        return True
