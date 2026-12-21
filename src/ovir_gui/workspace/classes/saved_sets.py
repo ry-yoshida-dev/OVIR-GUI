@@ -245,7 +245,8 @@ class SavedClassSets:
         OSError
             If the file cannot be renamed.
         """
-        self._workbench.rename_class_set(name, new_name)
+        self._store.rename_class_set(name, new_name)
+        self._workbench.follow_renamed_class_set(name, new_name)
         self._changed()
 
     def delete(self, name: str) -> None:

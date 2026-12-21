@@ -1,7 +1,6 @@
 from collections.abc import Callable
 from typing import ClassVar
 
-from .action_reply import ActionReply
 from .notice import Notice
 from .observer import WorkspaceObserver
 from .topic import WorkspaceTopic
@@ -122,22 +121,6 @@ class StatusNotifier:
         notice: Notice = Notice.error(title, message)
         for observer in tuple(self._observers):
             observer.on_notice(notice)
-
-    def reject(self, message: str) -> ActionReply:
-        """
-        Refuse a request with the reason, which the browser shows beside the control that sent it.
-
-        Parameters
-        ----------
-        message : str
-            Reason for the user.
-
-        Returns
-        -------
-        ActionReply
-            Refusal with the reason.
-        """
-        return ActionReply.rejected(message)
 
     def replace_status(self, message: str) -> None:
         """

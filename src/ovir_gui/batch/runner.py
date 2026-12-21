@@ -88,7 +88,7 @@ class BatchRunner:
             try:
                 workspace: Workspace = Workspace(model_selector, stores, scheduler, self._session)
                 reporter: ProgressReporter = ProgressReporter(
-                    workspace.notifier, lambda: workspace.progress, self._stream
+                    workspace.notifier, lambda: workspace.progress, self._print
                 )
                 workspace.notifier.add_observer(reporter)
                 try:

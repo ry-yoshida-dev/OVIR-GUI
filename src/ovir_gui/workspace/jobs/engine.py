@@ -1,7 +1,6 @@
 import faulthandler
 import logging
 import tempfile
-from enum import Enum, auto
 from functools import partial
 from queue import Empty, SimpleQueue
 from threading import Thread
@@ -15,15 +14,9 @@ from ..scheduling.task_scheduler import TaskScheduler
 from .inference import InferenceJob
 from .listener import InferenceListener
 from .summary import JobSummary
+from .worker_signal import WorkerSignal
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
-
-
-class _WorkerSignal(Enum):
-    """Request other than a job sent to the worker."""
-
-    WAKE = auto()
-    """Wait again, with the idle time changed."""
 
 
 class InferenceEngine:
@@ -75,7 +68,7 @@ class InferenceEngine:
         self._foreground_job: InferenceJob | None = None
         self._is_stopped: bool = False
         self._idle_unload_seconds: float | None = None
-        self._inbox: SimpleQueue[InferenceJob | _WorkerSignal | None] = SimpleQueue()
+        self._inbox: SimpleQueue[InferenceJob | WorkerSignal | None] = SimpleQueue()
         # Used by the worker thread only.
         self._fitting_batch_sizes: dict[tuple[tuple[str, ...], int], int] = {}
         self._thread: Thread = Thread(target=self._work, name="inference-worker", daemon=True)
@@ -128,7 +121,7 @@ class InferenceEngine:
             idle; ``None`` keeps the model loaded.
         """
         self._idle_unload_seconds = idle_seconds
-        self._inbox.put(_WorkerSignal.WAKE)
+        self._inbox.put(WorkerSignal.WAKE)
 
     def is_accepting(self, job: InferenceJob) -> bool:
         """
@@ -305,7 +298,7 @@ class InferenceEngine:
             idle_seconds: float | None = self._idle_unload_seconds
             timeout: float | None = None if self._session.loaded_model is None else idle_seconds
             try:
-                request: InferenceJob | _WorkerSignal | None = self._inbox.get(timeout=timeout)
+                request: InferenceJob | WorkerSignal | None = self._inbox.get(timeout=timeout)
             except Empty:
                 LOGGER.info("Unloading the model after %s seconds without inference.", idle_seconds)
                 self._session.unload()

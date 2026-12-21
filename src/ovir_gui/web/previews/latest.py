@@ -58,5 +58,5 @@ class LatestPreviews:
             self._kept_bytes += len(preview.content) - (0 if replaced is None else len(replaced.content))
             self._previews[key] = preview
             while self._kept_bytes > self._capacity_bytes:
-                _, dropped = self._previews.popitem(last=False)
-                self._kept_bytes -= len(dropped.content)
+                dropped: tuple[PreviewKey, ImagePreview] = self._previews.popitem(last=False)
+                self._kept_bytes -= len(dropped[1].content)

@@ -22,6 +22,7 @@ User-interface-independent application core. `Workspace` is the facade the web r
 | [facade.py](./facade.py) | `Workspace` is the facade over the open media, classes, settings and the collaborators handling results, jobs and exports. |
 | [result_read_model.py](./result_read_model.py) | `ResultReadModel` answers what the stored results say about the open media: statuses, freshness, pending pictures, statistics and comparison. |
 | [session_mapper.py](./session_mapper.py) | `SessionMapper` restores the valid choices of the remembered session, hands out the remembered media of each task when it is first shown, and saves the current session. |
+| [step.py](./step.py) | `Step` is a change that can be undone, with a description of what it did. |
 | [step_history.py](./step_history.py) | `StepHistory` keeps the changes of one owner, such as the open media of a task, to undo and redo them one at a time. |
 | [stores.py](./stores.py) | `WorkspaceStores` is the data directory the workspace reads at start and writes after changes. |
 | [working_state.py](./working_state.py) | `WorkingState` is what the user works on right now, shared by the parts of the workspace: open media and shown picture of the current task, the media and compared profiles kept for the other tasks, and the shown and compared profiles. |

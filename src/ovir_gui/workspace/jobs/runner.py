@@ -270,7 +270,7 @@ class InferenceRunner:
         """
         current: FrameKey | None = self._working.current_key
         if current is None:
-            return self._notifier.reject("Open an image or a video first.")
+            return ActionReply.rejected("Open an image or a video first.")
         return self.start(JobPurpose.RUN_CURRENT, (current,), is_skipping_approved)
 
     def run_all(self, is_skipping_approved: bool, start_frame: int | None = None) -> ActionReply:
@@ -293,12 +293,12 @@ class InferenceRunner:
             Started, refused, or waiting for approval.
         """
         if not self._working.media:
-            return self._notifier.reject("Open images or videos first.")
+            return ActionReply.rejected("Open images or videos first.")
         pending: tuple[FrameKey, ...] = self._read_model.pending_keys(
             self._current_model().profile(), self._working.media.values()
         )
         if not pending:
-            return self._notifier.reject("Every picture is up to date with the chosen model.")
+            return ActionReply.rejected("Every picture is up to date with the chosen model.")
         ordered: tuple[FrameKey, ...] = self._working.ordered_from_shown(pending, start_frame)
         return self.start(JobPurpose.RUN_ALL, ordered, is_skipping_approved)
 
@@ -319,14 +319,14 @@ class InferenceRunner:
         catalog: ResultCatalog | None = self._read_model.shown_catalog()
         profile: ModelProfile | None = self._working.shown_profile
         if catalog is None or profile is None:
-            return self._notifier.reject("No results are shown.")
+            return ActionReply.rejected("No results are shown.")
         outdated: tuple[FrameKey, ...] = tuple(
             self._read_model.outdated_keys(profile, self._read_model.recognized_keys(catalog))
         )
         if not outdated:
-            return self._notifier.reject("No outdated pictures to update.")
+            return ActionReply.rejected("No outdated pictures to update.")
         if profile != self._current_model().profile():
-            return self._notifier.reject(
+            return ActionReply.rejected(
                 f"The outdated pictures were inferred with {profile.label} ({profile.options_text}); "
                 + "choose these model settings to update them."
             )
@@ -396,16 +396,16 @@ class InferenceRunner:
             Started, refused, or waiting for approval.
         """
         if self.is_busy:
-            return self._notifier.reject("An inference is already running.")
+            return ActionReply.rejected("An inference is already running.")
         model: RecognitionModel = self._current_model()
         if model.prompt_mode.is_class_list_needed and not self._workbench.classes:
-            return self._notifier.reject("Add at least one class before running inference.")
+            return ActionReply.rejected("Add at least one class before running inference.")
         if model.is_sequential:
             frame_keys = self._sequential_keys(frame_keys)
         if model.prompt_mode is PromptMode.MARKS and not any(
             self._workbench.picture_board.prompts.relevant_to(key, model.is_sequential).marks for key in frame_keys
         ):
-            return self._notifier.reject(
+            return ActionReply.rejected(
                 f"{model.preset.label} segments the objects you mark: choose Objects in the drawing bar and a class, "
                 + "then click on an object or drag a box around it in the viewer."
             )
@@ -413,7 +413,7 @@ class InferenceRunner:
         if preparation.prompt is None:
             if preparation.unapproved_class_names:
                 return ActionReply.needing_approval(model.preset.label, preparation.unapproved_class_names)
-            return self._notifier.reject(preparation.issue)
+            return ActionReply.rejected(preparation.issue)
         job: InferenceJob = InferenceJob(
             purpose=purpose,
             model=model,

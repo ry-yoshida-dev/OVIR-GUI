@@ -235,7 +235,7 @@ class ExportCoordinator:
         """
         plan: ExportPlan = self.plan(request.media_kind)
         if plan.issue:
-            return self._notifier.reject(plan.issue)
+            return ActionReply.rejected(plan.issue)
         self.write(plan.profile, request, self._resume_background)
         return ActionReply.done()
 

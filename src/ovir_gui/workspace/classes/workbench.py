@@ -151,18 +151,6 @@ class ClassWorkbench:
         return self._current.reference_board.signature_of(self._current.vocabulary.classes)
 
     @property
-    def class_set_store(self) -> ClassSetStore:
-        """
-        Saved class sets.
-
-        Returns
-        -------
-        ClassSetStore
-            Store given at construction.
-        """
-        return self._class_set_store
-
-    @property
     def class_set_name(self) -> str:
         """
         Saved class set the classes were last loaded from or saved to.
@@ -547,25 +535,17 @@ class ClassWorkbench:
         self._replace(definitions)
         self._associate("")
 
-    def rename_class_set(self, name: str, new_name: str) -> None:
+    def follow_renamed_class_set(self, name: str, new_name: str) -> None:
         """
-        Rename a saved class set; the classes of every task stay tied to it under its new name.
+        Keep the classes of every task tied to a saved class set that was renamed.
 
         Parameters
         ----------
         name : str
-            Current set name.
+            Former set name.
         new_name : str
             New set name.
-
-        Raises
-        ------
-        ValueError
-            If a name is not usable or the new name is taken.
-        OSError
-            If the file cannot be renamed.
         """
-        self._class_set_store.rename_class_set(name, new_name)
         for classes in self._task_classes.values():
             if classes.class_set_name == name.strip():
                 classes.class_set_name = new_name.strip()

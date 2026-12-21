@@ -1,6 +1,7 @@
 import logging
 from collections.abc import Iterator
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import cv2
@@ -67,6 +68,9 @@ class TestWorkspaceJobs:
         restarted.jobs.stop()
         assert restarted.jobs.join(10.0)
         return restarted.workbench.class_set_of(task)
+
+    def _is_recognized_after(self, call_count: int) -> bool:
+        return len(self.session.batch_sizes) > call_count and not self.workspace.is_busy
 
     def _is_everything_recognized(self) -> bool:
         return all(status.state is MediaState.DONE for status in self.workspace.read_model.media_statuses().values())
@@ -178,6 +182,25 @@ class TestWorkspaceJobs:
         with pytest.raises(ValueError):
             self.workspace.profiles.select(detected)
         assert self.workspace.shown_profile is None
+
+    def test_removing_the_shown_profile_shows_the_chosen_models_results(self) -> None:
+        recognized: list[ModelProfile] = []
+        for family, preset_name in (
+            ("owl_vit", "v1_base_patch16"),
+            ("owl_vit", "v2_base_patch16"),
+            ("owl_vit", "v1_base_patch32"),
+        ):
+            self.workspace.models.select_preset(family, preset_name)
+            call_count: int = len(self.session.batch_sizes)
+            _ = self.workspace.jobs.run_current(True)
+            self.scheduler.run_until(partial(self._is_recognized_after, call_count))
+            profile: ModelProfile | None = self.workspace.shown_profile
+            assert profile is not None
+            recognized.append(profile)
+        self.workspace.models.select_preset("owl_vit", "v2_base_patch16")
+        self.workspace.profiles.select(recognized[0])
+        self.workspace.profiles.remove((recognized[0],))
+        assert self.workspace.shown_profile == recognized[1]
 
     def test_restored_session_reports_only_the_files_it_opened(self) -> None:
         video_path: Path = self.media_directory / "clip.mp4"

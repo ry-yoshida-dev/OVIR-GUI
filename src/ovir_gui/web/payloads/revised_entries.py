@@ -1,7 +1,7 @@
-import secrets
 from collections.abc import Sequence
 
 from ...data_types import JsonObject
+from .list_revision import ListRevision
 
 
 class RevisedEntries:
@@ -13,10 +13,8 @@ class RevisedEntries:
     """
 
     def __init__(self) -> None:
-        self._epoch: str = secrets.token_hex(4)
-        self._generation: int = 0
+        self._revision: ListRevision = ListRevision()
         self._keys: tuple[str, ...] | None = None
-        self._keys_generation: int = 0
         self._entries: dict[str, tuple[JsonObject, int]] = {}
 
     def update(self, entries: Sequence[tuple[str, JsonObject]]) -> None:
@@ -34,13 +32,10 @@ class RevisedEntries:
             for key, document in entries
             if (held := self._entries.get(key)) is None or held[0] != document
         ]
-        if changed or keys != self._keys:
-            self._generation += 1
-        if keys != self._keys:
-            self._keys = keys
-            self._keys_generation = self._generation
+        self._revision.advance(bool(changed), keys != self._keys)
+        self._keys = keys
         kept: dict[str, tuple[JsonObject, int]] = {key: self._entries[key] for key in keys if key in self._entries}
-        kept.update((key, (document, self._generation)) for key, document in changed)
+        kept.update((key, (document, self._revision.generation)) for key, document in changed)
         self._entries = {key: kept[key] for key in keys}
 
     @property
@@ -53,7 +48,7 @@ class RevisedEntries:
         str
             Revision, unique to this run of the server.
         """
-        return f"{self._epoch}.{self._generation}"
+        return self._revision.text
 
     def since(self, revision: str | None) -> tuple[str | None, list[JsonObject]]:
         """
@@ -70,15 +65,8 @@ class RevisedEntries:
             The given revision with the entries changed since it, or ``None`` with every entry when the browser needs
             the whole list.
         """
-        base: int | None = self._base_generation(revision)
+        base: int | None = self._revision.base_generation(revision)
         documents: list[JsonObject] = [
             document for document, generation in self._entries.values() if base is None or generation > base
         ]
         return (None if base is None else revision), documents
-
-    def _base_generation(self, revision: str | None) -> int | None:
-        epoch, _, generation = (revision or "").partition(".")
-        if epoch != self._epoch or not generation.isdecimal():
-            return None
-        base: int = int(generation)
-        return base if self._keys_generation <= base <= self._generation else None

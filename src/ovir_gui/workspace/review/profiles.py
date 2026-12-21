@@ -14,7 +14,8 @@ from ..result_read_model import ResultReadModel
 from ..scheduling.deferred_save import DeferredSave
 from ..step_history import StepHistory
 from ..working_state import WorkingState
-from .acceptance_change import AcceptanceChange, PictureRejections
+from .acceptance_change import AcceptanceChange
+from .picture_rejections import PictureRejections
 
 
 class ResultProfiles:
@@ -121,8 +122,7 @@ class ResultProfiles:
         if self._working.compared_profile in profiles:
             self._working.compared_profile = None
         if self._working.shown_profile in profiles:
-            remaining: tuple[ModelProfile, ...] = self._read_model.task_profiles()
-            self.display(remaining[-1] if remaining else None)
+            self.display(self._profile_of_task())
             self._planner.unpin()
             self._resume_background()
             return
@@ -254,12 +254,14 @@ class ResultProfiles:
 
     def show_profile_of_task(self) -> None:
         """Show the chosen model's results of the current task, else its latest stored profile, else nothing."""
+        self._working.shown_profile = self._profile_of_task()
+
+    def _profile_of_task(self) -> ModelProfile | None:
         profiles: tuple[ModelProfile, ...] = self._read_model.task_profiles()
         if not profiles:
-            self._working.shown_profile = None
-            return
+            return None
         current: ModelProfile = self._current_model().profile()
-        self._working.shown_profile = current if current in profiles else profiles[-1]
+        return current if current in profiles else profiles[-1]
 
     def switch_to(self, profile: ModelProfile) -> None:
         """

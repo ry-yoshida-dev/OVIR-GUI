@@ -19,3 +19,4 @@ Recognition jobs: `InferenceRunner` starts foreground jobs at the user's request
 | [purpose.py](./purpose.py) | `JobPurpose` enumerates why a recognition job runs. |
 | [runner.py](./runner.py) | `InferenceRunner` starts foreground jobs at the user's request and background jobs whenever the engine is idle. |
 | [summary.py](./summary.py) | `JobSummary` describes how a job ended. |
+| [worker_signal.py](./worker_signal.py) | `WorkerSignal` enumerates the requests other than jobs sent to the worker of the `InferenceEngine`. |

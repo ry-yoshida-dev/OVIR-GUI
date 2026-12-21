@@ -5,6 +5,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ..embedding.policy import EmbeddingPolicy
 from .connection_kind import ConnectionKind
+from .response_message_kind import ResponseMessageKind
 
 
 class FramingHeaders:
@@ -49,7 +50,7 @@ class FramingHeaders:
             return
 
         async def send_with_header(message: Message) -> None:
-            if message["type"] == "http.response.start":
+            if message["type"] == ResponseMessageKind.START:
                 headers: MutableHeaders = MutableHeaders(scope=message)
                 headers[self.HEADER_NAME] = self._header_value
             await send(message)
