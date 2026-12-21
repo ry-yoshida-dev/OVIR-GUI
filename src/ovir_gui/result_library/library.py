@@ -21,6 +21,7 @@ class ResultLibrary:
     """
 
     def __init__(self) -> None:
+        """Start an empty library with the default prompt aggregation."""
         self._catalogs: dict[ModelProfile, ResultCatalog] = {}
         self._aggregation: PromptAggregation = PromptAggregation()
         self._scorers: dict[ScoreActivation, ClassificationScorer] = {}

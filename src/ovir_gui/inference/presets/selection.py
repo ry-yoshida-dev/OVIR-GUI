@@ -5,6 +5,7 @@ from open_vocabulary_classification import PromptAggregation
 from ...results import RecognitionTask
 from ..compute.device import ComputeDevice
 from ..compute.precision import ComputePrecision
+from .override_limits import OverrideLimits
 
 
 @dataclass(frozen=True)
@@ -72,17 +73,8 @@ class ModelSelection:
     batch_size: int | None = None
 
     def __post_init__(self) -> None:
-        for name, value in (
-            ("confidence_threshold", self.confidence_threshold),
-            ("nms_iou_threshold", self.nms_iou_threshold),
-        ):
-            if value is not None and not 0.0 <= value <= 1.0:
-                raise ValueError(f"{name} must be in [0, 1]. got {value}")
-        if any(size < 2 for size in self.tiling_grid_sizes):
-            raise ValueError(f"tiling_grid_sizes must be at least 2. got {self.tiling_grid_sizes}")
-        if list(self.tiling_grid_sizes) != sorted(set(self.tiling_grid_sizes)):
-            raise ValueError(f"tiling_grid_sizes must be increasing. got {self.tiling_grid_sizes}")
-        if self.text_templates is not None and not self.text_templates:
-            raise ValueError("text_templates must hold at least one template; use ('{}',) for the phrase as it is.")
-        if self.batch_size is not None and (self.batch_size < 1 or self.batch_size & (self.batch_size - 1)):
-            raise ValueError(f"batch_size must be a positive power of two. got {self.batch_size}")
+        OverrideLimits.check_threshold("confidence_threshold", self.confidence_threshold)
+        OverrideLimits.check_threshold("nms_iou_threshold", self.nms_iou_threshold)
+        OverrideLimits.check_tiling_grid_sizes(self.tiling_grid_sizes)
+        OverrideLimits.check_text_templates(self.text_templates)
+        OverrideLimits.check_batch_size(self.batch_size)

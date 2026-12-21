@@ -5,7 +5,7 @@ import numpy as np
 from geometry import Box2DFormat, Boxes2D
 from open_vocabulary_detector import Prompt, PromptQuery, TextQuery, VisualQuery, VisualReference
 
-from ....prompting import LabeledPrompt, VisualExample
+from ...prompting import LabeledPrompt, VisualExample
 
 
 class DetectorPromptBuilder:
@@ -20,6 +20,7 @@ class DetectorPromptBuilder:
     """
 
     def __init__(self) -> None:
+        """Start with no visual queries remembered."""
         self._queries: dict[tuple[str, VisualExample], VisualQuery] = {}
 
     def build(self, prompt: LabeledPrompt) -> Prompt:

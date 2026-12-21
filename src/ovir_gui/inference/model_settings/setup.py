@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from ...results import RecognitionTask
 from ..compute.device import ComputeDevice
 from ..compute.precision import ComputePrecision
+from ..models.model_overrides import ModelOverrides
 from ..presets.selection import ModelSelection
-from .model_overrides import ModelOverrides
 
 
 @dataclass(frozen=True)

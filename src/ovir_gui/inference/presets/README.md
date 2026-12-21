@@ -11,6 +11,7 @@ The YAML presets shipped with the model libraries: `PresetCatalog` discovers the
 | [backend_traits.py](./backend_traits.py) | `BackendTraits` holds the options a model family offers: image poolings and detector boxes. |
 | [catalog.py](./catalog.py) | `PresetCatalog` discovers model presets of every task from `<root>/<backend>/<name>.yaml`, and from `<root>/<folder>/<family>/<name>.yaml` for nested folders. |
 | [model.py](./model.py) | `ModelPreset` describes the YAML preset of one model shipped with a model library. |
+| [override_limits.py](./override_limits.py) | `OverrideLimits` checks the values a preset override may take, alike in the flat selection and the typed overrides of each kind of model. |
 | [reference.py](./reference.py) | `PresetReference` names one preset of the catalog by task, model family and preset name. |
 | [segmentation_mode.py](./segmentation_mode.py) | `SegmentationMode` enumerates the segmentation interfaces, each read from its own preset folder. |
 | [segmentation_target.py](./segmentation_target.py) | `SegmentationTarget` enumerates what a segmentation model segments: all matches, one object per phrase or everything. |

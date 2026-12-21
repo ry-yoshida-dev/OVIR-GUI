@@ -1,6 +1,6 @@
 from open_vocabulary_segmentation import ObjectPrompt, PromptElement
 
-from ....prompting import ObjectMark
+from ...prompting import ObjectMark
 
 
 class ObjectPromptBuilder:

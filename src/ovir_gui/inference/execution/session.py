@@ -9,7 +9,7 @@ from ...results import FrameResult
 from ..compute.device_availability import DeviceAvailability
 from ..compute.device_memory_error import DeviceMemoryError
 from ..model_hub.account import ModelHubAccount
-from ..model_hub.offline import HubOfflineSwitch
+from ..model_hub.offline_switch import HubOfflineSwitch
 from ..models.recognition_model import RecognitionModel
 from ..models.recognizer import Recognizer
 from .outcome import RecognitionOutcome

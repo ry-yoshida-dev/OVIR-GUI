@@ -18,19 +18,19 @@ from ....prompting import QueryKind
 from ....results import RecognitionTask
 from ...compute.precision import ComputePrecision
 from ...licensing.dependency import LicensedDependency
+from ...model_settings.engine import EngineSettings
+from ...model_settings.mark_reading import MarkReading
+from ...model_settings.setup import ModelSetup
+from ...model_settings.threshold_controls import ThresholdControls
 from ...presets.backend_traits import BackendTraits
 from ...presets.model import ModelPreset
 from ...presets.segmentation_mode import SegmentationMode
-from ...presets.segmentation_usage import SegmentationUsage
 from ...profiles.option import ProfileOption
 from ..detection.recognition_model import DetectionModel
-from ..engine_settings import EngineSettings
 from ..model_overrides import ModelOverrides
 from ..promptable_segmentation.model_overrides import PromptableSegmentationOverrides
 from ..promptable_segmentation.recognition_model import PromptableSegmentationModel
 from ..recognition_model import RecognitionModel
-from ..setup import ModelSetup
-from ..threshold_controls import ThresholdControls
 from .model_overrides import SegmentationOverrides
 
 if TYPE_CHECKING:
@@ -243,8 +243,7 @@ class SegmentationModel(RecognitionModel):
     @property
     def supported_query_kinds(self) -> frozenset[QueryKind]:
         """Query kinds of the segmenter or its box detector, and object marks with a promptable segmenter."""
-        mark_kinds: frozenset[QueryKind] = frozenset() if self._mark_model is None else frozenset({QueryKind.MARK})
-        return self._class_query_kinds() | mark_kinds
+        return self._class_query_kinds() | MarkReading.query_kinds(self._mark_model)
 
     def _class_query_kinds(self) -> frozenset[QueryKind]:
         box_detector: DetectorSettings | None = self._settings.box_detector
@@ -369,27 +368,20 @@ class SegmentationModel(RecognitionModel):
                 batch_size=batch_size,
             ),
             box_detector_label=None if box_model is None else box_model.preset.label,
-            mark_model=None
-            if self._mark_model is None
-            else self._mark_model.customized(
-                replace(
-                    self._mark_model.as_setup(),
-                    device=setup.device,
-                    precision=setup.precision,
-                    overrides=PromptableSegmentationOverrides(batch_size=overrides.batch_size),
-                ),
+            mark_model=MarkReading.customized(
+                self._mark_model,
+                setup,
+                PromptableSegmentationOverrides(batch_size=overrides.batch_size),
                 box_detector_of,
             ),
         )
 
     def with_marks_read_by(self, model_of: Callable[[str], RecognitionModel | None]) -> "SegmentationModel":
         """Also segment the objects marked on the pictures with the promptable segmenter of the family, if shipped."""
-        mark_model: RecognitionModel | None = model_of(
-            SegmentationUsage.of_backend(self.backend).mark_backend_of(SegmentationUsage.family_of(self.backend))
+        mark_model: PromptableSegmentationModel | None = MarkReading.found(
+            self.backend, model_of, PromptableSegmentationModel
         )
-        if not isinstance(mark_model, PromptableSegmentationModel):
-            return self
-        return self.with_mark_model(mark_model)
+        return self if mark_model is None else self.with_mark_model(mark_model)
 
     def _customized_box_detector(
         self, setup: ModelSetup, box_model: DetectionModel | None, batch_size: int

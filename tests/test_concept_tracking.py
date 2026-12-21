@@ -6,7 +6,7 @@ import pytest
 from fake_object_tracking_recognizer import FakeObjectTrackingRecognizer
 from PIL import Image
 
-from ovir_gui.inference import ModelSelector, PresetCatalog, RecognizerSession
+from ovir_gui.inference import ModelRegistry, PresetCatalog, RecognizerSession
 from ovir_gui.inference.models.concept_tracking.recognition_model import ConceptTrackingModel
 from ovir_gui.inference.models.concept_tracking.recognizer import ConceptTrackingRecognizer
 from ovir_gui.inference.models.object_tracking.recognition_model import ObjectTrackingModel
@@ -26,10 +26,10 @@ class TestConceptTracking:
     @pytest.fixture
     def model(self) -> ConceptTrackingModel:
         catalog: PresetCatalog = PresetCatalog.from_packages()
-        concept: object = ModelSelector.read_preset(
+        concept: object = ModelRegistry.read_preset(
             catalog.preset(RecognitionTask.SEGMENTATION, "concept_tracker/sam3", "original")
         )
-        tracker: object = ModelSelector.read_preset(
+        tracker: object = ModelRegistry.read_preset(
             catalog.preset(RecognitionTask.SEGMENTATION, "tracker/sam3", "original")
         )
         assert isinstance(concept, ConceptTrackingModel)

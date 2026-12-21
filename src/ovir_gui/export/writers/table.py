@@ -5,7 +5,8 @@ from pathlib import Path
 from typing import ClassVar
 
 from ...data_types import JsonValue
-from ...results import Finding, RecognitionTask
+from ...results import RecognitionTask
+from ..finding_cells import FindingCells
 from ..pictures.item import ExportItem
 
 
@@ -56,48 +57,14 @@ class TableExportWriter:
             Written file.
         """
         directory.mkdir(parents=True, exist_ok=True)
-        class_names = self._with_result_classes(items, class_names)
+        rows: list[list[str]] = (
+            self._label_rows(items, self._with_result_classes(items, class_names))
+            if task is RecognitionTask.CLASSIFICATION
+            else self._instance_rows(items)
+        )
         target: Path = directory / self.CSV_NAME
         with target.open("w", newline="", encoding="utf-8") as file:
-            writer = csv.writer(file)
-            if task is RecognitionTask.CLASSIFICATION:
-                header: list[str] = ["media", "frame", "seconds", "labels"]
-                if self._is_confidence_included:
-                    header.extend(f"score:{name}" for name in class_names)
-                writer.writerow(header)
-                for item in items:
-                    row: list[str] = [
-                        str(item.frame_key.path),
-                        self._frame_text(item),
-                        self._seconds_text(item),
-                        self.LABEL_SEPARATOR.join(item.labels),
-                    ]
-                    if self._is_confidence_included:
-                        scores: dict[str, float] = {score.class_name: score.score for score in item.result.class_scores}
-                        row.extend(f"{scores[name]:.6f}" if name in scores else "" for name in class_names)
-                    writer.writerow(row)
-                return target
-            header = ["media", "frame", "seconds", "class", "matched_prompt"]
-            if self._is_confidence_included:
-                header.append("confidence")
-            header.extend(["x_min", "y_min", "x_max", "y_max", "area"])
-            writer.writerow(header)
-            for item in items:
-                for index in range(len(item.result.instances)):
-                    finding: Finding = item.result.finding_of(index)
-                    row = [
-                        str(item.frame_key.path),
-                        self._frame_text(item),
-                        self._seconds_text(item),
-                        finding.class_name,
-                        "" if finding.matched_prompt is None else finding.matched_prompt,
-                    ]
-                    if self._is_confidence_included:
-                        row.append(f"{finding.confidence:.6f}")
-                    box = finding.box
-                    row.extend(f"{value:.2f}" for value in (box.xyxy if box is not None else (0.0, 0.0, 0.0, 0.0)))
-                    row.append("" if finding.area is None else f"{finding.area:.0f}")
-                    writer.writerow(row)
+            csv.writer(file).writerows(rows)
         return target
 
     def write_json(
@@ -123,7 +90,7 @@ class TableExportWriter:
             Written file.
         """
         directory.mkdir(parents=True, exist_ok=True)
-        class_names = self._with_result_classes(items, class_names)
+        classes: tuple[str, ...] = self._with_result_classes(items, class_names)
         pictures: list[JsonValue] = []
         for item in items:
             entry: dict[str, JsonValue] = {
@@ -165,18 +132,43 @@ class TableExportWriter:
                     instances.append(instance_entry)
                 entry["instances"] = instances
             pictures.append(entry)
-        document: dict[str, JsonValue] = {"task": task.value, "classes": list(class_names), "pictures": pictures}
+        document: dict[str, JsonValue] = {"task": task.value, "classes": list(classes), "pictures": pictures}
         target: Path = directory / self.JSON_NAME
         target.write_text(json.dumps(document, ensure_ascii=False, indent=1), encoding="utf-8")
         return target
 
-    @staticmethod
-    def _frame_text(item: ExportItem) -> str:
-        return "" if item.frame_key.frame_index is None else str(item.frame_key.frame_index)
+    def _label_rows(self, items: Sequence[ExportItem], class_names: Sequence[str]) -> list[list[str]]:
+        header: list[str] = ["media", "frame", "seconds", "labels"]
+        if self._is_confidence_included:
+            header.extend(f"score:{name}" for name in class_names)
+        rows: list[list[str]] = [header]
+        for item in items:
+            row: list[str] = [
+                *FindingCells.picture(item.frame_key, item.seconds),
+                self.LABEL_SEPARATOR.join(item.labels),
+            ]
+            if self._is_confidence_included:
+                scores: dict[str, float] = {score.class_name: score.score for score in item.result.class_scores}
+                row.extend(f"{scores[name]:.6f}" if name in scores else "" for name in class_names)
+            rows.append(row)
+        return rows
 
-    @staticmethod
-    def _seconds_text(item: ExportItem) -> str:
-        return "" if item.seconds is None else f"{item.seconds:.3f}"
+    def _instance_rows(self, items: Sequence[ExportItem]) -> list[list[str]]:
+        header: list[str] = ["media", "frame", "seconds", "class", "matched_prompt"]
+        if self._is_confidence_included:
+            header.append("confidence")
+        header.extend(["x_min", "y_min", "x_max", "y_max", "area"])
+        rows: list[list[str]] = [header]
+        for item in items:
+            for index in range(len(item.result.instances)):
+                cells: FindingCells = FindingCells(item.frame_key, item.seconds, item.result.finding_of(index))
+                row: list[str] = list(cells.leading)
+                if self._is_confidence_included:
+                    row.append(cells.confidence)
+                row.extend(cells.corners)
+                row.append(cells.area)
+                rows.append(row)
+        return rows
 
     @staticmethod
     def _with_result_classes(items: Sequence[ExportItem], class_names: Sequence[str]) -> tuple[str, ...]:

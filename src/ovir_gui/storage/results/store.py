@@ -1,4 +1,3 @@
-from datetime import datetime
 from pathlib import Path
 from typing import ClassVar
 
@@ -48,18 +47,6 @@ class ResultsStore:
         """
         return self._folder.directory
 
-    @property
-    def earlier_archive_path(self) -> Path:
-        """
-        Single archive of the results saved by earlier versions.
-
-        Returns
-        -------
-        Path
-            Archive path, whether or not it exists.
-        """
-        return self._earlier_archive.path
-
     def load(self) -> ResultLibrary:
         """
         Read the saved results.
@@ -103,10 +90,10 @@ class ResultsStore:
         """
         archive_path: Path = self._earlier_archive.path
         if not self._folder.is_saved:
-            return archive_path.rename(self._unreadable_path_of(archive_path))
+            return archive_path.rename(ResultsFolder.unreadable_path_of(archive_path))
         kept_path: Path = self._folder.set_aside()
         if archive_path.is_file():
-            _ = archive_path.rename(self._unreadable_path_of(archive_path))
+            _ = archive_path.rename(ResultsFolder.unreadable_path_of(archive_path))
         return kept_path
 
     def snapshot(self, library: ResultLibrary) -> ResultsSnapshot:
@@ -144,7 +131,3 @@ class ResultsStore:
         """
         self._folder.write(snapshot)
         self._earlier_archive.path.unlink(missing_ok=True)
-
-    @staticmethod
-    def _unreadable_path_of(path: Path) -> Path:
-        return path.with_name(f"{path.name}.unreadable-{datetime.now().strftime(ResultsFolder.UNREADABLE_TIME_FORMAT)}")

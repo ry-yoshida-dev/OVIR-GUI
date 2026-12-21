@@ -4,7 +4,7 @@ import numpy as np
 from open_vocabulary_classification import ClassificationResult, ClassScores, ImageTiling, OpenVocabularyClassifier
 from PIL import Image
 
-from ....data_types import ImageSize
+from ....data_types import FloatArray, ImageSize
 from ....media import KeyedPicture
 from ....prompting import LabeledPrompt
 from ....results import ClassifierLogits, FrameResult, LabelMode, LogitLayout, RecognitionTask
@@ -42,7 +42,7 @@ class ClassificationRecognizer(Recognizer[ClassificationModel]):
         grid_sizes: tuple[int, ...] = self._model.tiling_grid_sizes
         if not grid_sizes:
             return self._classifier.classify_images(images, query_layout.prompt)
-        views = np.concatenate(
+        views: FloatArray = np.concatenate(
             [
                 self._classifier.embed_images(images, ImageTiling(grid_size=size, is_full_image_included=index == 0))
                 for index, size in enumerate(grid_sizes)

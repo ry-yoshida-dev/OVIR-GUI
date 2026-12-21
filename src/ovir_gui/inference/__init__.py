@@ -7,7 +7,6 @@ from .compute.device_memory_error import DeviceMemoryError
 from .compute.precision import ComputePrecision
 from .execution.outcome import RecognitionOutcome
 from .execution.session import RecognizerSession
-from .execution.stream_position import StreamPosition
 from .licensing.dependency import LicensedDependency
 from .model_hub.access import WeightsAccess
 from .model_hub.access_error import WeightsAccessError
@@ -15,7 +14,10 @@ from .model_hub.access_request import AccessRequest
 from .model_hub.account import ModelHubAccount
 from .model_hub.browser_login import BrowserLogin
 from .model_selection.license_consent import LicenseConsent
+from .model_selection.registry import ModelRegistry
 from .model_selection.selector import ModelSelector
+from .model_settings.setup import ModelSetup
+from .model_settings.threshold_controls import ThresholdControls
 from .models.classification.model_overrides import ClassificationOverrides
 from .models.classification.recognition_model import ClassificationModel
 from .models.classification.scorer import ClassificationScorer
@@ -32,11 +34,8 @@ from .models.promptable_segmentation.model_overrides import PromptableSegmentati
 from .models.promptable_segmentation.recognition_model import PromptableSegmentationModel
 from .models.recognition_model import RecognitionModel
 from .models.recognizer import Recognizer
-from .models.registry import ModelRegistry
 from .models.segmentation.model_overrides import SegmentationOverrides
 from .models.segmentation.recognition_model import SegmentationModel
-from .models.setup import ModelSetup
-from .models.threshold_controls import ThresholdControls
 from .presets.backend_traits import BackendTraits
 from .presets.catalog import PresetCatalog
 from .presets.model import ModelPreset
@@ -47,6 +46,7 @@ from .presets.segmentation_usage import SegmentationUsage
 from .presets.selection import ModelSelection
 from .profiles.model import ModelProfile
 from .profiles.option import ProfileOption
+from .recognition_parts.stream_position import StreamPosition
 from .weights.storage import WeightsStorage
 from .weights.stored import StoredWeights
 

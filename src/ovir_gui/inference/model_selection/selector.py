@@ -6,17 +6,15 @@ from ...results import RecognitionTask
 from ..compute.device import ComputeDevice
 from ..compute.device_availability import DeviceAvailability
 from ..compute.precision import ComputePrecision
+from ..model_settings.setup import ModelSetup
 from ..models.detection.recognition_model import DetectionModel
 from ..models.recognition_model import RecognitionModel
-from ..models.registry import ModelRegistry
-from ..models.setup import ModelSetup
-from ..presets.backend_traits import BackendTraits
 from ..presets.catalog import PresetCatalog
-from ..presets.model import ModelPreset
 from ..presets.reference import PresetReference
 from ..presets.segmentation_target import SegmentationTarget
 from ..presets.segmentation_usage import SegmentationUsage
 from ..presets.selection import ModelSelection
+from .registry import ModelRegistry
 
 
 class ModelSelector:
@@ -289,30 +287,6 @@ class ModelSelector:
             case RecognitionTask.CLASSIFICATION | RecognitionTask.DETECTION:
                 return ()
 
-    @staticmethod
-    def traits_of(task: RecognitionTask, backend: str) -> BackendTraits:
-        """
-        Options a backend offers, read from its name without loading a preset.
-
-        Parameters
-        ----------
-        task : RecognitionTask
-            Task of the backend.
-        backend : str
-            Model family.
-
-        Returns
-        -------
-        BackendTraits
-            Image poolings of a classifier, and whether a segmenter masks detector boxes.
-
-        Raises
-        ------
-        ValueError
-            If the backend is not a family of the task.
-        """
-        return ModelRegistry.traits_of(task, backend)
-
     def default_setup(self, task: RecognitionTask) -> ModelSetup:
         """
         Preferred light preset of a task, or its first preset, with its own values.
@@ -472,6 +446,8 @@ class ModelSelector:
         ------
         KeyError
             If the preset or the box detector preset does not exist.
+        ValueError
+            If the box detector label is not written ``"<backend>/<name>"``.
         TypeError
             If the box detector preset is not a detection preset, or the overrides belong to another kind of model.
         """
@@ -506,7 +482,9 @@ class ModelSelector:
         cached: RecognitionModel | None = self._base_models.get(key)
         if cached is not None:
             return cached
-        model: RecognitionModel = self.read_preset(self._catalog.preset(task, backend, preset_name)).with_marks_read_by(
+        model: RecognitionModel = ModelRegistry.read_preset(
+            self._catalog.preset(task, backend, preset_name)
+        ).with_marks_read_by(
             lambda mark_backend: (
                 self.base_model(task, mark_backend, preset_name)
                 if self._has_preset(task, mark_backend, preset_name)
@@ -515,32 +493,6 @@ class ModelSelector:
         )
         self._base_models[key] = model
         return model
-
-    @classmethod
-    def read_preset(cls, preset: ModelPreset) -> RecognitionModel:
-        """
-        Model of a preset as written in its file, read by the model class of its task and segmentation mode.
-
-        Parameters
-        ----------
-        preset : ModelPreset
-            Preset to read.
-
-        Returns
-        -------
-        RecognitionModel
-            Model of the preset.
-
-        Raises
-        ------
-        KeyError
-            If the preset lacks its section.
-        TypeError
-            If the section, or a mapping within it, is not a mapping.
-        ValueError
-            If the section does not describe valid settings of the preset's backend.
-        """
-        return ModelRegistry.read_preset(preset)
 
     def box_detector_model(self, label: str) -> DetectionModel:
         """
@@ -558,14 +510,16 @@ class ModelSelector:
 
         Raises
         ------
+        ValueError
+            If the label is not written ``"<backend>/<name>"``.
         KeyError
-            If the label is malformed or no such preset exists.
+            If no such preset exists.
         TypeError
             If the preset is not a detection preset.
         """
         backend, separator, preset_name = label.partition("/")
         if not separator:
-            raise KeyError(f"box detector must be written <backend>/<preset>. got {label!r}")
+            raise ValueError(f"box detector must be written <backend>/<preset>. got {label!r}")
         model: RecognitionModel = self.base_model(RecognitionTask.DETECTION, backend, preset_name)
         if not isinstance(model, DetectionModel):
             raise TypeError(f"{label} is not a detection preset.")

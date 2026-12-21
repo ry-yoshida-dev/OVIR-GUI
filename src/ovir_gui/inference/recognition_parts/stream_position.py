@@ -13,6 +13,7 @@ class StreamPosition:
     """
 
     def __init__(self) -> None:
+        """Start before any stream."""
         self._path: Path | None = None
         self._frame_index: int | None = None
         self._prompt: LabeledPrompt | None = None

@@ -58,6 +58,7 @@ class ResultsManifestWriter:
     FORMAT_VERSION: ClassVar[int] = 5
 
     def __init__(self) -> None:
+        """Start a writer with no media files, signatures or layouts listed yet."""
         self._media_indices: dict[tuple[Path, MediaStamp], int] = {}
         self._media_entries: list[JsonValue] = []
         self._signature_indices: dict[PromptSignature, int] = {}

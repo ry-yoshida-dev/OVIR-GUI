@@ -204,10 +204,9 @@ class TestIncrementalResultsSave:
 
     def test_archive_of_earlier_versions_loads_and_moves_into_the_folder(self, tmp_path: Path) -> None:
         store: ResultsStore = ResultsStore(tmp_path / "data")
-        store.earlier_archive_path.parent.mkdir()
-        _ = shutil.copyfile(
-            Path(__file__).parent / "saved_data" / "results_version_4.ovirresults", store.earlier_archive_path
-        )
+        archive_path: Path = tmp_path / "data" / ResultsStore.EARLIER_FILE_NAME
+        archive_path.parent.mkdir()
+        _ = shutil.copyfile(Path(__file__).parent / "saved_data" / "results_version_4.ovirresults", archive_path)
         library: ResultLibrary = store.load()
         assert [profile.backend for profile in library.profiles] == ["sam2", "owlv2", "clip"]
         segmentation: ResultCatalog = library.catalog_of(library.profiles[0])
@@ -221,7 +220,7 @@ class TestIncrementalResultsSave:
         assert classified.result.embedding_logits is not None
         assert classified.result.embedding_logits.layout.embeddings[1].template == "a photo of a {}."
         store.write(store.snapshot(library))
-        assert not store.earlier_archive_path.exists()
+        assert not archive_path.exists()
         index: JsonValue = json.loads((store.path / "profiles.json").read_text("utf-8"))
         assert isinstance(index, dict)
         assert index["version"] == 5

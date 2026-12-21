@@ -23,7 +23,8 @@ from .access import WeightsAccess
 from .access_error import WeightsAccessError
 from .access_request import AccessRequest
 from .browser_login import BrowserLogin
-from .offline import HubClient, HubOfflineSwitch
+from .client import HubClient
+from .offline_switch import HubOfflineSwitch
 
 
 class ModelHubAccount:
@@ -51,6 +52,7 @@ class ModelHubAccount:
     REQUEST_TIMEOUT_SECONDS: ClassVar[float] = 10.0
 
     def __init__(self) -> None:
+        """Use the account stored on this computer, sending requests through clients waiting for offline loading."""
         set_client_factory(self._bounded_client)
         self._api: HfApi = HfApi()
         self._granted_repositories: set[str] = set()

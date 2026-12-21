@@ -2,17 +2,17 @@ from collections.abc import Mapping
 from typing import ClassVar
 
 from ...results import RecognitionTask
+from ..models.classification.recognition_model import ClassificationModel
+from ..models.concept_tracking.recognition_model import ConceptTrackingModel
+from ..models.detection.recognition_model import DetectionModel
+from ..models.mask_generation.recognition_model import MaskGenerationModel
+from ..models.object_tracking.recognition_model import ObjectTrackingModel
+from ..models.promptable_segmentation.recognition_model import PromptableSegmentationModel
+from ..models.recognition_model import RecognitionModel
+from ..models.segmentation.recognition_model import SegmentationModel
 from ..presets.backend_traits import BackendTraits
 from ..presets.model import ModelPreset
 from ..presets.segmentation_mode import SegmentationMode
-from .classification.recognition_model import ClassificationModel
-from .concept_tracking.recognition_model import ConceptTrackingModel
-from .detection.recognition_model import DetectionModel
-from .mask_generation.recognition_model import MaskGenerationModel
-from .object_tracking.recognition_model import ObjectTrackingModel
-from .promptable_segmentation.recognition_model import PromptableSegmentationModel
-from .recognition_model import RecognitionModel
-from .segmentation.recognition_model import SegmentationModel
 
 
 class ModelRegistry:

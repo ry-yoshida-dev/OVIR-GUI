@@ -6,9 +6,9 @@ from ....data_types import ImageSize
 from ....media import KeyedPicture
 from ....prompting import LabeledPrompt, ObjectMark
 from ....results import FrameResult
-from ...execution.stream_position import StreamPosition
-from ..mask_instances import MaskInstances
-from ..promptable_segmentation.object_prompt_builder import ObjectPromptBuilder
+from ...recognition_parts.mask_instances import MaskInstances
+from ...recognition_parts.object_prompt_builder import ObjectPromptBuilder
+from ...recognition_parts.stream_position import StreamPosition
 from ..recognizer import Recognizer
 from .recognition_model import ObjectTrackingModel
 

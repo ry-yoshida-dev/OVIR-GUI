@@ -5,8 +5,9 @@ from typing import ClassVar
 
 from file_handler import FileName
 
-from ...results import PixelBox, RecognizedInstance
+from ...results import PixelBox
 from ..choices.crop import CropOptions
+from ..finding_cells import FindingCells
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
 
@@ -77,37 +78,29 @@ class CroppedObjectWriter:
         rows: list[tuple[str, ...]] = []
         for item, picture in pictures.loaded(items):
             name: str = pictures.names.name_of(item.frame_key)
-            for number, instance in enumerate(item.result.instances, start=1):
+            for index, instance in enumerate(item.result.instances):
                 region: PixelBox | None = self._crop_options.pixel_region(instance.box, picture.width, picture.height)
                 if region is None:
                     continue
                 folder: Path = crop_directory / FileName.cleaned(instance.class_name)
                 folder.mkdir(parents=True, exist_ok=True)
                 suffix: str = self._crop_options.image_format.suffix
-                target: Path = pictures.targets.claim(folder / f"{name}_{number:03d}{suffix}")
+                target: Path = pictures.targets.claim(folder / f"{name}_{index + 1:03d}{suffix}")
                 self._crop_options.image_format.save(picture.crop(region.xyxy), target)
                 written.append(target)
-                rows.append(self._row(target.relative_to(directory), item, instance, region))
+                rows.append(self._row(target.relative_to(directory), item, index, region))
         table_path: Path = directory / self.TABLE_FILE_NAME
         with table_path.open("w", encoding="utf-8", newline="") as table_file:
-            writer = csv.writer(table_file)
-            writer.writerow(self.HEADER)
-            writer.writerows(rows)
+            csv.writer(table_file).writerows([self.HEADER, *rows])
         written.append(table_path)
         return tuple(written)
 
-    def _row(
-        self, crop_path: Path, item: ExportItem, instance: RecognizedInstance, region: PixelBox
-    ) -> tuple[str, ...]:
-        frame_index: int | None = item.frame_key.frame_index
+    def _row(self, crop_path: Path, item: ExportItem, index: int, region: PixelBox) -> tuple[str, ...]:
+        cells: FindingCells = FindingCells(item.frame_key, item.seconds, item.result.finding_of(index))
         return (
             crop_path.as_posix(),
-            str(item.frame_key.path),
-            "" if frame_index is None else str(frame_index),
-            "" if item.seconds is None else f"{item.seconds:.3f}",
-            instance.class_name,
-            instance.matched_prompt,
-            f"{instance.confidence:.6f}" if self._is_confidence_included else "",
-            *(f"{value:.2f}" for value in instance.box.xyxy),
+            *cells.leading,
+            cells.confidence if self._is_confidence_included else "",
+            *cells.corners,
             *(f"{value:.0f}" for value in region.xyxy),
         )

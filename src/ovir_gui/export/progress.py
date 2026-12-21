@@ -1,56 +1,10 @@
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
 from typing import ClassVar
 
-
-class ExportCancelled(Exception):
-    """
-    Raised when an export stops because the user cancelled it.
-
-    Attributes
-    ----------
-    removed_count : int
-        Files the export had created and that were removed again.
-    replaced_count : int
-        Files that existed before the export and that it had already replaced; their earlier contents are gone.
-    """
-
-    def __init__(self, removed_count: int = 0, replaced_count: int = 0) -> None:
-        """
-        Report a cancelled export.
-
-        Parameters
-        ----------
-        removed_count : int
-            Files the export had created and that were removed again.
-        replaced_count : int
-            Files that existed before and that the export had already replaced.
-        """
-        super().__init__("The export was cancelled.")
-        self.removed_count: int = removed_count
-        self.replaced_count: int = replaced_count
-
-
-@dataclass(frozen=True)
-class ExportStep:
-    """
-    What an export is doing at one moment.
-
-    Attributes
-    ----------
-    title : str
-        Stage, e.g. ``Copying`` or ``Drawing frame``.
-    processed_count : int | None
-        Pictures or frames of the stage done so far; ``None`` when the stage is not counted.
-    total_count : int | None
-        Pictures or frames of the stage; ``None`` when the stage is not counted.
-    """
-
-    title: str
-    processed_count: int | None
-    total_count: int | None
+from .cancelled import ExportCancelled
+from .step import ExportStep
 
 
 class ExportProgress:

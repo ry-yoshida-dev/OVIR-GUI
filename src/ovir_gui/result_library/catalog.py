@@ -18,6 +18,7 @@ class ResultCatalog:
     """
 
     def __init__(self) -> None:
+        """Start an empty catalog."""
         self._results: dict[FrameKey, StoredResult] = {}
         self._frame_indices: dict[Path, list[int]] = {}
         self._revisions: dict[Path, int] = {}

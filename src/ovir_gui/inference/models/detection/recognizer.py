@@ -7,8 +7,8 @@ from ....data_types import ImageSize
 from ....media import KeyedPicture
 from ....prompting import LabeledPrompt
 from ....results import FrameResult, PixelBox, RecognitionTask, RecognizedInstance
+from ...recognition_parts.detector_prompt_builder import DetectorPromptBuilder
 from ..recognizer import Recognizer
-from .prompt_builder import DetectorPromptBuilder
 from .recognition_model import DetectionModel
 
 

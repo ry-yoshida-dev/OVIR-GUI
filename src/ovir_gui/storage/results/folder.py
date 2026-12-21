@@ -176,16 +176,29 @@ class ResultsFolder:
             If the folder cannot be renamed.
         """
         with self._lock:
-            kept_path: Path = self._directory.rename(
-                self._directory.with_name(
-                    f"{self._directory.name}.unreadable-{datetime.now().strftime(self.UNREADABLE_TIME_FORMAT)}"
-                )
-            )
+            kept_path: Path = self._directory.rename(self.unreadable_path_of(self._directory))
             self._written_profiles = None
             self._written_media = {}
             self._stray_paths = set()
             self._is_listed = False
         return kept_path
+
+    @classmethod
+    def unreadable_path_of(cls, path: Path) -> Path:
+        """
+        Name saved results that could not be loaded, keeping them beside their original name.
+
+        Parameters
+        ----------
+        path : Path
+            Folder or archive that could not be loaded.
+
+        Returns
+        -------
+        Path
+            ``<name>.unreadable-<time>`` in the same folder.
+        """
+        return path.with_name(f"{path.name}.unreadable-{datetime.now().strftime(cls.UNREADABLE_TIME_FORMAT)}")
 
     def _read_index(self, reader: ResultsManifestReader) -> ResultLibrary:
         index_path: Path = self._directory / self.INDEX_NAME

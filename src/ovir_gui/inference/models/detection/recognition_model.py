@@ -10,13 +10,13 @@ from ....prompting import QueryKind
 from ....results import RecognitionTask
 from ...compute.precision import ComputePrecision
 from ...licensing.dependency import LicensedDependency
+from ...model_settings.engine import EngineSettings
+from ...model_settings.setup import ModelSetup
+from ...model_settings.threshold_controls import ThresholdControls
 from ...presets.model import ModelPreset
 from ...profiles.option import ProfileOption
-from ..engine_settings import EngineSettings
 from ..model_overrides import ModelOverrides
 from ..recognition_model import RecognitionModel
-from ..setup import ModelSetup
-from ..threshold_controls import ThresholdControls
 from .model_overrides import DetectionOverrides
 
 if TYPE_CHECKING:

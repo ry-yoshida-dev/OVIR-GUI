@@ -6,10 +6,10 @@ from ....data_types import ImageSize
 from ....media import KeyedPicture
 from ....prompting import LabeledPrompt
 from ....results import FrameResult
-from ...execution.stream_position import StreamPosition
-from ..detection.prompt_builder import DetectorPromptBuilder
-from ..marked_objects import MarkedObjects
-from ..mask_instances import MaskInstances
+from ...recognition_parts.detector_prompt_builder import DetectorPromptBuilder
+from ...recognition_parts.marked_objects import MarkedObjects
+from ...recognition_parts.mask_instances import MaskInstances
+from ...recognition_parts.stream_position import StreamPosition
 from ..object_tracking.recognition_model import ObjectTrackingModel
 from ..object_tracking.recognizer import ObjectTrackingRecognizer
 from ..recognizer import Recognizer

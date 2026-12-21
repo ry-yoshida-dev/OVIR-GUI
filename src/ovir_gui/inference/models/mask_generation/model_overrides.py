@@ -1,6 +1,7 @@
 from dataclasses import dataclass, replace
 from typing import Self
 
+from ...presets.override_limits import OverrideLimits
 from ...presets.selection import ModelSelection
 from ..model_overrides import ModelOverrides
 
@@ -28,8 +29,8 @@ class MaskGenerationOverrides(ModelOverrides):
     nms_iou_threshold: float | None = None
 
     def __post_init__(self) -> None:
-        self.check_threshold("predicted_iou_threshold", self.predicted_iou_threshold)
-        self.check_threshold("nms_iou_threshold", self.nms_iou_threshold)
+        OverrideLimits.check_threshold("predicted_iou_threshold", self.predicted_iou_threshold)
+        OverrideLimits.check_threshold("nms_iou_threshold", self.nms_iou_threshold)
 
     @classmethod
     def of_selection(cls, selection: ModelSelection) -> Self:

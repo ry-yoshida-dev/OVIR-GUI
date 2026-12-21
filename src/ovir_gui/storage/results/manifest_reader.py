@@ -45,6 +45,7 @@ class ResultsManifestReader:
     SENTENCES_KEY: ClassVar[str] = "sentences"
 
     def __init__(self) -> None:
+        """Start a reader that remembers the signatures, layouts and media files it has read."""
         self._layouts: dict[LogitLayout, LogitLayout] = {}
         self._signatures: dict[PromptSignature, PromptSignature] = {}
         # Parts repeat the signatures, layouts and media files of their run, so each is read once by its text.

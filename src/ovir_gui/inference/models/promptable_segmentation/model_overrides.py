@@ -1,6 +1,7 @@
 from dataclasses import dataclass, replace
 from typing import Self
 
+from ...presets.override_limits import OverrideLimits
 from ...presets.selection import ModelSelection
 from ..model_overrides import ModelOverrides
 
@@ -24,7 +25,7 @@ class PromptableSegmentationOverrides(ModelOverrides):
     batch_size: int | None = None
 
     def __post_init__(self) -> None:
-        self.check_batch_size(self.batch_size)
+        OverrideLimits.check_batch_size(self.batch_size)
 
     @classmethod
     def of_selection(cls, selection: ModelSelection) -> Self:

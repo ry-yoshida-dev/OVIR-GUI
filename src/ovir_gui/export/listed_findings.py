@@ -7,6 +7,7 @@ from typing import ClassVar
 from ..media import FrameKey, MediaItem
 from ..result_library import ResultCatalog, StoredResult
 from ..results import Finding
+from .finding_cells import FindingCells
 
 
 class ListedFindingsWriter:
@@ -68,9 +69,7 @@ class ListedFindingsWriter:
         IndexError
             If a finding index is outside its result.
         """
-        buffer: io.StringIO = io.StringIO()
-        writer = csv.writer(buffer)
-        writer.writerow(self.HEADER)
+        rows: list[tuple[str, ...]] = [self.HEADER]
         for frame_key, index in findings:
             stored: StoredResult | None = self._catalog.stored_of(frame_key)
             if stored is None:
@@ -79,26 +78,18 @@ class ListedFindingsWriter:
                 raise IndexError(f"No finding {index} in {frame_key.label}.")
             finding: Finding = stored.result.finding_of(index)
             item: MediaItem | None = self._media.get(frame_key.path)
-            seconds: str = (
-                ""
-                if item is None or item.video is None or frame_key.frame_index is None
-                else f"{item.video.seconds_of(frame_key.frame_index):.3f}"
-            )
-            corners: tuple[str, ...] = (
-                ("", "", "", "") if finding.box is None else tuple(f"{value:.2f}" for value in finding.box.xyxy)
-            )
-            writer.writerow(
+            seconds: float | None = None if item is None else item.seconds_at(frame_key)
+            cells: FindingCells = FindingCells(frame_key, seconds, finding)
+            rows.append(
                 (
-                    str(frame_key.path),
-                    "" if frame_key.frame_index is None else str(frame_key.frame_index),
-                    seconds,
-                    finding.class_name,
-                    finding.matched_prompt,
+                    *cells.leading,
                     finding.matched_template or "",
-                    f"{finding.confidence:.6f}",
-                    *corners,
-                    "" if finding.area is None else f"{finding.area:.0f}",
+                    cells.confidence,
+                    *cells.corners,
+                    cells.area,
                     "yes" if stored.is_accepted(index) else "no",
                 )
             )
+        buffer: io.StringIO = io.StringIO()
+        csv.writer(buffer).writerows(rows)
         return buffer.getvalue().encode("utf-8")

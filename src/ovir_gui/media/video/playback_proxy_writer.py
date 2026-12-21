@@ -40,6 +40,7 @@ class PlaybackProxyWriter:
     PRESET: ClassVar[str] = "veryfast"
 
     def __init__(self) -> None:
+        """Start a writer that has not been asked to stop."""
         self._stop_requested: threading.Event = threading.Event()
 
     def stop(self) -> None:

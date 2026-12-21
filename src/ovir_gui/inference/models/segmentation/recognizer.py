@@ -17,9 +17,9 @@ from ....data_types import ImageSize
 from ....media import KeyedPicture
 from ....prompting import ExemplarBox, FramePrompt, LabeledPrompt, PromptClass
 from ....results import FrameResult
-from ..detection.prompt_builder import DetectorPromptBuilder
-from ..marked_objects import MarkedObjects
-from ..mask_instances import MaskInstances
+from ...recognition_parts.detector_prompt_builder import DetectorPromptBuilder
+from ...recognition_parts.marked_objects import MarkedObjects
+from ...recognition_parts.mask_instances import MaskInstances
 from ..promptable_segmentation.recognition_model import PromptableSegmentationModel
 from ..promptable_segmentation.recognizer import PromptableSegmentationRecognizer
 from ..recognizer import Recognizer

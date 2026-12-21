@@ -8,14 +8,14 @@ from open_vocabulary_segmentation import Device, ObjectTrackerSettings, Precisio
 
 from ....prompting import PromptMode, QueryKind
 from ....results import RecognitionTask
+from ...model_settings.engine import EngineSettings
+from ...model_settings.setup import ModelSetup
+from ...model_settings.threshold_controls import ThresholdControls
 from ...presets.model import ModelPreset
 from ...presets.segmentation_mode import SegmentationMode
 from ...profiles.option import ProfileOption
-from ..engine_settings import EngineSettings
 from ..model_overrides import ModelOverrides
 from ..recognition_model import RecognitionModel
-from ..setup import ModelSetup
-from ..threshold_controls import ThresholdControls
 from .model_overrides import ObjectTrackingOverrides
 
 if TYPE_CHECKING:

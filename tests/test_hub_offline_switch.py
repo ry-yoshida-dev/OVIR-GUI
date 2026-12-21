@@ -8,7 +8,8 @@ from huggingface_hub import constants
 from huggingface_hub.errors import OfflineModeIsEnabled
 from huggingface_hub.utils._http import hf_request_event_hook
 
-from ovir_gui.inference.model_hub.offline import HubClient, HubOfflineSwitch
+from ovir_gui.inference.model_hub.client import HubClient
+from ovir_gui.inference.model_hub.offline_switch import HubOfflineSwitch
 
 HUB_URL = "https://huggingface.co/api/whoami-v2"
 WAIT_SECONDS = 5.0

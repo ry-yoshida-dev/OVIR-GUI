@@ -63,18 +63,6 @@ class PictureFiles:
         return self._names
 
     @property
-    def progress(self) -> ExportProgress:
-        """
-        Progress of the export.
-
-        Returns
-        -------
-        ExportProgress
-            Advanced by every picture copied or read.
-        """
-        return self._progress
-
-    @property
     def targets(self) -> ExportTargets:
         """
         Files the export writes.

@@ -13,9 +13,9 @@ from ....data_types import ImageSize
 from ....media import FrameKey, KeyedPicture
 from ....prompting import LabeledPrompt, ObjectMark, ReferenceImage
 from ....results import FrameResult
-from ..mask_instances import MaskInstances
+from ...recognition_parts.mask_instances import MaskInstances
+from ...recognition_parts.object_prompt_builder import ObjectPromptBuilder
 from ..recognizer import Recognizer
-from .object_prompt_builder import ObjectPromptBuilder
 from .recognition_model import PromptableSegmentationModel
 
 

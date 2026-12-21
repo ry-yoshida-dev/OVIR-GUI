@@ -8,6 +8,7 @@ from segmentation_format import AnnotationFormat as MaskAnnotationFormat
 
 from ..media import FrameKey, MediaItem
 from ..results import RecognitionTask
+from .cancelled import ExportCancelled
 from .choices.format import ExportFormat
 from .options import ExportOptions
 from .output_snapshot import OutputSnapshot
@@ -15,7 +16,7 @@ from .overlay_renderer import OverlayRenderer
 from .pictures.files import PictureFiles
 from .pictures.item import ExportItem
 from .pictures.names import PictureNames
-from .progress import ExportCancelled, ExportProgress
+from .progress import ExportProgress
 from .report import ExportReport
 from .writers.annotated_image import AnnotatedImageWriter
 from .writers.annotated_video import AnnotatedVideoWriter

@@ -16,7 +16,7 @@ from open_vocabulary_segmentation import (
 )
 from PIL import Image
 
-from ovir_gui.inference import ModelSelector, PresetCatalog, RecognitionModel, SegmentationModel
+from ovir_gui.inference import ModelRegistry, PresetCatalog, RecognitionModel, SegmentationModel
 from ovir_gui.inference.models.segmentation.recognizer import SegmentationRecognizer
 from ovir_gui.media import FrameKey, KeyedPicture
 from ovir_gui.prompting import (
@@ -68,7 +68,7 @@ class TestSegmenterExemplars:
     @pytest.fixture
     def model(self) -> SegmentationModel:
         preset = PresetCatalog.from_packages().preset(RecognitionTask.SEGMENTATION, "sam3", "original")
-        model: RecognitionModel = ModelSelector.read_preset(preset)
+        model: RecognitionModel = ModelRegistry.read_preset(preset)
         assert isinstance(model, SegmentationModel)
         assert QueryKind.EXEMPLAR in model.supported_query_kinds
         return model

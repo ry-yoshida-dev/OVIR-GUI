@@ -16,6 +16,7 @@ class ClassifierPromptBuilder:
     """
 
     def __init__(self) -> None:
+        """Start with no visual queries remembered."""
         self._queries: dict[tuple[str, VisualExample], VisualQuery] = {}
 
     def build(self, prompt: LabeledPrompt) -> ClassifierQueryLayout:

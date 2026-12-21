@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image
 
 from ...data_types import BoolArray
+from ...results import RecognizedInstance
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
 
@@ -70,11 +71,11 @@ class MaskImageWriter:
                 range(len(item.result.instances)), key=lambda index: item.result.instances[index].confidence
             )
             for index in order:
-                instance = item.result.instances[index]
-                if instance.mask is None:
+                drawn: RecognizedInstance = item.result.instances[index]
+                if drawn.mask is None:
                     continue
-                region: BoolArray = instance.mask.dense(width, height)
-                class_map[region] = names.index(instance.class_name) + 1
+                region: BoolArray = drawn.mask.dense(width, height)
+                class_map[region] = names.index(drawn.class_name) + 1
                 instance_map[region] = index + 1
             name: str = pictures.names.name_of(item.frame_key)
             class_path: Path = pictures.targets.claim(mask_directory / f"{name}_classes.png")

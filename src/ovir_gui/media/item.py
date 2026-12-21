@@ -128,8 +128,7 @@ class MediaItem:
         ValueError
             If the item is an image.
         """
-        if self.video is None:
-            raise ValueError(f"{self.path.name} is not a video.")
+        _ = self.video_info
 
     def seconds_at(self, frame_key: FrameKey) -> float | None:
         """

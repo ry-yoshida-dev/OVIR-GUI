@@ -20,9 +20,9 @@ class TestDamagedResultsStartup:
     """
 
     def test_damaged_archive_is_set_aside(self, tmp_path: Path) -> None:
-        store: ResultsStore = ResultsStore(tmp_path / "data")
-        store.earlier_archive_path.parent.mkdir(parents=True)
-        _ = store.earlier_archive_path.write_bytes(b"not a zip file")
+        archive_path: Path = tmp_path / "data" / ResultsStore.EARLIER_FILE_NAME
+        archive_path.parent.mkdir(parents=True)
+        _ = archive_path.write_bytes(b"not a zip file")
         self._start(tmp_path)
         assert any(path.read_bytes() == b"not a zip file" for path in (tmp_path / "data").iterdir() if path.is_file())
 

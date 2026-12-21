@@ -17,6 +17,7 @@ class ResultsCapture:
     """
 
     def __init__(self) -> None:
+        """Start capturing with nothing captured yet."""
         self._captured: dict[ModelProfile, tuple[ResultCatalog, CapturedCatalog]] = {}
 
     def capture(self, library: ResultLibrary) -> ResultsSnapshot:

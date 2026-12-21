@@ -223,6 +223,9 @@ class ClassSetArchive:
                 for box in class_set.reference_boxes
             ],
         }
+        stored_contents: dict[str, bytes] = self._stored_contents_of(
+            {self._image_file_of(image) for image in reference_images}
+        )
         with (
             AtomicFile(self._path).replacing() as partial_path,
             zipfile.ZipFile(partial_path, "w", compression=zipfile.ZIP_DEFLATED) as archive,
@@ -233,7 +236,7 @@ class ClassSetArchive:
                 image_file: str = self._image_file_of(image)
                 if image_file in written_files:
                     continue
-                content: bytes | None = self._stored_content_of(image_file)
+                content: bytes | None = stored_contents.get(image_file)
                 if content is None:
                     content = self._png_bytes_of(class_set.reference_pixels[image])
                 archive.writestr(image_file, content, compress_type=zipfile.ZIP_STORED)
@@ -288,15 +291,15 @@ class ClassSetArchive:
     def _image_file_of(self, reference_image: ReferenceImage) -> str:
         return f"{self.IMAGE_DIRECTORY}/{reference_image.digest}.png"
 
-    def _stored_content_of(self, image_file: str) -> bytes | None:
+    def _stored_contents_of(self, image_files: set[str]) -> dict[str, bytes]:
         # Images are named by their digest, so the replaced archive already holds the encoding of an unchanged one.
         if not zipfile.is_zipfile(self._path):
-            return None
+            return {}
         try:
             with zipfile.ZipFile(self._path) as replaced:
-                return replaced.read(image_file) if image_file in replaced.namelist() else None
+                return {name: replaced.read(name) for name in image_files.intersection(replaced.namelist())}
         except zipfile.BadZipFile:
-            return None
+            return {}
 
     @staticmethod
     def _png_bytes_of(image: Image.Image) -> bytes:

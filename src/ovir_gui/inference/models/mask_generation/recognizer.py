@@ -6,7 +6,7 @@ from ....data_types import ImageSize
 from ....media import KeyedPicture
 from ....prompting import LabeledPrompt
 from ....results import FrameResult
-from ..mask_instances import MaskInstances
+from ...recognition_parts.mask_instances import MaskInstances
 from ..recognizer import Recognizer
 from .recognition_model import MaskGenerationModel
 

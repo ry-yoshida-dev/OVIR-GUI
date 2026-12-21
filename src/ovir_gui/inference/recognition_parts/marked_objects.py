@@ -4,9 +4,9 @@ from dataclasses import replace
 from ...media import KeyedPicture
 from ...prompting import LabeledPrompt
 from ...results import FrameResult
-from ..model_hub.offline import HubOfflineSwitch
-from .recognition_model import RecognitionModel
-from .recognizer import Recognizer
+from ..model_hub.offline_switch import HubOfflineSwitch
+from ..models.recognition_model import RecognitionModel
+from ..models.recognizer import Recognizer
 
 
 class MarkedObjects[ModelT: RecognitionModel]:

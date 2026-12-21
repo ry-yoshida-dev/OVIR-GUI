@@ -11,6 +11,7 @@ from ...inference import (
     LicenseConsent,
     LicensedDependency,
     ModelBenchmark,
+    ModelRegistry,
     ModelSelection,
     ModelSelector,
     ModelSetup,
@@ -89,7 +90,7 @@ class ModelPanelBuilder:
             {"value": family, "presets": [self._preset_entry(usage_models) for usage_models in family_models]}
             for family, family_models in models_by_family.items()
         ]
-        traits: BackendTraits = selector.traits_of(task, selection.backend)
+        traits: BackendTraits = ModelRegistry.traits_of(task, selection.backend)
         availability: DeviceAvailability = selector.device_availability
         text_templates: tuple[str, ...] | None = model.text_templates
         aggregation: PromptAggregation | None = model.aggregation

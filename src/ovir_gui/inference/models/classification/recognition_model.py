@@ -19,14 +19,14 @@ from open_vocabulary_classification import (
 
 from ....prompting import QueryKind
 from ....results import LabelMode, RecognitionTask
+from ...model_settings.engine import EngineSettings
+from ...model_settings.setup import ModelSetup
+from ...model_settings.threshold_controls import ThresholdControls
 from ...presets.backend_traits import BackendTraits
 from ...presets.model import ModelPreset
 from ...profiles.option import ProfileOption
-from ..engine_settings import EngineSettings
 from ..model_overrides import ModelOverrides
 from ..recognition_model import RecognitionModel
-from ..setup import ModelSetup
-from ..threshold_controls import ThresholdControls
 from .model_overrides import ClassificationOverrides
 
 if TYPE_CHECKING:

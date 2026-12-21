@@ -309,10 +309,11 @@ class TestStoreRoundTrips:
 
     def test_unreadable_results_archive_is_set_aside(self, tmp_path: Path) -> None:
         store: ResultsStore = ResultsStore(tmp_path / "data")
-        store.earlier_archive_path.parent.mkdir()
-        _ = store.earlier_archive_path.write_bytes(b"not a zip file")
+        archive_path: Path = tmp_path / "data" / ResultsStore.EARLIER_FILE_NAME
+        archive_path.parent.mkdir()
+        _ = archive_path.write_bytes(b"not a zip file")
         kept_path: Path = store.set_aside()
-        assert not store.earlier_archive_path.exists()
+        assert not archive_path.exists()
         assert kept_path.read_bytes() == b"not a zip file"
 
     def test_unreadable_results_folder_is_set_aside(self, tmp_path: Path) -> None:

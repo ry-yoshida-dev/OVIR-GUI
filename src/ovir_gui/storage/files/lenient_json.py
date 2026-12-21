@@ -1,6 +1,8 @@
 from pathlib import Path
 
-from file_handler import JsonFile, JsonObject, JsonValue
+from file_handler import JsonFile
+
+from ...data_types import JsonObject, JsonValue
 
 
 class LenientJsonFile:

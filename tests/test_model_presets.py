@@ -39,14 +39,14 @@ class TestModelPresets:
 
     @pytest.mark.parametrize("preset", CATALOG.presets, ids=lambda preset: preset.label)
     def test_preset_is_read(self, preset: ModelPreset) -> None:
-        model: RecognitionModel = ModelSelector.read_preset(preset)
+        model: RecognitionModel = ModelRegistry.read_preset(preset)
         assert model.precision in model.supported_precisions
         assert model.loading_signature()
         assert model.as_setup().backend == preset.backend
 
     @pytest.mark.parametrize("preset", CATALOG.presets, ids=lambda preset: preset.label)
     def test_setup_survives_its_flat_form(self, preset: ModelPreset) -> None:
-        model: RecognitionModel = ModelSelector.read_preset(preset)
+        model: RecognitionModel = ModelRegistry.read_preset(preset)
         setup: ModelSetup = model.as_setup()
         assert type(setup.overrides) is model.OVERRIDES
         assert model.setup_of(setup.as_selection()) == setup
@@ -72,7 +72,7 @@ class TestModelPresets:
         ids=lambda preset: preset.label,
     )
     def test_segmentation_mode_decides_prompting(self, preset: ModelPreset) -> None:
-        model: RecognitionModel = ModelSelector.read_preset(preset)
+        model: RecognitionModel = ModelRegistry.read_preset(preset)
         mode: SegmentationMode = SegmentationMode.of_backend(preset.backend)
         assert model.prompt_mode is mode.prompt_mode
         assert model.is_sequential is mode.is_sequential
@@ -85,7 +85,7 @@ class TestModelPresets:
     )
     def test_sam3_concepts_take_reference_images(self, backend: str) -> None:
         for preset in CATALOG.presets_of(RecognitionTask.SEGMENTATION, backend):
-            model: RecognitionModel = ModelSelector.read_preset(preset)
+            model: RecognitionModel = ModelRegistry.read_preset(preset)
             assert {QueryKind.TEXT, QueryKind.VISUAL} <= model.supported_query_kinds
 
     @pytest.mark.parametrize(
@@ -148,7 +148,7 @@ class TestModelPresets:
     @pytest.mark.parametrize("preset", CATALOG.presets, ids=lambda preset: preset.label)
     def test_batch_size_is_applied_without_changing_profile(self, preset: ModelPreset) -> None:
         selector: ModelSelector = ModelSelector(CATALOG, DeviceAvailability.detect())
-        base: RecognitionModel = ModelSelector.read_preset(preset)
+        base: RecognitionModel = ModelRegistry.read_preset(preset)
         setup: ModelSetup = base.as_setup()
         if setup.overrides.batch_size is None:
             assert base.batch_size == 1
@@ -160,16 +160,16 @@ class TestModelPresets:
 
     @pytest.mark.parametrize("batch_size", [0, 3, 6])
     def test_batch_size_must_be_power_of_two(self, batch_size: int) -> None:
-        selection: ModelSelection = ModelSelector.read_preset(CATALOG.presets[0]).as_setup().as_selection()
+        selection: ModelSelection = ModelRegistry.read_preset(CATALOG.presets[0]).as_setup().as_selection()
         with pytest.raises(ValueError, match="power of two"):
             _ = replace(selection, batch_size=batch_size)
-        setup: ModelSetup = ModelSelector.read_preset(CATALOG.presets[0]).as_setup()
+        setup: ModelSetup = ModelRegistry.read_preset(CATALOG.presets[0]).as_setup()
         with pytest.raises(ValueError, match="power of two"):
             _ = setup.overrides.with_batch_size(batch_size)
 
     @pytest.mark.parametrize("preset", CATALOG.presets, ids=lambda preset: preset.label)
     def test_missing_batch_size_is_filled_with_preset_value(self, preset: ModelPreset) -> None:
         selector: ModelSelector = ModelSelector(CATALOG, DeviceAvailability.detect())
-        setup: ModelSetup = ModelSelector.read_preset(preset).as_setup()
+        setup: ModelSetup = ModelRegistry.read_preset(preset).as_setup()
         validated: ModelSetup = selector.validated(replace(setup, overrides=setup.overrides.with_batch_size(None)))
         assert validated.overrides.batch_size == setup.overrides.batch_size

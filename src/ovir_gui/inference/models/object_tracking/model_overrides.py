@@ -1,6 +1,7 @@
 from dataclasses import dataclass, replace
 from typing import Self
 
+from ...presets.override_limits import OverrideLimits
 from ...presets.selection import ModelSelection
 from ..model_overrides import ModelOverrides
 
@@ -25,7 +26,7 @@ class ObjectTrackingOverrides(ModelOverrides):
     minimum_presence: float | None = None
 
     def __post_init__(self) -> None:
-        self.check_threshold("minimum_presence", self.minimum_presence)
+        OverrideLimits.check_threshold("minimum_presence", self.minimum_presence)
 
     @classmethod
     def of_selection(cls, selection: ModelSelection) -> Self:

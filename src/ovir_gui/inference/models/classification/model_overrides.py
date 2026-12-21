@@ -3,6 +3,7 @@ from typing import Self
 
 from open_vocabulary_classification import PromptAggregation
 
+from ...presets.override_limits import OverrideLimits
 from ...presets.selection import ModelSelection
 from ..model_overrides import ModelOverrides
 
@@ -41,13 +42,9 @@ class ClassificationOverrides(ModelOverrides):
     batch_size: int | None = None
 
     def __post_init__(self) -> None:
-        if any(size < 2 for size in self.tiling_grid_sizes):
-            raise ValueError(f"tiling_grid_sizes must be at least 2. got {self.tiling_grid_sizes}")
-        if list(self.tiling_grid_sizes) != sorted(set(self.tiling_grid_sizes)):
-            raise ValueError(f"tiling_grid_sizes must be increasing. got {self.tiling_grid_sizes}")
-        if self.text_templates is not None and not self.text_templates:
-            raise ValueError("text_templates must hold at least one template; use ('{}',) for the phrase as it is.")
-        self.check_batch_size(self.batch_size)
+        OverrideLimits.check_tiling_grid_sizes(self.tiling_grid_sizes)
+        OverrideLimits.check_text_templates(self.text_templates)
+        OverrideLimits.check_batch_size(self.batch_size)
 
     @classmethod
     def of_selection(cls, selection: ModelSelection) -> Self:

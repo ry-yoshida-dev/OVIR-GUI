@@ -1,12 +1,9 @@
 from collections.abc import Generator
 from contextlib import AbstractContextManager, contextmanager, nullcontext
-from contextvars import ContextVar
+from contextvars import ContextVar, Token
 from threading import RLock
-from typing import ClassVar, override
+from typing import ClassVar
 
-from httpx2 import Client, Request, Response
-from httpx2._client import USE_CLIENT_DEFAULT, UseClientDefault
-from httpx2._types import AuthTypes
 from huggingface_hub import constants
 
 
@@ -21,7 +18,7 @@ class HubOfflineSwitch:
     """
 
     _lock: ClassVar[RLock] = RLock()
-    _waits_online: ClassVar[ContextVar[bool]] = ContextVar("waits_online", default=False)
+    _is_waiting_online: ClassVar[ContextVar[bool]] = ContextVar("is_waiting_online", default=False)
     _is_later_loading_offline: ClassVar[ContextVar[bool]] = ContextVar("is_later_loading_offline", default=False)
 
     @classmethod
@@ -39,12 +36,12 @@ class HubOfflineSwitch:
             While the hub is offline for the whole process.
         """
         with cls._lock:
-            was_offline: bool = constants.HF_HUB_OFFLINE
+            is_offline_before: bool = constants.HF_HUB_OFFLINE
             constants.HF_HUB_OFFLINE = True
             try:
                 yield
             finally:
-                constants.HF_HUB_OFFLINE = was_offline
+                constants.HF_HUB_OFFLINE = is_offline_before
 
     @classmethod
     @contextmanager
@@ -62,7 +59,7 @@ class HubOfflineSwitch:
         None
             While a later load follows the decision.
         """
-        token = cls._is_later_loading_offline.set(is_offline)
+        token: Token[bool] = cls._is_later_loading_offline.set(is_offline)
         try:
             yield
         finally:
@@ -91,11 +88,11 @@ class HubOfflineSwitch:
         None
             While the requests of this thread wait for the hub to be online again.
         """
-        token = cls._waits_online.set(True)
+        token: Token[bool] = cls._is_waiting_online.set(True)
         try:
             yield
         finally:
-            cls._waits_online.reset(token)
+            cls._is_waiting_online.reset(token)
 
     @classmethod
     def is_set_offline(cls) -> bool:
@@ -121,25 +118,8 @@ class HubOfflineSwitch:
         None
             While the request is sent.
         """
-        if not cls._waits_online.get():
+        if not cls._is_waiting_online.get():
             yield
             return
         with cls._lock:
             yield
-
-
-class HubClient(Client):
-    """Client of ``huggingface_hub`` whose requests made inside ``HubOfflineSwitch.online`` wait to be sent."""
-
-    @override
-    def send(
-        self,
-        request: Request,
-        *,
-        stream: bool = False,
-        auth: AuthTypes | UseClientDefault | None = USE_CLIENT_DEFAULT,
-        follow_redirects: bool | UseClientDefault = USE_CLIENT_DEFAULT,
-    ) -> Response:
-        """Send a request, once no model loads offline if it is made inside ``HubOfflineSwitch.online``."""
-        with HubOfflineSwitch.sending():
-            return super().send(request, stream=stream, auth=auth, follow_redirects=follow_redirects)

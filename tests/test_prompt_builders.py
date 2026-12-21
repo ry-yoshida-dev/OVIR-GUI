@@ -3,7 +3,7 @@ from open_vocabulary_detector import TextQuery
 from PIL import Image
 
 from ovir_gui.inference.models.classification.prompt_builder import ClassifierPromptBuilder
-from ovir_gui.inference.models.detection.prompt_builder import DetectorPromptBuilder
+from ovir_gui.inference.recognition_parts.detector_prompt_builder import DetectorPromptBuilder
 from ovir_gui.prompting import LabeledPrompt, PromptClass, PromptSignature, QueryKind
 from ovir_gui.prompting.reference.image import ReferenceImage
 from ovir_gui.prompting.reference.visual_example import VisualExample

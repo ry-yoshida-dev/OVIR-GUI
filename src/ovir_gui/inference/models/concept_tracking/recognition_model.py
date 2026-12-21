@@ -8,17 +8,17 @@ from open_vocabulary_segmentation import ConceptTrackerSettings, Device, Precisi
 
 from ....prompting import QueryKind
 from ....results import RecognitionTask
+from ...model_settings.engine import EngineSettings
+from ...model_settings.mark_reading import MarkReading
+from ...model_settings.setup import ModelSetup
+from ...model_settings.threshold_controls import ThresholdControls
 from ...presets.model import ModelPreset
 from ...presets.segmentation_mode import SegmentationMode
-from ...presets.segmentation_usage import SegmentationUsage
 from ...profiles.option import ProfileOption
-from ..engine_settings import EngineSettings
 from ..model_overrides import ModelOverrides
 from ..object_tracking.model_overrides import ObjectTrackingOverrides
 from ..object_tracking.recognition_model import ObjectTrackingModel
 from ..recognition_model import RecognitionModel
-from ..setup import ModelSetup
-from ..threshold_controls import ThresholdControls
 from .model_overrides import ConceptTrackingOverrides
 
 if TYPE_CHECKING:
@@ -118,8 +118,7 @@ class ConceptTrackingModel(RecognitionModel):
     @property
     def supported_query_kinds(self) -> frozenset[QueryKind]:
         """Phrases and reference images, and object marks with an object tracker."""
-        mark_kinds: frozenset[QueryKind] = frozenset() if self._mark_model is None else frozenset({QueryKind.MARK})
-        return frozenset({QueryKind.TEXT, QueryKind.VISUAL}) | mark_kinds
+        return frozenset({QueryKind.TEXT, QueryKind.VISUAL}) | MarkReading.query_kinds(self._mark_model)
 
     @property
     def is_sequential(self) -> bool:
@@ -187,29 +186,15 @@ class ConceptTrackingModel(RecognitionModel):
                 else overrides.confidence_threshold
             ),
         )
-        mark_model: ObjectTrackingModel | None = (
-            None
-            if self._mark_model is None
-            else self._mark_model.customized(
-                replace(
-                    self._mark_model.as_setup(),
-                    device=setup.device,
-                    precision=setup.precision,
-                    overrides=ObjectTrackingOverrides(),
-                ),
-                box_detector_of,
-            )
+        mark_model: ObjectTrackingModel | None = MarkReading.customized(
+            self._mark_model, setup, ObjectTrackingOverrides(), box_detector_of
         )
         return ConceptTrackingModel(self.preset, settings, mark_model)
 
     def with_marks_read_by(self, model_of: Callable[[str], RecognitionModel | None]) -> "ConceptTrackingModel":
         """Also follow the objects marked on the frames with the object tracker of the family, if shipped."""
-        mark_model: RecognitionModel | None = model_of(
-            SegmentationUsage.of_backend(self.backend).mark_backend_of(SegmentationUsage.family_of(self.backend))
-        )
-        if not isinstance(mark_model, ObjectTrackingModel):
-            return self
-        return self.with_mark_model(mark_model)
+        mark_model: ObjectTrackingModel | None = MarkReading.found(self.backend, model_of, ObjectTrackingModel)
+        return self if mark_model is None else self.with_mark_model(mark_model)
 
     def build_recognizer(self) -> "Recognizer[ConceptTrackingModel]":
         """Load the concept tracker."""
