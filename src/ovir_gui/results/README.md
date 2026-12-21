@@ -14,4 +14,5 @@ Recognition results. The library-independent types of what a model recognized (p
 | [instance.py](./instance.py) | `RecognizedInstance` is one object a detector or segmenter found. |
 | [instance_mask.py](./instance_mask.py) | `InstanceMask` keeps the pixels of one instance compactly: its bounding box with one bit per pixel. |
 | [pixel_box.py](./pixel_box.py) | `PixelBox` is an axis-aligned box in pixels of the image it was found in. |
+| [pixel_boxes.py](./pixel_boxes.py) | `PixelBoxes` holds several boxes as one array and computes the overlap of every pair with other boxes at once. |
 | [task.py](./task.py) | `RecognitionTask` enumerates what a model recognizes in an image. |

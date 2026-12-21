@@ -3,12 +3,21 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from ovir_gui.analysis import ConfidenceSummary, ProfileComparison, ResultStatistics, SizeDistribution, ThresholdCurve
+from ovir_gui.analysis import (
+    ClassMatrix,
+    ConfidenceSummary,
+    ProfileComparison,
+    ResultStatistics,
+    SizeDistribution,
+    ThresholdCurve,
+)
+from ovir_gui.analysis.finding_table import FindingTable
+from ovir_gui.analysis.statistics.class_ranking import ClassRanking
 from ovir_gui.data_types import ImageSize
 from ovir_gui.media import FrameKey, MediaStamp
 from ovir_gui.prompting import PromptSignature
 from ovir_gui.result_library import StoredResult
-from ovir_gui.results import ClassScore, FrameResult, PixelBox, RecognitionTask, RecognizedInstance
+from ovir_gui.results import ClassScore, FrameResult, InstanceMask, PixelBox, RecognitionTask, RecognizedInstance
 from ovir_gui.review import ClassThresholds, DuplicateSuppression, ReviewFilter
 
 FIRST: FrameKey = FrameKey(Path("/media/first.png"))
@@ -41,6 +50,18 @@ def classification_of(*scores: tuple[str, float]) -> FrameResult:
             for name, score in scores
         ),
     )
+
+
+def masked_instance_of(class_name: str, left: int, right: int) -> RecognizedInstance:
+    """
+    Instance whose box spans 0 to 40 but whose mask covers only the columns from ``left`` to ``right``.
+    """
+    dense = np.zeros((40, 40), dtype=np.bool_)
+    dense[:, left:right] = True
+    dense[0, :] = True
+    mask: InstanceMask | None = InstanceMask.from_dense(dense)
+    assert mask is not None
+    return RecognizedInstance(class_name, class_name, 0.9, mask.box, mask)
 
 
 def stored_of(results: dict[FrameKey, FrameResult]) -> dict[FrameKey, StoredResult]:
@@ -216,3 +237,136 @@ class TestProfileComparison:
         assert comparison.confusion is not None
         assert comparison.confusion.counts == ((0, 1), (0, 1))
         assert comparison.disagreeing_picture_count == 1
+
+    def test_pictures_only_one_profile_recognized_are_left_out(self) -> None:
+        shown: dict[FrameKey, StoredResult] = stored_of(
+            {FIRST: detection_of(instance_of("car", 0.9, 0.0)), SECOND: detection_of(instance_of("car", 0.9, 0.0))}
+        )
+        compared: dict[FrameKey, StoredResult] = stored_of(
+            {SECOND: detection_of(instance_of("car", 0.9, 0.0)), THIRD: detection_of(instance_of("car", 0.9, 0.0))}
+        )
+        comparison: ProfileComparison = ProfileComparison.between(
+            RecognitionTask.DETECTION,
+            shown,
+            compared,
+            ("car",),
+            ReviewFilter(ClassThresholds(), DuplicateSuppression()),
+        )
+        assert comparison.picture_count == 1
+        assert [picture.frame_key for picture in comparison.pictures] == [SECOND]
+        car = comparison.classes[0]
+        assert (car.shown_count, car.compared_count, car.matched_count) == (1, 1, 1)
+        assert comparison.disagreeing_picture_count == 0
+        assert comparison.iou_threshold == 0.5
+
+    def test_classes_only_older_results_report_follow_the_current_ones(self) -> None:
+        shown: dict[FrameKey, StoredResult] = stored_of(
+            {FIRST: detection_of(instance_of("truck", 0.9, 0.0), instance_of("car", 0.9, 100.0))}
+        )
+        compared: dict[FrameKey, StoredResult] = stored_of({FIRST: detection_of(instance_of("lorry", 0.9, 0.0))})
+        comparison: ProfileComparison = ProfileComparison.between(
+            RecognitionTask.DETECTION,
+            shown,
+            compared,
+            ("car", "bus"),
+            ReviewFilter(ClassThresholds(), DuplicateSuppression()),
+        )
+        assert [entry.class_name for entry in comparison.classes] == ["car", "bus", "truck", "lorry"]
+        assert [(entry.shown_only_count, entry.compared_only_count) for entry in comparison.classes] == [
+            (1, 0),
+            (0, 0),
+            (1, 0),
+            (0, 1),
+        ]
+        assert comparison.classes[1].agreement is None
+        assert comparison.pictures[0].unmatched_count == 3
+
+    def test_masks_are_compared_when_both_instances_have_one(self) -> None:
+        shown: dict[FrameKey, StoredResult] = stored_of(
+            {
+                FIRST: detection_of(masked_instance_of("car", 0, 20)),
+                SECOND: detection_of(masked_instance_of("car", 0, 40)),
+                THIRD: detection_of(masked_instance_of("car", 0, 20)),
+            }
+        )
+        compared: dict[FrameKey, StoredResult] = stored_of(
+            {
+                FIRST: detection_of(masked_instance_of("car", 20, 40)),
+                SECOND: detection_of(masked_instance_of("car", 0, 36)),
+                THIRD: detection_of(instance_of("car", 0.9, 0.0)),
+            }
+        )
+        comparison: ProfileComparison = ProfileComparison.between(
+            RecognitionTask.SEGMENTATION,
+            shown,
+            compared,
+            ("car",),
+            ReviewFilter(ClassThresholds(), DuplicateSuppression()),
+        )
+        assert [picture.matched_count for picture in comparison.pictures] == [0, 1, 1]
+        car = comparison.classes[0]
+        assert car.mean_matched_overlap == pytest.approx((1444 / 1600 + 1.0) / 2)
+
+
+class TestClassMatrix:
+    """
+    Pictures shared by two classes are counted in chunks of pictures, the same as all at once.
+    """
+
+    def test_shared_pictures_past_one_chunk(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(ClassMatrix, "PICTURE_CHUNK", 4)
+        generator: np.random.Generator = np.random.default_rng(3)
+        class_names: tuple[str, ...] = ("car", "dog", "bus")
+        frame_keys: list[FrameKey] = [FrameKey(Path(f"/media/{index}.png")) for index in range(11)]
+
+        def results_of() -> dict[FrameKey, StoredResult]:
+            return stored_of(
+                {
+                    frame_key: detection_of(
+                        *(
+                            instance_of(str(generator.choice(class_names)), 0.9, float(position) * 50.0)
+                            for position in range(int(generator.integers(0, 4)))
+                        )
+                    )
+                    for frame_key in frame_keys
+                }
+            )
+
+        review_filter: ReviewFilter = ReviewFilter(ClassThresholds(), DuplicateSuppression())
+        rows: FindingTable = FindingTable.of(results_of(), class_names, review_filter)
+        columns: FindingTable = FindingTable.of(results_of(), class_names, review_filter)
+        expected: list[list[int]] = [[0] * 3 for _ in class_names]
+        for picture in range(len(frame_keys)):
+            row_classes: set[int] = set(rows.class_indices[rows.picture_indices == picture].tolist())
+            column_classes: set[int] = set(columns.class_indices[columns.picture_indices == picture].tolist())
+            for row in row_classes:
+                for column in column_classes:
+                    expected[row][column] += 1
+        assert ClassMatrix.of_shared_pictures(rows, columns).counts == tuple(map(tuple, expected))
+        assert ClassMatrix.of_shared_pictures(rows, rows).counts[0][0] == len(
+            set(rows.picture_indices[rows.class_indices == 0].tolist())
+        )
+
+
+class TestClassRanking:
+    """
+    The two best classes of every classified picture give its margin and a runner-up pair.
+    """
+
+    def test_margins_and_runner_ups(self) -> None:
+        results: list[StoredResult] = list(
+            stored_of(
+                {
+                    FIRST: classification_of(("indoor", 0.2), ("outdoor", 0.7), ("night", 0.1)),
+                    SECOND: classification_of(("indoor", 0.4), ("outdoor", 0.4)),
+                    THIRD: classification_of(("indoor", 0.9)),
+                }
+            ).values()
+        )
+        results.append(stored_of({FIRST: detection_of(instance_of("car", 0.9, 0.0))})[FIRST])
+        results.append(stored_of({FIRST: classification_of(("night", 0.8), ("indoor", 0.3))})[FIRST])
+        ranking: ClassRanking = ClassRanking.of(("indoor", "outdoor"), results)
+        assert ranking.margins[1:4] == (0.0, None, None)
+        assert [ranking.margins[0], ranking.margins[4]] == pytest.approx([0.5, 0.5])
+        assert ranking.runner_ups.class_names == ("indoor", "outdoor")
+        assert ranking.runner_ups.counts == ((0, 1), (1, 0))

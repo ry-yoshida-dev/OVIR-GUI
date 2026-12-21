@@ -89,7 +89,7 @@ class ResultStatistics:
         return cls(
             picture_count=len(results),
             classes=tuple(
-                ClassStatistics.of(name, class_findings, has_sizes=not is_classification)
+                ClassStatistics.of(name, class_findings, is_sized=not is_classification)
                 for name, class_findings in zip(findings.class_names, findings.by_class(), strict=True)
             ),
             pictures=PictureStatistics.of_pictures(findings, ranking.margins, cls.BORDERLINE_MARGIN),

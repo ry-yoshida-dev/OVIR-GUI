@@ -53,7 +53,7 @@ class ClassStatistics:
     sizes: SizeDistribution | None
 
     @classmethod
-    def of(cls, class_name: str, findings: FindingTable, has_sizes: bool) -> "ClassStatistics":
+    def of(cls, class_name: str, findings: FindingTable, is_sized: bool) -> "ClassStatistics":
         """
         Gather the statistics of one class.
 
@@ -63,7 +63,7 @@ class ClassStatistics:
             Class.
         findings : FindingTable
             Every listed finding of the class.
-        has_sizes : bool
+        is_sized : bool
             Whether the findings have an area.
 
         Returns
@@ -85,5 +85,5 @@ class ClassStatistics:
             confidences=ConfidenceSummary.of(findings.confidences),
             kept_confidences=ConfidenceSummary.of(kept.confidences),
             threshold_curve=ThresholdCurve.of(accepted.confidences, accepted.picture_indices),
-            sizes=SizeDistribution.of(kept.areas, kept.area_shares) if has_sizes else None,
+            sizes=SizeDistribution.of(kept.areas, kept.area_shares) if is_sized else None,
         )

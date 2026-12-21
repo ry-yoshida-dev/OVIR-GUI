@@ -1,12 +1,13 @@
 import threading
-import time
 from collections.abc import Generator
 from pathlib import Path
 
 import pytest
+from observed_condition import ObservedCondition
 from PIL import Image
 
 from ovir_gui.media import FrameKey, LoadedPicture, MediaStamp, PictureReadAhead
+from ovir_gui.media.loading import read_ahead as read_ahead_module
 
 STAMP: MediaStamp = MediaStamp(mtime_ns=1, size=1)
 
@@ -37,12 +38,13 @@ class CountedPictures:
             self.is_closed = True
 
 
-def wait_until_read(pictures: CountedPictures, count: int) -> None:
-    deadline: float = time.monotonic() + 10.0
-    while pictures.read_count < count:
-        assert time.monotonic() < deadline, "the pictures were not read"
-        time.sleep(0.001)
-    time.sleep(0.05)
+def observed_reading(monkeypatch: pytest.MonkeyPatch) -> ObservedCondition:
+    """
+    Let the next read-ahead tell when its reading thread is parked, i.e. waits for room and reads nothing more.
+    """
+    condition: ObservedCondition = ObservedCondition("picture-read-ahead")
+    monkeypatch.setattr(read_ahead_module, "Condition", lambda: condition)
+    return condition
 
 
 def is_reading_thread_alive() -> bool:
@@ -64,38 +66,43 @@ class TestPictureReadAhead:
         assert pictures.is_closed
         assert not is_reading_thread_alive()
 
-    def test_no_more_than_the_held_count_is_read_ahead(self) -> None:
+    def test_no_more_than_the_held_count_is_read_ahead(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        reading: ObservedCondition = observed_reading(monkeypatch)
         pictures: CountedPictures = CountedPictures(None)
         with PictureReadAhead(pictures.generate(), 4) as read_ahead:
-            wait_until_read(pictures, 4)
+            reading.wait_until_parked(1)
             assert pictures.read_count == 4
             _ = next(read_ahead)
-            wait_until_read(pictures, 5)
+            reading.wait_until_parked(2)
             assert pictures.read_count == 5
 
-    def test_held_count_can_shrink_while_reading(self) -> None:
+    def test_held_count_can_shrink_while_reading(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        reading: ObservedCondition = observed_reading(monkeypatch)
         pictures: CountedPictures = CountedPictures(None)
         with PictureReadAhead(pictures.generate(), 4) as read_ahead:
-            wait_until_read(pictures, 4)
+            reading.wait_until_parked(1)
+            # Every step wakes the parked reading thread once; it parks again without reading while 2 or more wait.
             read_ahead.hold_at_most(2)
-            for _ in range(2):
+            reading.wait_until_parked(2)
+            for parked_count in (3, 4):
                 _ = next(read_ahead)
-            time.sleep(0.05)
+                reading.wait_until_parked(parked_count)
             assert pictures.read_count == 4
             _ = next(read_ahead)
-            wait_until_read(pictures, 5)
+            reading.wait_until_parked(5)
             assert pictures.read_count == 5
             with pytest.raises(ValueError, match="held_count"):
                 read_ahead.hold_at_most(0)
 
     def test_large_pictures_are_read_ahead_one_at_a_time(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(PictureReadAhead, "MAXIMUM_HELD_BYTES", 100)
+        reading: ObservedCondition = observed_reading(monkeypatch)
         pictures: CountedPictures = CountedPictures(None, side=8)
         with PictureReadAhead(pictures.generate(), 4) as read_ahead:
-            wait_until_read(pictures, 1)
+            reading.wait_until_parked(1)
             assert pictures.read_count == 1
             _ = next(read_ahead)
-            wait_until_read(pictures, 2)
+            reading.wait_until_parked(2)
             assert pictures.read_count == 2
 
     def test_closing_stops_the_reading_without_taking_the_rest(self) -> None:

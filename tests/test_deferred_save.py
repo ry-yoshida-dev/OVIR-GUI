@@ -1,10 +1,11 @@
-import time
 from threading import Event, Thread
-from typing import ClassVar
 
+import pytest
+from contended_lock import ContendedLock
 from manual_task_scheduler import ManualTaskScheduler
 
 from ovir_gui.workspace import DeferredSave
+from ovir_gui.workspace.scheduling import deferred_save as deferred_save_module
 
 
 class TestDeferredSave:
@@ -13,8 +14,6 @@ class TestDeferredSave:
     after it, a failed write is reported, and a write at quit waits for a running write without being overwritten by
     an older one.
     """
-
-    WAIT_SECONDS: ClassVar[float] = 0.2
 
     def setup_method(self) -> None:
         self.scheduler: ManualTaskScheduler = ManualTaskScheduler()
@@ -71,14 +70,18 @@ class TestDeferredSave:
         self.scheduler.run_blocking_work()
         assert self.written == [3]
 
-    def test_save_now_waits_for_a_running_write(self) -> None:
+    def test_save_now_waits_for_a_running_write(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        write_lock: ContendedLock = ContendedLock()
+        monkeypatch.setattr(deferred_save_module, "Lock", lambda: write_lock)
+        started: Event = Event()
         release: Event = Event()
         log: list[str] = []
 
         def slow_write(snapshot: int) -> None:
             log.append(f"start:{snapshot}")
             if snapshot == 1:
-                _ = release.wait(5.0)
+                started.set()
+                assert release.wait(10.0)
             log.append(f"end:{snapshot}")
 
         save: DeferredSave[int] = DeferredSave(self.scheduler, 2.0, lambda: self.state, slow_write, print)
@@ -86,12 +89,11 @@ class TestDeferredSave:
         save.save_soon()
         background: Thread = Thread(target=self.scheduler.run_blocking_work)
         background.start()
-        while not log:
-            time.sleep(0.01)
+        assert started.wait(10.0)
         self.state = 2
         quitting: Thread = Thread(target=save.save_now)
         quitting.start()
-        time.sleep(self.WAIT_SECONDS)
+        assert write_lock.contended.wait(10.0), "save_now did not wait for the running write"
         assert log == ["start:1"]
         release.set()
         background.join()

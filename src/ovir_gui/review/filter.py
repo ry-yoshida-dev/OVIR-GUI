@@ -1,7 +1,11 @@
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from ..results import Finding, FrameResult, LabelMode, PixelBox
+import numpy as np
+
+from ..data_types import BoolArray
+from ..results import Finding, FrameResult, LabelMode, PixelBox, PixelBoxes
 from .class_thresholds import ClassThresholds
 from .duplicate_suppression import DuplicateSuppression
 
@@ -121,19 +125,29 @@ class ReviewFilter:
             (finding for finding in findings if finding.index in reaching),
             key=lambda finding: (-finding.confidence, finding.index),
         )
-        kept: list[tuple[str, PixelBox]] = []
         passing: set[int] = set()
+        boxes_by_class: defaultdict[str, list[PixelBox]] = defaultdict(list)
+        indices_by_class: defaultdict[str, list[int]] = defaultdict(list)
         for finding in candidates:
             if finding.box is None:
                 passing.add(finding.index)
-                continue
-            overlap: float = self.suppression.overlap_threshold_of(finding.class_name)
-            box: PixelBox = finding.box
-            is_duplicate: bool = any(
-                class_name == finding.class_name and kept_box.intersection_over_union(box) > overlap
-                for class_name, kept_box in kept
-            )
-            if not is_duplicate:
-                kept.append((finding.class_name, box))
-                passing.add(finding.index)
+            else:
+                boxes_by_class[finding.class_name].append(finding.box)
+                indices_by_class[finding.class_name].append(finding.index)
+        for class_name, boxes in boxes_by_class.items():
+            passing.update(self._kept_indices(boxes, indices_by_class[class_name], class_name))
         return frozenset(passing)
+
+    def _kept_indices(self, boxes: Sequence[PixelBox], indices: Sequence[int], class_name: str) -> list[int]:
+        # Greedy suppression from the best box: a box goes when it overlaps a box kept before it.
+        boxes_array: PixelBoxes = PixelBoxes.of(boxes)
+        is_overlapping: BoolArray = boxes_array.intersection_over_union(
+            boxes_array
+        ) > self.suppression.overlap_threshold_of(class_name)
+        is_suppressed: BoolArray = np.zeros(len(boxes), dtype=np.bool_)
+        kept: list[int] = []
+        for position, index in enumerate(indices):
+            if not is_suppressed[position]:
+                kept.append(index)
+                is_suppressed |= is_overlapping[position]
+        return kept

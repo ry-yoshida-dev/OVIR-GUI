@@ -57,6 +57,7 @@ class FindingMatches:
     @classmethod
     def of_instances(
         cls,
+        matcher: InstanceMatcher,
         shown: FindingTable,
         compared: FindingTable,
         shown_results: Sequence[StoredResult],
@@ -67,6 +68,8 @@ class FindingMatches:
 
         Parameters
         ----------
+        matcher : InstanceMatcher
+            Matcher deciding how much a pair must overlap.
         shown : FindingTable
             Kept instances of the shown model.
         compared : FindingTable
@@ -81,7 +84,6 @@ class FindingMatches:
         FindingMatches
             Matched pairs, the most overlapping ones of a picture first.
         """
-        matcher: InstanceMatcher = InstanceMatcher()
         pair_counts: list[int] = []
         class_indices: list[IntArray] = [np.empty(0, dtype=np.int64)]
         overlaps: list[FloatArray] = [np.empty(0, dtype=np.float64)]

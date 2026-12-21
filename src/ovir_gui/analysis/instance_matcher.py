@@ -1,52 +1,40 @@
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import ClassVar
 
 import numpy as np
 
 from ..data_types import BoolArray, FloatArray
-from ..results import InstanceMask, RecognizedInstance
+from ..results import InstanceMask, PixelBoxes, RecognizedInstance
 from .overlapping_pairs import OverlappingPairs
 
 
+@dataclass(frozen=True)
 class InstanceMatcher:
     """
     Pairs of instances of one picture overlapping by at least a threshold.
 
     Masks are compared pixel by pixel when both instances have one, boxes otherwise. The boxes of every pair are
     compared at once, and only the masks that could reach the threshold are unpacked.
+
+    Attributes
+    ----------
+    iou_threshold : float
+        Smallest intersection over union of a pair, in ``(0, 1]``.
+
+    Raises
+    ------
+    ValueError
+        If ``iou_threshold`` is outside ``(0, 1]``.
     """
 
     DEFAULT_IOU_THRESHOLD: ClassVar[float] = 0.5
 
-    def __init__(self, iou_threshold: float = DEFAULT_IOU_THRESHOLD) -> None:
-        """
-        Set the threshold.
+    iou_threshold: float = DEFAULT_IOU_THRESHOLD
 
-        Parameters
-        ----------
-        iou_threshold : float, optional
-            Smallest intersection over union of a pair, in ``(0, 1]``.
-
-        Raises
-        ------
-        ValueError
-            If ``iou_threshold`` is outside ``(0, 1]``.
-        """
-        if not 0.0 < iou_threshold <= 1.0:
-            raise ValueError(f"iou_threshold must be in (0, 1]. got {iou_threshold}")
-        self._iou_threshold: float = iou_threshold
-
-    @property
-    def iou_threshold(self) -> float:
-        """
-        Smallest intersection over union of a pair.
-
-        Returns
-        -------
-        float
-            Threshold given at construction.
-        """
-        return self._iou_threshold
+    def __post_init__(self) -> None:
+        if not 0.0 < self.iou_threshold <= 1.0:
+            raise ValueError(f"iou_threshold must be in (0, 1]. got {self.iou_threshold}")
 
     def overlapping(
         self, first: Sequence[RecognizedInstance], second: Sequence[RecognizedInstance], is_compared: BoolArray
@@ -70,7 +58,7 @@ class InstanceMatcher:
         """
         if not is_compared.any():
             return OverlappingPairs.none()
-        overlaps: FloatArray = self._box_overlaps(self._boxes_of(first), self._boxes_of(second))
+        overlaps: FloatArray = self._boxes_of(first).intersection_over_union(self._boxes_of(second))
         first_mask_areas: FloatArray = self._mask_areas_of(first)
         second_mask_areas: FloatArray = self._mask_areas_of(second)
         # A mask IoU is at most the smaller area over the larger one; without both masks the bound is NaN.
@@ -78,14 +66,14 @@ class InstanceMatcher:
             first_mask_areas[:, None], second_mask_areas
         )
         is_masked: BoolArray = ~np.isnan(mask_bounds)
-        is_mask_compared: BoolArray = is_compared & is_masked & (overlaps > 0.0) & (mask_bounds >= self._iou_threshold)
+        is_mask_compared: BoolArray = is_compared & is_masked & (overlaps > 0.0) & (mask_bounds >= self.iou_threshold)
         overlaps[is_masked] = 0.0
         for first_index, second_index in np.argwhere(is_mask_compared).tolist():
             first_mask: InstanceMask | None = first[first_index].mask
             second_mask: InstanceMask | None = second[second_index].mask
             if first_mask is not None and second_mask is not None:
                 overlaps[first_index, second_index] = first_mask.intersection_over_union(second_mask)
-        first_indices, second_indices = np.nonzero(is_compared & (overlaps >= self._iou_threshold))
+        first_indices, second_indices = np.nonzero(is_compared & (overlaps >= self.iou_threshold))
         return OverlappingPairs(first_indices, second_indices, overlaps[first_indices, second_indices])
 
     def matched(
@@ -122,21 +110,11 @@ class InstanceMatcher:
         return candidates.selected(formed)
 
     @staticmethod
-    def _boxes_of(instances: Sequence[RecognizedInstance]) -> FloatArray:
-        return np.array([instance.box.xyxy for instance in instances], dtype=np.float64)
+    def _boxes_of(instances: Sequence[RecognizedInstance]) -> PixelBoxes:
+        return PixelBoxes.of(instance.box for instance in instances)
 
     @staticmethod
     def _mask_areas_of(instances: Sequence[RecognizedInstance]) -> FloatArray:
         return np.array(
             [np.nan if instance.mask is None else instance.mask.area for instance in instances], dtype=np.float64
         )
-
-    @staticmethod
-    def _box_overlaps(first: FloatArray, second: FloatArray) -> FloatArray:
-        left_top: FloatArray = np.maximum(first[:, None, :2], second[:, :2])
-        sizes: FloatArray = np.maximum(0.0, np.minimum(first[:, None, 2:], second[:, 2:]) - left_top)
-        intersections: FloatArray = sizes[..., 0] * sizes[..., 1]
-        first_areas: FloatArray = (first[:, 2] - first[:, 0]) * (first[:, 3] - first[:, 1])
-        second_areas: FloatArray = (second[:, 2] - second[:, 0]) * (second[:, 3] - second[:, 1])
-        unions: FloatArray = first_areas[:, None] + second_areas - intersections
-        return np.divide(intersections, unions, out=np.zeros_like(intersections), where=unions > 0.0)

@@ -85,16 +85,17 @@ class ProfileComparison:
         shown_kept: FindingTable = cls._kept_findings_of(shown_results, tuple(names), review_filter)
         compared_kept: FindingTable = cls._kept_findings_of(compared_results, tuple(names), review_filter)
         is_classification: bool = task is RecognitionTask.CLASSIFICATION
+        matcher: InstanceMatcher = InstanceMatcher()
         matches: FindingMatches = (
             FindingMatches.of_labels(shown_kept, compared_kept)
             if is_classification
             else FindingMatches.of_instances(
-                shown_kept, compared_kept, tuple(shown_results.values()), tuple(compared_results.values())
+                matcher, shown_kept, compared_kept, tuple(shown_results.values()), tuple(compared_results.values())
             )
         )
         return cls(
             picture_count=len(shown_results),
-            iou_threshold=InstanceMatcher.DEFAULT_IOU_THRESHOLD,
+            iou_threshold=matcher.iou_threshold,
             classes=cls._classes_of(shown_kept, compared_kept, matches),
             pictures=cls._pictures_of(shown_kept, compared_kept, matches),
             confusion=ClassMatrix.of_shared_pictures(shown_kept, compared_kept) if is_classification else None,
@@ -175,11 +176,14 @@ class ProfileComparison:
     ) -> tuple[PictureDisagreement, ...]:
         matched_counts: IntArray = np.bincount(matches.picture_indices, minlength=len(shown.frame_keys))
         return tuple(
-            map(
-                PictureDisagreement,
+            PictureDisagreement(
+                frame_key=frame_key, shown_count=shown_count, compared_count=compared_count, matched_count=matched_count
+            )
+            for frame_key, shown_count, compared_count, matched_count in zip(
                 shown.frame_keys,
                 shown.count_by_picture().tolist(),
                 compared.count_by_picture().tolist(),
                 matched_counts.tolist(),
+                strict=True,
             )
         )

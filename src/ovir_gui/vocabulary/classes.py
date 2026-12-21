@@ -71,16 +71,20 @@ class ClassVocabulary:
         definitions : Iterable[ClassDefinition]
             Classes in class-id order.
         """
-        self._classes = []
+        classes: list[ClassDefinition] = []
+        used_names: set[str] = set()
+        used_phrases: set[str] = set()
         for definition in definitions:
-            if self.index_of(definition.name) is not None:
+            name_key: str = definition.name.casefold()
+            if name_key in used_names:
                 continue
-            used_phrases: frozenset[str] = self._used_phrases()
-            self._classes.append(
-                definition.with_text_queries(
-                    tuple(phrase for phrase in definition.text_queries if phrase.casefold() not in used_phrases)
-                )
+            used_names.add(name_key)
+            free_phrases: tuple[str, ...] = tuple(
+                phrase for phrase in definition.text_queries if phrase.casefold() not in used_phrases
             )
+            used_phrases.update(phrase.casefold() for phrase in free_phrases)
+            classes.append(definition.with_text_queries(free_phrases))
+        self._classes = classes
 
     def insert(self, position: int, definition: ClassDefinition) -> None:
         """
