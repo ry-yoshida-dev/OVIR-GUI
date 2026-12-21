@@ -144,6 +144,7 @@ class PageStateBuilder:
             "last_export": self._export_report(workspace.exports.last_export),
             "upload_directory": str(workspace.upload_directory),
             "accepted_suffixes": list(MediaKind.accepted_suffixes()),
+            "image_suffixes": [*sorted(MediaKind.IMAGE.suffixes)],
         }
 
     @staticmethod

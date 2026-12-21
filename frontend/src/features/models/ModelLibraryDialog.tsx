@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import type {
   ModelBenchmark,
@@ -12,21 +12,21 @@ import { formattedByteSize } from "@/domain/numbers";
 import { promptInputKindsOf, promptInputsAcross } from "@/domain/promptInputs";
 import { Dialog } from "@/components/Dialog";
 import { useDialogs } from "@/components/DialogHost";
-import { TrashGlyph } from "@/components/Glyphs";
+import { TrashGlyph } from "@/components/glyphs/TrashGlyph";
 import { type BenchmarkPoint, ModelBenchmarkChart } from "./ModelBenchmarkChart";
 
 type SortKey = "catalog" | "lvis_ap" | "gflops";
 
 interface ModelRow {
-  key: string;
-  family: string;
-  preset: PresetEntry;
-  catalogIndex: number;
+  readonly key: string;
+  readonly family: string;
+  readonly preset: PresetEntry;
+  readonly catalogIndex: number;
 }
 
 interface SortOrder {
-  key: SortKey;
-  isAscending: boolean;
+  readonly key: SortKey;
+  readonly isAscending: boolean;
 }
 
 interface ModelLibraryDialogProps {
@@ -47,6 +47,10 @@ function sortValueOf(row: ModelRow, key: SortKey): number | null {
       return row.preset.benchmark?.lvis_ap ?? null;
     case "gflops":
       return row.preset.benchmark?.gflops ?? null;
+    default: {
+      const unknown: never = key;
+      throw new TypeError(`Unknown sort key: ${String(unknown)}`);
+    }
   }
 }
 
@@ -83,7 +87,7 @@ export function ModelLibraryDialog({
   call,
   onSelectPreset,
   onClose,
-}: ModelLibraryDialogProps) {
+}: ModelLibraryDialogProps): ReactNode {
   const dialogs = useDialogs();
   const [storedWeights, setStoredWeights] = useState<ReadonlyMap<
     string,
@@ -261,14 +265,14 @@ export function ModelLibraryDialog({
       <div ref={tableWrap} className="table-wrap model-library-table">
         <table className="data-table">
           <colgroup>
-            <col style={{ width: 210 }} />
+            <col className="model-column" />
             {inputs.map((input) => (
-              <col key={input.kind} style={{ width: 72 }} />
+              <col key={input.kind} className="prompt-input-column" />
             ))}
-            {isBenchmarked && <col style={{ width: 76 }} />}
-            {isBenchmarked && <col style={{ width: 76 }} />}
-            <col style={{ width: 340 }} />
-            <col style={{ width: 100 }} />
+            {isBenchmarked && <col className="benchmark-column" />}
+            {isBenchmarked && <col className="benchmark-column" />}
+            <col className="weights-column" />
+            <col className="on-disk-column" />
           </colgroup>
           <thead>
             <tr>

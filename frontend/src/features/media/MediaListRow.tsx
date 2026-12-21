@@ -1,4 +1,4 @@
-import { memo, type MouseEvent } from "react";
+import { memo, type MouseEvent, type ReactElement } from "react";
 import type { MediaEntry } from "@/api/types";
 import { isDeepEqual } from "@/domain/deepEquality";
 import { MediaStatusMark } from "./MediaStatusMark";
@@ -29,7 +29,7 @@ export const MediaListRow = memo(
     onSelect,
     onCheck,
     onOpenMenu,
-  }: MediaListRowProps) {
+  }: MediaListRowProps): ReactElement {
     return (
       <div
         data-path={entry.path}

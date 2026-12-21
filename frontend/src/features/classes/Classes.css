@@ -3,8 +3,7 @@
   width: auto;
 }
 
-.class-tree.is-unused,
-.form-grid > label.is-unavailable {
+.class-tree.is-unused {
   opacity: 0.45;
 }
 
@@ -275,3 +274,30 @@
   height: 48px;
 }
 
+.reference-title-swatch {
+  display: inline-block;
+  vertical-align: -1px;
+}
+
+.drop-zone.reference-drop-zone {
+  max-width: none;
+  border-color: var(--border-strong);
+}
+
+.drop-zone.reference-drop-zone.is-drag-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.reference-drop-title {
+  font-weight: 600;
+}
+
+.reference-stage {
+  position: relative;
+  flex: 1;
+  min-height: 360px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--canvas);
+}

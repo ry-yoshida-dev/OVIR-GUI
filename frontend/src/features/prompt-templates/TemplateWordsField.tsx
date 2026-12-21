@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ReactElement, useRef, useState } from "react";
 import { filledWith, templateOf, type TemplateWords, wordsOf } from "@/domain/textTemplate";
 
 interface TemplateWordsFieldProps {
@@ -31,7 +31,7 @@ export function TemplateWordsField({
   isDisabled,
   isFocusedAtStart = false,
   onCommit,
-}: TemplateWordsFieldProps) {
+}: TemplateWordsFieldProps): ReactElement {
   const committed = template === null ? NO_WORDS : wordsOf(template);
   const [words, setWords] = useState<TemplateWords>(committed);
   const [isFocused, setIsFocused] = useState(isFocusedAtStart);

@@ -1,5 +1,6 @@
+import type { ReactElement } from "react";
 import type { ExemplarEntry } from "@/api/types";
-import { TrashGlyph } from "@/components/Glyphs";
+import { TrashGlyph } from "@/components/glyphs/TrashGlyph";
 
 interface ExemplarBarProps {
   readonly exemplar: ExemplarEntry;
@@ -11,7 +12,7 @@ interface ExemplarBarProps {
 /**
  * Bar next to the chosen exemplar box: which box it is, and buttons to let it go or remove it.
  */
-export function ExemplarBar({ exemplar, color, onDone, onRemove }: ExemplarBarProps) {
+export function ExemplarBar({ exemplar, color, onDone, onRemove }: ExemplarBarProps): ReactElement {
   return (
     <div className="object-bar">
       <span className="object-bar-name">

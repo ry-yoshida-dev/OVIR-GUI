@@ -1,8 +1,8 @@
 export const PLAIN_TEMPLATE = "{}";
 
 export interface TemplateWords {
-  before: string;
-  after: string;
+  readonly before: string;
+  readonly after: string;
 }
 
 const SLOT = "{}";

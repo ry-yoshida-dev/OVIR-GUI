@@ -1,4 +1,4 @@
-import {
+import { type ReactElement,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -6,8 +6,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
-} from "react";
+  useState, } from "react";
 import type { Box } from "@/api/types";
 import type { AnchoredContent } from "./viewerDrawing";
 import type { ShownPicture } from "@/domain/annotatedSnapshot";
@@ -70,7 +69,7 @@ export function ZoomableImage({
   banner = null,
   anchored = null,
   shownPictureRef,
-}: ZoomableImageProps) {
+}: ZoomableImageProps): ReactElement {
   const container = useRef<HTMLDivElement>(null);
   const overlay = useRef<SVGGElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);

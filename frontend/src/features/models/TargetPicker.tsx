@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import type { SegmentationTargetValue, SegmentationUsage } from "@/api/types";
 import { PicturePicker } from "@/components/PicturePicker";
-import { Car, CarMask, Picture, Placed, Tag } from "@/features/canvas/CarPictures";
+import { CarMask } from "@/features/canvas/car-pictures/CarMask";
+import { Picture } from "@/features/canvas/car-pictures/Picture";
+import { Tag } from "@/features/canvas/car-pictures/Tag";
+import { TwoCars } from "./TwoCars";
 
 interface TargetPickerProps {
   readonly usage: SegmentationUsage;
@@ -9,28 +12,11 @@ interface TargetPickerProps {
   readonly onChoose: (target: SegmentationTargetValue) => void;
 }
 
-const LEFT_CAR = { x: -4.8, y: 9, scale: 0.6 };
-const RIGHT_CAR = { x: 30.4, y: 9, scale: 0.6 };
 const USES_PROMPTS: Record<SegmentationTargetValue, boolean> = {
   all_matches: true,
   single_match: true,
   everything: false,
 };
-
-function TwoCars({ masks }: { readonly masks: readonly [ReactNode, ReactNode] }) {
-  return (
-    <>
-      <Placed {...LEFT_CAR}>
-        <Car />
-        {masks[0]}
-      </Placed>
-      <Placed {...RIGHT_CAR}>
-        <Car />
-        {masks[1]}
-      </Placed>
-    </>
-  );
-}
 
 /** What each target segments, on two cars whose class prompt is "car". */
 const TARGET_PICTURES: Record<SegmentationTargetValue, ReactNode> = {
@@ -60,7 +46,7 @@ const TARGET_PICTURES: Record<SegmentationTargetValue, ReactNode> = {
  * Field choosing what a segmentation model segments, opening a table that pictures each target and marks which use
  * the class prompts. Targets the model cannot run stay listed but disabled.
  */
-export function TargetPicker({ usage, isDisabled, onChoose }: TargetPickerProps) {
+export function TargetPicker({ usage, isDisabled, onChoose }: TargetPickerProps): ReactNode {
   return (
     <PicturePicker
       label="Target"

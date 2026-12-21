@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { onPressKeys } from "@/behaviors/pressKeys";
-import { ChevronGlyph } from "./Glyphs";
+import { ChevronGlyph } from "./glyphs/ChevronGlyph";
 import "./Section.css";
 
 interface SectionProps {
@@ -16,7 +16,7 @@ interface SectionProps {
   readonly children: ReactNode;
 }
 
-export function Section({ title, icon, count, note, isCollapsed, onToggle, isStretched = false, isFlush = false, actions, children }: SectionProps) {
+export function Section({ title, icon, count, note, isCollapsed, onToggle, isStretched = false, isFlush = false, actions, children }: SectionProps): ReactElement {
   return (
     <section className={`section${isStretched && !isCollapsed ? " stretched" : ""}${isCollapsed ? " collapsed" : ""}`}>
       <div

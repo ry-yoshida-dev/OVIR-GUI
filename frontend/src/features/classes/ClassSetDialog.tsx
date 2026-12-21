@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { api, attempt, errorMessage } from "@/api/client";
 import type { ClassSetState } from "@/api/types";
 import { downloadFrom } from "@/behaviors/download";
@@ -16,7 +16,7 @@ interface ClassSetDialogProps {
   readonly onClose: () => void;
 }
 
-export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSetDialogProps) {
+export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSetDialogProps): ReactNode {
   const dialogs = useDialogs();
   const [search, setSearch] = useState("");
   const [selectedName, setSelectedName] = useState<string | null>(classSet.name || null);

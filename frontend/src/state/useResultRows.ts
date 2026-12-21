@@ -16,31 +16,31 @@ import {
 } from "@/domain/resultTable";
 
 interface ResultRowsOptions {
-  results: ResultsPayload | null;
-  belowMinimum: BelowMinimumStyle;
-  task: TaskValue;
+  readonly results: ResultsPayload | null;
+  readonly belowMinimum: BelowMinimumStyle;
+  readonly task: TaskValue;
 }
 
 export interface ScopedRows {
-  inScope: readonly TableRow[];
-  listed: readonly TableRow[];
+  readonly inScope: readonly TableRow[];
+  readonly listed: readonly TableRow[];
 }
 
 export interface ResultRows {
-  rows: readonly TableRow[];
-  images: ScopedRows;
-  videos: ScopedRows;
-  imageExportRows: readonly TableRow[];
-  videoExportRows: readonly TableRow[];
-  listed: Map<string, Set<number>>;
-  isFiltered: boolean;
-  filter: TableFilter;
-  setFilter: (filter: TableFilter) => void;
-  order: SortOrder | null;
-  setOrder: (order: SortOrder | null) => void;
-  selectedRowKey: string | null;
-  selectedRow: TableRow | null;
-  setSelectedRowKey: (key: string | null) => void;
+  readonly rows: readonly TableRow[];
+  readonly images: ScopedRows;
+  readonly videos: ScopedRows;
+  readonly imageExportRows: readonly TableRow[];
+  readonly videoExportRows: readonly TableRow[];
+  readonly listed: Map<string, Set<number>>;
+  readonly isFiltered: boolean;
+  readonly filter: TableFilter;
+  readonly setFilter: (filter: TableFilter) => void;
+  readonly order: SortOrder | null;
+  readonly setOrder: (order: SortOrder | null) => void;
+  readonly selectedRowKey: string | null;
+  readonly selectedRow: TableRow | null;
+  readonly setSelectedRowKey: (key: string | null) => void;
 }
 
 function useScopedRows(

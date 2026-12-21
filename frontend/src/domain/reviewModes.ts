@@ -3,13 +3,13 @@ export type ReviewModeValue = "confidence" | "similarity" | "overlap";
 export type HistogramHighlight = "at-or-above" | "below";
 
 export interface ReviewMode {
-  value: ReviewModeValue;
-  title: string;
-  step: number;
-  minimum: number;
-  maximum: number;
-  highlight: HistogramHighlight;
-  valueHint: string;
+  readonly value: ReviewModeValue;
+  readonly title: string;
+  readonly step: number;
+  readonly minimum: number;
+  readonly maximum: number;
+  readonly highlight: HistogramHighlight;
+  readonly valueHint: string;
 }
 
 const REVIEW_MODES: Record<ReviewModeValue, ReviewMode> = {

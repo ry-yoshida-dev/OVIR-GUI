@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { RankedScore } from "@/api/types";
 import { clamp } from "@/domain/numbers";
 
@@ -6,7 +7,7 @@ interface ScoreSpectrumProps {
   readonly colorOf: (className: string) => string;
 }
 
-export function ScoreSpectrum({ scores, colorOf }: ScoreSpectrumProps) {
+export function ScoreSpectrum({ scores, colorOf }: ScoreSpectrumProps): ReactNode {
   if (scores.length === 0) return null;
   return (
     <div className="score-spectrum" aria-hidden="true">

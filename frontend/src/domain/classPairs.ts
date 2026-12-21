@@ -1,9 +1,9 @@
 import type { ClassMatrixPayload } from "@/api/types";
 
 export interface ClassPair {
-  first: string;
-  second: string;
-  count: number;
+  readonly first: string;
+  readonly second: string;
+  readonly count: number;
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Notice } from "@/state/useWorkspace";
 
 interface NoticesProps {
@@ -8,7 +9,7 @@ interface NoticesProps {
 /**
  * Stack of notices pushed by the server and of errors with no control to show them at, each dismissed on its own.
  */
-export function Notices({ notices, onDismiss }: NoticesProps) {
+export function Notices({ notices, onDismiss }: NoticesProps): ReactNode {
   if (notices.length === 0) return null;
   return (
     <div className="notices" role="status">

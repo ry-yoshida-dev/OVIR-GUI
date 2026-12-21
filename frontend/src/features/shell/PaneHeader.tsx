@@ -8,7 +8,7 @@ interface PaneHeaderProps {
   readonly children?: ReactNode;
 }
 
-export function PaneHeader({ title, leading, navigation, children }: PaneHeaderProps) {
+export function PaneHeader({ title, leading, navigation, children }: PaneHeaderProps): ReactNode {
   const heading = (
     <h2 className="pane-title" title={title}>
       {title}

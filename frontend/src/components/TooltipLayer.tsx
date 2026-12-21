@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactElement, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { placeAtAnchor, type ViewportPosition } from "@/domain/viewportPlacement";
 import "./TooltipLayer.css";
 
@@ -55,7 +55,7 @@ function restoreTitle(anchor: HTMLElement): void {
  * `waits-for-job` group shows the title of the group beside itself, which says why it is disabled. A control
  * reached with the keyboard shows its tooltip too.
  */
-export function TooltipLayer() {
+export function TooltipLayer(): ReactElement | null {
   const [shown, setShown] = useState<ShownTooltip | null>(null);
   const [position, setPosition] = useState<ViewportPosition | null>(null);
   const bubble = useRef<HTMLDivElement>(null);

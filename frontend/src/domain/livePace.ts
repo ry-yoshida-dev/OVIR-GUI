@@ -1,6 +1,6 @@
 interface FrontierSample {
-  at: number;
-  frontier: number;
+  readonly at: number;
+  readonly frontier: number;
 }
 
 /**

@@ -3,6 +3,19 @@
   font-weight: 650;
 }
 
+/* Header row of a panel with no padding of its own, e.g. a panel beside a pane. */
+.popover-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.popover-header .grow {
+  flex: 1;
+}
+
 .popover {
   position: fixed;
   z-index: var(--layer-floating);

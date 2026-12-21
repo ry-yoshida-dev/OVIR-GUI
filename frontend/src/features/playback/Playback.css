@@ -395,3 +395,30 @@
   text-anchor: middle;
 }
 
+.chart-legend,
+.chart-axis,
+.chart-plot {
+  height: var(--count-chart-height);
+}
+
+.video-hud-outdated {
+  color: var(--warning);
+}
+
+.video-event-class-column {
+  width: 34%;
+}
+
+.video-event-start-column,
+.video-event-end-column {
+  width: 16%;
+}
+
+.video-event-length-column,
+.video-event-peak-column {
+  width: 12%;
+}
+
+.video-event-maximum-column {
+  width: 10%;
+}

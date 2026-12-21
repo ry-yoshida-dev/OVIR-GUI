@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import type { ModelSelection, ModelState, SegmentationTargetValue } from "@/api/types";
 import type { Call } from "@/behaviors/useActionRunner";
 import { useDraftValue } from "@/behaviors/useDraftValue";
+import { RenderErrorBoundary } from "@/components/RenderErrorBoundary";
 import { ModelLibraryDialog } from "./ModelLibraryDialog";
 import { SegmentationUsageFields } from "./SegmentationUsageFields";
 import { AggregationField } from "@/features/aggregation/AggregationField";
@@ -29,7 +30,7 @@ export function ModelPanel({
   onSelectPreset,
   onSelectUsage,
   onSettingsChange,
-}: ModelPanelProps) {
+}: ModelPanelProps): ReactNode {
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const isDisabled = disabledReason !== null;
   const selection = model.selection;
@@ -51,9 +52,8 @@ export function ModelPanel({
   });
   return (
     <div
-      className={isDisabled ? "waits-for-job" : undefined}
+      className={isDisabled ? "model-panel waits-for-job" : "model-panel"}
       title={disabledReason ?? undefined}
-      style={{ display: "flex", flexDirection: "column", gap: 8 }}
     >
       <div className="form-grid">
         <span>Backend / Preset</span>
@@ -101,12 +101,14 @@ export function ModelPanel({
         )}
       </div>
       {isLibraryOpen && (
-        <ModelLibraryDialog
-          model={model}
-          call={call}
-          onSelectPreset={onSelectPreset}
-          onClose={() => setIsLibraryOpen(false)}
-        />
+        <RenderErrorBoundary subject="The models" dialog={{ title: "Models", onClose: () => setIsLibraryOpen(false) }}>
+          <ModelLibraryDialog
+            model={model}
+            call={call}
+            onSelectPreset={onSelectPreset}
+            onClose={() => setIsLibraryOpen(false)}
+          />
+        </RenderErrorBoundary>
       )}
     </div>
   );

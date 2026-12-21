@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ConnectionState } from "@/state/useWorkspace";
 
 interface ConnectionIndicatorProps {
@@ -8,7 +9,7 @@ interface ConnectionIndicatorProps {
 /**
  * Warns while the view cannot be kept current: the connection is lost, or the server fails to answer.
  */
-export function ConnectionIndicator({ connection, loadError }: ConnectionIndicatorProps) {
+export function ConnectionIndicator({ connection, loadError }: ConnectionIndicatorProps): ReactNode {
   if (connection === "open" && loadError === null) return null;
   return connection === "open" ? (
     <span className="connection-lost" role="status" title={`The view may be out of date: ${loadError}`}>

@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { ScoreHistogram } from "@/domain/scoreHistogram";
 import { HistogramBars } from "@/components/HistogramBars";
 import { ScoreChartLabel } from "./ScoreChartLabel";
@@ -25,7 +26,7 @@ export function DistributionChartRow({
   isExpandable = false,
   isExpanded = false,
   onToggleExpanded,
-}: DistributionChartRowProps) {
+}: DistributionChartRowProps): ReactElement {
   const height = CHART_HEIGHTS[level];
   return (
     <div className={`score-chart-row ${level}`}>

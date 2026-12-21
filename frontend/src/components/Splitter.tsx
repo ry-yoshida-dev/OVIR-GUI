@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useRef } from "react";
+import { type KeyboardEvent, type ReactElement, useRef } from "react";
 import { usePointerDrag } from "@/behaviors/usePointerDrag";
 import "./Splitter.css";
 
@@ -18,7 +18,7 @@ const COARSE_KEY_STEP = 50;
 /**
  * Divider between two panes, dragged or moved with the arrow keys, in larger steps with Shift.
  */
-export function Splitter({ label, size, minimum, maximum, onResize, isHorizontal = false }: SplitterProps) {
+export function Splitter({ label, size, minimum, maximum, onResize, isHorizontal = false }: SplitterProps): ReactElement {
   const last = useRef(0);
   const drag = usePointerDrag<HTMLDivElement>({
     onDrag: (event) => {

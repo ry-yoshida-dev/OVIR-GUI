@@ -1,9 +1,11 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import type { ExportPurposeValue } from "@/api/types";
-import { AnnotationsGlyph, ClassFoldersGlyph, CropGlyph } from "@/components/Glyphs";
+import { AnnotationsGlyph } from "@/components/glyphs/AnnotationsGlyph";
+import { ClassFoldersGlyph } from "@/components/glyphs/ClassFoldersGlyph";
+import { CropGlyph } from "@/components/glyphs/CropGlyph";
 
 interface ExportPurposeCardsProps {
-  readonly purposes: { value: ExportPurposeValue; label: string; description: string }[];
+  readonly purposes: readonly { readonly value: ExportPurposeValue; readonly label: string; readonly description: string }[];
   readonly selected: ExportPurposeValue;
   readonly onSelect: (purpose: ExportPurposeValue) => void;
 }
@@ -17,7 +19,7 @@ const PURPOSE_GLYPHS: Record<ExportPurposeValue, ReactNode> = {
 /**
  * Cards choosing what an export gives: files listing the findings, cropped objects or class folders.
  */
-export function ExportPurposeCards({ purposes, selected, onSelect }: ExportPurposeCardsProps) {
+export function ExportPurposeCards({ purposes, selected, onSelect }: ExportPurposeCardsProps): ReactElement {
   return (
     <div className="export-purposes" role="radiogroup" aria-label="What to export">
       {purposes.map((purpose) => (

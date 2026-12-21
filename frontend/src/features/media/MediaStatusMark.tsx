@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { MediaEntry } from "@/api/types";
 
 interface MediaStatusMarkProps {
@@ -8,7 +9,7 @@ interface MediaStatusMarkProps {
 /**
  * Mark before a media file's name: a check once every picture is inferred, a warning for outdated or failed results, nothing otherwise.
  */
-export function MediaStatusMark({ entry, isInferring }: MediaStatusMarkProps) {
+export function MediaStatusMark({ entry, isInferring }: MediaStatusMarkProps): ReactElement {
   if (isInferring)
     return (
       <svg className="media-status-mark inferring" viewBox="0 0 16 16" aria-hidden="true">
@@ -43,5 +44,9 @@ export function MediaStatusMark({ entry, isInferring }: MediaStatusMarkProps) {
           <circle cx="8" cy="11.3" r="1" fill="var(--panel)" />
         </svg>
       );
+    default: {
+      const unknown: never = entry.state;
+      throw new TypeError(`Unknown media state: ${String(unknown)}`);
+    }
   }
 }

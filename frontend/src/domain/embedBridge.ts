@@ -1,90 +1,68 @@
 import type { ObjectDocument } from "@/api/types";
 import { EditQueue } from "./editQueue";
+import { errorMessage } from "./errorMessage";
+import { arrayOf, isRecord, isString, nullable, optional } from "./guards";
 
 export const EMBED_PROTOCOL_VERSION = 1;
 
 export interface EmbedHandlers {
-  open: (paths: readonly string[], shownPath: string | null) => Promise<void>;
-  show: (path: string, frame: number | null) => Promise<void>;
-  close: (paths: readonly string[]) => Promise<void>;
-  results: (paths: readonly string[] | null) => Promise<ObjectDocument>;
+  readonly open: (paths: readonly string[], shownPath: string | null) => Promise<void>;
+  readonly show: (path: string, frame: number | null) => Promise<void>;
+  readonly close: (paths: readonly string[]) => Promise<void>;
+  readonly results: (paths: readonly string[] | null) => Promise<ObjectDocument>;
 }
 
 export type EmbedRequest =
-  | { type: "ovir-gui:open"; paths: string[]; show: string | null }
-  | { type: "ovir-gui:show"; path: string; frame: number | null }
-  | { type: "ovir-gui:close"; paths: string[] }
-  | { type: "ovir-gui:get-results"; paths: string[] | null };
+  | { readonly type: "ovir-gui:open"; readonly paths: readonly string[]; readonly show: string | null }
+  | { readonly type: "ovir-gui:show"; readonly path: string; readonly frame: number | null }
+  | { readonly type: "ovir-gui:close"; readonly paths: readonly string[] }
+  | { readonly type: "ovir-gui:get-results"; readonly paths: readonly string[] | null };
 
 export type EmbedNotice =
-  | { type: "ovir-gui:ready"; version: number }
+  | { readonly type: "ovir-gui:ready"; readonly version: number }
   | {
-      type: "ovir-gui:current-changed";
-      path: string | null;
-      frame: number | null;
+      readonly type: "ovir-gui:current-changed";
+      readonly path: string | null;
+      readonly frame: number | null;
     };
 
-type Fields = Record<string, unknown>;
+const isStrings = arrayOf(isString);
 
-function isFields(value: unknown): value is Fields {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function isFrame(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
 
-function stringsOf(value: unknown): string[] | null {
-  return Array.isArray(value) &&
-    value.every((entry) => typeof entry === "string")
-    ? value
-    : null;
-}
-
-function optionalStringsOf(value: unknown): string[] | null | undefined {
-  return value === undefined || value === null
-    ? null
-    : (stringsOf(value) ?? undefined);
-}
-
-function optionalStringOf(value: unknown): string | null | undefined {
-  return value === undefined || value === null
-    ? null
-    : typeof value === "string"
-      ? value
-      : undefined;
-}
-
-function optionalFrameOf(value: unknown): number | null | undefined {
-  if (value === undefined || value === null) return null;
-  return typeof value === "number" && Number.isInteger(value) && value >= 0
-    ? value
-    : undefined;
-}
+/** Fields a request may leave out or set to null. */
+const isOptionalPath = optional(nullable(isString));
+const isOptionalPaths = optional(nullable(isStrings));
+const isOptionalFrame = optional(nullable(isFrame));
 
 export function parseEmbedRequest(data: unknown): EmbedRequest | string {
-  if (!isFields(data) || typeof data.type !== "string")
+  if (!isRecord(data) || typeof data.type !== "string")
     return "a request needs a string type";
   switch (data.type) {
     case "ovir-gui:open": {
-      const paths = stringsOf(data.paths);
-      const shownPath = optionalStringOf(data.show);
-      if (paths === null || paths.length === 0)
+      const { paths, show } = data;
+      if (!isStrings(paths) || paths.length === 0)
         return "open needs paths: a non-empty list of server paths";
-      if (shownPath === undefined) return "show must be a path";
-      return { type: data.type, paths, show: shownPath };
+      if (!isOptionalPath(show)) return "show must be a path";
+      return { type: data.type, paths, show: show ?? null };
     }
     case "ovir-gui:show": {
-      const frame = optionalFrameOf(data.frame);
-      if (typeof data.path !== "string") return "show needs a path";
-      if (frame === undefined) return "frame must be a non-negative integer";
-      return { type: data.type, path: data.path, frame };
+      const { path, frame } = data;
+      if (!isString(path)) return "show needs a path";
+      if (!isOptionalFrame(frame)) return "frame must be a non-negative integer";
+      return { type: data.type, path, frame: frame ?? null };
     }
     case "ovir-gui:close": {
-      const paths = stringsOf(data.paths);
-      if (paths === null) return "close needs paths: a list of server paths";
+      const { paths } = data;
+      if (!isStrings(paths)) return "close needs paths: a list of server paths";
       return { type: data.type, paths };
     }
     case "ovir-gui:get-results": {
-      const paths = optionalStringsOf(data.paths);
-      if (paths === undefined) return "paths must be a list of server paths";
-      return { type: data.type, paths };
+      const { paths } = data;
+      if (!isOptionalPaths(paths)) return "paths must be a list of server paths";
+      return { type: data.type, paths: paths ?? null };
     }
     default:
       return `unknown request type ${data.type}`;
@@ -131,7 +109,7 @@ export class EmbedBridge {
       return;
     this.parentOrigin = event.origin;
     const requestId =
-      isFields(event.data) && typeof event.data.request_id === "string"
+      isRecord(event.data) && typeof event.data.request_id === "string"
         ? event.data.request_id
         : null;
     const request = parseEmbedRequest(event.data);
@@ -147,7 +125,7 @@ export class EmbedBridge {
       .catch((error: unknown) =>
         this.respond(event.origin, requestId, {
           ok: false,
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         }),
       );
   };
@@ -165,6 +143,10 @@ export class EmbedBridge {
         return null;
       case "ovir-gui:get-results":
         return this.handlers.results(request.paths);
+      default: {
+        const unexpected: never = request;
+        throw new TypeError(`Unexpected embed request: ${JSON.stringify(unexpected)}`);
+      }
     }
   }
 

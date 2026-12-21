@@ -13,8 +13,7 @@ Generic UI primitives shared by features. They know nothing about recognition ta
 | [DialogHost.tsx](DialogHost.tsx) | Host for confirmation and message dialogs opened from anywhere. |
 | [ErrorLayer.css](ErrorLayer.css) | Styles of field errors and error bubbles. |
 | [ErrorLayer.tsx](ErrorLayer.tsx) | Shows the error of an action under the field it was typed in or in a speech bubble at the button or point it started from. |
-| [Glyphs.css](Glyphs.css) | Sizes of the icons. |
-| [Glyphs.tsx](Glyphs.tsx) | Inline SVG icons. |
+| [glyphs/](glyphs/README.md) | Inline SVG icons. |
 | [HistogramBars.css](HistogramBars.css) | Styles of histogram bars. |
 | [HistogramBars.tsx](HistogramBars.tsx) | Bars of a histogram, used by score charts and range filters. |
 | [InfoTip.css](InfoTip.css) | Styles of the info icon and its explanation. |
@@ -23,10 +22,14 @@ Generic UI primitives shared by features. They know nothing about recognition ta
 | [Menu.tsx](Menu.tsx) | Popup menu, operable by arrow keys, and the hook that opens it. |
 | [MixedCheckbox.tsx](MixedCheckbox.tsx) | Checkbox with an indeterminate state for partially checked groups. |
 | [NumberField.tsx](NumberField.tsx) | Numeric input that commits validated values. |
-| [PicturePicker.css](PicturePicker.css) | Styles of picture pickers and their lists. |
-| [PicturePicker.tsx](PicturePicker.tsx) | One-line fields opening a list that pictures each option, choosing one or, with check boxes, several. |
+| [PicturePicker.css](PicturePicker.css) | Styles of picture fields and their lists. |
+| [PictureChecklist.tsx](PictureChecklist.tsx) | One-line field opening a list that pictures each option with a check box, choosing several. |
+| [PictureMenu.tsx](PictureMenu.tsx) | List of a picture field, naming and picturing each option. |
+| [PicturePicker.tsx](PicturePicker.tsx) | One-line field opening a list that pictures each option, choosing one. |
 | [PopoverButton.css](PopoverButton.css) | Styles of popovers. |
 | [PopoverButton.tsx](PopoverButton.tsx) | Button that opens a popover. |
+| [RenderErrorBoundary.css](RenderErrorBoundary.css) | Styles of the message shown in place of a part that failed to render. |
+| [RenderErrorBoundary.tsx](RenderErrorBoundary.tsx) | Keeps a render failure to the pane or dialog it happened in, showing the error there with a Retry button. |
 | [Section.css](Section.css) | Styles of sections, their headers and bodies. |
 | [Section.tsx](Section.tsx) | Collapsible titled section. |
 | [Splitter.css](Splitter.css) | Styles of pane dividers. |

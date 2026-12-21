@@ -7,12 +7,12 @@ import {
 export type GalleryDirection = "left" | "right" | "up" | "down";
 
 export interface TiledGroup {
-  tiles: readonly unknown[];
+  readonly tiles: readonly unknown[];
 }
 
 export interface GalleryPosition {
-  groupIndex: number;
-  tileIndex: number;
+  readonly groupIndex: number;
+  readonly tileIndex: number;
 }
 
 export function directionOf(key: string): GalleryDirection | null {
@@ -142,5 +142,9 @@ export function moveInGallery(
       return stepVertically(groups, columnCounts, position, false);
     case "down":
       return stepVertically(groups, columnCounts, position, true);
+    default: {
+      const unexpected: never = direction;
+      throw new TypeError(`Unexpected gallery direction: ${String(unexpected)}`);
+    }
   }
 }

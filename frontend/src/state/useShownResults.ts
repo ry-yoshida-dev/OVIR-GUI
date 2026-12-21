@@ -18,23 +18,23 @@ import { useTimeline } from "./useTimeline";
 import { useVideoResults } from "./useVideoResults";
 
 interface ShownResultsOptions {
-  state: WorkspaceState | null;
-  results: ResultsPayload | null;
-  resultsVersion: number;
-  current: CurrentPicture | null;
-  isLiveRunning: boolean;
-  position: PlaybackPosition;
-  draftFilter: ReviewFilter | null;
+  readonly state: WorkspaceState | null;
+  readonly results: ResultsPayload | null;
+  readonly resultsVersion: number;
+  readonly current: CurrentPicture | null;
+  readonly isLiveRunning: boolean;
+  readonly position: PlaybackPosition;
+  readonly draftFilter: ReviewFilter | null;
 }
 
 export interface ShownResults {
-  markedResults: ResultsPayload | null;
-  markedFramePayload: FramePayload | null;
-  resultPictureKey: string | null;
-  timeline: TimelinePayload | null;
-  chartedVideo: MediaEntry | null;
-  chartedVideoResults: FrameResultIndex | null;
-  isChartedVideoCurrent: boolean;
+  readonly markedResults: ResultsPayload | null;
+  readonly markedFramePayload: FramePayload | null;
+  readonly resultPictureKey: string | null;
+  readonly timeline: TimelinePayload | null;
+  readonly chartedVideo: MediaEntry | null;
+  readonly chartedVideoResults: FrameResultIndex | null;
+  readonly isChartedVideoCurrent: boolean;
 }
 
 /**

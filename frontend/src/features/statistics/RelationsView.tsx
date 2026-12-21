@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ResultStatisticsPayload } from "@/api/types";
 import { diagonalOf, topPairsOf } from "@/domain/classPairs";
 import type { ClassColors } from "@/domain/frameView";
@@ -19,7 +20,7 @@ const MARGIN_LABEL_EVERY = 4;
  * How classes relate: for instances, which classes cover the same objects and which appear together; for
  * classifications, which class comes second to which and how close the top two scores are.
  */
-export function RelationsView({ statistics, classColors }: RelationsViewProps) {
+export function RelationsView({ statistics, classColors }: RelationsViewProps): ReactNode {
   const coOccurrence = statistics.co_occurrence;
   const picturesWith = (className: string) => diagonalOf(coOccurrence, className);
   return (

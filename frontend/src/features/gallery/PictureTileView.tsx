@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import type { DisplayOptions } from "@/domain/displayOptions";
 import { type ClassColors, classColorOf } from "@/domain/frameView";
+import { galleryTileClassName, galleryTileTitle } from "@/domain/galleryTiles";
 import type { MaskOutlineCache } from "@/domain/maskOutlineCache";
 import type { PictureTile } from "@/domain/pictureGallery";
 import { type FindingRow, frameText, type TableRow } from "@/domain/resultTable";
@@ -22,8 +23,8 @@ interface PictureTileViewProps {
 }
 
 interface ClassCount {
-  className: string;
-  count: number;
+  readonly className: string;
+  readonly count: number;
 }
 
 function classCountsOf(rows: readonly FindingRow[], classColors: ClassColors): ClassCount[] {
@@ -43,15 +44,12 @@ function classCountsOf(rows: readonly FindingRow[], classColors: ClassColors): C
 }
 
 function titleOf(tile: PictureTile, counts: readonly ClassCount[]): string {
-  const lines: string[] = [tile.leadRow.path];
-  const frame = frameText(tile.leadRow.frame, tile.leadRow.seconds);
-  if (frame !== "") lines.push(`Frame ${frame}`);
+  const lines: string[] = [];
   if (tile.leadRow.kind === "status") lines.push(tile.leadRow.text);
   if (tile.isRejected) lines.push("Rejected");
   if (tile.lowestConfidence !== null) lines.push(`Lowest confidence: ${tile.lowestConfidence.toFixed(3)}`);
   for (const { className, count } of counts) lines.push(`${className}: ${count}`);
-  if (tile.leadRow.outdated !== null) lines.push(`Inferred with other classes: ${tile.leadRow.outdated}`);
-  return lines.join("\n");
+  return galleryTileTitle(tile.leadRow, lines);
 }
 
 /**
@@ -69,21 +67,19 @@ export function PictureTileView({
   outlineCache,
   onSelect,
   onOpen,
-}: PictureTileViewProps) {
+}: PictureTileViewProps): ReactNode {
   const outlines = useMaskOutlines(outlineCache, tile.leadRow, isMaskTask && options.isMaskShown);
   const counts = useMemo(() => classCountsOf(tile.pictureRows, classColors), [tile.pictureRows, classColors]);
   const { leadRow } = tile;
   const isStatus = tile.groupRows.length === 0;
-  const classes = [
-    "gallery-tile",
-    isSelected ? "selected" : "",
-    isCurrent ? "current" : "",
-    tile.isRejected ? "rejected" : "",
-    tile.isUncertain ? "uncertain" : "",
-    isStatus ? "status" : "",
-  ]
-    .filter((name) => name !== "")
-    .join(" ");
+  const classes = galleryTileClassName({
+    isSelected,
+    isCurrent,
+    isRejected: tile.isRejected,
+    isBelowMinimum: false,
+    isUncertain: tile.isUncertain,
+    isStatus,
+  });
   const frame = frameText(leadRow.frame, leadRow.seconds);
   return (
     <div

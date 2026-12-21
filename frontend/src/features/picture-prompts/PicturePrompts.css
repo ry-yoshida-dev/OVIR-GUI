@@ -393,3 +393,11 @@
   height: 14px;
 }
 
+
+.prompt-pick-targets {
+  cursor: pointer;
+}
+
+.prompt-drawings {
+  pointer-events: none;
+}

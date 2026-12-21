@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { DrawingTool } from "./usePicturePromptEditor";
 import { commandKeyText } from "@/domain/shortcutText";
 
@@ -8,14 +9,18 @@ interface DrawingHintProps {
   readonly isSequential: boolean;
 }
 
-function PinMark({ isPositive }: { readonly isPositive: boolean }) {
+interface PinMarkProps {
+  readonly isPositive: boolean;
+}
+
+function PinMark({ isPositive }: PinMarkProps): ReactElement {
   return <i className={`hint-pin ${isPositive ? "positive" : "negative"}`} aria-hidden="true" />;
 }
 
 /**
  * One line over the picture saying what the next click or drag does with the chosen tool.
  */
-export function DrawingHint({ tool, activeObjectId, isPointSupported, isSequential }: DrawingHintProps) {
+export function DrawingHint({ tool, activeObjectId, isPointSupported, isSequential }: DrawingHintProps): ReactElement | null {
   if (tool === "exemplar") {
     return (
       <>

@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { useEditableText } from "@/behaviors/useEditableText";
 import { clamp } from "@/domain/numbers";
 
@@ -21,7 +22,7 @@ export function NumberField({
   isDisabled = false,
   width,
   title,
-}: NumberFieldProps) {
+}: NumberFieldProps): ReactElement {
   const { text, setText, reset } = useEditableText(String(value));
   const commit = () => {
     const parsed = Number.parseFloat(text);

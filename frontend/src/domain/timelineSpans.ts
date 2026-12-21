@@ -1,7 +1,7 @@
 export interface TimelineSpan<Value> {
-  startFrame: number;
-  endFrame: number;
-  value: Value;
+  readonly startFrame: number;
+  readonly endFrame: number;
+  readonly value: Value;
 }
 
 /**
@@ -17,8 +17,9 @@ export function joinedSpans<Value>(
   narrowestFrames: number,
   mergedValue: (left: Value, right: Value) => Value,
 ): TimelineSpan<Value>[] {
-  const joined: TimelineSpan<Value>[] = [];
-  let last: TimelineSpan<Value> | null = null;
+  // Spans being joined grow while the later ones are read.
+  const joined: { -readonly [Key in keyof TimelineSpan<Value>]: TimelineSpan<Value>[Key] }[] = [];
+  let last: (typeof joined)[number] | null = null;
   for (const span of spans) {
     if (last !== null) {
       const isContinued = span.startFrame <= last.endFrame && span.value === last.value;

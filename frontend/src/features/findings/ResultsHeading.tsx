@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { onPressKeys } from "@/behaviors/pressKeys";
 
 interface ResultsHeadingProps {
@@ -12,7 +12,7 @@ interface ResultsHeadingProps {
 /**
  * Heading of a results section that folds it away, with the section's own controls beside the title.
  */
-export function ResultsHeading({ title, icon, isCollapsed, onToggle, children }: ResultsHeadingProps) {
+export function ResultsHeading({ title, icon, isCollapsed, onToggle, children }: ResultsHeadingProps): ReactElement {
   return (
     <div
       className={`results-heading${isCollapsed ? " collapsed" : ""}`}

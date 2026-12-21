@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState } from "react";
+import { type CSSProperties, memo, type ReactNode, useMemo, useRef, useState } from "react";
 import { usePointerDrag } from "@/behaviors/usePointerDrag";
 import { type ClassColors, classColorOf } from "@/domain/frameView";
 import { countPathsOf } from "@/domain/countPaths";
@@ -21,16 +21,18 @@ interface CountChartProps {
 }
 
 interface TooltipRow {
-  className: string;
-  count: number;
+  readonly className: string;
+  readonly count: number;
 }
 
 interface CountScale {
-  maximum: number;
-  ticks: readonly number[];
+  readonly maximum: number;
+  readonly ticks: readonly number[];
 }
 
 const CHART_HEIGHT = 140;
+// Hands the height to the legend, axis and plot styles, so that it has one source with the drawing computed here.
+const CHART_HEIGHT_STYLE = { "--count-chart-height": `${CHART_HEIGHT}px` } as CSSProperties;
 const PLOT_WIDTH = 1000;
 const PLOT_TOP = 8;
 const PLOT_BOTTOM = 4;
@@ -77,7 +79,7 @@ export const CountChart = memo(function CountChart({
   onPinClass,
   onToggleClass,
   onSeek,
-}: CountChartProps) {
+}: CountChartProps): ReactNode {
   const plot = useRef<HTMLDivElement>(null);
   const [hoverPosition, setHoverPosition] = useState<number | null>(null);
   const { tracks, events, sampleFrames, sampleEndFrames } = summary;
@@ -127,7 +129,7 @@ export const CountChart = memo(function CountChart({
   const hoverRatio = hoverFrame === null ? 0 : hoverFrame / frameCount;
 
   return (
-    <div className="chart-grid">
+    <div className="chart-grid" style={CHART_HEIGHT_STYLE}>
       <div className="track-corner" />
       <div className="track-ruler">
         {tickSecondsOf(durationSeconds).map((seconds) => (
@@ -136,7 +138,7 @@ export const CountChart = memo(function CountChart({
           </span>
         ))}
       </div>
-      <div className="chart-legend" style={{ height: CHART_HEIGHT }} onMouseLeave={() => onHoverClass(null)}>
+      <div className="chart-legend" onMouseLeave={() => onHoverClass(null)}>
         {tracks.map((track) => {
           const color = classColorOf(classColors, track.className);
           const isHidden = hiddenClasses.has(track.className);
@@ -173,7 +175,7 @@ export const CountChart = memo(function CountChart({
           );
         })}
       </div>
-      <div className="chart-axis" style={{ height: CHART_HEIGHT }}>
+      <div className="chart-axis">
         {scale.ticks.map((tick) => (
           <span key={tick} className="chart-axis-label" style={{ top: yOf(tick, scale) }}>
             {tick}
@@ -183,7 +185,6 @@ export const CountChart = memo(function CountChart({
       <div
         ref={plot}
         className="chart-plot"
-        style={{ height: CHART_HEIGHT }}
         onPointerDown={drag.onPointerDown}
         onPointerMove={(event) => {
           setHoverPosition(

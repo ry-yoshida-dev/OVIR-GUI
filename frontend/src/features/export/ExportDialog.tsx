@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import { api, errorMessage } from "@/api/client";
 import type {
   CropImageFormatValue,
@@ -60,8 +60,8 @@ interface StoredExportOptions {
 }
 
 interface FormatGroup {
-  label: string;
-  formats: ExportFormat[];
+  readonly label: string;
+  readonly formats: ExportFormat[];
 }
 
 const DEFAULT_TASK_EXPORT_OPTIONS: TaskExportOptions = {
@@ -119,11 +119,10 @@ export function ExportDialog({
   onInferAll,
   onDownloadCsv,
   onClose,
-}: ExportDialogProps) {
+}: ExportDialogProps): ReactElement {
   const dialogs = useDialogs();
   const [planError, setPlanError] = useState("");
   const [previewError, setPreviewError] = useState("");
-  const [submitError, setSubmitError] = useState("");
   const [folderError, setFolderError] = useState("");
   const [isBrowsing, setIsBrowsing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -184,7 +183,6 @@ export function ExportDialog({
   const submit = async () => {
     if (previewChoice === undefined) return;
     setIsSubmitting(true);
-    setSubmitError("");
     setFolderError("");
     const isFolderAccepted = await confirmFolder();
     if (!isFolderAccepted) {
@@ -259,7 +257,7 @@ export function ExportDialog({
           </>
         }
       >
-        {[planError, previewError, submitError]
+        {[planError, previewError]
           .filter((message) => message !== "")
           .map((message) => (
             <div key={message} className="error-text">
@@ -406,8 +404,7 @@ export function ExportDialog({
                 <>
                   <span />
                   <button
-                    className="ghost small"
-                    style={{ justifySelf: "start" }}
+                    className="ghost small last-folder-button"
                     onClick={() => chooseFolder(stored.output_directory)}
                   >
                     Use last: {stored.output_directory}

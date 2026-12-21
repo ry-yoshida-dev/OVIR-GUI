@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { onPressKeys } from "@/behaviors/pressKeys";
 import { useMaskOutlines } from "./useMaskOutlines";
 import type { DisplayOptions } from "@/domain/displayOptions";
@@ -50,7 +51,7 @@ export function PictureGalleryInspector({
   onSelectRow,
   onOpen,
   onSetAccepted,
-}: PictureGalleryInspectorProps) {
+}: PictureGalleryInspectorProps): ReactNode {
   const pictureRows = tile?.pictureRows ?? NO_ROWS;
   const outlines = useMaskOutlines(outlineCache, tile?.leadRow ?? null, isMaskTask && options.isMaskShown);
   if (tile === null || imageSource === null) {

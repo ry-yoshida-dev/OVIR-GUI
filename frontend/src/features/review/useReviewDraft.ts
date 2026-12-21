@@ -10,12 +10,12 @@ import type { Call } from "@/behaviors/useActionRunner";
 import { type DraftValue, useDraftValue } from "@/behaviors/useDraftValue";
 
 export interface ReviewDraft {
-  thresholds: DraftValue<Thresholds>;
-  suppression: DraftValue<DuplicateSuppression>;
-  reviewFilter: ReviewFilter | null;
-  draftFilter: ReviewFilter | null;
+  readonly thresholds: DraftValue<Thresholds>;
+  readonly suppression: DraftValue<DuplicateSuppression>;
+  readonly reviewFilter: ReviewFilter | null;
+  readonly draftFilter: ReviewFilter | null;
   /** Sends the changes still waiting, so that they reach the task they were made for before it is switched. */
-  flush: () => Promise<void>;
+  readonly flush: () => Promise<void>;
 }
 
 const COMMIT_DELAY_MILLISECONDS = 120;

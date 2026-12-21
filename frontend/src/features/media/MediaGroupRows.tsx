@@ -1,4 +1,4 @@
-import { type MouseEvent, useEffect, useEffectEvent, useState } from "react";
+import { type ReactElement, type MouseEvent, useEffect, useEffectEvent, useState } from "react";
 import type { MediaEntry, PictureKey } from "@/api/types";
 import { useVisibleRows } from "@/behaviors/useVisibleRows";
 import { scrollTopShowing } from "@/domain/visibleRows";
@@ -32,7 +32,7 @@ export function MediaGroupRows({
   onSelect,
   onCheck,
   onOpenMenu,
-}: MediaGroupRowsProps) {
+}: MediaGroupRowsProps): ReactElement {
   const [rows, setRows] = useState<HTMLDivElement | null>(null);
   const { first, last } = useVisibleRows(scroller, rows, ROW_HEIGHT, entries.length, OVERSCAN);
 

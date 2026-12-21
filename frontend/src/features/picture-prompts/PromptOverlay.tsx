@@ -1,4 +1,4 @@
-import type { PointerEvent } from "react";
+import type { ReactElement, PointerEvent } from "react";
 import type { Box, MarkEntry, PicturePrompt } from "@/api/types";
 import { isSameItem, type PromptItem } from "./promptItem";
 
@@ -38,7 +38,7 @@ interface ChipProps {
 /**
  * Dark label of a drawing, unlike the class-coloured labels of results.
  */
-function Chip({ x, y, unit, sign, text }: ChipProps) {
+function Chip({ x, y, unit, sign, text }: ChipProps): ReactElement {
   const signWidth = sign === null ? 0 : 10;
   const width = (text.length * 6.4 + signWidth + 10) * unit;
   const baseline = y + (CHIP_HEIGHT - 4.5) * unit;
@@ -63,7 +63,13 @@ function Chip({ x, y, unit, sign, text }: ChipProps) {
   );
 }
 
-function OutlinedBox({ box, isDashed, stroke }: { readonly box: Box; readonly isDashed: boolean; readonly stroke: string }) {
+interface OutlinedBoxProps {
+  readonly box: Box;
+  readonly isDashed: boolean;
+  readonly stroke: string;
+}
+
+function OutlinedBox({ box, isDashed, stroke }: OutlinedBoxProps): ReactElement {
   const [left, top, right, bottom] = box;
   const shape = { x: left, y: top, width: right - left, height: bottom - top, vectorEffect: "non-scaling-stroke" } as const;
   return (
@@ -74,7 +80,13 @@ function OutlinedBox({ box, isDashed, stroke }: { readonly box: Box; readonly is
   );
 }
 
-function Pin({ point, isPositive, unit }: { readonly point: [number, number]; readonly isPositive: boolean; readonly unit: number }) {
+interface PinProps {
+  readonly point: [number, number];
+  readonly isPositive: boolean;
+  readonly unit: number;
+}
+
+function Pin({ point, isPositive, unit }: PinProps): ReactElement {
   const [x, y] = point;
   const arm = 3.2 * unit;
   return (
@@ -98,7 +110,12 @@ function Pin({ point, isPositive, unit }: { readonly point: [number, number]; re
   );
 }
 
-function EmphasizedBox({ box, isStrong }: { readonly box: Box; readonly isStrong: boolean }) {
+interface EmphasizedBoxProps {
+  readonly box: Box;
+  readonly isStrong: boolean;
+}
+
+function EmphasizedBox({ box, isStrong }: EmphasizedBoxProps): ReactElement {
   const [left, top, right, bottom] = box;
   return (
     <rect
@@ -124,8 +141,16 @@ function areaOf([left, top, right, bottom]: Box): number {
 }
 
 interface EdgeTarget {
-  item: PromptItem;
-  box: Box;
+  readonly item: PromptItem;
+  readonly box: Box;
+}
+
+interface PickTargetsProps {
+  readonly prompt: PicturePrompt;
+  readonly unit: number;
+  readonly isExemplarShown: boolean;
+  readonly isMarkShown: boolean;
+  readonly onPick: (item: PromptItem) => void;
 }
 
 /**
@@ -138,13 +163,7 @@ function PickTargets({
   isExemplarShown,
   isMarkShown,
   onPick,
-}: {
-  readonly prompt: PicturePrompt;
-  readonly unit: number;
-  readonly isExemplarShown: boolean;
-  readonly isMarkShown: boolean;
-  readonly onPick: (item: PromptItem) => void;
-}) {
+}: PickTargetsProps): ReactElement {
   const pick = (item: PromptItem) => (event: PointerEvent<SVGElement>) => {
     if (event.button !== 0 || event.shiftKey || event.altKey) return;
     event.stopPropagation();
@@ -161,7 +180,7 @@ function PickTargets({
       : []),
   ].sort((left, right) => areaOf(right.box) - areaOf(left.box));
   return (
-    <g style={{ cursor: "pointer" }}>
+    <g className="prompt-pick-targets">
       {edges.map(({ item, box: [left, top, right, bottom] }) => (
         <rect
           key={item.kind === "exemplar" ? `exemplar-${item.index}` : `object-${item.objectId}`}
@@ -208,13 +227,13 @@ export function PromptOverlay({
   selected,
   hovered,
   onPick,
-}: PromptOverlayProps) {
+}: PromptOverlayProps): ReactElement {
   const unit = 1 / scale;
   const emphasisOf = (item: PromptItem): "strong" | "light" | null =>
     isSameItem(item, selected) ? "strong" : isSameItem(item, hovered) ? "light" : null;
   return (
     <>
-      <g style={{ pointerEvents: "none" }}>
+      <g className="prompt-drawings">
         {isExemplarShown &&
           prompt.exemplars.map((exemplar) => {
             const [left, top] = exemplar.box;

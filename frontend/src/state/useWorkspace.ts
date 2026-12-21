@@ -143,6 +143,10 @@ export function useWorkspace(): Workspace {
           case "notice":
             addNotice(event.title, event.message);
             break;
+          default: {
+            const unexpected: never = event;
+            throw new TypeError(`Unexpected server event: ${JSON.stringify(unexpected)}`);
+          }
         }
       };
       socket.onclose = () => {

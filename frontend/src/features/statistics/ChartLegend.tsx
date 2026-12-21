@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 export interface LegendEntry {
-  key: string;
-  label: string;
-  color: string;
-  isLine?: boolean;
+  readonly key: string;
+  readonly label: string;
+  readonly color: string;
+  readonly isLine?: boolean;
 }
 
 interface ChartLegendProps {
@@ -12,7 +13,7 @@ interface ChartLegendProps {
 /**
  * Row of swatches naming the series of a chart.
  */
-export function ChartLegend({ entries }: ChartLegendProps) {
+export function ChartLegend({ entries }: ChartLegendProps): ReactNode {
   return (
     <div className="chart-key">
       {entries.map((entry) => (

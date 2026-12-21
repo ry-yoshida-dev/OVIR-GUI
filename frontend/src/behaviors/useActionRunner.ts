@@ -1,7 +1,6 @@
 import { useCallback } from "react";
 import { attempt, errorMessage } from "@/api/client";
 import type { ActionReply } from "@/api/types";
-import { useDialogs } from "@/components/DialogHost";
 import { reportError, takeOrigin } from "./errorReports";
 
 export type Call = (action: () => Promise<unknown>) => Promise<boolean>;
@@ -10,17 +9,19 @@ export type RunAction = (
   action: (isSkippingApproved: boolean) => Promise<ActionReply>,
 ) => Promise<boolean>;
 
+/** Asks whether to go on with what the server asked approval for, given its message; true goes on. */
+export type Approve = (message: string) => Promise<boolean>;
+
 export interface ActionRunner {
-  call: Call;
-  runAction: RunAction;
+  readonly call: Call;
+  readonly runAction: RunAction;
 }
 
 /**
- * Runs requests to the server, showing their errors beside the control that started them, and asks before skipping
- * reference-only classes.
+ * Runs requests to the server, showing their errors beside the control that started them. An action the server holds
+ * back for approval runs again, skipping what needed it, once `approve` agrees.
  */
-export function useActionRunner(): ActionRunner {
-  const dialogs = useDialogs();
+export function useActionRunner(approve: Approve): ActionRunner {
   const call = useCallback<Call>((action) => {
     const origin = takeOrigin();
     return attempt(action, (message) => reportError(message, origin));
@@ -31,12 +32,7 @@ export function useActionRunner(): ActionRunner {
       try {
         let reply = await action(false);
         if (reply.status === "needs_approval") {
-          const isApproved = await dialogs.confirm({
-            title: "Skip reference-only classes?",
-            message: reply.message,
-            confirmLabel: "Infer Without Them",
-          });
-          if (!isApproved) return false;
+          if (!(await approve(reply.message))) return false;
           reply = await action(true);
         }
         if (reply.status === "rejected") {
@@ -49,7 +45,7 @@ export function useActionRunner(): ActionRunner {
         return false;
       }
     },
-    [dialogs],
+    [approve],
   );
   return { call, runAction };
 }

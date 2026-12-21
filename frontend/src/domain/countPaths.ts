@@ -1,8 +1,8 @@
 import type { ClassTrack, VideoEventSummary } from "./videoEvents";
 
 export interface CountPaths {
-  line: string;
-  area: string;
+  readonly line: string;
+  readonly area: string;
 }
 
 /**

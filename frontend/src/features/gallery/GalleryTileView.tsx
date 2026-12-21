@@ -1,4 +1,6 @@
 import type { GalleryTile } from "@/domain/galleryGroups";
+import type { ReactNode } from "react";
+import { galleryTileClassName, galleryTileTitle } from "@/domain/galleryTiles";
 import { frameText, type TableRow } from "@/domain/resultTable";
 import { ScoreSpectrum } from "./ScoreSpectrum";
 
@@ -17,9 +19,7 @@ interface GalleryTileViewProps {
 const LISTED_SCORE_COUNT = 5;
 
 function titleOf(tile: GalleryTile): string {
-  const lines: string[] = [tile.row.path];
-  const frame = frameText(tile.row.frame, tile.row.seconds);
-  if (frame !== "") lines.push(`Frame ${frame}`);
+  const lines: string[] = [];
   if (tile.finding !== null) {
     if (!tile.finding.is_accepted) lines.push("Rejected");
     if (!tile.finding.is_passing) lines.push("Low confidence: under the Confidence ≥ cut");
@@ -32,8 +32,7 @@ function titleOf(tile: GalleryTile): string {
   }
   const unlistedCount = tile.scores.length - LISTED_SCORE_COUNT;
   if (unlistedCount > 0) lines.push(`+${unlistedCount} more classes`);
-  if (tile.row.outdated !== null) lines.push(`Inferred with other classes: ${tile.row.outdated}`);
-  return lines.join("\n");
+  return galleryTileTitle(tile.row, lines);
 }
 
 /**
@@ -49,21 +48,18 @@ export function GalleryTileView({
   colorOf,
   onSelect,
   onOpen,
-}: GalleryTileViewProps) {
+}: GalleryTileViewProps): ReactNode {
   const { row, finding } = tile;
   const isRejected = finding !== null && !finding.is_accepted;
   const isBelowMinimum = finding !== null && !finding.is_passing;
-  const classes = [
-    "gallery-tile",
-    isSelected ? "selected" : "",
-    isCurrent ? "current" : "",
-    isRejected ? "rejected" : "",
-    isBelowMinimum ? "below-minimum" : "",
-    tile.isUncertain ? "uncertain" : "",
-    finding === null ? "status" : "",
-  ]
-    .filter((name) => name !== "")
-    .join(" ");
+  const classes = galleryTileClassName({
+    isSelected,
+    isCurrent,
+    isRejected,
+    isBelowMinimum,
+    isUncertain: tile.isUncertain,
+    isStatus: finding === null,
+  });
   const frame = frameText(row.frame, row.seconds);
   return (
     <div

@@ -1,7 +1,6 @@
 import type { ColumnDefinition, ColumnKey } from "./resultColumns";
 import { scoreBarsWidthOf } from "./scoreBars";
-import { formatNumber, frameText, type TableRow } from "./resultTable";
-import { templateLabelOf } from "./textTemplate";
+import { cellTextOf, type TableRow } from "./resultTable";
 
 const CHECKBOX_WIDTH = 16;
 const SWATCH_WIDTH = 16;
@@ -11,47 +10,13 @@ const TEMPLATE_SLOT_WIDTH = 14;
 const ROUNDING_SLACK = 2;
 
 export interface ColumnFonts {
-  cell: string;
-  header: string;
+  readonly cell: string;
+  readonly header: string;
 }
 
 export interface HeaderMarks {
-  sortedKey: ColumnKey | null;
-  filteredKeys: ReadonlySet<ColumnKey>;
-}
-
-function cellTextOf(row: TableRow, key: ColumnKey): string {
-  switch (key) {
-    case "keep":
-      return "";
-    case "media":
-      return row.mediaName;
-    case "frame":
-      return frameText(row.frame, row.seconds);
-    default:
-      break;
-  }
-  if (row.kind === "status") return "";
-  const finding = row.finding;
-  switch (key) {
-    case "class":
-      return finding.class_name;
-    case "prompt":
-      return finding.matched_prompt ?? "";
-    case "template":
-      return finding.matched_template === null ? "" : templateLabelOf(finding.matched_template);
-    case "confidence":
-      return formatNumber(finding.confidence, "confidence");
-    case "area":
-      return finding.area === null ? "" : formatNumber(finding.area, "area");
-    case "x1":
-    case "y1":
-    case "x2":
-    case "y2": {
-      const value = finding.box?.[["x1", "y1", "x2", "y2"].indexOf(key)];
-      return value === undefined ? "" : formatNumber(value, key);
-    }
-  }
+  readonly sortedKey: ColumnKey | null;
+  readonly filteredKeys: ReadonlySet<ColumnKey>;
 }
 
 function decorationWidthOf(row: TableRow, key: ColumnKey): number {
@@ -66,8 +31,18 @@ function decorationWidthOf(row: TableRow, key: ColumnKey): number {
       return row.kind === "finding" && row.finding.matched_template !== null ? TEMPLATE_SLOT_WIDTH : 0;
     case "confidence":
       return row.kind === "finding" && row.scores.length > 0 ? scoreBarsWidthOf(row.scores.length) : 0;
-    default:
+    case "frame":
+    case "prompt":
+    case "area":
+    case "x1":
+    case "y1":
+    case "x2":
+    case "y2":
       return 0;
+    default: {
+      const unexpected: never = key;
+      throw new TypeError(`Unexpected column: ${String(unexpected)}`);
+    }
   }
 }
 

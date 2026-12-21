@@ -1,4 +1,9 @@
-import { Car, CarMask, Picture, Placed } from "@/features/canvas/CarPictures";
+import type { ReactNode } from "react";
+import { bridgedSampleSpans } from "@/domain/videoEvents";
+import { Car } from "@/features/canvas/car-pictures/Car";
+import { CarMask } from "@/features/canvas/car-pictures/CarMask";
+import { Picture } from "@/features/canvas/car-pictures/Picture";
+import { Placed } from "@/features/canvas/car-pictures/Placed";
 
 // Inferred frames of an example video: whether the car was found on each.
 const FOUND = [true, true, false, true, false, false, true] as const;
@@ -14,33 +19,15 @@ const EVENT_HEIGHT = 11;
 const WIDTH = FOUND.length * FRAME_WIDTH + (FOUND.length - 1) * FRAME_GAP;
 const HEIGHT = EVENT_Y + EVENT_HEIGHT + 1;
 
-interface Span {
-  readonly first: number;
-  readonly last: number;
-}
-
-/** Spans of frames that make one event when this many frames without the class may lie inside one. */
-export function bridgedSpans(found: readonly boolean[], allowedMissCount: number): Span[] {
-  const spans: Span[] = [];
-  let open: { first: number; last: number } | null = null;
-  found.forEach((isFound, index) => {
-    if (!isFound) return;
-    if (open !== null && index - open.last - 1 <= allowedMissCount) {
-      open.last = index;
-      return;
-    }
-    if (open !== null) spans.push(open);
-    open = { first: index, last: index };
-  });
-  if (open !== null) spans.push(open);
-  return spans;
+interface GapBridgingPictureProps {
+  readonly allowedMissCount: number;
 }
 
 /**
  * Inferred frames of a video, with or without the car, over the events they make when gaps of this many frames are
  * bridged.
  */
-export function GapBridgingPicture({ allowedMissCount }: { readonly allowedMissCount: number }) {
+export function GapBridgingPicture({ allowedMissCount }: GapBridgingPictureProps): ReactNode {
   const xOf = (index: number) => index * (FRAME_WIDTH + FRAME_GAP);
   return (
     <Picture width={WIDTH} height={HEIGHT} isBare>
@@ -61,7 +48,7 @@ export function GapBridgingPicture({ allowedMissCount }: { readonly allowedMissC
           )}
         </g>
       ))}
-      {bridgedSpans(FOUND, allowedMissCount).map((span, order) => {
+      {bridgedSampleSpans(FOUND, allowedMissCount).map((span, order) => {
         const x = xOf(span.first);
         const width = xOf(span.last) + FRAME_WIDTH - x;
         return (

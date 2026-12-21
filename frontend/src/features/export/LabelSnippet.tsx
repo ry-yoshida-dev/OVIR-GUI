@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { type ReactElement, useEffect, useState } from "react";
 import type { LabelPreview } from "@/api/types";
 import { Dialog } from "@/components/Dialog";
-import { AnnotationsGlyph, ExpandGlyph } from "@/components/Glyphs";
+import { AnnotationsGlyph } from "@/components/glyphs/AnnotationsGlyph";
+import { ExpandGlyph } from "@/components/glyphs/ExpandGlyph";
 
 interface LabelSnippetProps {
   readonly preview: LabelPreview | null;
@@ -20,13 +21,17 @@ function copyLabelOf(outcome: CopyOutcome | null): string {
       return "Cannot copy";
     case null:
       return "Copy";
+    default: {
+      const unknown: never = outcome;
+      throw new TypeError(`Unknown copy outcome: ${String(unknown)}`);
+    }
   }
 }
 
 /**
  * Snippet of the label file the chosen export writes, named by its file, copyable and openable in a larger view.
  */
-export function LabelSnippet({ preview, isFailed }: LabelSnippetProps) {
+export function LabelSnippet({ preview, isFailed }: LabelSnippetProps): ReactElement {
   const [copyOutcome, setCopyOutcome] = useState<CopyOutcome | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   useEffect(() => {

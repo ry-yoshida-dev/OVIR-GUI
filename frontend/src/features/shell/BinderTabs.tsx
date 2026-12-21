@@ -1,7 +1,8 @@
+import type { ReactNode } from "react";
 import type { TaskValue } from "@/api/types";
 import { shortcutText } from "@/domain/shortcutText";
 import { taskViewOf } from "@/domain/taskViews";
-import { BINDER_GEOMETRY, tabsWidthOf, tabXOf } from "./binderGeometry";
+import { BINDER_GEOMETRY, tabsWidthOf, tabXOf } from "@/domain/binderGeometry";
 import { TaskGlyph } from "./TaskGlyph";
 
 interface BinderTabsProps {
@@ -12,7 +13,7 @@ interface BinderTabsProps {
   readonly onSelect: (task: TaskValue) => void;
 }
 
-export function BinderTabs({ task, tasks, disabledReason, onSelect }: BinderTabsProps) {
+export function BinderTabs({ task, tasks, disabledReason, onSelect }: BinderTabsProps): ReactNode {
   return (
     <div className="binder-tabs" role="tablist" aria-label="Task" style={{ width: tabsWidthOf(tasks.length) }}>
       {tasks.map((entry, index) => {

@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 export interface MediaNavigation {
-  isFirst: boolean;
-  isLast: boolean;
-  onNavigate: (step: number) => void;
+  readonly isFirst: boolean;
+  readonly isLast: boolean;
+  readonly onNavigate: (step: number) => void;
 }
 
 interface MediaStepperProps {
@@ -11,7 +11,7 @@ interface MediaStepperProps {
   readonly children: ReactNode;
 }
 
-export function MediaStepper({ navigation, children }: MediaStepperProps) {
+export function MediaStepper({ navigation, children }: MediaStepperProps): ReactElement {
   return (
     <div className="media-stepper">
       <button

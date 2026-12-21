@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { ClassMatrixPayload } from "@/api/types";
 import { type ClassColors, classColorOf, SWATCH_FALLBACK_COLOR } from "@/domain/frameView";
 import { formatCount } from "@/domain/statisticsFormat";
@@ -40,7 +40,7 @@ export function ClassMatrixChart({
   rowTitle,
   columnTitle,
   cellTitleOf,
-}: ClassMatrixChartProps) {
+}: ClassMatrixChartProps): ReactNode {
   const indices = shownIndices(matrix);
   if (indices.length === 0) return <div className="statistics-empty">Nothing to relate yet.</div>;
   const isStrictTriangle = isLowerTriangle && diagonal === "hidden";

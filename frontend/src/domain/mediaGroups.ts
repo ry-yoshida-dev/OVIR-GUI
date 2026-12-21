@@ -3,10 +3,10 @@ import type { MediaEntry, MediaKindValue } from "@/api/types";
 export type MediaSectionName = "image-media" | "video-media";
 
 export interface MediaGroup {
-  kind: MediaKindValue;
-  label: string;
-  section: MediaSectionName;
-  entries: readonly MediaEntry[];
+  readonly kind: MediaKindValue;
+  readonly label: string;
+  readonly section: MediaSectionName;
+  readonly entries: readonly MediaEntry[];
 }
 
 const GROUP_ORDER: { kind: MediaKindValue; label: string; section: MediaSectionName }[] = [

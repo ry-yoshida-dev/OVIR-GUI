@@ -1,36 +1,14 @@
-import { Fragment } from "react";
+import type { ReactNode } from "react";
 import { Dialog } from "@/components/Dialog";
-import { type ShortcutGroup, shortcutColumns } from "@/domain/shortcutList";
+import { shortcutColumns } from "@/domain/shortcutList";
+import { ShortcutGroupView } from "./ShortcutGroupView";
 
 interface ShortcutsDialogProps {
   readonly onClose: () => void;
 }
 
-function ShortcutGroupView({ group }: { readonly group: ShortcutGroup }) {
-  return (
-    <section className="shortcut-group">
-      <h4>{group.title}</h4>
-      {group.entries.map((entry) => (
-        <div key={entry.action} className="shortcut-row">
-          <span className="shortcut-keys">
-            {entry.keys.map((way, wayIndex) => (
-              <Fragment key={way.join(" ")}>
-                {wayIndex > 0 && <span>or</span>}
-                {way.map((key) => (
-                  <kbd key={key}>{key}</kbd>
-                ))}
-              </Fragment>
-            ))}
-          </span>
-          <span>{entry.action}</span>
-        </div>
-      ))}
-    </section>
-  );
-}
-
 /** Every keyboard shortcut of the app, grouped by where it acts. */
-export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
+export function ShortcutsDialog({ onClose }: ShortcutsDialogProps): ReactNode {
   const { left, right } = shortcutColumns();
   return (
     <Dialog title="Keyboard Shortcuts" onClose={onClose} width={820}>

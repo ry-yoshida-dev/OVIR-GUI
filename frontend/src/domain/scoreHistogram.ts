@@ -1,8 +1,8 @@
 import { clamp } from "./numbers";
 
 export interface ValueRange {
-  lower: number;
-  upper: number;
+  readonly lower: number;
+  readonly upper: number;
 }
 
 export const UNIT_RANGE: ValueRange = { lower: 0, upper: 1 };

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { api, errorMessage } from "@/api/client";
 import type { Profile, StatisticsPayload, Thresholds } from "@/api/types";
 import { useAsyncResource } from "@/behaviors/useAsyncResource";
@@ -8,6 +8,7 @@ import { type FieldGuards, oneOf } from "@/domain/guards";
 import { countedNoun, formatCount } from "@/domain/statisticsFormat";
 import { DEFAULT_TASK, taskViewOf } from "@/domain/taskViews";
 import { Dialog } from "@/components/Dialog";
+import { RenderErrorBoundary } from "@/components/RenderErrorBoundary";
 import { ComparisonView } from "./ComparisonView";
 import { OverviewView } from "./OverviewView";
 import { PicturesView } from "./PicturesView";
@@ -18,13 +19,13 @@ import "./Statistics.css";
 type StatisticsView = "overview" | "thresholds" | "relations" | "pictures" | "comparison";
 
 interface StatisticsLayout {
-  view: StatisticsView;
+  readonly view: StatisticsView;
 }
 
 interface StatisticsNavEntry {
-  view: StatisticsView;
-  label: string;
-  descriptionOf: (payload: StatisticsPayload) => string;
+  readonly view: StatisticsView;
+  readonly label: string;
+  readonly descriptionOf: (payload: StatisticsPayload) => string;
 }
 
 interface StatisticsDialogProps {
@@ -91,7 +92,7 @@ export function StatisticsDialog({
   onCompare,
   onOpenPicture,
   onClose,
-}: StatisticsDialogProps) {
+}: StatisticsDialogProps): ReactNode {
   const [error, setError] = useState("");
   const [layout, setLayout] = useStoredState<StatisticsLayout>(
     "ovir-gui.statistics",
@@ -186,6 +187,10 @@ export function StatisticsDialog({
             onOpenPicture={openPicture}
           />
         );
+      default: {
+        const unknown: never = layout.view;
+        throw new TypeError(`Unknown statistics view: ${String(unknown)}`);
+      }
     }
   })();
 
@@ -228,7 +233,9 @@ export function StatisticsDialog({
       </nav>
       <div className="statistics-content">
         {error !== "" && <div className="error-text">{error}</div>}
-        {content}
+        <RenderErrorBoundary key={layout.view} subject="This view">
+          {content}
+        </RenderErrorBoundary>
       </div>
     </Dialog>
   );

@@ -1,16 +1,28 @@
-const MEDIA_PATTERN =
-  /\.(jpe?g|png|bmp|webp|tiff?|mp4|mov|avi|mkv|webm|m4v|mpe?g|wmv)$/i;
-const IMAGE_PATTERN = /\.(jpe?g|png|bmp|webp|tiff?)$/i;
-
 export interface DroppedFile {
-  file: File;
-  name: string;
+  readonly file: File;
+  readonly name: string;
 }
 
 export interface DroppedSelection {
-  readonly files: DroppedFile[];
+  readonly files: readonly DroppedFile[];
   /** Names of the files and folders the browser could not read. */
+  readonly unreadableNames: readonly string[];
+}
+
+/** Collected files and unreadable names, filled while the dropped folders are read. */
+interface Collection {
+  readonly files: DroppedFile[];
   readonly unreadableNames: string[];
+}
+
+type NameTest = (name: string) => boolean;
+
+function suffixTest(suffixes: readonly string[]): NameTest {
+  const lowered = suffixes.map((suffix) => suffix.toLowerCase());
+  return (name) => {
+    const loweredName = name.toLowerCase();
+    return lowered.some((suffix) => loweredName.endsWith(suffix));
+  };
 }
 
 function readEntries(
@@ -26,11 +38,11 @@ function fileOf(entry: FileSystemFileEntry): Promise<File> {
 async function collect(
   entry: FileSystemEntry,
   prefix: string,
-  pattern: RegExp,
-  selection: DroppedSelection,
+  isWanted: NameTest,
+  selection: Collection,
 ): Promise<void> {
   if (entry.isFile) {
-    if (pattern.test(entry.name) && !entry.name.startsWith(".")) {
+    if (isWanted(entry.name) && !entry.name.startsWith(".")) {
       const name = `${prefix}${entry.name}`;
       try {
         selection.files.push({ file: await fileOf(entry as FileSystemFileEntry), name });
@@ -52,14 +64,14 @@ async function collect(
     }
     if (entries.length === 0) break;
     for (const child of entries) {
-      await collect(child, `${prefix}${entry.name}/`, pattern, selection);
+      await collect(child, `${prefix}${entry.name}/`, isWanted, selection);
     }
   }
 }
 
 async function filesOf(
   transfer: DataTransfer,
-  pattern: RegExp,
+  isWanted: NameTest,
 ): Promise<DroppedSelection> {
   const entries = [...transfer.items]
     .filter((item) => item.kind === "file")
@@ -68,24 +80,21 @@ async function filesOf(
   if (entries.length === 0) {
     return {
       files: [...transfer.files]
-        .filter((file) => pattern.test(file.name))
+        .filter((file) => isWanted(file.name))
         .map((file) => ({ file, name: file.name })),
       unreadableNames: [],
     };
   }
-  const selection: DroppedSelection = { files: [], unreadableNames: [] };
+  const selection: Collection = { files: [], unreadableNames: [] };
   for (const entry of entries) {
-    await collect(entry, "", pattern, selection);
+    await collect(entry, "", isWanted, selection);
   }
   return selection;
 }
 
-export function mediaFilesOf(transfer: DataTransfer): Promise<DroppedSelection> {
-  return filesOf(transfer, MEDIA_PATTERN);
-}
-
-export function imageFilesOf(transfer: DataTransfer): Promise<DroppedSelection> {
-  return filesOf(transfer, IMAGE_PATTERN);
+/** Dropped files ending in one of `suffixes`, lower-case suffixes with their dot sent by the server. */
+export function droppedFilesOf(transfer: DataTransfer, suffixes: readonly string[]): Promise<DroppedSelection> {
+  return filesOf(transfer, suffixTest(suffixes));
 }
 
 /** Says which files were left out, or null when none was. */
@@ -95,26 +104,20 @@ export function unreadableNoteOf({ unreadableNames }: DroppedSelection): string 
   return `Cannot read ${first}${others.length === 0 ? "" : ` and ${others.length} more`}; left out.`;
 }
 
-function filesOfList(list: FileList | null, pattern: RegExp): DroppedFile[] {
+function filesOfList(list: FileList | null, isWanted: NameTest): readonly DroppedFile[] {
   return [...(list ?? [])]
-    .filter((file) => pattern.test(file.name))
+    .filter((file) => isWanted(file.name))
     .map((file) => ({ file, name: file.webkitRelativePath || file.name }));
 }
 
-export function mediaFilesOfList(list: FileList | null): DroppedFile[] {
-  return filesOfList(list, MEDIA_PATTERN);
+/** Picked files ending in one of `suffixes`, lower-case suffixes with their dot sent by the server. */
+export function pickedFilesOf(list: FileList | null, suffixes: readonly string[]): readonly DroppedFile[] {
+  return filesOfList(list, suffixTest(suffixes));
 }
 
-export function imageFilesOfList(list: FileList | null): DroppedFile[] {
-  return filesOfList(list, IMAGE_PATTERN);
-}
-
-export function isMediaPath(path: string): boolean {
-  return MEDIA_PATTERN.test(path);
-}
-
-export function isImagePath(path: string): boolean {
-  return IMAGE_PATTERN.test(path);
+/** Whether a path ends in one of `suffixes`, lower-case suffixes with their dot sent by the server. */
+export function hasSuffixIn(path: string, suffixes: readonly string[]): boolean {
+  return suffixTest(suffixes)(path);
 }
 
 export function hasFiles(transfer: DataTransfer | null): boolean {

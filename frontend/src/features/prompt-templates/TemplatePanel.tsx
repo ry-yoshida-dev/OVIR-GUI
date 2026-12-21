@@ -1,9 +1,9 @@
-import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { type ReactElement, type RefObject, useState } from "react";
 import { reportError } from "@/behaviors/errorReports";
 import { useEscapeLayer } from "@/behaviors/useEscapeLayer";
-import { placeInViewport } from "@/domain/viewportPlacement";
+import { usePanelBeside } from "@/behaviors/usePanelBeside";
 import { PLAIN_TEMPLATE, wordsOf } from "@/domain/textTemplate";
-import { TrashGlyph } from "@/components/Glyphs";
+import { TrashGlyph } from "@/components/glyphs/TrashGlyph";
 import { MixedCheckbox } from "@/components/MixedCheckbox";
 import { TemplateWordsField } from "./TemplateWordsField";
 import "./PromptTemplates.css";
@@ -22,10 +22,6 @@ interface TemplatePanelProps {
   readonly onClose: () => void;
 }
 
-const PANEL_MARGINS = { near: 8, far: 8 };
-const PANE_GAP = 10;
-const HEADER_OFFSET = 40;
-
 /**
  * Panel beside the setup pane with the table of the saved templates led by None, which uses the prompt as written: the
  * check of a row chooses whether it is used, the words of a template are edited in place, and new templates are added
@@ -39,9 +35,8 @@ export function TemplatePanel({
   isDisabled,
   onChange,
   onClose,
-}: TemplatePanelProps) {
-  const panel = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ left: 0, top: 0 });
+}: TemplatePanelProps): ReactElement {
+  const { panel, position } = usePanelBeside<HTMLDivElement>(anchor, "right");
   const [search, setSearch] = useState("");
   const [isAdding, setIsAdding] = useState(false);
 
@@ -49,21 +44,6 @@ export function TemplatePanel({
     if (!(event.target instanceof HTMLInputElement)) onClose();
   });
 
-  useLayoutEffect(() => {
-    const field = anchor.current;
-    if (field === null || panel.current === null) return;
-    const pane = field.closest(".pane") ?? field;
-    setPosition(
-      placeInViewport(
-        {
-          left: pane.getBoundingClientRect().right + PANE_GAP,
-          top: field.getBoundingClientRect().top - HEADER_OFFSET,
-        },
-        panel.current.getBoundingClientRect(),
-        PANEL_MARGINS,
-      ),
-    );
-  }, [anchor]);
 
   const inUse = new Set(choice.inUse);
   const needle = search.trim().toLowerCase();
@@ -122,7 +102,7 @@ export function TemplatePanel({
       aria-label="Templates"
       style={position}
     >
-      <div className="template-panel-header">
+      <div className="popover-header">
         <span className="popover-title">Templates</span>
         <span className="grow" />
         <button className="ghost icon" title="Close" aria-label="Close the templates" onClick={onClose}>

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { type ReactNode, useMemo, useRef } from "react";
 import type { TimelinePayload } from "@/api/types";
 import { usePointerDrag } from "@/behaviors/usePointerDrag";
 import { frameAtRatio } from "@/domain/videoTime";
@@ -15,7 +15,7 @@ interface VideoTimelineProps {
 /**
  * Timeline of a video showing what was found where, on which a click or drag seeks.
  */
-export function VideoTimeline({ timeline, frameCount, frame, isTopClassBanded, onSeek }: VideoTimelineProps) {
+export function VideoTimeline({ timeline, frameCount, frame, isTopClassBanded, onSeek }: VideoTimelineProps): ReactNode {
   const element = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => timelineRowsOf(timeline), [timeline]);
   const height = timelineHeightOf(rows.length);

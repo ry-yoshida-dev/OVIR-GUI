@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   type DroppedFile,
+  droppedFilesOf,
   hasFiles,
-  imageFilesOf,
-  imageFilesOfList,
-  isImagePath,
-  isMediaPath,
-  mediaFilesOf,
-  mediaFilesOfList,
+  hasSuffixIn,
+  pickedFilesOf,
   unreadableNoteOf,
 } from "@/domain/droppedFiles";
 
@@ -77,30 +74,42 @@ function fileListOf(files: readonly File[]): FileList {
   return files as unknown as FileList;
 }
 
+/** The suffixes the server sends as accepted. */
+const ACCEPTED = [".avi", ".bmp", ".jpeg", ".jpg", ".m4v", ".mkv", ".mov", ".mp4", ".mpeg", ".mpg", ".png", ".tif", ".tiff", ".webm", ".webp", ".wmv"];
+
+/** The image suffixes the server sends. */
+const IMAGES = [".bmp", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp"];
+
 function namesOf(files: readonly DroppedFile[]): string[] {
   return files.map((file) => file.name);
 }
 
-describe("isMediaPath and isImagePath", () => {
+describe("hasSuffixIn", () => {
   it.each(["a.jpg", "a.JPEG", "a.png", "a.bmp", "a.webp", "a.tif", "a.TIFF", "dir/a.b.png"])(
     "accepts the image %s as media and as an image",
     (path) => {
-      expect(isMediaPath(path)).toBe(true);
-      expect(isImagePath(path)).toBe(true);
+      expect(hasSuffixIn(path, ACCEPTED)).toBe(true);
+      expect(hasSuffixIn(path, IMAGES)).toBe(true);
     },
   );
 
   it.each(["v.mp4", "v.MOV", "v.avi", "v.mkv", "v.webm", "v.m4v", "v.mpg", "v.mpeg", "v.wmv"])(
     "accepts the video %s as media but not as an image",
     (path) => {
-      expect(isMediaPath(path)).toBe(true);
-      expect(isImagePath(path)).toBe(false);
+      expect(hasSuffixIn(path, ACCEPTED)).toBe(true);
+      expect(hasSuffixIn(path, IMAGES)).toBe(false);
     },
   );
 
+  it("accepts only the suffixes it is given", () => {
+    expect(hasSuffixIn("v.MP4", [".mp4"])).toBe(true);
+    expect(hasSuffixIn("a.png", [".mp4"])).toBe(false);
+    expect(hasSuffixIn("a.png", [])).toBe(false);
+  });
+
   it.each(["notes.txt", "png", "a.png.txt", "a.gif", "a.jpgx", "", "a.png "])("rejects %o", (path) => {
-    expect(isMediaPath(path)).toBe(false);
-    expect(isImagePath(path)).toBe(false);
+    expect(hasSuffixIn(path, ACCEPTED)).toBe(false);
+    expect(hasSuffixIn(path, IMAGES)).toBe(false);
   });
 });
 
@@ -116,32 +125,32 @@ describe("hasFiles", () => {
   });
 });
 
-describe("mediaFilesOfList and imageFilesOfList", () => {
+describe("pickedFilesOf", () => {
   const files = [new File(["data"], "a.png"), new File(["data"], "v.mp4"), new File(["data"], "notes.txt")];
 
   it("keeps the media files in order", () => {
-    const dropped = mediaFilesOfList(fileListOf(files));
+    const dropped = pickedFilesOf(fileListOf(files), ACCEPTED);
     expect(namesOf(dropped)).toEqual(["a.png", "v.mp4"]);
     expect(dropped[0]?.file).toBe(files[0]);
   });
 
   it("keeps only the images", () => {
-    expect(namesOf(imageFilesOfList(fileListOf(files)))).toEqual(["a.png"]);
+    expect(namesOf(pickedFilesOf(fileListOf(files), IMAGES))).toEqual(["a.png"]);
   });
 
   it("names files picked from a folder by their path inside it", () => {
     const picked = [new FolderFile("shots/day1/a.png"), new FolderFile("shots/readme.md")];
-    expect(namesOf(mediaFilesOfList(fileListOf(picked)))).toEqual(["shots/day1/a.png"]);
+    expect(namesOf(pickedFilesOf(fileListOf(picked), ACCEPTED))).toEqual(["shots/day1/a.png"]);
   });
 
   it("returns nothing for no list or an empty list", () => {
-    expect(mediaFilesOfList(null)).toEqual([]);
-    expect(imageFilesOfList(null)).toEqual([]);
-    expect(mediaFilesOfList(fileListOf([]))).toEqual([]);
+    expect(pickedFilesOf(null, ACCEPTED)).toEqual([]);
+    expect(pickedFilesOf(null, IMAGES)).toEqual([]);
+    expect(pickedFilesOf(fileListOf([]), ACCEPTED)).toEqual([]);
   });
 });
 
-describe("mediaFilesOf and imageFilesOf", () => {
+describe("droppedFilesOf", () => {
   it("collects dropped files and the media inside dropped folders, named by their path", async () => {
     const transfer = transferOf({
       items: [
@@ -155,14 +164,14 @@ describe("mediaFilesOf and imageFilesOf", () => {
         ),
       ],
     });
-    expect(namesOf((await mediaFilesOf(transfer)).files)).toEqual(["top.png", "shots/a.jpg", "shots/day2/b.mp4", "shots/c.png"]);
+    expect(namesOf((await droppedFilesOf(transfer, ACCEPTED)).files)).toEqual(["top.png", "shots/a.jpg", "shots/day2/b.mp4", "shots/c.png"]);
   });
 
   it("keeps only images when asked for images", async () => {
     const transfer = transferOf({
       items: [entryItem(directoryEntry("shots", [fileEntry("a.jpg"), fileEntry("b.mp4")]))],
     });
-    expect(namesOf((await imageFilesOf(transfer)).files)).toEqual(["shots/a.jpg"]);
+    expect(namesOf((await droppedFilesOf(transfer, IMAGES)).files)).toEqual(["shots/a.jpg"]);
   });
 
   it("skips hidden files and hidden folders", async () => {
@@ -173,7 +182,7 @@ describe("mediaFilesOf and imageFilesOf", () => {
         entryItem(directoryEntry("shots", [fileEntry("._b.png"), fileEntry("c.png")])),
       ],
     });
-    expect(namesOf((await mediaFilesOf(transfer)).files)).toEqual(["shots/c.png"]);
+    expect(namesOf((await droppedFilesOf(transfer, ACCEPTED)).files)).toEqual(["shots/c.png"]);
   });
 
   it("ignores items that are not files or have no entry", async () => {
@@ -184,25 +193,25 @@ describe("mediaFilesOf and imageFilesOf", () => {
         entryItem(fileEntry("a.png")),
       ],
     });
-    expect(namesOf((await mediaFilesOf(transfer)).files)).toEqual(["a.png"]);
+    expect(namesOf((await droppedFilesOf(transfer, ACCEPTED)).files)).toEqual(["a.png"]);
   });
 
   it("returns nothing for an empty folder", async () => {
     const transfer = transferOf({ items: [entryItem(directoryEntry("empty"))] });
-    expect((await mediaFilesOf(transfer)).files).toEqual([]);
+    expect((await droppedFilesOf(transfer, ACCEPTED)).files).toEqual([]);
   });
 
   it("falls back to the plain file list when no entries are available", async () => {
     const files = [new File(["data"], "a.png"), new File(["data"], "notes.txt"), new File(["data"], "v.mov")];
     const transfer = transferOf({ items: [entryItem(null)], files });
-    const { files: dropped } = await mediaFilesOf(transfer);
+    const { files: dropped } = await droppedFilesOf(transfer, ACCEPTED);
     expect(namesOf(dropped)).toEqual(["a.png", "v.mov"]);
     expect(dropped[0]?.file).toBe(files[0]);
-    expect(namesOf((await imageFilesOf(transfer)).files)).toEqual(["a.png"]);
+    expect(namesOf((await droppedFilesOf(transfer, IMAGES)).files)).toEqual(["a.png"]);
   });
 
   it("returns nothing for an empty drop", async () => {
-    expect((await mediaFilesOf(transferOf({}))).files).toEqual([]);
+    expect((await droppedFilesOf(transferOf({}), ACCEPTED)).files).toEqual([]);
   });
 
   it("leaves out what cannot be read and keeps the rest", async () => {
@@ -215,7 +224,7 @@ describe("mediaFilesOf and imageFilesOf", () => {
     const transfer = transferOf({
       items: [entryItem(failingFileEntry("a.png")), entryItem(unreadableFolder), entryItem(fileEntry("b.png"))],
     });
-    const selection = await mediaFilesOf(transfer);
+    const selection = await droppedFilesOf(transfer, ACCEPTED);
     expect(namesOf(selection.files)).toEqual(["b.png"]);
     expect(selection.unreadableNames).toEqual(["a.png", "locked"]);
     expect(unreadableNoteOf(selection)).toBe("Cannot read a.png and 1 more; left out.");

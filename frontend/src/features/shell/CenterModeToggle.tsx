@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 export type CenterMode = "gallery" | "image";
 
 interface CenterModeToggleProps {
@@ -10,7 +11,7 @@ const CENTER_MODES: { mode: CenterMode; label: string }[] = [
   { mode: "image", label: "Image" },
 ];
 
-export function CenterModeToggle({ mode, onChange }: CenterModeToggleProps) {
+export function CenterModeToggle({ mode, onChange }: CenterModeToggleProps): ReactNode {
   return (
     <div className="segmented center-mode-toggle" role="tablist" aria-label="Center view">
       {CENTER_MODES.map((entry) => (

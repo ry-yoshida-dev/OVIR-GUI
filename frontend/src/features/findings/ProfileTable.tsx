@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactElement, useState } from "react";
 import type { Profile } from "@/api/types";
 import { clamp } from "@/domain/numbers";
 import { withMembership } from "@/domain/sets";
 import { useDialogs } from "@/components/DialogHost";
-import { ProfilesGlyph, TrashGlyph } from "@/components/Glyphs";
+import { ProfilesGlyph } from "@/components/glyphs/ProfilesGlyph";
+import { TrashGlyph } from "@/components/glyphs/TrashGlyph";
+import { MixedCheckbox } from "@/components/MixedCheckbox";
 import { Section } from "@/components/Section";
+import "./Findings.css";
 
 interface ProfileTableProps {
   readonly profiles: readonly Profile[];
@@ -20,11 +23,11 @@ interface ProfileTableProps {
 }
 
 interface ProfileDetail {
-  name: string;
-  valueOf: (profile: Profile) => string;
+  readonly name: string;
+  readonly valueOf: (profile: Profile) => string;
 }
 
-function detailsOf(profiles: readonly Profile[]): ProfileDetail[] {
+function detailsOf(profiles: readonly Profile[]): readonly ProfileDetail[] {
   const optionNames = [...new Set(profiles.flatMap((profile) => profile.options.map((option) => option.name)))];
   return [
     { name: "Device", valueOf: (profile: Profile) => profile.device },
@@ -68,20 +71,13 @@ export function ProfileTable({
   onSelect,
   onRemove,
   onUpdateOutdated,
-}: ProfileTableProps) {
+}: ProfileTableProps): ReactElement {
   const dialogs = useDialogs();
   const [checkedKeys, setCheckedKeys] = useState<ReadonlySet<string>>(new Set());
-  const headerCheckbox = useRef<HTMLInputElement>(null);
   const checked = profiles.filter((profile) => checkedKeys.has(profile.key));
-  const isAllChecked = profiles.length > 0 && checked.length === profiles.length;
-  const isSomeChecked = checked.length > 0 && !isAllChecked;
   const differingDetails = detailsOf(profiles).filter(
     (detail) => new Set(profiles.map((profile) => detail.valueOf(profile))).size > 1,
   );
-
-  useEffect(() => {
-    if (headerCheckbox.current !== null) headerCheckbox.current.indeterminate = isSomeChecked;
-  }, [isSomeChecked]);
 
   const setChecked = (key: string, isChecked: boolean) =>
     setCheckedKeys((current) => withMembership(current, key, isChecked));
@@ -141,14 +137,12 @@ export function ProfileTable({
           <thead>
             <tr>
               <th>
-                <input
-                  ref={headerCheckbox}
-                  type="checkbox"
-                  checked={isAllChecked}
-                  disabled={profiles.length === 0}
+                <MixedCheckbox
+                  checkedCount={checked.length}
+                  totalCount={profiles.length}
                   title="Check every model"
-                  onChange={(event) =>
-                    setCheckedKeys(new Set(event.target.checked ? profiles.map((profile) => profile.key) : []))
+                  onChange={(isChecked) =>
+                    setCheckedKeys(new Set(isChecked ? profiles.map((profile) => profile.key) : []))
                   }
                 />
               </th>
@@ -187,7 +181,7 @@ export function ProfileTable({
                 <td>{profile.backend}</td>
                 <td>
                   {profile.model_name}
-                  {profile.key === comparedKey && <span className="badge" style={{ marginLeft: 6 }}>compared</span>}
+                  {profile.key === comparedKey && <span className="badge profile-compared-badge">compared</span>}
                 </td>
                 {differingDetails.map((detail) => (
                   <td key={detail.name} className="ellipsis" title={detail.valueOf(profile)}>
@@ -217,7 +211,7 @@ export function ProfileTable({
                       </button>
                     ) : (
                       <span
-                        style={{ color: "var(--warning)" }}
+                        className="profile-outdated"
                         title={`${profile.outdated_count} pictures were recognized before the classes changed; select this model to re-run them`}
                       >
                         ⚠ {profile.outdated_count}

@@ -31,7 +31,7 @@ export function GallerySection<Tile>({
   scroller,
   registerGrid,
   renderTile,
-}: GallerySectionProps<Tile>) {
+}: GallerySectionProps<Tile>): ReactNode {
   const [grid, setGrid] = useState<HTMLElement | null>(null);
   const mountGrid = useCallback(
     (element: HTMLElement | null) => {

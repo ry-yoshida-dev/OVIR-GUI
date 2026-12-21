@@ -81,10 +81,10 @@ interface FindingPlan {
 }
 
 interface ScreenRect {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
 }
 
 const LABEL_FONT_SIZE = 12;
@@ -311,7 +311,7 @@ export class PictureFindingPainter implements PaintedLayer {
   private boundsOf(plan: FindingPlan, view: PictureView): ScreenRect {
     const [left, top, right, bottom] = plan.extent;
     const margin = plan.widestStroke * MITER_LIMIT * 0.5 + 2;
-    const rect: ScreenRect = {
+    const rect: { -readonly [Side in keyof ScreenRect]: number } = {
       left: view.x + left * view.scale - margin,
       top: view.y + top * view.scale - margin,
       right: view.x + right * view.scale + margin,

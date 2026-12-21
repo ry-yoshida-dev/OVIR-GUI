@@ -5,11 +5,11 @@ import type { PlaybackPosition } from "@/domain/playbackPosition";
 import type { RunAction } from "@/behaviors/useActionRunner";
 
 interface InferOptions {
-  mode: InferenceModeValue;
-  current: CurrentPicture | null;
-  position: PlaybackPosition;
-  runAction: RunAction;
-  onLiveStarted: (path: string) => void;
+  readonly mode: InferenceModeValue;
+  readonly current: CurrentPicture | null;
+  readonly position: PlaybackPosition;
+  readonly runAction: RunAction;
+  readonly onLiveStarted: (path: string) => void;
 }
 
 /**
@@ -42,6 +42,10 @@ export function useInfer({
       case "shown":
         void runAction(api.run);
         break;
+      default: {
+        const unknown: never = mode;
+        throw new TypeError(`Unknown inference mode: ${String(unknown)}`);
+      }
     }
   }, [mode, inferAll, runAction]);
 }

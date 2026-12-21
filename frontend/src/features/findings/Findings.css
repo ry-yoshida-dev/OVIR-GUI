@@ -460,3 +460,11 @@ td.ellipsis {
   background: var(--text-faint);
 }
 
+
+.profile-compared-badge {
+  margin-left: 6px;
+}
+
+.profile-outdated {
+  color: var(--warning);
+}

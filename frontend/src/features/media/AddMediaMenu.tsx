@@ -1,8 +1,9 @@
+import type { ReactElement } from "react";
 import { api } from "@/api/client";
 import type { ClosedUploadsPayload } from "@/api/types";
 import type { Call } from "@/behaviors/useActionRunner";
 import { useDialogs } from "@/components/DialogHost";
-import { PlusGlyph } from "@/components/Glyphs";
+import { PlusGlyph } from "@/components/glyphs/PlusGlyph";
 import type { MenuEntry } from "@/components/Menu";
 import { formattedByteSize } from "@/domain/numbers";
 import { shortcutText } from "@/domain/shortcutText";
@@ -19,7 +20,7 @@ interface AddMediaMenuProps {
 /**
  * Adds images and videos, and deletes the uploaded files no task has open, whose size is read as the menu opens.
  */
-export function AddMediaMenu({ call, onUploadFiles, onUploadFolder, onOpenFromServer, onOpenMenu }: AddMediaMenuProps) {
+export function AddMediaMenu({ call, onUploadFiles, onUploadFolder, onOpenFromServer, onOpenMenu }: AddMediaMenuProps): ReactElement {
   const dialogs = useDialogs();
 
   const deleteClosedUploads = async (closed: ClosedUploadsPayload) => {

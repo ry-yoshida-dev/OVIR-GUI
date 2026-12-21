@@ -11,8 +11,8 @@ import { REVIEW_COLORS, SIZE_COLORS } from "./statisticsColors";
 type SortKey = "class" | "kept" | "review" | "pictures" | "density" | "confidence" | "size";
 
 interface SortOrder {
-  key: SortKey;
-  isDescending: boolean;
+  readonly key: SortKey;
+  readonly isDescending: boolean;
 }
 
 interface ClassTableProps {
@@ -46,6 +46,10 @@ function sortValueOf(entry: ClassStatisticsPayload, key: SortKey): number {
       return entry.confidences?.median ?? -1;
     case "size":
       return entry.sizes?.median_area_share ?? -1;
+    default: {
+      const unknown: never = key;
+      throw new TypeError(`Unknown sort key: ${String(unknown)}`);
+    }
   }
 }
 
@@ -69,7 +73,7 @@ export function ClassTable({
   thresholds,
   classColors,
   onFocusClass,
-}: ClassTableProps) {
+}: ClassTableProps): ReactNode {
   const [order, setOrder] = useState<SortOrder>(CLASS_ORDER);
   const largestKept = Math.max(1, ...classes.map((entry) => entry.kept_count));
   const sortBy = (key: SortKey) =>
@@ -94,13 +98,13 @@ export function ClassTable({
     <div className="class-table-scroll">
       <table className="data-table statistics-class-table">
         <colgroup>
-          <col style={{ width: 150 }} />
-          <col style={{ width: 128 }} />
-          <col style={{ width: 120 }} />
-          <col style={{ width: 112 }} />
-          {!isClassification && <col style={{ width: 84 }} />}
-          <col style={{ minWidth: 180 }} />
-          {!isClassification && <col style={{ width: 132 }} />}
+          <col className="class-column" />
+          <col className="kept-column" />
+          <col className="review-column" />
+          <col className="pictures-column" />
+          {!isClassification && <col className="density-column" />}
+          <col className="confidence-column" />
+          {!isClassification && <col className="size-column" />}
         </colgroup>
         <thead>
           <tr>
@@ -115,8 +119,8 @@ export function ClassTable({
               <>
                 Confidence
                 <span className="confidence-scale" aria-hidden="true">
-                  <span style={{ left: "50%" }}>0.5</span>
-                  <span style={{ left: "100%" }}>1</span>
+                  <span className="confidence-scale-middle">0.5</span>
+                  <span className="confidence-scale-end">1</span>
                 </span>
               </>,
               "Spread of the confidences of every finding: whiskers 10th–90th percentile, box the middle half, bar the median. The shaded band falls below the minimum.",

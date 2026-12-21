@@ -1083,3 +1083,60 @@ button.picture-list-row:hover .picture-list-open {
   font-size: var(--font-size-caption);
   color: var(--text-faint);
 }
+
+.statistics-class-table .class-column {
+  width: 150px;
+}
+
+.statistics-class-table .kept-column {
+  width: 128px;
+}
+
+.statistics-class-table .review-column {
+  width: 120px;
+}
+
+.statistics-class-table .pictures-column {
+  width: 112px;
+}
+
+.statistics-class-table .density-column {
+  width: 84px;
+}
+
+.statistics-class-table .confidence-column {
+  min-width: 180px;
+}
+
+.statistics-class-table .size-column {
+  width: 132px;
+}
+
+.comparison-class-table .found-by-column {
+  min-width: 220px;
+}
+
+.comparison-class-table .agreement-column,
+.comparison-class-table .overlap-column {
+  width: 84px;
+}
+
+.comparison-class-table .shown-column {
+  width: 80px;
+}
+
+.comparison-class-table .compared-column {
+  width: 96px;
+}
+
+.confidence-scale-middle {
+  left: 50%;
+}
+
+.confidence-scale-end {
+  left: 100%;
+}
+
+.pictures-key-line {
+  background: var(--curve-pictures);
+}

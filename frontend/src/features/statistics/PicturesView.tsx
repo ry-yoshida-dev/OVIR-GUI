@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { PictureStatisticsPayload, ResultStatisticsPayload } from "@/api/types";
 import type { ClassColors } from "@/domain/frameView";
 import { countedNoun, formatCount, formatScore } from "@/domain/statisticsFormat";
@@ -8,11 +8,11 @@ import { StatisticsCard } from "./StatisticsCard";
 type PictureFocus = "most_kept" | "empty" | "borderline" | "ambiguous";
 
 interface PictureFocusView {
-  focus: PictureFocus;
-  label: string;
-  description: string;
-  valueLabel: string;
-  emptyText: string;
+  readonly focus: PictureFocus;
+  readonly label: string;
+  readonly description: string;
+  readonly valueLabel: string;
+  readonly emptyText: string;
 }
 
 interface PicturesViewProps {
@@ -107,6 +107,10 @@ function itemOf(picture: PictureStatisticsPayload, focus: PictureFocus, isClassi
         detail: "",
         share: 1 - (picture.top_margin ?? 1),
       };
+    default: {
+      const unknown: never = focus;
+      throw new TypeError(`Unknown picture focus: ${String(unknown)}`);
+    }
   }
 }
 
@@ -125,13 +129,17 @@ function totalOf(statistics: ResultStatisticsPayload, focus: PictureFocus): numb
       return statistics.borderline_picture_count;
     case "ambiguous":
       return statistics.recognized_count;
+    default: {
+      const unknown: never = focus;
+      throw new TypeError(`Unknown picture focus: ${String(unknown)}`);
+    }
   }
 }
 
 /**
  * Lists of pictures worth a look, each opening in the image view.
  */
-export function PicturesView({ statistics, isClassification, classColors, onOpenPicture }: PicturesViewProps) {
+export function PicturesView({ statistics, isClassification, classColors, onOpenPicture }: PicturesViewProps): ReactNode {
   const focuses = isClassification ? CLASSIFICATION_FOCUSES : DETECTION_FOCUSES;
   const [chosen, setChosen] = useState<PictureFocus | null>(null);
   const shown = focuses.find((entry) => entry.focus === chosen) ?? focuses[0];

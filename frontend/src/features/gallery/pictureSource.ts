@@ -6,7 +6,7 @@ import type { TableRow } from "@/domain/resultTable";
 const TILE_SIDE = 384;
 const PANEL_SIDE = 768;
 
-export function mediaByPathOf(media: readonly MediaEntry[]): Map<string, MediaEntry> {
+export function mediaByPathOf(media: readonly MediaEntry[]): ReadonlyMap<string, MediaEntry> {
   return new Map(media.map((entry) => [entry.path, entry]));
 }
 

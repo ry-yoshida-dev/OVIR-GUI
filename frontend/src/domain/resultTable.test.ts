@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Finding, RankedScore, ResultPicture, ResultsPayload, TaskValue } from "@/api/types";
 import {
   buildRows,
+  cellTextOf,
   cellValue,
   columnsOf,
   filterOfScope,
@@ -279,6 +280,79 @@ describe("cellValue", () => {
     expect(cellValue(status, "class")).toBeNull();
     expect(cellValue(status, "keep")).toBeNull();
     expect(cellValue(status, "confidence")).toBeNull();
+  });
+});
+
+describe("cellTextOf", () => {
+  const [row] = findingRowsOf(
+    buildRows(
+      payload([
+        picture({
+          path: "clip.mp4",
+          name: "clip.mp4",
+          frame: 7,
+          seconds: 65.5,
+          findings: [
+            finding({
+              index: 0,
+              class_name: "dog",
+              matched_prompt: "puppy",
+              matched_template: "a photo of {}",
+              confidence: 0.75,
+              area: 1234.4,
+              box: [1, 2.25, 3, 4],
+            }),
+          ],
+        }),
+      ]),
+      "hide",
+    ),
+  );
+  if (row === undefined) throw new Error("no row");
+
+  it.each([
+    ["keep", ""],
+    ["media", "clip.mp4"],
+    ["frame", "1:05.5 #7"],
+    ["class", "dog"],
+    ["prompt", "puppy"],
+    ["template", "a photo of {prompt}"],
+    ["confidence", "0.750"],
+    ["area", "1234"],
+    ["x1", "1.0"],
+    ["y1", "2.3"],
+    ["x2", "3.0"],
+    ["y2", "4.0"],
+  ] as const)("writes the %s of a finding", (key, text) => {
+    expect(cellTextOf(row, key)).toBe(text);
+  });
+
+  it("writes missing values as empty text", () => {
+    const [bare] = findingRowsOf(
+      buildRows(
+        payload([
+          picture({
+            path: "a.jpg",
+            findings: [finding({ index: 0, matched_prompt: null, matched_template: null, area: null, box: null })],
+          }),
+        ]),
+        "hide",
+      ),
+    );
+    if (bare === undefined) throw new Error("no row");
+    expect(cellTextOf(bare, "prompt")).toBe("");
+    expect(cellTextOf(bare, "template")).toBe("");
+    expect(cellTextOf(bare, "area")).toBe("");
+    expect(cellTextOf(bare, "x1")).toBe("");
+    expect(cellTextOf(bare, "frame")).toBe("");
+  });
+
+  it("writes only the media and frame of a status row", () => {
+    const status = onlyRow(buildRows(payload([picture({ path: "clip.mp4", name: "clip.mp4", frame: 2 })]), "hide"));
+    expect(cellTextOf(status, "media")).toBe("clip.mp4");
+    expect(cellTextOf(status, "frame")).toBe("#2");
+    expect(cellTextOf(status, "class")).toBe("");
+    expect(cellTextOf(status, "confidence")).toBe("");
   });
 });
 

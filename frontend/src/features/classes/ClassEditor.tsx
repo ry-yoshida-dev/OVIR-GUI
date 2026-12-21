@@ -1,4 +1,4 @@
-import { type DragEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type DragEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { api, attempt } from "@/api/client";
 import type {
   ClassDrawing,
@@ -36,7 +36,8 @@ import { PromptKindTile } from "@/features/classes/class-tree/PromptKindTile";
 import { ReferenceRow } from "@/features/classes/class-tree/ReferenceRow";
 import { reportError, takeOrigin } from "@/behaviors/errorReports";
 import { useDialogs } from "@/components/DialogHost";
-import { SaveGlyph, TrashGlyph } from "@/components/Glyphs";
+import { SaveGlyph } from "@/components/glyphs/SaveGlyph";
+import { TrashGlyph } from "@/components/glyphs/TrashGlyph";
 import type { UnusedPromptKind } from "@/domain/unusedPrompt";
 import { LabelModePicker } from "./LabelModePicker";
 import { type MenuEntry, useMenu } from "@/components/Menu";
@@ -79,7 +80,7 @@ export function ClassEditor({
   onShowDrawing,
   onOpenLibrary,
   onEditAsText,
-}: ClassEditorProps) {
+}: ClassEditorProps): ReactNode {
   const dialogs = useDialogs();
   const menu = useMenu();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -130,6 +131,10 @@ export function ClassEditor({
         expand(entry.name);
         setEditing({ kind: "new-phrase", classIndex, position: entry.phrases.length });
         break;
+      }
+      default: {
+        const unknown: never = previous;
+        throw new TypeError(`Unknown row: ${JSON.stringify(unknown)}`);
       }
     }
   };
@@ -199,6 +204,10 @@ export function ClassEditor({
           setAddedRow({ kind: "phrase", classIndex: editing.classIndex, phraseIndex: editing.position });
         }
         break;
+      }
+      default: {
+        const unknown: never = editing;
+        throw new TypeError(`Unknown edit: ${JSON.stringify(unknown)}`);
       }
     }
     if (isDone) {
@@ -297,6 +306,10 @@ export function ClassEditor({
       case "end":
         await run(() => api.movePhrase(payload.classIndex, payload.phraseIndex, null, classes.length));
         break;
+      default: {
+        const unknown: never = target;
+        throw new TypeError(`Unknown drop target: ${JSON.stringify(unknown)}`);
+      }
     }
   };
 

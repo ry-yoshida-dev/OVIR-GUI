@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { onPressKeys } from "@/behaviors/pressKeys";
 import type { VideoEvent } from "@/domain/videoEvents";
 import { formatSeconds } from "@/domain/videoTime";
@@ -24,7 +24,7 @@ export const VideoEventRow = memo(function VideoEventRow({
   isActive,
   onHoverClass,
   onSeek,
-}: VideoEventRowProps) {
+}: VideoEventRowProps): ReactNode {
   const seekToStart = () => onSeek(event.startFrame, true);
   const seekToPeak = () => onSeek(event.peakFrame, true);
   return (

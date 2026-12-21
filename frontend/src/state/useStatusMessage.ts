@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 interface LocalMessage {
-  text: string;
-  serial: number;
+  readonly text: string;
+  readonly serial: number;
 }
 
 export interface StatusMessage {
-  text: string | null;
-  report: (text: string) => void;
+  readonly text: string | null;
+  readonly report: (text: string) => void;
 }
 
 const LOCAL_MESSAGE_MILLISECONDS = 7000;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { api, errorMessage } from "@/api/client";
 import type { ClassEntry } from "@/api/types";
 import { Dialog } from "@/components/Dialog";
@@ -13,7 +13,7 @@ function textOf(entry: ClassEntry): string {
   return `${entry.name}: ${entry.phrases.join(", ")}`.trimEnd();
 }
 
-export function ClassTextDialog({ classes, onClose }: ClassTextDialogProps) {
+export function ClassTextDialog({ classes, onClose }: ClassTextDialogProps): ReactNode {
   const [text, setText] = useState(() => classes.map(textOf).join("\n"));
   const [error, setError] = useState("");
   const apply = async () => {

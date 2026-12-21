@@ -465,3 +465,28 @@ input.is-invalid {
   background: var(--row-current);
 }
 
+.model-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.model-library-table .model-column {
+  width: 210px;
+}
+
+.model-library-table .prompt-input-column {
+  width: 72px;
+}
+
+.model-library-table .benchmark-column {
+  width: 76px;
+}
+
+.model-library-table .weights-column {
+  width: 340px;
+}
+
+.model-library-table .on-disk-column {
+  width: 100px;
+}

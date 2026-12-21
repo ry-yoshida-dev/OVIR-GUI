@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactElement, useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import "@/features/shell/Shell.css";
 import type { ClassDrawing, DrawingKindValue, TaskValue } from "@/api/types";
@@ -9,8 +9,10 @@ import { CanvasPane } from "@/features/shell/CanvasPane";
 import type { CenterMode } from "@/features/shell/CenterModeToggle";
 import { ConnectionIndicator } from "@/features/shell/ConnectionIndicator";
 import { DropOverlay } from "@/features/shell/DropOverlay";
+import { useDialogs } from "@/components/DialogHost";
 import { useMenu } from "@/components/Menu";
-import { KeyboardGlyph } from "@/components/Glyphs";
+import { RenderErrorBoundary } from "@/components/RenderErrorBoundary";
+import { KeyboardGlyph } from "@/components/glyphs/KeyboardGlyph";
 import { Notices } from "@/features/shell/Notices";
 import { ResultsPane } from "@/features/shell/ResultsPane";
 import { SetupPane } from "@/features/shell/SetupPane";
@@ -25,6 +27,7 @@ import { useGlobalShortcuts } from "@/features/shell/useGlobalShortcuts";
 import { useInfer } from "@/features/inference/useInfer";
 import { useLayoutState } from "@/state/useLayoutState";
 import { useMediaNavigation } from "@/features/media/useMediaNavigation";
+import { MediaFilePickers } from "@/features/media/MediaFilePickers";
 import { useMediaUpload } from "@/features/media/useMediaUpload";
 import { useModelSelection } from "@/features/models/useModelSelection";
 import { useWeightsAccessRequest } from "@/features/models/useWeightsAccessRequest";
@@ -55,9 +58,9 @@ const DEFAULT_CENTER_LAYOUT: CenterLayout = { mode: "gallery" };
 const CENTER_LAYOUT_FIELDS: FieldGuards<CenterLayout> = {
   mode: oneOf("gallery", "image"),
 };
-const NO_SUFFIXES: string[] = [];
+const NO_SUFFIXES: readonly string[] = [];
 
-export function App() {
+export function App(): ReactElement {
   const workspace = useWorkspace();
   const { state, results, resultsVersion, addNotice } = workspace;
   // Errors with nothing on screen to point at, such as a failed load nobody asked for, join the notices.
@@ -75,7 +78,17 @@ export function App() {
 
   const statusMessage = useStatusMessage(state?.status.serial ?? null);
   const { report } = statusMessage;
-  const { call, runAction } = useActionRunner();
+  const dialogs = useDialogs();
+  const approveSkippingClasses = useCallback(
+    (message: string) =>
+      dialogs.confirm({
+        title: "Skip reference-only classes?",
+        message,
+        confirmLabel: "Infer Without Them",
+      }),
+    [dialogs],
+  );
+  const { call, runAction } = useActionRunner(approveSkippingClasses);
   const upload = useMediaUpload(report, state?.accepted_suffixes ?? NO_SUFFIXES);
   const promptEditor = usePicturePromptEditor({ state, call });
   const modelSelector = useModelSelection(state, call);
@@ -132,7 +145,7 @@ export function App() {
   );
   const videoPlayer = useVideoPlayerFallback(
     current,
-    promptEditor.drawing?.isDrawing === true,
+    promptEditor.isDrawing,
     call,
     report,
   );
@@ -143,6 +156,15 @@ export function App() {
   );
   const { orderedMedia, currentMediaIndex, showMedia, navigate } =
     useMediaNavigation(state?.media, currentPath, show, clearSelection);
+
+  const chartedVideoPath = chartedVideo?.path ?? null;
+  const seekChartedVideo = useCallback(
+    (frame: number, isFinal: boolean) => {
+      if (isChartedVideoCurrent || chartedVideoPath === null) seek(frame, isFinal);
+      else show(chartedVideoPath, frame);
+    },
+    [isChartedVideoCurrent, chartedVideoPath, seek, show],
+  );
 
   const busyReason = state === null ? null : busyReasonOf(state);
   const flushReview = review.flush;
@@ -259,106 +281,116 @@ export function App() {
           aria-label={taskView.label}
         >
           <div className="sheet-main">
-            <SetupPane
-              state={state}
-              task={task}
-              width={layout.sidebarWidth}
-              orderedMedia={orderedMedia}
-              currentPath={currentPath}
-              modelSelector={modelSelector}
-              call={call}
-              isCollapsed={layoutState.isCollapsed}
-              onToggleSection={layoutState.toggleSection}
-              onReport={report}
-              onOpenDialog={setOpenDialog}
-              onOpenMenu={menu.openBelow}
-              onUploadFiles={upload.chooseFiles}
-              onUploadFolder={upload.chooseFolder}
-              onShowMedia={showMedia}
-              onStartDrawing={startDrawing}
-              onShowDrawing={showDrawing}
-              onInfer={infer}
-              onCancel={() => void call(api.cancel)}
-            />
+            <RenderErrorBoundary
+              subject="The setup"
+              className="pane"
+              style={{ width: layout.sidebarWidth, flex: "none" }}
+            >
+              <SetupPane
+                state={state}
+                task={task}
+                width={layout.sidebarWidth}
+                orderedMedia={orderedMedia}
+                currentPath={currentPath}
+                modelSelector={modelSelector}
+                call={call}
+                isCollapsed={layoutState.isCollapsed}
+                onToggleSection={layoutState.toggleSection}
+                onReport={report}
+                onOpenDialog={setOpenDialog}
+                onOpenMenu={menu.openBelow}
+                onUploadFiles={upload.chooseFiles}
+                onUploadFolder={upload.chooseFolder}
+                onShowMedia={showMedia}
+                onStartDrawing={startDrawing}
+                onShowDrawing={showDrawing}
+                onInfer={infer}
+                onCancel={() => void call(api.cancel)}
+              />
+            </RenderErrorBoundary>
             <Splitter label="Width of the setup" {...splitterOf("sidebarWidth")} />
-            <CanvasPane
-              state={state}
-              taskView={taskView}
-              centerMode={centerLayout.mode}
-              display={display}
-              current={current}
-              currentMediaIndex={currentMediaIndex}
-              mediaCount={orderedMedia.length}
-              rows={resultRows.rows}
-              selectedRowKey={resultRows.selectedRowKey}
-              highlighted={
-                selectedRow?.kind === "finding" &&
-                selectedRow.path === currentPath
-                  ? {
-                      frame: selectedRow.frame,
-                      index: selectedRow.finding.index,
-                    }
-                  : null
-              }
-              listed={resultRows.isFiltered ? resultRows.listed : null}
-              resultPictureKey={resultPictureKey}
-              classColors={classColors}
-              promptEditor={promptEditor}
-              frame={shown.markedFramePayload}
-              videoResults={
-                isChartedVideoCurrent ? shown.chartedVideoResults : null
-              }
-              timeline={shown.timeline}
-              playback={playback}
-              isVideoPlayerUsed={videoPlayer.isVideoPlayerUsed}
-              onCenterModeChange={(mode) => setCenterLayout({ mode })}
-              onDisplayChange={setDisplay}
-              onNavigate={navigate}
-              onSelectRow={selectRow}
-              onSetAccepted={setAccepted}
-              onOpenPicture={openPicture}
-              onSelectFinding={(resultFrame, index) => {
-                if (currentPath !== null)
-                  setSelectedRowKey(rowKeyOf(currentPath, resultFrame, index));
-              }}
-              onClearSelection={clearSelection}
-              onStepFrame={playbackSync.stepFrame}
-              onVideoPlayerFailed={videoPlayer.onVideoPlayerFailed}
-              onUploadRequested={upload.chooseFiles}
-              onBrowseRequested={() => setOpenDialog({ kind: "browse" })}
-            />
+            <RenderErrorBoundary subject="The pictures" className="pane pane-canvas">
+              <CanvasPane
+                state={state}
+                taskView={taskView}
+                centerMode={centerLayout.mode}
+                display={display}
+                current={current}
+                currentMediaIndex={currentMediaIndex}
+                mediaCount={orderedMedia.length}
+                rows={resultRows.rows}
+                selectedRowKey={resultRows.selectedRowKey}
+                highlighted={
+                  selectedRow?.kind === "finding" &&
+                  selectedRow.path === currentPath
+                    ? {
+                        frame: selectedRow.frame,
+                        index: selectedRow.finding.index,
+                      }
+                    : null
+                }
+                listed={resultRows.isFiltered ? resultRows.listed : null}
+                resultPictureKey={resultPictureKey}
+                classColors={classColors}
+                promptEditor={promptEditor}
+                frame={shown.markedFramePayload}
+                videoResults={
+                  isChartedVideoCurrent ? shown.chartedVideoResults : null
+                }
+                timeline={shown.timeline}
+                playback={playback}
+                isVideoPlayerUsed={videoPlayer.isVideoPlayerUsed}
+                onCenterModeChange={(mode) => setCenterLayout({ mode })}
+                onDisplayChange={setDisplay}
+                onNavigate={navigate}
+                onSelectRow={selectRow}
+                onSetAccepted={setAccepted}
+                onOpenPicture={openPicture}
+                onSelectFinding={(resultFrame, index) => {
+                  if (currentPath !== null)
+                    setSelectedRowKey(rowKeyOf(currentPath, resultFrame, index));
+                }}
+                onClearSelection={clearSelection}
+                onStepFrame={playbackSync.stepFrame}
+                onVideoPlayerFailed={videoPlayer.onVideoPlayerFailed}
+                onUploadRequested={upload.chooseFiles}
+                onBrowseRequested={() => setOpenDialog({ kind: "browse" })}
+              />
+            </RenderErrorBoundary>
             <Splitter label="Width of the results" {...splitterOf("rightWidth")} />
-            <ResultsPane
-              state={state}
-              task={task}
-              taskView={taskView}
-              layoutState={layoutState}
-              review={review}
-              markedResults={shown.markedResults}
-              resultRows={resultRows}
-              isImageResultsShown={isImageResultsShown}
-              hasVideos={hasVideos}
-              resultPictureKey={resultPictureKey}
-              classColors={classColors}
-              chartedVideo={chartedVideo}
-              chartedCurrent={isChartedVideoCurrent ? current : null}
-              chartedVideoResults={shown.chartedVideoResults}
-              position={position}
-              isVideoPlayerUsed={videoPlayer.isVideoPlayerUsed}
-              call={call}
-              runAction={runAction}
-              onToggleStatistics={() =>
-                setIsStatisticsOpen((isOpen) => !isOpen)
-              }
-              onOpenExport={(media) => setOpenDialog({ kind: "export", media })}
-              onSelectRow={selectRow}
-              onSetAccepted={setAccepted}
-              onSeekChartedVideo={
-                isChartedVideoCurrent || chartedVideo === null
-                  ? seek
-                  : (frame) => show(chartedVideo.path, frame)
-              }
-            />
+            <RenderErrorBoundary
+              subject="The results"
+              className="pane"
+              style={{ width: layout.rightWidth, flex: "none" }}
+            >
+              <ResultsPane
+                state={state}
+                task={task}
+                taskView={taskView}
+                layoutState={layoutState}
+                review={review}
+                markedResults={shown.markedResults}
+                resultRows={resultRows}
+                isImageResultsShown={isImageResultsShown}
+                hasVideos={hasVideos}
+                resultPictureKey={resultPictureKey}
+                classColors={classColors}
+                chartedVideo={chartedVideo}
+                chartedCurrent={isChartedVideoCurrent ? current : null}
+                chartedVideoResults={shown.chartedVideoResults}
+                position={position}
+                isVideoPlayerUsed={videoPlayer.isVideoPlayerUsed}
+                call={call}
+                runAction={runAction}
+                onToggleStatistics={() =>
+                  setIsStatisticsOpen((isOpen) => !isOpen)
+                }
+                onOpenExport={(media) => setOpenDialog({ kind: "export", media })}
+                onSelectRow={selectRow}
+                onSetAccepted={setAccepted}
+                onSeekChartedVideo={seekChartedVideo}
+              />
+            </RenderErrorBoundary>
           </div>
         </div>
       </div>
@@ -379,18 +411,23 @@ export function App() {
       )}
 
       {isStatisticsOpen && (
-        <StatisticsDialog
-          refreshToken={`${state.status.serial}:${state.shown_profile_key}:${state.compared_profile_key}:${JSON.stringify(state.thresholds)}:${resultsVersion}`}
-          thresholds={review.thresholds.value ?? state.thresholds}
-          classColors={classColors}
-          profiles={state.profiles}
-          shownKey={state.shown_profile_key}
-          comparedKey={state.compared_profile_key}
-          onThresholdsChange={review.thresholds.change}
-          onCompare={(key) => void call(() => api.compare(key))}
-          onOpenPicture={openPicture}
-          onClose={() => setIsStatisticsOpen(false)}
-        />
+        <RenderErrorBoundary
+          subject="The statistics"
+          dialog={{ title: "Statistics", onClose: () => setIsStatisticsOpen(false) }}
+        >
+          <StatisticsDialog
+            refreshToken={`${state.status.serial}:${state.shown_profile_key}:${state.compared_profile_key}:${JSON.stringify(state.thresholds)}:${resultsVersion}`}
+            thresholds={review.thresholds.value ?? state.thresholds}
+            classColors={classColors}
+            profiles={state.profiles}
+            shownKey={state.shown_profile_key}
+            comparedKey={state.compared_profile_key}
+            onThresholdsChange={review.thresholds.change}
+            onCompare={(key) => void call(() => api.compare(key))}
+            onOpenPicture={openPicture}
+            onClose={() => setIsStatisticsOpen(false)}
+          />
+        </RenderErrorBoundary>
       )}
 
       <AppDialogs
@@ -407,7 +444,7 @@ export function App() {
         onClose={() => setOpenDialog(null)}
       />
 
-      {upload.pickers}
+      <MediaFilePickers upload={upload} />
       {menu.element}
     </div>
   );

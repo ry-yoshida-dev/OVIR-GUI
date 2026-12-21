@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import type { ResultStatisticsPayload, Thresholds } from "@/api/types";
 import { type ClassColors, classColorOf, SWATCH_FALLBACK_COLOR } from "@/domain/frameView";
 import { classMinimumOf } from "@/domain/classMinimum";
@@ -26,7 +26,7 @@ export function ThresholdView({
   classColors,
   focusedClass,
   onThresholdsChange,
-}: ThresholdViewProps) {
+}: ThresholdViewProps): ReactNode {
   useEffect(() => {
     if (focusedClass === null) return;
     document.getElementById(`threshold-${focusedClass}`)?.scrollIntoView({ block: "nearest" });

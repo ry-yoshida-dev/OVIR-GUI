@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ConfidenceSummaryPayload } from "@/api/types";
 import { formatScore } from "@/domain/statisticsFormat";
 
@@ -20,7 +21,7 @@ function xOf(value: number): number {
  * Spread of the confidences of one class on a 0 to 1 axis: the whiskers reach the 10th and 90th percentiles, the box
  * spans the quartiles, the bar marks the median, and the band left of the minimum is what the review drops.
  */
-export function ConfidenceStrip({ summary, minimum, color }: ConfidenceStripProps) {
+export function ConfidenceStrip({ summary, minimum, color }: ConfidenceStripProps): ReactNode {
   const description =
     summary === null
       ? "No findings"

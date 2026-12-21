@@ -1,5 +1,6 @@
+import type { ReactElement } from "react";
 import type { MarkEntry } from "@/api/types";
-import { TrashGlyph } from "@/components/Glyphs";
+import { TrashGlyph } from "@/components/glyphs/TrashGlyph";
 import { markContentText } from "./markText";
 
 interface ObjectBarProps {
@@ -14,7 +15,7 @@ interface ObjectBarProps {
 /**
  * Bar next to the object being marked: which object it is, and buttons to finish or remove it.
  */
-export function ObjectBar({ mark, color, isSequential, onFinish, onRemove, onRemoveEverywhere }: ObjectBarProps) {
+export function ObjectBar({ mark, color, isSequential, onFinish, onRemove, onRemoveEverywhere }: ObjectBarProps): ReactElement {
   return (
     <div className="object-bar">
       <span className="object-bar-name">

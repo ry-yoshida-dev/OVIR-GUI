@@ -6,12 +6,12 @@ const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
  * Picture shown in the viewer with what is drawn on it at the current zoom: a canvas layer under an SVG overlay.
  */
 export interface ShownPicture {
-  src: string;
-  overlay: SVGGElement;
-  painted: PaintedLayer | null;
-  width: number;
-  height: number;
-  scale: number;
+  readonly src: string;
+  readonly overlay: SVGGElement;
+  readonly painted: PaintedLayer | null;
+  readonly width: number;
+  readonly height: number;
+  readonly scale: number;
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {

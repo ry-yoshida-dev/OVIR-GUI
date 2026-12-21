@@ -1,5 +1,6 @@
 import type { DragEvent, ReactNode } from "react";
 import type { ClassEntry } from "@/api/types";
+import { countedNoun } from "@/domain/statisticsFormat";
 import { type DropTarget, treeItemAttributes } from "./classTreeModel";
 
 interface ClassRowProps {
@@ -19,18 +20,19 @@ interface ClassRowProps {
 
 const BEFORE_CLASS_RATIO = 0.3;
 
-function countedOf(count: number, noun: string): string {
-  return count > 0 ? `${count} ${noun}${count === 1 ? "" : "s"}` : "";
+/** Count of the noun, or nothing when there is none. */
+function countedIfAny(count: number, noun: string): string {
+  return count > 0 ? countedNoun(count, noun) : "";
 }
 
 function countsTextOf(entry: ClassEntry): string {
   return [
     entry.phrases.length === 1 && entry.phrases[0] === entry.name
       ? ""
-      : `${entry.phrases.length} prompt${entry.phrases.length === 1 ? "" : "s"}`,
-    countedOf(entry.references.length, "image"),
-    countedOf(entry.exemplar_count, "exemplar"),
-    countedOf(entry.object_count, "object"),
+      : countedNoun(entry.phrases.length, "prompt"),
+    countedIfAny(entry.references.length, "image"),
+    countedIfAny(entry.exemplar_count, "exemplar"),
+    countedIfAny(entry.object_count, "object"),
   ]
     .filter((part) => part !== "")
     .join(" · ");
@@ -49,7 +51,7 @@ export function ClassRow({
   onRename,
   onToggleExpanded,
   onDragOver,
-}: ClassRowProps) {
+}: ClassRowProps): ReactNode {
   return (
     <div
       {...treeItemAttributes(1, isSelected)}

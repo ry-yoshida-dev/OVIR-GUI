@@ -1,12 +1,12 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 export interface BenchmarkPoint {
-  key: string;
-  family: string;
-  familySlot: number;
-  presetName: string;
-  lvisAp: number;
-  gflops: number;
+  readonly key: string;
+  readonly family: string;
+  readonly familySlot: number;
+  readonly presetName: string;
+  readonly lvisAp: number;
+  readonly gflops: number;
 }
 
 interface ModelBenchmarkChartProps {
@@ -43,7 +43,7 @@ function familyMark(
   y: number,
   size: number,
   className: string,
-) {
+): ReactNode {
   const half = size / 2;
   switch (slot) {
     case 1:
@@ -90,7 +90,7 @@ export function ModelBenchmarkChart({
   hoveredKey,
   onHover,
   onChoose,
-}: ModelBenchmarkChartProps) {
+}: ModelBenchmarkChartProps): ReactNode {
   const wrapper = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {

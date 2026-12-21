@@ -9,14 +9,14 @@ export type RowUnit = "template" | "prompt";
 export type RowTiming = "none" | AggregationTimingValue;
 
 export interface AggregationRow {
-  unit: RowUnit;
-  timing: RowTiming;
-  method: AggregationMethodValue;
+  readonly unit: RowUnit;
+  readonly timing: RowTiming;
+  readonly method: AggregationMethodValue;
 }
 
 export interface AggregationRows {
-  rows: [AggregationRow, AggregationRow];
-  isTogether: boolean;
+  readonly rows: [AggregationRow, AggregationRow];
+  readonly isTogether: boolean;
 }
 
 export const DEFAULT_ROW_ORDER: [RowUnit, RowUnit] = ["template", "prompt"];

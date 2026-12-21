@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import type {
   CurrentPicture,
   FramePayload,
@@ -7,6 +7,7 @@ import type {
 } from "@/api/types";
 import type { ShownPicture } from "@/domain/annotatedSnapshot";
 import type { PicturePromptEditor } from "@/features/picture-prompts/usePicturePromptEditor";
+import { viewerDrawingOf } from "@/features/picture-prompts/promptDrawing";
 import type { DisplayOptions } from "@/domain/displayOptions";
 import type { FrameResultIndex } from "@/domain/frameResultIndex";
 import type { ClassColors } from "@/domain/frameView";
@@ -15,10 +16,11 @@ import type { TaskView } from "@/domain/taskViews";
 import { type CenterMode, CenterModeToggle } from "./CenterModeToggle";
 import { ClassificationGallery } from "@/features/gallery/ClassificationGallery";
 import { CopyPictureButton } from "@/features/canvas/CopyPictureButton";
-import { SlidersGlyph } from "@/components/Glyphs";
+import { SlidersGlyph } from "@/components/glyphs/SlidersGlyph";
 import { PaneHeader } from "./PaneHeader";
 import { PictureGallery } from "@/features/gallery/PictureGallery";
 import { PopoverButton } from "@/components/PopoverButton";
+import { RenderErrorBoundary } from "@/components/RenderErrorBoundary";
 import { PromptToolbar } from "@/features/picture-prompts/PromptToolbar";
 import { ResultViewer } from "@/features/canvas/ResultViewer";
 import { VideoControls } from "@/features/playback/VideoControls";
@@ -97,7 +99,7 @@ export function CanvasPane({
   onVideoPlayerFailed,
   onUploadRequested,
   onBrowseRequested,
-}: CanvasPaneProps) {
+}: CanvasPaneProps): ReactNode {
   const isGalleryShown =
     taskView.isGalleryAvailable && centerMode === "gallery";
   const shownPictureRef = useRef<ShownPicture | null>(null);
@@ -154,78 +156,83 @@ export function CanvasPane({
         </PopoverButton>
       </PaneHeader>
       <div className="canvas-pane-body">
-        {isGalleryShown && taskView.task === "classification" ? (
-          <ClassificationGallery
-            rows={rows}
-            options={display}
-            media={state.media}
-            currentPictureKey={resultPictureKey}
-            selectedKey={selectedRowKey}
-            classColors={classColors}
-            onSelectRow={onSelectRow}
-            onSetAccepted={onSetAccepted}
-            onOpenPicture={onOpenPicture}
-          />
-        ) : isGalleryShown ? (
-          <PictureGallery
-            taskView={taskView}
-            rows={rows}
-            options={display}
-            media={state.media}
-            currentPictureKey={resultPictureKey}
-            selectedKey={selectedRowKey}
-            classColors={classColors}
-            onSelectRow={onSelectRow}
-            onSetAccepted={onSetAccepted}
-            onOpenPicture={onOpenPicture}
-          />
-        ) : (
-          <div className="center-stage">
-            <PromptToolbar
-              editor={promptEditor}
-              classes={state.classes}
-              frameStep={state.sampling.frame_step}
-            />
-            <ResultViewer
-              current={current}
-              frame={frame}
-              videoResults={videoResults}
-              listed={listed}
-              highlighted={highlighted}
+        <RenderErrorBoundary
+          key={isGalleryShown ? "gallery" : "picture"}
+          subject={isGalleryShown ? "The gallery" : "The picture"}
+        >
+          {isGalleryShown && taskView.task === "classification" ? (
+            <ClassificationGallery
+              rows={rows}
               options={display}
+              media={state.media}
+              currentPictureKey={resultPictureKey}
+              selectedKey={selectedRowKey}
               classColors={classColors}
-              playback={playback}
-              isMediaEmpty={state.media.length === 0}
-              isVideoPlayerUsed={isVideoPlayerUsed}
-              drawing={promptEditor.drawing}
-              shownPictureRef={shownPictureRef}
-              onSelectFinding={onSelectFinding}
-              onClearSelection={onClearSelection}
-              onNavigate={onNavigate}
-              onStepFrame={onStepFrame}
-              onVideoPlayerFailed={onVideoPlayerFailed}
-              onUploadRequested={onUploadRequested}
-              onBrowseRequested={onBrowseRequested}
+              onSelectRow={onSelectRow}
+              onSetAccepted={onSetAccepted}
+              onOpenPicture={onOpenPicture}
             />
-            {current !== null &&
-              current.kind === "video" &&
-              current.frame !== null && (
-                <VideoControls
-                  current={current}
-                  frame={current.frame}
-                  timeline={
-                    timeline !== null && timeline.path === current.path
-                      ? timeline
-                      : null
-                  }
-                  frameStep={state.sampling.frame_step}
-                  isClassification={taskView.task === "classification"}
-                  isPlaybackShown={!isVideoPlayerUsed}
-                  onSeek={playback.onSeek}
-                />
-              )}
-          </div>
-        )}
+          ) : isGalleryShown ? (
+            <PictureGallery
+              taskView={taskView}
+              rows={rows}
+              options={display}
+              media={state.media}
+              currentPictureKey={resultPictureKey}
+              selectedKey={selectedRowKey}
+              classColors={classColors}
+              onSelectRow={onSelectRow}
+              onSetAccepted={onSetAccepted}
+              onOpenPicture={onOpenPicture}
+            />
+          ) : (
+            <div className="center-stage">
+              <PromptToolbar
+                editor={promptEditor}
+                classes={state.classes}
+                frameStep={state.sampling.frame_step}
+              />
+              <ResultViewer
+                current={current}
+                frame={frame}
+                videoResults={videoResults}
+                listed={listed}
+                highlighted={highlighted}
+                options={display}
+                classColors={classColors}
+                playback={playback}
+                isMediaEmpty={state.media.length === 0}
+                isVideoPlayerUsed={isVideoPlayerUsed}
+                drawing={viewerDrawingOf(promptEditor)}
+                shownPictureRef={shownPictureRef}
+                onSelectFinding={onSelectFinding}
+                onClearSelection={onClearSelection}
+                onNavigate={onNavigate}
+                onStepFrame={onStepFrame}
+                onVideoPlayerFailed={onVideoPlayerFailed}
+                onUploadRequested={onUploadRequested}
+                onBrowseRequested={onBrowseRequested}
+              />
+              {current !== null &&
+                current.kind === "video" &&
+                current.frame !== null && (
+                  <VideoControls
+                    current={current}
+                    frame={current.frame}
+                    timeline={
+                      timeline !== null && timeline.path === current.path
+                        ? timeline
+                        : null
+                    }
+                    frameStep={state.sampling.frame_step}
+                    isClassification={taskView.task === "classification"}
+                    isPlaybackShown={!isVideoPlayerUsed}
+                    onSeek={playback.onSeek}
+                  />
+                )}
+            </div>
+          )}
+        </RenderErrorBoundary>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { ExportActivity } from "@/api/types";
 import { useRemainingTime } from "@/behaviors/useRemainingTime";
 
@@ -10,7 +11,7 @@ interface ExportProgressProps {
  * Stands in for the Export button while its export is written: how far it is, e.g. "Copying 37/67 · 2 min left",
  * and Cancel, which removes the files the export created.
  */
-export function ExportProgress({ activity, onCancel }: ExportProgressProps) {
+export function ExportProgress({ activity, onCancel }: ExportProgressProps): ReactElement {
   const { title, processed_count: count, total_count: total, is_cancelling: isCancelling } = activity;
   const remaining = useRemainingTime(count, total ?? 0, title);
   const isCounted = count !== null && total !== null && total > 0;

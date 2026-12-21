@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { RankedScore } from "@/api/types";
 import { scoreBarHeightOf, scoreBarTitleOf } from "@/domain/scoreBars";
 
@@ -9,7 +10,7 @@ interface ScoreBarsProps {
 /**
  * One vertical bar per class from best to worst, colored when the class reaches its minimum and gray otherwise.
  */
-export function ScoreBars({ scores, colorOf }: ScoreBarsProps) {
+export function ScoreBars({ scores, colorOf }: ScoreBarsProps): ReactElement {
   return (
     <span className="score-bars">
       {scores.map((score) => (

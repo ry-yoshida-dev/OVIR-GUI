@@ -1,12 +1,17 @@
-import { type KeyboardEvent, Suspense, lazy, useEffect, useState } from "react";
+import { type KeyboardEvent, type ReactElement, Suspense, lazy, useEffect, useState } from "react";
 import type { AggregationMethodValue, ScoreActivationValue } from "@/api/types";
 import { useDismiss } from "@/behaviors/useDismiss";
 import { useViewportPosition } from "@/behaviors/useViewportPosition";
 
+interface MethodChoice {
+  readonly value: AggregationMethodValue;
+  readonly title: string;
+}
+
 interface AggregationMethodPickerProps {
   readonly label: string;
   readonly value: AggregationMethodValue | null;
-  readonly methods: { value: AggregationMethodValue; title: string }[];
+  readonly methods: readonly MethodChoice[];
   readonly activation: ScoreActivationValue;
   readonly isDisabled: boolean;
   readonly disabledTitle: string;
@@ -39,6 +44,16 @@ function describe(method: AggregationMethodValue, activation: ScoreActivationVal
   return method === "logsumexp" ? LOGSUMEXP_DESCRIPTIONS[activation] : DESCRIPTIONS[method];
 }
 
+interface MethodMenuProps {
+  readonly anchor: HTMLElement;
+  readonly value: AggregationMethodValue | null;
+  readonly methods: readonly MethodChoice[];
+  readonly activation: ScoreActivationValue;
+  readonly onChoose: (method: AggregationMethodValue) => void;
+  readonly onPreview: (method: AggregationMethodValue | null) => void;
+  readonly onClose: () => void;
+}
+
 function MethodMenu({
   anchor,
   value,
@@ -47,15 +62,7 @@ function MethodMenu({
   onChoose,
   onPreview,
   onClose,
-}: {
-  anchor: HTMLElement;
-  value: AggregationMethodValue | null;
-  methods: { value: AggregationMethodValue; title: string }[];
-  activation: ScoreActivationValue;
-  onChoose: (method: AggregationMethodValue) => void;
-  onPreview: (method: AggregationMethodValue | null) => void;
-  onClose: () => void;
-}) {
+}: MethodMenuProps): ReactElement {
   const bounds = anchor.getBoundingClientRect();
   const { element, position } = useViewportPosition<HTMLDivElement>(bounds.left, bounds.bottom + 2, MENU_MARGINS);
   const [activeIndex, setActiveIndex] = useState(() => methods.findIndex((method) => method.value === value));
@@ -137,7 +144,7 @@ export function AggregationMethodPicker({
   disabledTitle,
   onChoose,
   onPreview,
-}: AggregationMethodPickerProps) {
+}: AggregationMethodPickerProps): ReactElement {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const title = methods.find((method) => method.value === value)?.title ?? NO_METHOD;
   const close = () => {

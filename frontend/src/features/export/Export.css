@@ -170,3 +170,7 @@
   font-variant-numeric: tabular-nums;
 }
 
+
+.last-folder-button {
+  justify-self: start;
+}

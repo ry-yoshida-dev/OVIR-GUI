@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { countTicksOf } from "@/domain/countTicks";
 import { formatCount } from "@/domain/statisticsFormat";
 
@@ -23,7 +24,7 @@ const TICK_TARGET_COUNT = 3;
  * Counts as columns rising from one baseline, with hairline gridlines at round values, the value on each cap when
  * there is room, and the exact count of every column when hovered.
  */
-export function ColumnChart({ columns, color, height = 120, isValueShown = false, axisLabel }: ColumnChartProps) {
+export function ColumnChart({ columns, color, height = 120, isValueShown = false, axisLabel }: ColumnChartProps): ReactNode {
   const ticks = countTicksOf(Math.max(0, ...columns.map((column) => column.value)), TICK_TARGET_COUNT);
   const top = ticks[ticks.length - 1] ?? 1;
   return (

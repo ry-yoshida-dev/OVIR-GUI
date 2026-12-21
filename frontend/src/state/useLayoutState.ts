@@ -4,12 +4,12 @@ import type { MediaSectionName } from "@/domain/mediaGroups";
 import { clamp } from "@/domain/numbers";
 
 export interface Layout {
-  sidebarWidth: number;
-  rightWidth: number;
-  profileHeight: number;
-  reviewHeight: number;
-  videoResultsHeight: number;
-  collapsedSections: readonly string[];
+  readonly sidebarWidth: number;
+  readonly rightWidth: number;
+  readonly profileHeight: number;
+  readonly reviewHeight: number;
+  readonly videoResultsHeight: number;
+  readonly collapsedSections: readonly string[];
 }
 
 export type LayoutDimension = Exclude<keyof Layout, "collapsedSections">;
@@ -26,17 +26,17 @@ export type SectionName =
   | "video-results";
 
 interface DimensionLimits {
-  minimum: number;
-  maximum: number;
-  isGrowingAgainstDrag: boolean;
+  readonly minimum: number;
+  readonly maximum: number;
+  readonly isGrowingAgainstDrag: boolean;
 }
 
 export interface LayoutState {
-  layout: Layout;
-  isCollapsed: (section: SectionName) => boolean;
-  toggleSection: (section: SectionName) => void;
+  readonly layout: Layout;
+  readonly isCollapsed: (section: SectionName) => boolean;
+  readonly toggleSection: (section: SectionName) => void;
   /** What the splitter resizing the dimension needs. */
-  splitterOf: (dimension: LayoutDimension) => PaneSplitter;
+  readonly splitterOf: (dimension: LayoutDimension) => PaneSplitter;
 }
 
 export interface PaneSplitter {

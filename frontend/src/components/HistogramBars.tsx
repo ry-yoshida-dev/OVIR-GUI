@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { ScoreHistogram } from "@/domain/scoreHistogram";
 import "./HistogramBars.css";
 
@@ -11,7 +12,7 @@ export function HistogramBars({
   histogram,
   color,
   isHighlighted,
-}: HistogramBarsProps) {
+}: HistogramBarsProps): ReactElement {
   const largestCount = histogram.largestCount;
   const binCount = ScoreHistogram.BIN_COUNT;
   return (

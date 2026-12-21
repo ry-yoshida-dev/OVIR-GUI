@@ -2,15 +2,15 @@ import type { ReactNode } from "react";
 import { type ClassColors, classColorOf, SWATCH_FALLBACK_COLOR } from "@/domain/frameView";
 
 export interface PictureListItem {
-  key: string;
-  path: string;
-  frame: number | null;
-  label: string;
-  classNames: readonly string[];
-  summary?: ReactNode;
-  value: string;
-  detail: ReactNode;
-  share: number;
+  readonly key: string;
+  readonly path: string;
+  readonly frame: number | null;
+  readonly label: string;
+  readonly classNames: readonly string[];
+  readonly summary?: ReactNode;
+  readonly value: string;
+  readonly detail: ReactNode;
+  readonly share: number;
 }
 
 interface PictureListProps {
@@ -34,7 +34,7 @@ export function PictureList({
   emptyText,
   classesLabel = "Classes kept",
   onOpenPicture,
-}: PictureListProps) {
+}: PictureListProps): ReactNode {
   if (items.length === 0) return <div className="statistics-empty">{emptyText}</div>;
   return (
     <div className="picture-list" role="list">

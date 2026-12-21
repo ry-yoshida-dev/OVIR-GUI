@@ -1,4 +1,4 @@
-import { createContext, Fragment, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, Fragment, type ReactElement, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
 import { Dialog } from "./Dialog";
 
 interface ConfirmOptions {
@@ -17,17 +17,17 @@ interface PromptOptions {
 }
 
 interface Dialogs {
-  confirm: (options: ConfirmOptions) => Promise<boolean>;
-  prompt: (options: PromptOptions) => Promise<string | null>;
+  readonly confirm: (options: ConfirmOptions) => Promise<boolean>;
+  readonly prompt: (options: PromptOptions) => Promise<string | null>;
   /** Shows a dialog of its own, which calls `done` once with its answer. */
-  show: <T>(render: (done: (value: T) => void) => ReactNode) => Promise<T>;
+  readonly show: <T>(render: (done: (value: T) => void) => ReactNode) => Promise<T>;
 }
 
 /** A dialog waiting to be shown; `id` remounts it, so two dialogs of one kind in a row do not share state. */
 type PendingDialog = { readonly id: number } & (
-  | { kind: "confirm"; options: ConfirmOptions; resolve: (value: boolean) => void }
-  | { kind: "prompt"; options: PromptOptions; resolve: (value: string | null) => void }
-  | { kind: "custom"; element: ReactNode }
+  | { readonly kind: "confirm"; readonly options: ConfirmOptions; readonly resolve: (value: boolean) => void }
+  | { readonly kind: "prompt"; readonly options: PromptOptions; readonly resolve: (value: string | null) => void }
+  | { readonly kind: "custom"; readonly element: ReactNode }
 );
 
 let nextDialogId = 0;
@@ -40,13 +40,12 @@ export function useDialogs(): Dialogs {
   return dialogs;
 }
 
-function PromptDialog({
-  options,
-  onDone,
-}: {
-  options: PromptOptions;
-  onDone: (value: string | null) => void;
-}) {
+interface PromptDialogProps {
+  readonly options: PromptOptions;
+  readonly onDone: (value: string | null) => void;
+}
+
+function PromptDialog({ options, onDone }: PromptDialogProps): ReactElement {
   const [value, setValue] = useState(options.initialValue ?? "");
   return (
     <Dialog
@@ -79,7 +78,14 @@ function PromptDialog({
   );
 }
 
-export function DialogHost({ children }: { children: ReactNode }) {
+interface DialogHostProps {
+  readonly children: ReactNode;
+}
+
+/**
+ * Shows the confirmation, prompt and custom dialogs asked for with `useDialogs` under its children, one at a time.
+ */
+export function DialogHost({ children }: DialogHostProps): ReactElement {
   // Dialogs asked for while another one is open wait their turn, so no caller is left without an answer.
   const [queue, setQueue] = useState<readonly PendingDialog[]>([]);
 

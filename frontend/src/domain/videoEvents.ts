@@ -1,37 +1,40 @@
 import type { FramePayload } from "@/api/types";
 
 export interface ClassTrack {
-  className: string;
-  counts: readonly number[];
-  peakCount: number;
-  keptSampleCount: number;
-  eventCount: number;
-  totalFrames: number;
+  readonly className: string;
+  readonly counts: readonly number[];
+  readonly peakCount: number;
+  readonly keptSampleCount: number;
+  readonly eventCount: number;
+  readonly totalFrames: number;
 }
 
 export interface VideoEvent {
-  key: string;
-  className: string;
-  startFrame: number;
-  endFrame: number;
-  shownEndFrame: number;
-  peakFrame: number;
-  peakConfidence: number;
-  maximumCount: number;
-  sampleCount: number;
+  readonly key: string;
+  readonly className: string;
+  readonly startFrame: number;
+  readonly endFrame: number;
+  readonly shownEndFrame: number;
+  readonly peakFrame: number;
+  readonly peakConfidence: number;
+  readonly maximumCount: number;
+  readonly sampleCount: number;
 }
 
 export interface VideoEventSummary {
-  tracks: readonly ClassTrack[];
-  events: readonly VideoEvent[];
-  sampleFrames: readonly number[];
+  readonly tracks: readonly ClassTrack[];
+  readonly events: readonly VideoEvent[];
+  readonly sampleFrames: readonly number[];
   // Frame up to which each sample stands for the video: the next sample, or one step on where the next is missing.
-  sampleEndFrames: readonly number[];
-  recognizedCount: number;
+  readonly sampleEndFrames: readonly number[];
+  readonly recognizedCount: number;
 }
 
+/** An event still growing while the later samples are read. */
+type GrowingEvent = { -readonly [Key in keyof VideoEvent]: VideoEvent[Key] };
+
 interface OpenEvent {
-  event: VideoEvent;
+  readonly event: GrowingEvent;
   missedCount: number;
 }
 
@@ -187,7 +190,7 @@ export class VideoEventBuilder {
     frame: number,
     shownEndFrame: number,
     sample: { count: number; confidence: number },
-  ): VideoEvent {
+  ): GrowingEvent {
     return {
       key: `${className}@${frame}`,
       className,
@@ -202,7 +205,7 @@ export class VideoEventBuilder {
   }
 
   private static extend(
-    event: VideoEvent,
+    event: GrowingEvent,
     frame: number,
     shownEndFrame: number,
     sample: { count: number; confidence: number },
@@ -216,4 +219,49 @@ export class VideoEventBuilder {
       event.peakFrame = frame;
     }
   }
+}
+
+/** Samples, by position, from the first to the last of one event. */
+export interface SampleSpan {
+  readonly first: number;
+  readonly last: number;
+}
+
+/**
+ * Spans of samples that make one event of a class found on the samples marked true, by the rule VideoEventBuilder
+ * applies: this many samples without the class may lie inside one event.
+ */
+export function bridgedSampleSpans(isFoundBySample: readonly boolean[], allowedMissCount: number): readonly SampleSpan[] {
+  const className = "class";
+  const frames = isFoundBySample.map(
+    (isFound, sample): FramePayload => ({
+      path: "",
+      frame: sample,
+      task: "detection",
+      result_frame: sample,
+      is_recognized: true,
+      is_exact: true,
+      outdated: null,
+      findings: isFound
+        ? [
+            {
+              index: 0,
+              class_name: className,
+              matched_prompt: null,
+              matched_template: null,
+              confidence: 1,
+              box: null,
+              area: null,
+              is_accepted: true,
+              is_passing: true,
+            },
+          ]
+        : [],
+      scores: [],
+      compared: null,
+    }),
+  );
+  return new VideoEventBuilder(frames, isFoundBySample.length, 1, allowedMissCount)
+    .build()
+    .events.map((event) => ({ first: event.startFrame, last: event.endFrame }));
 }

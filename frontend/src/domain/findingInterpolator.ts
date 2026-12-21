@@ -3,8 +3,8 @@ import { isInstance } from "./frameView";
 import { clamp } from "./numbers";
 
 interface InstancePair {
-  shown: FrameInstance;
-  other: FrameInstance;
+  readonly shown: FrameInstance;
+  readonly other: FrameInstance;
 }
 
 /**

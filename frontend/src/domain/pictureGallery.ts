@@ -22,28 +22,28 @@ export const PICTURE_GALLERY_SORT_OPTIONS: {
  * One picture under one group: a class it contains, or the status of a picture where nothing was found.
  */
 export interface PictureTile {
-  key: string;
-  pictureKey: string;
-  leadRow: TableRow;
-  pictureRows: readonly FindingRow[];
-  groupRows: readonly FindingRow[];
-  lowestConfidence: number | null;
-  isUncertain: boolean;
-  isRejected: boolean;
+  readonly key: string;
+  readonly pictureKey: string;
+  readonly leadRow: TableRow;
+  readonly pictureRows: readonly FindingRow[];
+  readonly groupRows: readonly FindingRow[];
+  readonly lowestConfidence: number | null;
+  readonly isUncertain: boolean;
+  readonly isRejected: boolean;
 }
 
 export interface PictureGroup {
-  key: string;
-  title: string;
-  className: string | null;
-  color: string | null;
-  isStatus: boolean;
-  tiles: readonly PictureTile[];
+  readonly key: string;
+  readonly title: string;
+  readonly className: string | null;
+  readonly color: string | null;
+  readonly isStatus: boolean;
+  readonly tiles: readonly PictureTile[];
 }
 
 interface PictureEntry {
-  pictureKey: string;
-  rows: TableRow[];
+  readonly pictureKey: string;
+  readonly rows: TableRow[];
 }
 
 const collator = new Intl.Collator(undefined, {
@@ -82,6 +82,10 @@ function compareTiles(
       );
     case "name":
       return compareByName(left, right);
+    default: {
+      const unexpected: never = sort;
+      throw new TypeError(`Unexpected picture gallery sort: ${String(unexpected)}`);
+    }
   }
 }
 

@@ -135,7 +135,7 @@ export type SegmentationTargetValue = "all_matches" | "single_match" | "everythi
 export interface SegmentationUsage {
   readonly target: SegmentationTargetValue;
   readonly is_tracking: boolean;
-  readonly targets: { value: SegmentationTargetValue; title: string; is_available: boolean }[];
+  readonly targets: readonly { readonly value: SegmentationTargetValue; readonly title: string; readonly is_available: boolean }[];
   readonly is_tracking_available: boolean;
 }
 
@@ -195,7 +195,7 @@ export interface AggregationStep {
 
 export interface TaskState {
   readonly value: TaskValue;
-  readonly options: { value: TaskValue; title: string }[];
+  readonly options: readonly { readonly value: TaskValue; readonly title: string }[];
 }
 
 export interface ModelState {
@@ -222,7 +222,7 @@ export interface ModelState {
   readonly saved_templates: readonly string[];
   readonly aggregation: readonly AggregationStep[] | null;
   readonly default_aggregation: readonly AggregationStep[] | null;
-  readonly aggregation_methods: { value: AggregationMethodValue; title: string }[];
+  readonly aggregation_methods: readonly { readonly value: AggregationMethodValue; readonly title: string }[];
   readonly score_activation: ScoreActivationValue | null;
   readonly weights_path: string;
   readonly description: string;
@@ -283,8 +283,8 @@ export interface ClassExemplarBox {
 }
 
 export type ClassDrawing =
-  | (DrawnPicture & { kind: "exemplar"; boxes: readonly ClassExemplarBox[] })
-  | (DrawnPicture & Omit<MarkEntry, "class_name"> & { kind: "mark" });
+  | (DrawnPicture & { readonly kind: "exemplar"; readonly boxes: readonly ClassExemplarBox[] })
+  | (DrawnPicture & Omit<MarkEntry, "class_name"> & { readonly kind: "mark" });
 
 export interface ClassSetState {
   readonly name: string;
@@ -304,7 +304,7 @@ export type LabelModeValue = "single_label" | "multi_label";
 
 export interface LabelModeState {
   readonly value: LabelModeValue;
-  readonly modes: { value: LabelModeValue; title: string }[];
+  readonly modes: readonly { readonly value: LabelModeValue; readonly title: string }[];
 }
 
 export interface DuplicateSuppression {
@@ -343,7 +343,7 @@ export type InferenceModeValue = "shown" | "all";
 export interface InferenceState {
   readonly mode: InferenceModeValue;
   readonly is_auto: boolean;
-  readonly modes: { value: InferenceModeValue; label: string }[];
+  readonly modes: readonly { readonly value: InferenceModeValue; readonly label: string }[];
   readonly pause_reason: string | null;
   readonly is_following_playback: boolean;
   readonly access_repository: string | null;
@@ -408,7 +408,7 @@ export interface WorkspaceState {
   readonly label_mode: LabelModeState | null;
   readonly standard_minimum: number;
   readonly standard_overlap_threshold: number;
-  readonly status: { message: string; serial: number };
+  readonly status: { readonly message: string; readonly serial: number };
   readonly activity: string;
   readonly export_progress: ExportActivity | null;
   readonly summary: string;
@@ -420,10 +420,12 @@ export interface WorkspaceState {
   /** What undoing and redoing would do to the findings kept and rejected in the shown results. */
   readonly acceptance_history: UndoHistory;
   readonly inference: InferenceState;
-  readonly sampling: { frame_step: number };
+  readonly sampling: { readonly frame_step: number };
   readonly last_export: ExportSummary | null;
   readonly upload_directory: string;
   readonly accepted_suffixes: readonly string[];
+  /** The image suffixes among `accepted_suffixes`, which example images may have. */
+  readonly image_suffixes: readonly string[];
 }
 
 export interface UndoHistory {
@@ -548,7 +550,7 @@ export interface TimelinePayload {
   readonly frame_step: number;
   readonly frames: readonly number[];
   readonly top_classes: readonly (string | null)[];
-  readonly classes: { name: string; color: string; values: readonly number[] }[];
+  readonly classes: readonly { readonly name: string; readonly color: string; readonly values: readonly number[] }[];
 }
 
 export type ActionStatus = "done" | "rejected" | "needs_approval";
@@ -707,8 +709,8 @@ export interface DirectoryListing {
   readonly path: string;
   readonly parent: string | null;
   readonly directories: readonly string[];
-  readonly files: { name: string; kind: MediaKindValue }[];
-  readonly shortcuts: { name: string; path: string }[];
+  readonly files: readonly { readonly name: string; readonly kind: MediaKindValue }[];
+  readonly shortcuts: readonly { readonly name: string; readonly path: string }[];
 }
 
 export interface ExportFormat {
@@ -768,8 +770,8 @@ export interface ExportPlan {
   readonly is_pending_inferable: boolean;
   readonly issue: string;
   readonly formats: readonly ExportFormat[];
-  readonly purposes: { value: ExportPurposeValue; label: string; description: string }[];
-  readonly crop_image_formats: { value: CropImageFormatValue; label: string }[];
+  readonly purposes: readonly { readonly value: ExportPurposeValue; readonly label: string; readonly description: string }[];
+  readonly crop_image_formats: readonly { readonly value: CropImageFormatValue; readonly label: string }[];
   readonly default_directory: string;
 }
 
@@ -783,11 +785,11 @@ export interface ReferenceDraft {
 export interface PictureFindings {
   readonly path: string;
   readonly frame: number | null;
-  readonly indices: number[];
+  readonly indices: readonly number[];
 }
 
 export type WorkspaceTopic = "state" | "results" | "class_sets";
 
 export type ServerEvent =
-  | { type: "changed"; topics: readonly WorkspaceTopic[] }
-  | { type: "notice"; level: "info" | "error"; title: string; message: string };
+  | { readonly type: "changed"; readonly topics: readonly WorkspaceTopic[] }
+  | { readonly type: "notice"; readonly level: "info" | "error"; readonly title: string; readonly message: string };

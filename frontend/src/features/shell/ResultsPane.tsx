@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { api } from "@/api/client";
 import type {
   CurrentPicture,
@@ -19,7 +20,8 @@ import type { TaskView } from "@/domain/taskViews";
 import { busyReasonOf } from "@/domain/busyReason";
 import { shortcutText } from "@/domain/shortcutText";
 import { UndoRedoButtons } from "@/components/UndoRedoButtons";
-import { FindingsGlyph, StatisticsGlyph } from "@/components/Glyphs";
+import { FindingsGlyph } from "@/components/glyphs/FindingsGlyph";
+import { StatisticsGlyph } from "@/components/glyphs/StatisticsGlyph";
 import { PaneHeader } from "./PaneHeader";
 import { ProfileTable } from "@/features/findings/ProfileTable";
 import { ResultTable } from "@/features/findings/ResultTable";
@@ -82,7 +84,7 @@ export function ResultsPane({
   onSelectRow,
   onSetAccepted,
   onSeekChartedVideo,
-}: ResultsPaneProps) {
+}: ResultsPaneProps): ReactNode {
   const { layout, isCollapsed, toggleSection, splitterOf } = layoutState;
   const { reviewFilter } = review;
   const busyReason = busyReasonOf(state);

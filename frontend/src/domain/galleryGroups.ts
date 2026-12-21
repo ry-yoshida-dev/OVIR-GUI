@@ -22,21 +22,21 @@ export const SMALL_MARGIN = 0.1;
 export const LOW_SCORE = 0.5;
 
 export interface GalleryTile {
-  row: TableRow;
-  pictureKey: string;
-  finding: Finding | null;
-  scores: readonly RankedScore[];
-  runnerUp: RankedScore | null;
-  margin: number | null;
-  isUncertain: boolean;
+  readonly row: TableRow;
+  readonly pictureKey: string;
+  readonly finding: Finding | null;
+  readonly scores: readonly RankedScore[];
+  readonly runnerUp: RankedScore | null;
+  readonly margin: number | null;
+  readonly isUncertain: boolean;
 }
 
 export interface GalleryGroup {
-  key: string;
-  title: string;
-  color: string | null;
-  isStatus: boolean;
-  tiles: readonly GalleryTile[];
+  readonly key: string;
+  readonly title: string;
+  readonly color: string | null;
+  readonly isStatus: boolean;
+  readonly tiles: readonly GalleryTile[];
 }
 
 const collator = new Intl.Collator(undefined, {
@@ -106,6 +106,10 @@ function compareTiles(
       );
     case "name":
       return compareByName(left, right);
+    default: {
+      const unexpected: never = sort;
+      throw new TypeError(`Unexpected gallery sort: ${String(unexpected)}`);
+    }
   }
 }
 

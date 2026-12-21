@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import { useVisibleRows } from "@/behaviors/useVisibleRows";
 import { percentText, type ValueShare } from "@/domain/columnFacets";
 import type { ColumnCondition, ColumnDefinition } from "@/domain/resultTable";
@@ -22,7 +22,7 @@ const BAR_COLOR = "var(--action-fill)";
 /**
  * Checklist of a column's values, each with its share of the findings, whose changes apply at once.
  */
-export function ValueFacet({ column, shares, condition, colorOf, onChange, scroller }: ValueFacetProps) {
+export function ValueFacet({ column, shares, condition, colorOf, onChange, scroller }: ValueFacetProps): ReactElement {
   const [search, setSearch] = useState("");
   const [list, setList] = useState<HTMLElement | null>(null);
   const checked = new Set(

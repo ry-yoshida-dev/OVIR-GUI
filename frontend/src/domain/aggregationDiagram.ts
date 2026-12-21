@@ -1,18 +1,18 @@
 import type { AggregationMethodValue, AggregationUnitValue, ScoreActivationValue } from "@/api/types";
 
 export interface DiagramClass {
-  name: string;
-  top: number;
-  height: number;
-  center: number;
+  readonly name: string;
+  readonly top: number;
+  readonly height: number;
+  readonly center: number;
 }
 
 export interface DiagramPrompt {
-  text: string;
-  subscript: string;
-  klass: DiagramClass;
-  top: number;
-  similarities: readonly number[];
+  readonly text: string;
+  readonly subscript: string;
+  readonly klass: DiagramClass;
+  readonly top: number;
+  readonly similarities: readonly number[];
 }
 
 /**
@@ -20,11 +20,11 @@ export interface DiagramPrompt {
  * a group of cells merged by aggregation steps.
  */
 export interface DiagramCell {
-  klass: DiagramClass;
-  prompts: readonly DiagramPrompt[];
-  columns: readonly number[];
-  similarities: readonly number[];
-  logit: number;
+  readonly klass: DiagramClass;
+  readonly prompts: readonly DiagramPrompt[];
+  readonly columns: readonly number[];
+  readonly similarities: readonly number[];
+  readonly logit: number;
 }
 
 const DOG: DiagramClass = { name: "dog", top: 82, height: 76, center: 120 };
@@ -72,6 +72,10 @@ function keyOf(cell: DiagramCell, unit: AggregationUnitValue): string {
       return `${cell.klass.name}|${cell.columns.join(",")}`;
     case "template_and_prompt":
       return cell.klass.name;
+    default: {
+      const unexpected: never = unit;
+      throw new TypeError(`Unexpected aggregation unit: ${String(unexpected)}`);
+    }
   }
 }
 
@@ -137,6 +141,10 @@ function reduced(logits: readonly number[], method: AggregationMethodValue): num
     }
     case "logsumexp":
       return maximum + Math.log(logits.reduce((sum, value) => sum + Math.exp(value - maximum), 0));
+    default: {
+      const unexpected: never = method;
+      throw new TypeError(`Unexpected aggregation method: ${String(unexpected)}`);
+    }
   }
 }
 
@@ -174,6 +182,10 @@ export function probabilitiesOf(cells: readonly DiagramCell[], activation: Score
     }
     case "sigmoid":
       return cells.map((cell) => 1 / (1 + Math.exp(-(cell.logit + SIGMOID_LOGIT_BIAS))));
+    default: {
+      const unexpected: never = activation;
+      throw new TypeError(`Unexpected activation: ${String(unexpected)}`);
+    }
   }
 }
 

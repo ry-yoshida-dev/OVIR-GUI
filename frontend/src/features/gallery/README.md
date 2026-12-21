@@ -8,9 +8,10 @@ Galleries of the center pane.
 
 | Component | Responsibility |
 |---|---|
-| [ClassificationGallery.css](ClassificationGallery.css) | Styles shared by both galleries. |
 | [ClassificationGallery.tsx](ClassificationGallery.tsx) | Gallery of classified pictures grouped by class. |
 | [FindingOverlay.tsx](FindingOverlay.tsx) | Findings drawn over a gallery tile. |
+| [Gallery.css](Gallery.css) | Styles shared by both galleries. |
+| [GalleryEmpty.tsx](GalleryEmpty.tsx) | What a gallery shows before it has any picture. |
 | [GalleryInspector.tsx](GalleryInspector.tsx) | Detail panel of the selected classified picture. |
 | [GallerySection.tsx](GallerySection.tsx) | One group of tiles under its heading, drawing only the rows near the view. |
 | [GalleryShell.tsx](GalleryShell.tsx) | Sort bar, scrolling, keyboard selection and side panel shared by both galleries. |
@@ -21,4 +22,5 @@ Galleries of the center pane.
 | [pictureSource.ts](pictureSource.ts) | Addresses of the reduced pictures shown in tiles and in the side panel. |
 | [PictureTileView.tsx](PictureTileView.tsx) | Tile of a picture with its findings drawn. |
 | [ScoreSpectrum.tsx](ScoreSpectrum.tsx) | Ranked class scores of a tile as bars. |
+| [useGalleryRows.ts](useGalleryRows.ts) | Rows a gallery shows and the media its tile pictures come from. |
 | [useMaskOutlines.ts](useMaskOutlines.ts) | Loads mask outlines of gallery findings. |

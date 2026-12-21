@@ -35,7 +35,6 @@
   gap: 0;
 }
 
-.template-panel-header,
 .template-panel-footer {
   display: flex;
   align-items: center;
@@ -43,15 +42,10 @@
   padding: 8px 12px;
 }
 
-.template-panel-header {
-  border-bottom: 1px solid var(--border);
-}
-
 .template-panel-footer {
   border-top: 1px solid var(--border);
 }
 
-.template-panel-header .grow,
 .template-section-heading .grow {
   flex: 1;
 }

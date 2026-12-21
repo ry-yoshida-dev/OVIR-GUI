@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import { onPressKeys } from "@/behaviors/pressKeys";
 import type { FramePayload } from "@/api/types";
 import type { DisplayOptions } from "@/domain/displayOptions";
@@ -18,7 +18,7 @@ const SCORE_LINES = 5;
 /**
  * Best class scores of the shown picture, on which a class that became a finding selects it.
  */
-export function ScorePanel({ frame, listedIndices, options, classColors, onSelectFinding }: ScorePanelProps) {
+export function ScorePanel({ frame, listedIndices, options, classColors, onSelectFinding }: ScorePanelProps): ReactElement | null {
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const findingOf = new Map(frame.findings.map((finding) => [finding.class_name, finding] as const));
   const isRejected = (className: string): boolean => findingOf.get(className)?.is_accepted === false;

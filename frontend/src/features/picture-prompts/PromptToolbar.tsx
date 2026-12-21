@@ -1,13 +1,16 @@
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import type { ClassEntry, DrawingKindValue } from "@/api/types";
 import type { PicturePromptEditor } from "./usePicturePromptEditor";
 import { isTyping } from "@/behaviors/typingTarget";
 import { InfoTip } from "@/components/InfoTip";
 import { isAnyDialogOpen } from "@/components/Dialog";
-import { RedoGlyph, TrashGlyph, UndoGlyph } from "@/components/Glyphs";
+import { RedoGlyph } from "@/components/glyphs/RedoGlyph";
+import { TrashGlyph } from "@/components/glyphs/TrashGlyph";
+import { UndoGlyph } from "@/components/glyphs/UndoGlyph";
 import { PromptKindTile } from "@/features/classes/class-tree/PromptKindTile";
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from "./PromptOverlay";
 import { PromptList } from "./PromptList";
+import { classColorOf } from "@/domain/frameView";
 import { commandKeyText, shortcutText } from "@/domain/shortcutText";
 import "./PicturePrompts.css";
 
@@ -17,15 +20,18 @@ interface PromptToolbarProps {
   readonly frameStep: number;
 }
 
+/** Colour of a class that is not in the class list: none, so nothing suggests a class. */
+const NO_CLASS_COLOR = "transparent";
+
 interface ToolEntry {
-  value: DrawingKindValue;
-  label: string;
-  shortcut: string;
-  hint: string;
-  glyph: ReactNode;
+  readonly value: DrawingKindValue;
+  readonly label: string;
+  readonly shortcut: string;
+  readonly hint: string;
+  readonly glyph: ReactNode;
 }
 
-const TOOLS: ToolEntry[] = [
+const TOOLS: readonly ToolEntry[] = [
   {
     value: "mark",
     label: "Point / Box Prompt",
@@ -63,7 +69,11 @@ const SHORTCUTS =
   `Delete removes the chosen prompt · Esc lets it go · ${shortcutText("Z")} undoes, ${shortcutText("Z", true)} redoes · ` +
   "Shift or Alt + drag pans.";
 
-function SignPin({ isPositive }: { readonly isPositive: boolean }) {
+interface SignPinProps {
+  readonly isPositive: boolean;
+}
+
+function SignPin({ isPositive }: SignPinProps): ReactElement {
   return (
     <svg className="sign-pin" viewBox="0 0 16 16" aria-hidden="true">
       <circle cx="8" cy="8" r="6.5" fill={isPositive ? POSITIVE_COLOR : NEGATIVE_COLOR} stroke="#fff" strokeWidth="1.5" />
@@ -82,7 +92,7 @@ function toolTitleOf(entry: ToolEntry, isUsed: boolean, isOn: boolean, backend: 
 /**
  * Tools for drawing on the picture: what a click does, the class it belongs to and whether it adds or leaves out.
  */
-export function PromptToolbar({ editor, classes, frameStep }: PromptToolbarProps) {
+export function PromptToolbar({ editor, classes, frameStep }: PromptToolbarProps): ReactElement | null {
   const [isFlipped, setIsFlipped] = useState(false);
   const { prompt, tool, kinds } = editor;
 
@@ -147,7 +157,7 @@ export function PromptToolbar({ editor, classes, frameStep }: PromptToolbarProps
   const isNegative = editor.isExcluding !== isFlipped;
   const labels = POLARITY_LABELS[drawingKind];
   const hints = POLARITY_HINTS[drawingKind];
-  const classColor = classes.find((entry) => entry.name === editor.className)?.color ?? "transparent";
+  const classColor = editor.className === null ? NO_CLASS_COLOR : classColorOf(editor.classColors, editor.className, NO_CLASS_COLOR);
   const marksHere = new Set(prompt.marks.map((mark) => mark.object_id));
   const drawnCount =
     (isUsed("mark") ? prompt.marks.length : 0) + (isUsed("exemplar") ? prompt.exemplars.length : 0);
@@ -258,7 +268,7 @@ export function PromptToolbar({ editor, classes, frameStep }: PromptToolbarProps
             editor={editor}
             isMarkShown={isUsed("mark")}
             isExemplarShown={isUsed("exemplar")}
-            colorOf={(name) => classes.find((entry) => entry.name === name)?.color ?? "transparent"}
+            colorOf={(name) => classColorOf(editor.classColors, name, NO_CLASS_COLOR)}
           />
           <button
             className="ghost icon toolbar-button"

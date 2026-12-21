@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import type { FrameResultIndex } from "@/domain/frameResultIndex";
 import { type ClassColors, classColorOf } from "@/domain/frameView";
 import { formatSeconds } from "@/domain/videoTime";
@@ -14,7 +14,7 @@ interface FrameFindingsProps {
 /**
  * Position in the video and how many findings of each class are kept on the frame in view.
  */
-export function FrameFindings({ playhead, results, fps, classColors }: FrameFindingsProps) {
+export function FrameFindings({ playhead, results, fps, classColors }: FrameFindingsProps): ReactNode {
   const frame = usePlayedFrame(playhead);
   const counts = useMemo(() => {
     const found = new Map<string, number>();

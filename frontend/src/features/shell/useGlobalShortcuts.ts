@@ -6,11 +6,11 @@ import { isAnyDialogOpen } from "@/components/Dialog";
 import { TASK_ORDER } from "@/domain/taskViews";
 
 interface GlobalShortcutHandlers {
-  onSelectTask: (task: TaskValue) => void;
-  onExport: () => void;
-  onToggleStatistics: () => void;
-  onBrowse: () => void;
-  onShowShortcuts: () => void;
+  readonly onSelectTask: (task: TaskValue) => void;
+  readonly onExport: () => void;
+  readonly onToggleStatistics: () => void;
+  readonly onBrowse: () => void;
+  readonly onShowShortcuts: () => void;
 }
 
 const TASK_KEYS = ["1", "2", "3"];

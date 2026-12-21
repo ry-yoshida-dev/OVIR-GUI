@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { api } from "@/api/client";
 import type { WorkspaceState } from "@/api/types";
 
@@ -7,7 +8,7 @@ interface StatusBarProps {
   readonly upload: { done: number; total: number } | null;
 }
 
-export function StatusBar({ state, localMessage, upload }: StatusBarProps) {
+export function StatusBar({ state, localMessage, upload }: StatusBarProps): ReactNode {
   // The progress of inference is shown under the Infer button, and that of an export in place of its Export button.
   const isInferring = state.progress !== null || state.background_progress !== null;
   const isExporting = state.export_progress !== null;

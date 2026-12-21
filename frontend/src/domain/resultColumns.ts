@@ -17,12 +17,12 @@ export type ColumnKind = "values" | "range";
 export type ResultScope = "images" | "videos";
 
 export interface ColumnDefinition {
-  key: ColumnKey;
-  label: string;
-  kind: ColumnKind;
-  maxWidth: number;
-  isNumeric: boolean;
-  isFilterable: boolean;
+  readonly key: ColumnKey;
+  readonly label: string;
+  readonly kind: ColumnKind;
+  readonly maxWidth: number;
+  readonly isNumeric: boolean;
+  readonly isFilterable: boolean;
 }
 
 const KEEP: ColumnDefinition = {

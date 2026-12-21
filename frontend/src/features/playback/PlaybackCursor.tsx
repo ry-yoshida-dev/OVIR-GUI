@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { type Playhead, usePlayedFrame } from "./usePlayedFrame";
 
 interface PlaybackCursorProps {
@@ -8,7 +9,7 @@ interface PlaybackCursorProps {
 /**
  * Line over the count chart at the frame in view.
  */
-export function PlaybackCursor({ playhead, frameCount }: PlaybackCursorProps) {
+export function PlaybackCursor({ playhead, frameCount }: PlaybackCursorProps): ReactNode {
   const frame = usePlayedFrame(playhead);
   return (
     <div className="track-cursor-layer">

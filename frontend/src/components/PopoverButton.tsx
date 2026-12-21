@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useDismiss } from "@/behaviors/useDismiss";
 import { placeInViewport } from "@/domain/viewportPlacement";
 import "./PopoverButton.css";
@@ -24,7 +24,7 @@ export function PopoverButton({
   children,
   isOpeningUpward = false,
   panelClassName,
-}: PopoverButtonProps) {
+}: PopoverButtonProps): ReactElement {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const button = useRef<HTMLButtonElement>(null);

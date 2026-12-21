@@ -1,4 +1,4 @@
-import { useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
 import { shownError, subscribeToErrors } from "@/behaviors/errorReports";
 import { useEditableText } from "@/behaviors/useEditableText";
 import { INLINE_ERROR_ATTRIBUTE } from "@/components/ErrorLayer";
@@ -14,7 +14,7 @@ interface InlineInputProps {
  * Field editing a name in place: Enter or leaving the field commits it, Escape cancels. A refused name keeps the field
  * open with the reason on a line of its own below, starting under the field.
  */
-export function InlineInput({ initialValue, placeholder, onCommit, onCancel }: InlineInputProps) {
+export function InlineInput({ initialValue, placeholder, onCommit, onCancel }: InlineInputProps): ReactNode {
   const { text, setText } = useEditableText(initialValue);
   const [field, setField] = useState<HTMLInputElement | null>(null);
   const error = useSyncExternalStore(subscribeToErrors, shownError);

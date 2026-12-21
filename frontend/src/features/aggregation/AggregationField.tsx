@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ReactElement, useRef, useState } from "react";
 import type { AggregationMethodValue, AggregationStep, ScoreActivationValue } from "@/api/types";
 import {
   type AggregationRows,
@@ -16,16 +16,16 @@ import { AggregationPanel } from "./AggregationPanel";
 interface AggregationFieldProps {
   readonly steps: readonly AggregationStep[];
   readonly defaultSteps: readonly AggregationStep[];
-  readonly methods: { value: AggregationMethodValue; title: string }[];
+  readonly methods: readonly { readonly value: AggregationMethodValue; readonly title: string }[];
   readonly activation: ScoreActivationValue;
   readonly isDisabled: boolean;
   readonly onChange: (steps: readonly AggregationStep[]) => void;
 }
 
 interface SummaryLine {
-  unit: string;
-  choice: string;
-  isChosen: boolean;
+  readonly unit: string;
+  readonly choice: string;
+  readonly isChosen: boolean;
 }
 
 /**
@@ -40,7 +40,7 @@ export function AggregationField({
   activation,
   isDisabled,
   onChange,
-}: AggregationFieldProps) {
+}: AggregationFieldProps): ReactElement {
   const [isOpen, setIsOpen] = useState(false);
   const [order, setOrder] = useState<[RowUnit, RowUnit]>(DEFAULT_ROW_ORDER);
   const field = useRef<HTMLDivElement>(null);

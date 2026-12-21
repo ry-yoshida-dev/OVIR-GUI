@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { BELOW_MINIMUM_OPACITY, type DisplayOptions } from "@/domain/displayOptions";
 import { type ClassColors, classColorOf } from "@/domain/frameView";
 import type { MaskOutlines } from "@/domain/maskOutlineCache";
@@ -40,7 +41,7 @@ export function FindingOverlay({
   classColors,
   highlightedKey,
   fit,
-}: FindingOverlayProps) {
+}: FindingOverlayProps): ReactNode {
   const ordered = [
     ...rows.filter((row) => row.key !== highlightedKey),
     ...rows.filter((row) => row.key === highlightedKey),

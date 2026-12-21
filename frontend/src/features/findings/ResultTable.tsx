@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { TaskValue } from "@/api/types";
 import { onPressKeys } from "@/behaviors/pressKeys";
 import { useVisibleRows } from "@/behaviors/useVisibleRows";
@@ -11,8 +11,7 @@ import {
   filterOfScope,
   type ColumnKey,
   columnsOf,
-  formatNumber,
-  frameText,
+  cellTextOf,
   pictureKeyOf,
   type ResultScope,
   type SortOrder,
@@ -22,7 +21,8 @@ import {
 import { PLAIN_TEMPLATE } from "@/domain/textTemplate";
 import { scrollTopShowing } from "@/domain/visibleRows";
 import { FilterPanel } from "./FilterPanel";
-import { ExportGlyph, FilterGlyph } from "@/components/Glyphs";
+import { ExportGlyph } from "@/components/glyphs/ExportGlyph";
+import { FilterGlyph } from "@/components/glyphs/FilterGlyph";
 import { MediaKindGlyph } from "@/features/media/MediaKindGlyph";
 import { MixedCheckbox } from "@/components/MixedCheckbox";
 import { ResultsHeading } from "./ResultsHeading";
@@ -61,7 +61,12 @@ const ROW_HEIGHT = 25;
 const OVERSCAN = 12;
 const HEADER_HEIGHT = 28;
 
-function SpacerRow({ rowCount, columnCount }: { rowCount: number; columnCount: number }) {
+interface SpacerRowProps {
+  readonly rowCount: number;
+  readonly columnCount: number;
+}
+
+function SpacerRow({ rowCount, columnCount }: SpacerRowProps): ReactElement {
   return (
     <tr style={{ height: rowCount * ROW_HEIGHT }}>
       <td colSpan={columnCount} className="spacer-cell" />
@@ -91,7 +96,7 @@ export function ResultTable({
   exportDisabledReason,
   exportProgress,
   onExport,
-}: ResultTableProps) {
+}: ResultTableProps): ReactElement | null {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [table, setTable] = useState<HTMLTableElement | null>(null);
   const [panelKey, setPanelKey] = useState<ColumnKey | null>(null);
@@ -177,7 +182,8 @@ export function ResultTable({
     if (next !== undefined) onSelectRow(next);
   };
 
-  const renderCell = (row: TableRow, column: ColumnDefinition) => {
+  const renderCell = (row: TableRow, column: ColumnDefinition): ReactNode => {
+    const text = cellTextOf(row, column.key);
     switch (column.key) {
       case "keep":
         return row.kind === "finding" ? (
@@ -193,40 +199,38 @@ export function ResultTable({
         return (
           <>
             {row.outdated !== null && <span className="outdated-mark">⚠</span>}
-            {row.mediaName}
+            {text}
           </>
         );
       case "frame":
-        return frameText(row.frame, row.seconds);
-      default:
-        break;
-    }
-    if (row.kind === "status") return null;
-    const finding = row.finding;
-    switch (column.key) {
+      case "prompt":
+      case "area":
+      case "x1":
+      case "y1":
+      case "x2":
+      case "y2":
+        return text;
       case "class":
+        if (row.kind === "status") return null;
         return (
           <>
             <span
               className="swatch inline-swatch"
-              style={{ background: classColorOf(classColors, finding.class_name, SWATCH_FALLBACK_COLOR) }}
+              style={{ background: classColorOf(classColors, row.finding.class_name, SWATCH_FALLBACK_COLOR) }}
             />
-            {finding.class_name}
+            {text}
           </>
         );
-      case "prompt":
-        return finding.matched_prompt;
-      case "template":
-        if (finding.matched_template === null) return null;
-        return finding.matched_template === PLAIN_TEMPLATE ? (
-          <span className="muted">None</span>
-        ) : (
-          <TemplateText template={finding.matched_template} />
-        );
+      case "template": {
+        const template = row.kind === "finding" ? row.finding.matched_template : null;
+        if (template === null) return null;
+        return template === PLAIN_TEMPLATE ? <span className="muted">None</span> : <TemplateText template={template} />;
+      }
       case "confidence":
+        if (row.kind === "status") return null;
         return (
           <>
-            {formatNumber(finding.confidence, "confidence")}
+            {text}
             {row.scores.length > 0 && (
               <ScoreBars
                 scores={row.scores}
@@ -235,14 +239,9 @@ export function ResultTable({
             )}
           </>
         );
-      case "area":
-        return finding.area === null ? "" : formatNumber(finding.area, "area");
-      case "x1":
-      case "y1":
-      case "x2":
-      case "y2": {
-        const value = finding.box?.[["x1", "y1", "x2", "y2"].indexOf(column.key)];
-        return value === undefined ? "" : formatNumber(value, column.key);
+      default: {
+        const unexpected: never = column.key;
+        throw new TypeError(`Unexpected column: ${String(unexpected)}`);
       }
     }
   };

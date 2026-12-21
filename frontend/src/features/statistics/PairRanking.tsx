@@ -15,7 +15,7 @@ interface PairRankingProps {
 /**
  * Class pairs ranked by their count, each with a bar scaled to the first.
  */
-export function PairRanking({ pairs, classColors, joiner, emptyText, detailOf, titleOf }: PairRankingProps) {
+export function PairRanking({ pairs, classColors, joiner, emptyText, detailOf, titleOf }: PairRankingProps): ReactNode {
   if (pairs.length === 0) return <div className="statistics-empty">{emptyText}</div>;
   const largest = Math.max(1, ...pairs.map((pair) => pair.count));
   const nameOf = (className: string) => (

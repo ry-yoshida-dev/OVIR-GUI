@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { SegmentationTargetValue, SegmentationUsage } from "@/api/types";
 import { TargetPicker } from "./TargetPicker";
 import { TrackingPicker } from "./TrackingPicker";
@@ -13,7 +14,7 @@ interface SegmentationUsageFieldsProps {
  * Rows of the model settings choosing what a segmentation model segments and whether it follows objects through
  * videos. Choices the model cannot run stay visible but disabled.
  */
-export function SegmentationUsageFields({ usage, isDisabled, onChange }: SegmentationUsageFieldsProps) {
+export function SegmentationUsageFields({ usage, isDisabled, onChange }: SegmentationUsageFieldsProps): ReactNode {
   return (
     <>
       <span>Target</span>

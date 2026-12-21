@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { ModelSelection, ModelState, TaskValue } from "@/api/types";
 import { taskViewOf } from "@/domain/taskViews";
 import { NumberField } from "@/components/NumberField";
@@ -26,7 +27,7 @@ export function InferenceSettings({
   disabledReason,
   onChange: change,
   onUnloadingChange,
-}: InferenceSettingsProps) {
+}: InferenceSettingsProps): ReactElement {
   const isDisabled = disabledReason !== null;
   const selection = model.selection;
   const taskView = taskViewOf(task);
@@ -138,7 +139,7 @@ export function InferenceSettings({
               />
               IoU
             </label>
-            <div className="grow" style={{ display: "flex" }}>
+            <div className="grow nms-iou-field">
               <NumberField
                 value={selection.nms_iou_threshold ?? 0.5}
                 isDisabled={isDisabled || selection.nms_iou_threshold === null}

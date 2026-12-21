@@ -514,6 +514,10 @@
   margin-bottom: 12px;
 }
 
+.drop-overlay-title {
+  font-weight: 600;
+}
+
 .settings-popover.view-settings-popover {
   width: 344px;
   max-height: calc(100vh - 16px);

@@ -10,6 +10,7 @@ Media list, upload and navigation.
 |---|---|
 | [AddMediaMenu.tsx](AddMediaMenu.tsx) | Menu adding media and deleting the closed uploads. |
 | [Media.css](Media.css) | Styles of the media list. |
+| [MediaFilePickers.tsx](MediaFilePickers.tsx) | Hidden pickers of files and of a folder to upload. |
 | [MediaGroupRows.tsx](MediaGroupRows.tsx) | Files of one group of the media list, drawing only those in view. |
 | [MediaKindBadges.tsx](MediaKindBadges.tsx) | Badges of accepted media kinds. |
 | [MediaKindGlyph.tsx](MediaKindGlyph.tsx) | Icon of a media kind. |
@@ -19,4 +20,4 @@ Media list, upload and navigation.
 | [MediaStatusNote.tsx](MediaStatusNote.tsx) | Status note of a media entry. |
 | [MediaStepper.tsx](MediaStepper.tsx) | Previous and next media buttons. |
 | [useMediaNavigation.ts](useMediaNavigation.ts) | Moves between media in list order. |
-| [useMediaUpload.tsx](useMediaUpload.tsx) | Uploads dropped or chosen media and reports progress. |
+| [useMediaUpload.ts](useMediaUpload.ts) | Uploads dropped or chosen media and reports progress. |

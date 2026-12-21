@@ -10,12 +10,7 @@ import type {
   PicturePrompt,
   WorkspaceState,
 } from "@/api/types";
-import { PromptOverlay } from "./PromptOverlay";
-import { DrawingHint } from "./DrawingHint";
-import { ObjectBar } from "./ObjectBar";
-import { ExemplarBar } from "./ExemplarBar";
 import type { PromptItem } from "./promptItem";
-import type { ViewerDrawing } from "@/features/canvas/viewerDrawing";
 import { reportError, takeOrigin } from "@/behaviors/errorReports";
 import type { Call } from "@/behaviors/useActionRunner";
 import {
@@ -27,6 +22,7 @@ import {
   settledObject,
 } from "@/domain/activeObject";
 import { EditQueue } from "@/domain/editQueue";
+import type { ClassColors } from "@/domain/frameView";
 
 /**
  * What a click or drag on the picture does: nothing while no drawing tool is on (results are picked and the picture
@@ -35,60 +31,81 @@ import { EditQueue } from "@/domain/editQueue";
 export type DrawingTool = "select" | DrawingKindValue;
 
 export interface UnusedDrawings {
-  exemplarCount: number;
-  markCount: number;
+  readonly exemplarCount: number;
+  readonly markCount: number;
 }
 
+/**
+ * Drawing that a bar next to it on the picture acts on: the object being marked, or the chosen exemplar box.
+ */
+export type AnchoredDrawing =
+  | { readonly kind: "object"; readonly mark: MarkEntry }
+  | { readonly kind: "exemplar"; readonly exemplar: ExemplarEntry };
+
 export interface PicturePromptEditor {
-  kinds: readonly DrawingKindEntry[];
-  tool: DrawingTool;
-  kind: DrawingKindValue | null;
-  prompt: PicturePrompt | null;
-  isExcluding: boolean;
-  className: string | null;
-  activeObjectId: number | null;
-  selected: PromptItem | null;
-  hovered: PromptItem | null;
-  canUndo: boolean;
-  canRedo: boolean;
-  isSequential: boolean;
-  isPointSupported: boolean;
-  backend: string;
-  unused: UnusedDrawings;
-  drawing: ViewerDrawing | null;
-  toggleTool: (kind: DrawingKindValue) => void;
-  stopDrawing: () => void;
-  setIsExcluding: (isExcluding: boolean) => void;
-  chooseClass: (className: string) => void;
-  chooseObject: (objectId: number | null) => void;
-  finishObject: () => void;
-  selectItem: (item: PromptItem | null) => void;
-  hoverItem: (item: PromptItem | null) => void;
-  removeItem: (item: PromptItem) => void;
-  removeSelected: () => void;
-  undo: () => void;
-  redo: () => void;
-  removeActiveObject: () => void;
-  removeObjectEverywhere: () => void;
-  removeUnused: () => void;
-  clearPicture: () => void;
-  startDrawing: (kind: DrawingKindValue, className: string) => void;
-  focusDrawing: (kind: DrawingKindValue, className: string, picture: PictureKey, objectId: number | null) => void;
+  readonly kinds: readonly DrawingKindEntry[];
+  readonly tool: DrawingTool;
+  readonly kind: DrawingKindValue | null;
+  readonly prompt: PicturePrompt | null;
+  /** Picture the drawings are saved to. */
+  readonly picture: PictureKey | null;
+  readonly isExcluding: boolean;
+  readonly className: string | null;
+  readonly classColors: ClassColors;
+  readonly activeObjectId: number | null;
+  /** Mark of the active object as the shown picture lists it. */
+  readonly activeMark: MarkEntry | null;
+  readonly selected: PromptItem | null;
+  readonly hovered: PromptItem | null;
+  readonly anchored: AnchoredDrawing | null;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  readonly isSequential: boolean;
+  readonly isPointSupported: boolean;
+  readonly isExemplarShown: boolean;
+  readonly isMarkShown: boolean;
+  /** Whether the viewer shows drawings or takes them: a picture is shown and the model reads drawings or it has some. */
+  readonly isDrawingShown: boolean;
+  /** Whether a drawing tool is on over a picture that is drawn on, so clicks and drags draw. */
+  readonly isDrawing: boolean;
+  readonly backend: string;
+  readonly unused: UnusedDrawings;
+  readonly drawBox: (box: Box, isInverted: boolean) => void;
+  readonly drawPoint: (point: [number, number], isInverted: boolean, scale: number) => void;
+  readonly toggleTool: (kind: DrawingKindValue) => void;
+  readonly stopDrawing: () => void;
+  readonly setIsExcluding: (isExcluding: boolean) => void;
+  readonly chooseClass: (className: string) => void;
+  readonly chooseObject: (objectId: number | null) => void;
+  readonly finishObject: () => void;
+  readonly selectItem: (item: PromptItem | null) => void;
+  readonly deselectExemplar: () => void;
+  readonly hoverItem: (item: PromptItem | null) => void;
+  readonly removeItem: (item: PromptItem) => void;
+  readonly removeSelected: () => void;
+  readonly removeSelectedExemplar: () => void;
+  readonly undo: () => void;
+  readonly redo: () => void;
+  readonly removeActiveObject: () => void;
+  readonly removeObjectEverywhere: () => void;
+  readonly removeUnused: () => void;
+  readonly clearPicture: () => void;
+  readonly startDrawing: (kind: DrawingKindValue, className: string) => void;
+  readonly focusDrawing: (kind: DrawingKindValue, className: string, picture: PictureKey, objectId: number | null) => void;
 }
 
 interface PicturePromptEditorOptions {
-  state: WorkspaceState | null;
-  call: Call;
+  readonly state: WorkspaceState | null;
+  readonly call: Call;
 }
 
 interface KindChoice {
-  modelKey: string;
-  kind: DrawingKindValue;
+  readonly modelKey: string;
+  readonly kind: DrawingKindValue;
 }
 
-const DRAW_COLOR = "#ffffff";
-const KIND_PREFERENCE: DrawingKindValue[] = ["mark", "exemplar"];
-const NO_KINDS: DrawingKindEntry[] = [];
+const KIND_PREFERENCE: readonly DrawingKindValue[] = ["mark", "exemplar"];
+const NO_KINDS: readonly DrawingKindEntry[] = [];
 const PICK_RADIUS_PIXELS = 10;
 
 /**
@@ -105,14 +122,8 @@ function modelKeyOf(state: WorkspaceState | null): string {
 }
 
 interface PictureItem {
-  picture: PictureKey;
-  item: PromptItem;
-}
-
-function lastPointOf(mark: MarkEntry): [number, number] {
-  const point = mark.positive_points.at(-1) ?? mark.negative_points.at(-1);
-  if (point !== undefined) return point;
-  return mark.box === null ? [0, 0] : [mark.box[2], mark.box[1]];
+  readonly picture: PictureKey;
+  readonly item: PromptItem;
 }
 
 /**
@@ -130,7 +141,7 @@ export function usePicturePromptEditor({ state, call }: PicturePromptEditorOptio
   const isSequential = state?.model.is_sequential ?? false;
   const isPointSupported = state?.model.is_point_supported ?? true;
   const classNames = useMemo(() => (state?.classes ?? []).map((entry) => entry.name), [state?.classes]);
-  const classColors = useMemo(
+  const classColors: ClassColors = useMemo(
     () => Object.fromEntries((state?.classes ?? []).map((entry) => [entry.name, entry.color])),
     [state?.classes],
   );
@@ -376,92 +387,13 @@ export function usePicturePromptEditor({ state, call }: PicturePromptEditorOptio
   );
 
   const hasDrawings = prompt !== null && (prompt.exemplars.length > 0 || prompt.marks.length > 0);
-  const drawing: ViewerDrawing | null = useMemo(() => {
-    if (prompt === null || (kind === null && !hasDrawings)) return null;
-    const isDrawing = tool !== "select";
-    const colorOf = (className: string) => classColors[className] ?? "";
-    const anchored =
-      activeMark !== null && isMarkUsed
-        ? {
-            point: lastPointOf(activeMark),
-            content: (
-              <ObjectBar
-                mark={activeMark}
-                color={colorOf(activeMark.class_name)}
-                isSequential={isSequential}
-                onFinish={finishObject}
-                onRemove={removeActiveObject}
-                onRemoveEverywhere={removeObjectEverywhere}
-              />
-            ),
-          }
-        : selectedExemplar !== null && isExemplarUsed
-          ? {
-              point: [selectedExemplar.box[2], selectedExemplar.box[1]] as [number, number],
-              content: (
-                <ExemplarBar
-                  exemplar={selectedExemplar}
-                  color={colorOf(selectedExemplar.class_name)}
-                  onDone={deselectExemplar}
-                  onRemove={removeSelectedExemplar}
-                />
-              ),
-            }
-          : null;
-    return {
-      picture,
-      color: DRAW_COLOR,
-      isDrawing,
-      onBox,
-      onPoint: tool === "mark" ? onPoint : null,
-      onEmptyClick: () => selectItem(null),
-      overlay: (scale: number) => (
-        <PromptOverlay
-          prompt={prompt}
-          scale={scale}
-          isExemplarShown={isExemplarUsed}
-          isMarkShown={isMarkUsed}
-          activeObjectId={activeObjectId}
-          selected={selected}
-          hovered={hovered}
-          onPick={isDrawing ? null : selectItem}
-        />
-      ),
-      hint: isDrawing ? (
-        <DrawingHint
-          tool={tool}
-          activeObjectId={activeMark?.object_id ?? null}
-          isPointSupported={isPointSupported}
-          isSequential={isSequential}
-        />
-      ) : null,
-      anchored,
-    };
-  }, [
-    picture,
-    prompt,
-    kind,
-    hasDrawings,
-    tool,
-    activeMark,
-    selectedExemplar,
-    classColors,
-    onBox,
-    onPoint,
-    isExemplarUsed,
-    isMarkUsed,
-    activeObjectId,
-    selected,
-    hovered,
-    isPointSupported,
-    isSequential,
-    finishObject,
-    selectItem,
-    deselectExemplar,
-    removeActiveObject,
-    removeSelectedExemplar,
-    removeObjectEverywhere,
-  ]);
+  const isDrawingShown = prompt !== null && (kind !== null || hasDrawings);
+  const anchored: AnchoredDrawing | null =
+    activeMark !== null && isMarkUsed
+      ? { kind: "object", mark: activeMark }
+      : selectedExemplar !== null && isExemplarUsed
+        ? { kind: "exemplar", exemplar: selectedExemplar }
+        : null;
 
   const chooseClass = useCallback(
     (name: string) => {
@@ -485,18 +417,27 @@ export function usePicturePromptEditor({ state, call }: PicturePromptEditorOptio
     tool,
     kind,
     prompt,
+    picture,
     isExcluding,
     className,
+    classColors,
     activeObjectId,
+    activeMark,
     selected,
     hovered,
+    anchored,
     canUndo: prompt?.can_undo ?? false,
     canRedo: prompt?.can_redo ?? false,
     isSequential,
     isPointSupported,
+    isExemplarShown: isExemplarUsed,
+    isMarkShown: isMarkUsed,
+    isDrawingShown,
+    isDrawing: isDrawingShown && tool !== "select",
     backend,
     unused,
-    drawing,
+    drawBox: onBox,
+    drawPoint: onPoint,
     toggleTool: (chosen) => {
       if (chosen === tool) {
         setIsSelecting(true);
@@ -519,11 +460,13 @@ export function usePicturePromptEditor({ state, call }: PicturePromptEditorOptio
     chooseObject,
     finishObject,
     selectItem,
+    deselectExemplar,
     hoverItem: (item) => setHoveredEntry(item === null || picture === null ? null : { picture, item }),
     removeItem,
     removeSelected: () => {
       if (selected !== null) removeItem(selected);
     },
+    removeSelectedExemplar,
     undo: () => step("undo"),
     redo: () => step("redo"),
     removeActiveObject,

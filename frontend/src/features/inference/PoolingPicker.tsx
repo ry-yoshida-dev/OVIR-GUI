@@ -1,5 +1,8 @@
+import type { ReactElement } from "react";
 import { PicturePicker } from "@/components/PicturePicker";
-import { Car, Picture, Placed } from "@/features/canvas/CarPictures";
+import { Car } from "@/features/canvas/car-pictures/Car";
+import { Picture } from "@/features/canvas/car-pictures/Picture";
+import { Placed } from "@/features/canvas/car-pictures/Placed";
 
 interface PoolingPickerProps {
   /** Poolings the model offers, by their names in the classifier library. */
@@ -62,11 +65,15 @@ function poolingOf(name: string): Pooling {
   return POOLINGS[name] ?? { title: name, isTrained: false, weights: EVEN_WEIGHTS };
 }
 
+interface PoolingDiagramProps {
+  readonly weights: Pooling["weights"];
+}
+
 /**
  * How one pooling sums up a picture cut into patches: every cell is shaded by how much it adds to the summary, which
  * an arrow leads to.
  */
-function PoolingDiagram({ weights }: { readonly weights: Pooling["weights"] }) {
+function PoolingDiagram({ weights }: PoolingDiagramProps): ReactElement {
   return (
     <Picture width={PICTURE_WIDTH} height={PICTURE_HEIGHT}>
       {weights.flatMap((row, rowIndex) =>
@@ -111,7 +118,7 @@ function PoolingDiagram({ weights }: { readonly weights: Pooling["weights"] }) {
  * Field choosing how a classifier sums up the patches it cuts each input into before comparing the summary with the
  * prompts, picturing each pooling and marking those the model was trained with.
  */
-export function PoolingPicker({ poolings, chosen, isDisabled, onChoose }: PoolingPickerProps) {
+export function PoolingPicker({ poolings, chosen, isDisabled, onChoose }: PoolingPickerProps): ReactElement {
   return (
     <PicturePicker
       label="Pooling"

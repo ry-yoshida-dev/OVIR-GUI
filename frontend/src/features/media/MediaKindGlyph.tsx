@@ -1,11 +1,12 @@
+import type { ReactElement } from "react";
 import type { MediaKindValue } from "@/api/types";
-import { Glyph } from "@/components/Glyphs";
+import { Glyph } from "@/components/glyphs/Glyph";
 
 interface MediaKindGlyphProps {
   readonly kind: MediaKindValue;
 }
 
-export function MediaKindGlyph({ kind }: MediaKindGlyphProps) {
+export function MediaKindGlyph({ kind }: MediaKindGlyphProps): ReactElement {
   return (
     <Glyph className="media-kind-glyph" viewBox="0 0 24 24">
       {kind === "image" && (

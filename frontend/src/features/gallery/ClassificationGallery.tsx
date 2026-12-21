@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import type { MediaEntry } from "@/api/types";
 import type { DisplayOptions } from "@/domain/displayOptions";
 import { type ClassColors, classColorOf } from "@/domain/frameView";
@@ -10,11 +10,14 @@ import {
   type GalleryTile,
 } from "@/domain/galleryGroups";
 import { positionOf } from "@/domain/galleryNavigation";
+import { averageConfidence, tileAt } from "@/domain/galleryTiles";
 import type { TableRow } from "@/domain/resultTable";
+import { GalleryEmpty } from "./GalleryEmpty";
 import { GalleryInspector } from "./GalleryInspector";
 import { GalleryShell } from "./GalleryShell";
 import { GalleryTileView } from "./GalleryTileView";
-import { mediaByPathOf, panelSourceOf, tileSourceOf } from "./pictureSource";
+import { panelSourceOf, tileSourceOf } from "./pictureSource";
+import { useGalleryRows } from "./useGalleryRows";
 
 interface ClassificationGalleryProps {
   readonly rows: readonly TableRow[];
@@ -29,9 +32,7 @@ interface ClassificationGalleryProps {
 }
 
 function averageConfidenceOf(group: GalleryGroup): number | null {
-  const confidences = group.tiles.flatMap((tile) => (tile.finding === null ? [] : [tile.finding.confidence]));
-  if (confidences.length === 0) return null;
-  return confidences.reduce((total, value) => total + value, 0) / confidences.length;
+  return averageConfidence(group.tiles.flatMap((tile) => (tile.finding === null ? [] : [tile.finding.confidence])));
 }
 
 /**
@@ -47,31 +48,22 @@ export function ClassificationGallery({
   onSelectRow,
   onOpenPicture,
   onSetAccepted,
-}: ClassificationGalleryProps) {
+}: ClassificationGalleryProps): ReactNode {
   const [sort, setSort] = useState<GallerySortValue>("uncertain");
-  const shownRows: readonly TableRow[] = useMemo(
-    () => (options.isRejectedShown ? rows : rows.filter((row) => row.kind !== "finding" || row.finding.is_accepted)),
-    [rows, options.isRejectedShown],
-  );
+  const { shownRows, mediaByPath } = useGalleryRows(rows, options.isRejectedShown, media);
   const groups: GalleryGroup[] = useMemo(
     () => buildGalleryGroups(shownRows, classColors, sort),
     [shownRows, classColors, sort],
   );
-  const mediaByPath: Map<string, MediaEntry> = useMemo(() => mediaByPathOf(media), [media]);
   const selectedPosition = useMemo(() => positionOf(groups, selectedKey), [groups, selectedKey]);
-  const selectedTile: GalleryTile | null =
-    selectedPosition === null ? null : (groups[selectedPosition.groupIndex]?.tiles[selectedPosition.tileIndex] ?? null);
+  const selectedTile: GalleryTile | null = tileAt(groups, selectedPosition);
   const tileCount: number = groups.reduce((total, group) => total + group.tiles.length, 0);
 
   const selectedTileKey = selectedTile?.row.key ?? null;
   const colorOf = useCallback((className: string): string => classColorOf(classColors, className), [classColors]);
 
   if (rows.length === 0) {
-    return (
-      <div className="classification-gallery">
-        <div className="gallery-empty">Pictures appear here after they are classified.</div>
-      </div>
-    );
+    return <GalleryEmpty className="classification-gallery" text="Pictures appear here after they are classified." />;
   }
 
   return (

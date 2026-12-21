@@ -1,5 +1,7 @@
+import type { ReactElement } from "react";
 import type { UndoHistory } from "@/api/types";
-import { RedoGlyph, UndoGlyph } from "./Glyphs";
+import { RedoGlyph } from "./glyphs/RedoGlyph";
+import { UndoGlyph } from "./glyphs/UndoGlyph";
 
 interface UndoRedoButtonsProps {
   readonly history: UndoHistory;
@@ -10,7 +12,7 @@ interface UndoRedoButtonsProps {
 /**
  * Undo and redo buttons of a section header, each saying what it would take back or apply again.
  */
-export function UndoRedoButtons({ history, onUndo, onRedo }: UndoRedoButtonsProps) {
+export function UndoRedoButtons({ history, onUndo, onRedo }: UndoRedoButtonsProps): ReactElement {
   return (
     <>
       <button

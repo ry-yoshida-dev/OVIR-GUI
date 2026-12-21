@@ -10,17 +10,17 @@ import {
 export type FindingShape = "box" | "mask" | null;
 
 export interface TaskView {
-  task: TaskValue;
-  label: string;
-  resultTitle: string;
-  findingNoun: string;
-  findingShape: FindingShape;
-  isGalleryAvailable: boolean;
-  isScoreBased: boolean;
-  isEmbeddingTuningShown: boolean;
-  columns: readonly ColumnDefinition[];
-  emptyPictureText: string;
-  drawnShapeNoun: string;
+  readonly task: TaskValue;
+  readonly label: string;
+  readonly resultTitle: string;
+  readonly findingNoun: string;
+  readonly findingShape: FindingShape;
+  readonly isGalleryAvailable: boolean;
+  readonly isScoreBased: boolean;
+  readonly isEmbeddingTuningShown: boolean;
+  readonly columns: readonly ColumnDefinition[];
+  readonly emptyPictureText: string;
+  readonly drawnShapeNoun: string;
 }
 
 const NOTHING_FOUND_TEXT = "Nothing found";

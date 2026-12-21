@@ -1,11 +1,11 @@
 export interface ViewportPosition {
-  left: number;
-  top: number;
+  readonly left: number;
+  readonly top: number;
 }
 
 export interface ViewportMargins {
-  near: number;
-  far: number;
+  readonly near: number;
+  readonly far: number;
 }
 
 const ANCHOR_GAP = 6;
@@ -53,12 +53,12 @@ export function placeInViewport(
 }
 
 export interface BubblePlacement {
-  left: number;
-  top: number;
+  readonly left: number;
+  readonly top: number;
   /** Distance of the tip of the arrow from the left edge of the bubble. */
-  arrowLeft: number;
+  readonly arrowLeft: number;
   /** Whether the bubble sits above its anchor, pointing down at it. */
-  isAbove: boolean;
+  readonly isAbove: boolean;
 }
 
 const BUBBLE_GAP = 10;

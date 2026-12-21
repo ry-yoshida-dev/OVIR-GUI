@@ -10,7 +10,7 @@ import { FrameFindings } from "./FrameFindings";
 import { GapBridgingPicture } from "./GapBridgingPicture";
 import { PlaybackCursor } from "./PlaybackCursor";
 import { VideoEventTable } from "./VideoEventTable";
-import { ExportGlyph } from "@/components/Glyphs";
+import { ExportGlyph } from "@/components/glyphs/ExportGlyph";
 import { shortcutText } from "@/domain/shortcutText";
 import { MediaKindGlyph } from "@/features/media/MediaKindGlyph";
 import { NumberField } from "@/components/NumberField";
@@ -53,7 +53,7 @@ export function VideoFindingsPanel({
   exportDisabledReason,
   exportProgress,
   onExport,
-}: VideoFindingsPanelProps) {
+}: VideoFindingsPanelProps): ReactNode {
   const [allowedMissCount, setAllowedMissCount] = useState(1);
   const [hiddenClasses, setHiddenClasses] = useState<ReadonlySet<string>>(new Set());
   const [hoveredClass, setHoveredClass] = useState<string | null>(null);

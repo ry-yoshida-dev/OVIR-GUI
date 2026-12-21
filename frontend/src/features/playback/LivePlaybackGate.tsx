@@ -1,13 +1,13 @@
 import { PlaybackState, type PlayerController, type ReleaseHold } from "@video-player-ui/core";
 import { usePlayerController } from "@video-player-ui/web";
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { FrameResultIndex } from "@/domain/frameResultIndex";
 import { LivePace } from "@/domain/livePace";
 
 export interface LiveRun {
-  serial: number;
-  isRunning: boolean;
-  frameStep: number;
+  readonly serial: number;
+  readonly isRunning: boolean;
+  readonly frameStep: number;
 }
 
 interface LivePlaybackGateProps {
@@ -18,9 +18,9 @@ interface LivePlaybackGateProps {
 }
 
 interface LiveStatus {
-  isWaiting: boolean;
-  frontier: number | null;
-  rate: number;
+  readonly isWaiting: boolean;
+  readonly frontier: number | null;
+  readonly rate: number;
 }
 
 const RESUME_LEAD_SECONDS = 0.5;
@@ -31,7 +31,7 @@ const RATE_TOLERANCE = 0.02;
  * frame, and its rate follows the recognition speed so it rarely has to stop. Waiting holds the player in its playing
  * state, so pausing stops it as during normal playback; pausing also ends the hold.
  */
-export function LivePlaybackGate({ live, results, framesPerSecond, frameCount }: LivePlaybackGateProps) {
+export function LivePlaybackGate({ live, results, framesPerSecond, frameCount }: LivePlaybackGateProps): ReactNode {
   const controller: PlayerController = usePlayerController();
   const pace = useRef(new LivePace());
   const appliedRate = useRef(1);

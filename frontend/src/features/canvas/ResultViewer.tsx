@@ -1,4 +1,4 @@
-import { type RefObject, useMemo } from "react";
+import { type ReactElement, type RefObject, useMemo } from "react";
 import { api } from "@/api/client";
 import type { CurrentPicture, FramePayload } from "@/api/types";
 import type { ShownPicture } from "@/domain/annotatedSnapshot";
@@ -69,7 +69,7 @@ export function ResultViewer({
   onVideoPlayerFailed,
   onUploadRequested,
   onBrowseRequested,
-}: ResultViewerProps) {
+}: ResultViewerProps): ReactElement {
   const isPlayerShown = isVideoPlayerUsed && current !== null && current.kind === "video" && current.width !== null;
   const source = usePreloadedSource(sourceOf(current, isVideoPlayerUsed));
   const shownFrame =
@@ -167,7 +167,7 @@ export function ResultViewer({
   const countNote = scores.length > 0 ? "" : ` · ${visible.length} ${taskViewOf(frame?.task ?? DEFAULT_TASK).drawnShapeNoun}`;
 
   return (
-    <div style={{ position: "relative", flex: 1, minHeight: 0, display: "flex" }}>
+    <div className="result-viewer">
       <ZoomableImage
         src={source}
         fitKey={current.path}
@@ -213,7 +213,7 @@ export function ResultViewer({
             {countNote}
             {resultNote}
             {shownFrame !== null && shownFrame.outdated !== null && (
-              <span style={{ color: "var(--warning)" }} title={`Inferred with other classes: ${shownFrame.outdated}`}>
+              <span className="viewer-outdated" title={`Inferred with other classes: ${shownFrame.outdated}`}>
                 {" "}
                 ⚠ outdated
               </span>

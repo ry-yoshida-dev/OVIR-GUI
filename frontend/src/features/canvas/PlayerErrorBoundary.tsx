@@ -6,7 +6,7 @@ interface PlayerErrorBoundaryProps {
 }
 
 interface PlayerErrorBoundaryState {
-  isFailed: boolean;
+  readonly isFailed: boolean;
 }
 
 export class PlayerErrorBoundary extends Component<PlayerErrorBoundaryProps, PlayerErrorBoundaryState> {

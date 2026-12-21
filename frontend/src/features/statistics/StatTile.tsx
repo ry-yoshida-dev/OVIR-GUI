@@ -11,7 +11,7 @@ interface StatTileProps {
 /**
  * One headline figure with its label, a line of context and an optional small graphic below.
  */
-export function StatTile({ label, value, detail, hint, children }: StatTileProps) {
+export function StatTile({ label, value, detail, hint, children }: StatTileProps): ReactNode {
   return (
     <div className="stat-tile" title={hint}>
       <div className="stat-tile-label">{label}</div>

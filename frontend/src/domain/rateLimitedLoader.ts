@@ -1,7 +1,7 @@
 export interface RateLimitedLoaderOptions<Value> {
-  load: () => Promise<Value>;
-  onLoaded: (value: Value) => void;
-  onFailed: (error: unknown) => void;
+  readonly load: () => Promise<Value>;
+  readonly onLoaded: (value: Value) => void;
+  readonly onFailed: (error: unknown) => void;
 }
 
 const REFILL_MILLISECONDS = 1000;

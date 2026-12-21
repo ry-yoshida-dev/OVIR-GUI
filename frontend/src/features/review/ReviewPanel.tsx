@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type ReactElement, useMemo, useState } from "react";
 import type {
   ClassEntry,
   DuplicateSuppression,
@@ -6,7 +6,7 @@ import type {
   Thresholds,
 } from "@/api/types";
 import { ConfidenceOverview } from "@/domain/confidenceOverview";
-import { FALLBACK_CLASS_COLOR } from "@/domain/frameView";
+import { type ClassColors, classColorOf } from "@/domain/frameView";
 import { OverlapOverview } from "@/domain/overlapOverview";
 import { withEntry } from "@/domain/records";
 import type { ReviewFilter } from "@/domain/reviewFilter";
@@ -17,10 +17,11 @@ import {
   reviewModeOf,
 } from "@/domain/reviewModes";
 import { toggledMembership } from "@/domain/sets";
-import { ResetGlyph } from "@/components/Glyphs";
+import { ResetGlyph } from "@/components/glyphs/ResetGlyph";
 import { DistributionChartRow } from "./DistributionChartRow";
 import { ResultsHeading } from "@/features/findings/ResultsHeading";
-import { BoxPairGlyph, ReviewAxis } from "./ReviewAxis";
+import { BoxPairGlyph } from "./BoxPairGlyph";
+import { ReviewAxis } from "./ReviewAxis";
 import { ScoreChartRow } from "./ScoreChartRow";
 import "./Review.css";
 
@@ -86,7 +87,7 @@ function ConfidenceChartRows({
   colorOf,
   onToggleExpanded,
   onThresholdsChange,
-}: ConfidenceChartRowsProps) {
+}: ConfidenceChartRowsProps): ReactElement {
   const isDeparted = !isSameValue(
     thresholds.default_minimum,
     standardMinimum,
@@ -224,7 +225,7 @@ function SimilarityChartRows({
   expandedClasses,
   colorOf,
   onToggleExpanded,
-}: SimilarityChartRowsProps) {
+}: SimilarityChartRowsProps): ReactElement {
   if (similarities.measuredCount === 0) {
     return (
       <div className="hint">
@@ -287,7 +288,7 @@ function OverlapChartRows({
   standardOverlap,
   colorOf,
   onSuppressionChange,
-}: OverlapChartRowsProps) {
+}: OverlapChartRowsProps): ReactElement {
   const isDisabled = !suppression.is_enabled;
   const isDeparted = !isSameValue(
     suppression.overlap_threshold,
@@ -374,7 +375,7 @@ export function ReviewPanel({
   onToggleCollapsed,
   onThresholdsChange,
   onSuppressionChange,
-}: ReviewPanelProps) {
+}: ReviewPanelProps): ReactElement {
   const [modeValue, setModeValue] = useState<ReviewModeValue>("confidence");
   const [expandedClasses, setExpandedClasses] = useState<ReadonlySet<string>>(
     new Set(),
@@ -387,6 +388,10 @@ export function ReviewPanel({
         return isScoreBased;
       case "overlap":
         return !isScoreBased;
+      default: {
+        const unknown: never = value;
+        throw new TypeError(`Unknown review mode: ${String(unknown)}`);
+      }
     }
   });
   const shownModeValue: ReviewModeValue = availableModeValues.includes(
@@ -395,9 +400,11 @@ export function ReviewPanel({
     ? modeValue
     : "confidence";
   const mode = reviewModeOf(shownModeValue);
-  const colorOf = (className: string): string =>
-    classes.find((entry) => entry.name === className)?.color ??
-    FALLBACK_CLASS_COLOR;
+  const classColors: ClassColors = useMemo(
+    () => Object.fromEntries(classes.map((entry) => [entry.name, entry.color])),
+    [classes],
+  );
+  const colorOf = (className: string): string => classColorOf(classColors, className);
 
   const classPrompts = useMemo(
     () =>
@@ -452,6 +459,10 @@ export function ReviewPanel({
         return false;
       case "overlap":
         return isOverlapDeparted;
+      default: {
+        const unknown: never = shownModeValue;
+        throw new TypeError(`Unknown review mode: ${String(unknown)}`);
+      }
     }
   })();
 
@@ -473,6 +484,10 @@ export function ReviewPanel({
           class_overlap_thresholds: {},
         });
         break;
+      default: {
+        const unknown: never = shownModeValue;
+        throw new TypeError(`Unknown review mode: ${String(unknown)}`);
+      }
     }
   };
 

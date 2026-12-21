@@ -1,11 +1,12 @@
+import type { ReactNode } from "react";
 import type { TaskValue } from "@/api/types";
-import { Glyph } from "@/components/Glyphs";
+import { Glyph } from "@/components/glyphs/Glyph";
 
 interface TaskGlyphProps {
   readonly task: TaskValue;
 }
 
-export function TaskGlyph({ task }: TaskGlyphProps) {
+export function TaskGlyph({ task }: TaskGlyphProps): ReactNode {
   return (
     <Glyph className="task-glyph" viewBox="0 0 20 20">
       {task === "classification" && (

@@ -1,20 +1,25 @@
-import { type RefObject, useEffect, useState } from "react";
+import { type ReactElement, type RefObject, useEffect, useState } from "react";
 import { copyAnnotatedSnapshot, type ShownPicture } from "@/domain/annotatedSnapshot";
-import { CheckGlyph, CopyGlyph } from "@/components/Glyphs";
+import { CheckGlyph } from "@/components/glyphs/CheckGlyph";
+import { CopyGlyph } from "@/components/glyphs/CopyGlyph";
 
 interface CopyPictureButtonProps {
   readonly shownPictureRef: RefObject<ShownPicture | null>;
   readonly isDisabled: boolean;
 }
 
-type CopyState = { kind: "idle" } | { kind: "copying" } | { kind: "copied" } | { kind: "failed"; reason: string };
+type CopyState =
+  | { readonly kind: "idle" }
+  | { readonly kind: "copying" }
+  | { readonly kind: "copied" }
+  | { readonly kind: "failed"; readonly reason: string };
 
 const NOTE_MILLISECONDS = 1600;
 
 /**
  * Copies the picture in the viewer with its findings drawn, at full size.
  */
-export function CopyPictureButton({ shownPictureRef, isDisabled }: CopyPictureButtonProps) {
+export function CopyPictureButton({ shownPictureRef, isDisabled }: CopyPictureButtonProps): ReactElement {
   const [state, setState] = useState<CopyState>({ kind: "idle" });
 
   useEffect(() => {

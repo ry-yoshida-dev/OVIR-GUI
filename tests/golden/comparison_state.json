@@ -72,6 +72,15 @@
     "width": 64
   },
   "export_progress": null,
+  "image_suffixes": [
+    ".bmp",
+    ".jpeg",
+    ".jpg",
+    ".png",
+    ".tif",
+    ".tiff",
+    ".webp"
+  ],
   "inference": {
     "access_repository": null,
     "is_auto": true,

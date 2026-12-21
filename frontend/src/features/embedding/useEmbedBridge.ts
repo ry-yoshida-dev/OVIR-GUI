@@ -5,7 +5,15 @@ import { EmbedBridge, type EmbedHandlers, type EmbedNotice } from "@/domain/embe
 const FIRST_RETRY_MILLISECONDS = 1000;
 const MAXIMUM_RETRY_MILLISECONDS = 10000;
 
-export function useEmbedBridge(handlers: EmbedHandlers) {
+export interface EmbedBridgeState {
+  /** Whether a parent page embeds the app and the bridge to it is running. */
+  readonly isEmbedded: boolean;
+  /** Sends a notice to the parent page; does nothing until the bridge runs. */
+  readonly notify: (notice: EmbedNotice) => void;
+}
+
+/** Starts the bridge to a parent page that embeds the app, retrying until the server answers. */
+export function useEmbedBridge(handlers: EmbedHandlers): EmbedBridgeState {
   const open = useEffectEvent((paths: readonly string[], shownPath: string | null) => handlers.open(paths, shownPath));
   const show = useEffectEvent((path: string, frame: number | null) => handlers.show(path, frame));
   const close = useEffectEvent((paths: readonly string[]) => handlers.close(paths));
@@ -52,6 +60,8 @@ export function useEmbedBridge(handlers: EmbedHandlers) {
     };
   }, []);
 
-  const notify = useCallback((notice: EmbedNotice) => bridge.current?.notify(notice), []);
+  const notify = useCallback((notice: EmbedNotice) => {
+    bridge.current?.notify(notice);
+  }, []);
   return { isEmbedded, notify };
 }

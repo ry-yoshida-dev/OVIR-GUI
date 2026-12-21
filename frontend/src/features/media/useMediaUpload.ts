@@ -1,6 +1,5 @@
 import {
   type ChangeEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useRef,
@@ -12,22 +11,29 @@ import { isAnyDialogOpen } from "@/components/Dialog";
 import {
   type DroppedFile,
   hasFiles,
-  mediaFilesOf,
-  mediaFilesOfList,
+  droppedFilesOf,
+  pickedFilesOf,
   unreadableNoteOf,
 } from "@/domain/droppedFiles";
 
 export interface UploadProgress {
-  done: number;
-  total: number;
+  readonly done: number;
+  readonly total: number;
 }
 
 export interface MediaUpload {
-  progress: UploadProgress | null;
-  isDragOver: boolean;
-  pickers: ReactNode;
-  chooseFiles: () => void;
-  chooseFolder: () => void;
+  readonly progress: UploadProgress | null;
+  readonly isDragOver: boolean;
+  /** Attaches the hidden picker of files, shown by `chooseFiles`. */
+  readonly attachFileInput: (element: HTMLInputElement | null) => void;
+  /** Attaches the hidden picker of a folder, shown by `chooseFolder`. */
+  readonly attachFolderInput: (element: HTMLInputElement | null) => void;
+  /** File types the file picker offers, as its `accept` attribute. */
+  readonly acceptedTypes: string;
+  /** Uploads the media chosen in a picker and empties it for the next choice. */
+  readonly uploadChosen: (event: ChangeEvent<HTMLInputElement>) => void;
+  readonly chooseFiles: () => void;
+  readonly chooseFolder: () => void;
 }
 
 const UPLOAD_CHUNK_FILE_COUNT = 8;
@@ -53,7 +59,7 @@ function nextChunk(files: readonly DroppedFile[], start: number): DroppedFile[] 
 }
 
 /**
- * Uploads media chosen in the hidden file pickers it renders, or dropped anywhere on the window while no dialog is
+ * Uploads media chosen in the hidden file pickers (drawn by MediaFilePickers), or dropped anywhere on the window while no dialog is
  * open, in chunks.
  */
 export function useMediaUpload(
@@ -103,12 +109,12 @@ export function useMediaUpload(
 
   const uploadDropped = useCallback(
     async (transfer: DataTransfer) => {
-      const selection = await mediaFilesOf(transfer);
+      const selection = await droppedFilesOf(transfer, acceptedSuffixes);
       const note = unreadableNoteOf(selection);
       if (selection.files.length > 0 || note === null) await uploadFiles(selection.files);
       if (note !== null) report(note);
     },
-    [uploadFiles, report],
+    [uploadFiles, report, acceptedSuffixes],
   );
 
   useEffect(() => {
@@ -147,8 +153,15 @@ export function useMediaUpload(
     };
   }, [uploadDropped]);
 
+  const attachFileInput = useCallback((element: HTMLInputElement | null) => {
+    fileInput.current = element;
+  }, []);
+  const attachFolderInput = useCallback((element: HTMLInputElement | null) => {
+    folderInput.current = element;
+  }, []);
+
   const uploadChosen = (event: ChangeEvent<HTMLInputElement>) => {
-    const files = mediaFilesOfList(event.target.files);
+    const files = pickedFilesOf(event.target.files, acceptedSuffixes);
     event.target.value = "";
     void uploadFiles(files);
   };
@@ -156,26 +169,10 @@ export function useMediaUpload(
   return {
     progress,
     isDragOver,
-    pickers: (
-      <>
-        <input
-          ref={fileInput}
-          type="file"
-          accept={["image/*", "video/*", ...acceptedSuffixes].join(",")}
-          multiple
-          hidden
-          onChange={uploadChosen}
-        />
-        <input
-          ref={folderInput}
-          type="file"
-          multiple
-          hidden
-          {...{ webkitdirectory: "" }}
-          onChange={uploadChosen}
-        />
-      </>
-    ),
+    attachFileInput,
+    attachFolderInput,
+    acceptedTypes: ["image/*", "video/*", ...acceptedSuffixes].join(","),
+    uploadChosen,
     chooseFiles: () => fileInput.current?.click(),
     chooseFolder: () => folderInput.current?.click(),
   };

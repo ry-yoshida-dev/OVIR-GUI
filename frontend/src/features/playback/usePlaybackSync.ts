@@ -16,23 +16,23 @@ import type { Call } from "@/behaviors/useActionRunner";
 import { useKeyedInstance } from "@/behaviors/useKeyedInstance";
 
 interface PlaybackSyncOptions {
-  serverCurrent: CurrentPicture | null;
-  frameStep: number;
-  isRecognitionRunning: boolean;
-  isAutoInferenceRunning: boolean;
-  call: Call;
+  readonly serverCurrent: CurrentPicture | null;
+  readonly frameStep: number;
+  readonly isRecognitionRunning: boolean;
+  readonly isAutoInferenceRunning: boolean;
+  readonly call: Call;
 }
 
 export interface PlaybackSync {
-  current: CurrentPicture | null;
-  position: PlaybackPosition;
-  live: LiveRun | null;
-  isLiveRunning: boolean;
-  show: (path: string, frame: number | null) => void;
-  seek: (frame: number, isFinal: boolean) => void;
-  follow: (frame: number, isStart: boolean) => void;
-  stepFrame: (step: number) => void;
-  startLive: (path: string) => void;
+  readonly current: CurrentPicture | null;
+  readonly position: PlaybackPosition;
+  readonly live: LiveRun | null;
+  readonly isLiveRunning: boolean;
+  readonly show: (path: string, frame: number | null) => void;
+  readonly seek: (frame: number, isFinal: boolean) => void;
+  readonly follow: (frame: number, isStart: boolean) => void;
+  readonly stepFrame: (step: number) => void;
+  readonly startLive: (path: string) => void;
 }
 
 const SHOW_THROTTLE_MILLISECONDS = 150;

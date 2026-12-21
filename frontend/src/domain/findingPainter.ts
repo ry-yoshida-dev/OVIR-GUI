@@ -20,9 +20,9 @@ import {
 } from "./frameView";
 
 export interface FrameScene {
-  frame: FramePayload;
-  listedIndices: Set<number> | null;
-  highlightedIndex: number | null;
+  readonly frame: FramePayload;
+  readonly listedIndices: Set<number> | null;
+  readonly highlightedIndex: number | null;
 }
 
 const LABEL_FONT_SIZE = 12;

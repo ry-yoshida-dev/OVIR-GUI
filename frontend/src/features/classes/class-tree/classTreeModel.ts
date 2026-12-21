@@ -5,10 +5,10 @@ import { clamp } from "@/domain/numbers";
 import { countedNoun } from "@/domain/statisticsFormat";
 
 export type TreeRow =
-  | { kind: "class"; classIndex: number }
-  | { kind: "phrase"; classIndex: number; phraseIndex: number }
-  | { kind: "reference"; classIndex: number; name: string; digest: string }
-  | { kind: "drawing"; classIndex: number; drawingKey: string };
+  | { readonly kind: "class"; readonly classIndex: number }
+  | { readonly kind: "phrase"; readonly classIndex: number; readonly phraseIndex: number }
+  | { readonly kind: "reference"; readonly classIndex: number; readonly name: string; readonly digest: string }
+  | { readonly kind: "drawing"; readonly classIndex: number; readonly drawingKey: string };
 
 /** Id of the selected row's element, by which the tree tells assistive technology the row it is on. */
 export const SELECTED_ROW_ID = "class-tree-selected-row";
@@ -34,14 +34,14 @@ export function drawingKeyOf(drawing: ClassDrawing): string {
 }
 
 export type Editing =
-  | { kind: "rename-class"; classIndex: number }
-  | { kind: "rename-phrase"; classIndex: number; phraseIndex: number }
-  | { kind: "new-class"; position: number }
-  | { kind: "new-phrase"; classIndex: number; position: number };
+  | { readonly kind: "rename-class"; readonly classIndex: number }
+  | { readonly kind: "rename-phrase"; readonly classIndex: number; readonly phraseIndex: number }
+  | { readonly kind: "new-class"; readonly position: number }
+  | { readonly kind: "new-phrase"; readonly classIndex: number; readonly position: number };
 
 export type DragPayload =
-  | { kind: "phrase"; classIndex: number; phraseIndex: number }
-  | { kind: "reference"; classIndex: number; name: string; digest: string };
+  | { readonly kind: "phrase"; readonly classIndex: number; readonly phraseIndex: number }
+  | { readonly kind: "reference"; readonly classIndex: number; readonly name: string; readonly digest: string };
 
 type PhraseDrag = Extract<DragPayload, { kind: "phrase" }>;
 type ReferenceDrag = Extract<DragPayload, { kind: "reference" }>;
@@ -57,15 +57,15 @@ export const isDragPayload: Guard<DragPayload> = variantOf<DragPayload>("kind", 
 });
 
 export type DropTarget =
-  | { kind: "into-class"; classIndex: number }
-  | { kind: "before-class"; classIndex: number }
-  | { kind: "before-phrase"; classIndex: number; phraseIndex: number }
-  | { kind: "end" };
+  | { readonly kind: "into-class"; readonly classIndex: number }
+  | { readonly kind: "before-class"; readonly classIndex: number }
+  | { readonly kind: "before-phrase"; readonly classIndex: number; readonly phraseIndex: number }
+  | { readonly kind: "end" };
 
 export interface RemovalBody {
-  class_indices: readonly number[];
-  phrases: { class_index: number; phrase_index: number }[];
-  references: { class_index: number; name: string; digest: string }[];
+  readonly class_indices: readonly number[];
+  readonly phrases: { class_index: number; phrase_index: number }[];
+  readonly references: { class_index: number; name: string; digest: string }[];
 }
 
 export function isSameRow(left: TreeRow | null, right: TreeRow): boolean {
@@ -84,6 +84,10 @@ export function isSameRow(left: TreeRow | null, right: TreeRow): boolean {
       );
     case "drawing":
       return right.kind === "drawing" && left.drawingKey === right.drawingKey;
+    default: {
+      const unknown: never = left;
+      throw new TypeError(`Unknown row: ${JSON.stringify(unknown)}`);
+    }
   }
 }
 
@@ -101,6 +105,10 @@ export function isRowPresent(row: TreeRow, classes: readonly ClassEntry[]): bool
       );
     case "drawing":
       return entry.drawings.some((drawing) => drawingKeyOf(drawing) === row.drawingKey);
+    default: {
+      const unknown: never = row;
+      throw new TypeError(`Unknown row: ${JSON.stringify(unknown)}`);
+    }
   }
 }
 

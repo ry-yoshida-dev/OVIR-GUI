@@ -1,5 +1,6 @@
-import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactElement, type RefObject, useMemo, useState } from "react";
 import { useDismiss } from "@/behaviors/useDismiss";
+import { usePanelBeside } from "@/behaviors/usePanelBeside";
 import {
   conditionText,
   facetFindingsOf,
@@ -10,7 +11,6 @@ import {
   valueSharesOf,
 } from "@/domain/columnFacets";
 import { type ClassColors, classColorOf, SWATCH_FALLBACK_COLOR } from "@/domain/frameView";
-import { clamp } from "@/domain/numbers";
 import {
   type ColumnCondition,
   type ColumnDefinition,
@@ -19,7 +19,6 @@ import {
   type TableRow,
 } from "@/domain/resultTable";
 import { UNIT_RANGE } from "@/domain/scoreHistogram";
-import type { ViewportPosition } from "@/domain/viewportPlacement";
 import { RangeFacet } from "./RangeFacet";
 import { ValueFacet } from "./ValueFacet";
 
@@ -35,26 +34,6 @@ interface FilterPanelProps {
   readonly onConditionChange: (key: ColumnKey, condition: ColumnCondition | undefined) => void;
   readonly onClear: () => void;
   readonly onClose: () => void;
-}
-
-const PANE_GAP = 12;
-const WINDOW_MARGIN = 8;
-
-/**
- * Places the panel beside the pane holding the anchor, centred on the anchor and kept inside the window.
- */
-function placeBeside(anchor: HTMLElement, panel: HTMLElement): ViewportPosition {
-  const anchorBounds = anchor.getBoundingClientRect();
-  const paneLeft = anchor.closest(".pane")?.getBoundingClientRect().left ?? anchorBounds.left;
-  const { width, height } = panel.getBoundingClientRect();
-  return {
-    left: Math.max(WINDOW_MARGIN, paneLeft - PANE_GAP - width),
-    top: clamp(
-      anchorBounds.top + anchorBounds.height / 2 - height / 2,
-      WINDOW_MARGIN,
-      Math.max(WINDOW_MARGIN, window.innerHeight - height - WINDOW_MARGIN),
-    ),
-  };
 }
 
 /**
@@ -73,18 +52,12 @@ export function FilterPanel({
   onConditionChange,
   onClear,
   onClose,
-}: FilterPanelProps) {
-  const panel = useRef<HTMLDivElement>(null);
+}: FilterPanelProps): ReactElement | null {
+  const { panel, position, isPlaced } = usePanelBeside<HTMLDivElement>(anchor, "left");
   const classNames = useMemo(() => Object.keys(classColors), [classColors]);
   const [detail, setDetail] = useState<HTMLElement | null>(null);
   const [selectedKey, setSelectedKey] = useState(initialKey);
-  const [position, setPosition] = useState<ViewportPosition | null>(null);
   useDismiss([panel, anchor], onClose);
-
-  useLayoutEffect(() => {
-    if (panel.current === null || anchor.current === null) return;
-    setPosition(placeBeside(anchor.current, panel.current));
-  }, [anchor]);
 
   const column = columns.find((candidate) => candidate.key === selectedKey) ?? columns[0];
   const findings = useMemo(
@@ -124,7 +97,7 @@ export function FilterPanel({
     <div
       ref={panel}
       className="filter-panel"
-      style={position === null ? { visibility: "hidden", left: 0, top: 0 } : position}
+      style={isPlaced ? position : { ...position, visibility: "hidden" }}
     >
       <div className="filter-panel-rail">
         <div className="filter-panel-tally">

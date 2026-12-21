@@ -2,10 +2,10 @@ import { isDeepEqual } from "./deepEquality";
 
 export interface DraftCommitterOptions<Value> {
   /** Time without a further change after which a draft is sent. */
-  delayMilliseconds: number;
+  readonly delayMilliseconds: number;
   /** Sends a draft, given what the server last took, and tells whether the server took it. */
-  commit: (draft: Value, known: Value | null) => Promise<boolean>;
-  onDraftChanged: (draft: Value | null) => void;
+  readonly commit: (draft: Value, known: Value | null) => Promise<boolean>;
+  readonly onDraftChanged: (draft: Value | null) => void;
 }
 
 /** Time the server's own value may take to arrive after it took a draft, before a draft it changed is dropped. */

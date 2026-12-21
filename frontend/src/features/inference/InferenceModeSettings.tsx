@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { InferenceModeValue, InferenceState } from "@/api/types";
 import { NumberField } from "@/components/NumberField";
 
@@ -9,7 +10,7 @@ interface InferenceModeSettingsProps {
   readonly onFrameStepChange: (frameStep: number) => void;
 }
 
-export function InferenceModeSettings({ inference, frameStep, onChange, onRetry, onFrameStepChange }: InferenceModeSettingsProps) {
+export function InferenceModeSettings({ inference, frameStep, onChange, onRetry, onFrameStepChange }: InferenceModeSettingsProps): ReactElement {
   return (
     <div className="form-grid">
       <span>Auto</span>
@@ -45,7 +46,7 @@ export function InferenceModeSettings({ inference, frameStep, onChange, onRetry,
         <span className="small muted">frames</span>
       </div>
       {inference.pause_reason !== null && (
-        <div className="paused-notice" style={{ gridColumn: "1 / -1" }}>
+        <div className="paused-notice">
           <span className="paused-text">Automatic inference stopped after an error:</span>
           <span className="paused-reason">{inference.pause_reason}</span>
           <button onClick={onRetry} title="Clear the error and infer automatically again">

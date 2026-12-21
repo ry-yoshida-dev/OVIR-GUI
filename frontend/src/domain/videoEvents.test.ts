@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Finding, FramePayload } from "@/api/types";
-import { VideoEventBuilder } from "@/domain/videoEvents";
+import { bridgedSampleSpans, VideoEventBuilder } from "@/domain/videoEvents";
 
 function finding(className: string, overrides: Partial<Finding> = {}): Finding {
   return {
@@ -186,5 +186,29 @@ describe("VideoEventBuilder", () => {
     ];
     const summary = new VideoEventBuilder(frames, 20, 10, 0).build();
     expect(summary.tracks.map((track) => track.className)).toEqual(["cat", "ant", "bird", "dog"]);
+  });
+});
+
+describe("bridgedSampleSpans", () => {
+  const isFoundBySample = [true, true, false, true, false, false, true];
+
+  it("splits at every missing sample when no gap is bridged", () => {
+    expect(bridgedSampleSpans(isFoundBySample, 0)).toEqual([
+      { first: 0, last: 1 },
+      { first: 3, last: 3 },
+      { first: 6, last: 6 },
+    ]);
+  });
+
+  it("joins samples across gaps no longer than the allowed misses", () => {
+    expect(bridgedSampleSpans(isFoundBySample, 1)).toEqual([
+      { first: 0, last: 3 },
+      { first: 6, last: 6 },
+    ]);
+    expect(bridgedSampleSpans(isFoundBySample, 2)).toEqual([{ first: 0, last: 6 }]);
+  });
+
+  it("makes no span when the class is never found", () => {
+    expect(bridgedSampleSpans([false, false], 1)).toEqual([]);
   });
 });

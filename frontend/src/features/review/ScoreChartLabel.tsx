@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { onPressKeys } from "@/behaviors/pressKeys";
 import type { ScoreChartLevel } from "./ScoreChartRow";
 
@@ -20,7 +21,7 @@ export function ScoreChartLabel({
   isExpandable,
   isExpanded,
   onToggleExpanded,
-}: ScoreChartLabelProps) {
+}: ScoreChartLabelProps): ReactElement {
   return (
     <div
       className={`score-chart-label${isExpandable ? " expandable" : ""}`}

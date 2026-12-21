@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import type { ReviewMode } from "@/domain/reviewModes";
 import type { ScoreHistogram } from "@/domain/scoreHistogram";
-import { ResetGlyph } from "@/components/Glyphs";
+import { ResetGlyph } from "@/components/glyphs/ResetGlyph";
 import { ScoreChartLabel } from "./ScoreChartLabel";
 import { ScoreHistogramChart } from "./ScoreHistogramChart";
 
@@ -49,7 +49,7 @@ export function ScoreChartRow({
   onChange,
   onReset,
   onToggleExpanded,
-}: ScoreChartRowProps) {
+}: ScoreChartRowProps): ReactElement {
   const [isEditing, setIsEditing] = useState(false);
   return (
     <div className={`score-chart-row ${level}`}>

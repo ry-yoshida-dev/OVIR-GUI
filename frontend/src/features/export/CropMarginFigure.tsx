@@ -1,4 +1,8 @@
-import { Box, Car, Picture, Placed } from "@/features/canvas/CarPictures";
+import type { ReactElement } from "react";
+import { Car } from "@/features/canvas/car-pictures/Car";
+import { CarBox } from "@/features/canvas/car-pictures/CarBox";
+import { Picture } from "@/features/canvas/car-pictures/Picture";
+import { Placed } from "@/features/canvas/car-pictures/Placed";
 
 interface CropMarginFigureProps {
   readonly marginPercent: number;
@@ -17,7 +21,7 @@ const BOX_Y = (HEIGHT - BOX_HEIGHT) / 2;
  * A picture of a car with its box, dimmed outside the crop that the margin widens the box to; the crop stops at the
  * picture's edges.
  */
-export function CropMarginFigure({ marginPercent }: CropMarginFigureProps) {
+export function CropMarginFigure({ marginPercent }: CropMarginFigureProps): ReactElement {
   const marginX = (BOX_WIDTH * marginPercent) / 100;
   const marginY = (BOX_HEIGHT * marginPercent) / 100;
   const left = Math.max(0, BOX_X - marginX);
@@ -30,7 +34,7 @@ export function CropMarginFigure({ marginPercent }: CropMarginFigureProps) {
         <Placed x={BOX_X + 2 - 13 * CAR_SCALE} y={BOX_Y + 2 - 14 * CAR_SCALE} scale={CAR_SCALE}>
           <Car />
         </Placed>
-        <Box x={BOX_X} y={BOX_Y} width={BOX_WIDTH} height={BOX_HEIGHT} />
+        <CarBox x={BOX_X} y={BOX_Y} width={BOX_WIDTH} height={BOX_HEIGHT} />
         <path
           className="crop-figure-outside"
           fillRule="evenodd"

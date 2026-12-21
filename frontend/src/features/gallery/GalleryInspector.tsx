@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { GalleryTile } from "@/domain/galleryGroups";
 import { clamp } from "@/domain/numbers";
 import { frameText } from "@/domain/resultTable";
@@ -22,7 +23,7 @@ function verdictOf(tile: GalleryTile): { text: string; tone: string } {
 /**
  * Side panel of the classification gallery: the selected picture with the score of every class.
  */
-export function GalleryInspector({ tile, imageSource, colorOf, onOpen, onSetAccepted }: GalleryInspectorProps) {
+export function GalleryInspector({ tile, imageSource, colorOf, onOpen, onSetAccepted }: GalleryInspectorProps): ReactNode {
   if (tile === null || imageSource === null) {
     return (
       <aside className="gallery-inspector empty">

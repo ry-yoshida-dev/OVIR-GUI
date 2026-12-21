@@ -4,10 +4,10 @@ import { orderMedia } from "@/domain/mediaGroups";
 import { clamp } from "@/domain/numbers";
 
 export interface MediaNavigator {
-  orderedMedia: readonly MediaEntry[];
-  currentMediaIndex: number;
-  showMedia: (path: string) => void;
-  navigate: (step: number) => void;
+  readonly orderedMedia: readonly MediaEntry[];
+  readonly currentMediaIndex: number;
+  readonly showMedia: (path: string) => void;
+  readonly navigate: (step: number) => void;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import type { ClassStatisticsPayload } from "@/api/types";
 import { usePointerDrag } from "@/behaviors/usePointerDrag";
 import { clamp } from "@/domain/numbers";
@@ -41,7 +41,7 @@ export function ThresholdCurveCard({
   isClassification,
   onMinimumChange,
   onReset,
-}: ThresholdCurveCardProps) {
+}: ThresholdCurveCardProps): ReactNode {
   const plot = useRef<HTMLDivElement>(null);
   const [hoverStep, setHoverStep] = useState<number | null>(null);
   const findingCounts = entry.threshold_curve.finding_counts;
@@ -208,7 +208,7 @@ export function ThresholdCurveCard({
             </div>
             {!isClassification && (
               <div className="chart-tooltip-row">
-                <span className="chart-key-line" style={{ background: "var(--curve-pictures)" }} />
+                <span className="chart-key-line pictures-key-line" />
                 <span className="name">Pictures</span>
                 <span className="mono">{formatCount(pictureCounts[hoverStep] ?? 0)}</span>
               </div>

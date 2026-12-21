@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import type { AggregationStep, ScoreActivationValue } from "@/api/types";
 import {
   DIAGRAM_CLASSES,
@@ -23,16 +23,56 @@ interface AggregationDiagramProps {
 }
 
 interface CellBox {
-  cell: DiagramCell;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
+  readonly cell: DiagramCell;
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 interface CellLayout {
-  width: number;
-  boxes: readonly CellBox[];
+  readonly width: number;
+  readonly boxes: readonly CellBox[];
+}
+
+interface ArrowProps {
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+  readonly isAggregation?: boolean;
+}
+
+interface StageLabelProps {
+  readonly x: number;
+  readonly lines: readonly string[];
+}
+
+interface CellsProps {
+  readonly layout: CellLayout;
+  readonly labelOf: (cell: DiagramCell, index: number) => string;
+  readonly isVector: boolean;
+}
+
+interface ColumnHeadersProps {
+  readonly layout: CellLayout;
+  readonly x: number;
+}
+
+interface GroupOutlinesProps {
+  readonly groups: readonly (readonly DiagramCell[])[];
+  readonly layout: CellLayout;
+}
+
+interface ImageBranchProps {
+  readonly operatorX: number;
+}
+
+interface TimingBadgeProps {
+  readonly x: number;
+  readonly mark: string;
+  readonly title: string;
+  readonly spanRight: number | null;
 }
 
 interface TextProps {
@@ -60,7 +100,7 @@ const IMAGE_Y = 367;
 const COLUMN_SUBSCRIPTS = ["₁", "₂"];
 const ACTIVATION_TITLES: Record<ScoreActivationValue, string> = { softmax: "Softmax", sigmoid: "Sigmoid" };
 
-function Text({ x, y, className, size, weight = 400, anchor = "middle", transform, children }: TextProps) {
+function Text({ x, y, className, size, weight = 400, anchor = "middle", transform, children }: TextProps): ReactElement {
   return (
     <text
       x={x}
@@ -82,13 +122,7 @@ function Arrow({
   x2,
   y2,
   isAggregation = false,
-}: {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  isAggregation?: boolean;
-}) {
+}: ArrowProps): ReactElement {
   return (
     <line
       x1={x1}
@@ -101,7 +135,7 @@ function Arrow({
   );
 }
 
-function StageLabel({ x, lines }: { x: number; lines: string[] }) {
+function StageLabel({ x, lines }: StageLabelProps): ReactElement[] {
   return lines.map((line, index) => (
     <Text key={line} x={x} y={274 + index * 15} className="fill-ink" size={12} weight={700}>
       {line}
@@ -153,11 +187,7 @@ function Cells({
   layout,
   labelOf,
   isVector,
-}: {
-  layout: CellLayout;
-  labelOf: (cell: DiagramCell, index: number) => string;
-  isVector: boolean;
-}) {
+}: CellsProps): ReactElement[] {
   return layout.boxes.map((box, index) => (
     <g key={`${box.left}-${box.top}`}>
       <rect
@@ -181,7 +211,7 @@ function Cells({
   ));
 }
 
-function ColumnHeaders({ layout, x }: { layout: CellLayout; x: number }) {
+function ColumnHeaders({ layout, x }: ColumnHeadersProps): ReactElement | null {
   if (layout.width === MERGED_WIDTH) return null;
   return (
     <>
@@ -197,7 +227,7 @@ function ColumnHeaders({ layout, x }: { layout: CellLayout; x: number }) {
   );
 }
 
-function GroupOutlines({ groups, layout }: { groups: DiagramCell[][]; layout: CellLayout }) {
+function GroupOutlines({ groups, layout }: GroupOutlinesProps): ReactElement[] {
   return groups.map((group) => {
     const boxes = layout.boxes.filter((box) => group.includes(box.cell));
     const left = Math.min(...boxes.map((box) => box.left)) - 4;
@@ -211,10 +241,10 @@ function GroupOutlines({ groups, layout }: { groups: DiagramCell[][]; layout: Ce
 }
 
 interface StageResult {
-  parts: readonly ReactNode[];
-  cells: readonly DiagramCell[];
-  layout: CellLayout;
-  x: number;
+  readonly parts: readonly ReactNode[];
+  readonly cells: readonly DiagramCell[];
+  readonly layout: CellLayout;
+  readonly x: number;
 }
 
 /**
@@ -222,7 +252,7 @@ interface StageResult {
  * those cells.
  */
 function drawSteps(
-  indexedSteps: { step: AggregationStep; index: number }[],
+  indexedSteps: readonly { readonly step: AggregationStep; readonly index: number }[],
   start: StageResult,
   highlightedStep: number | null,
   merge: (cells: readonly DiagramCell[], step: AggregationStep) => DiagramCell[],
@@ -251,7 +281,7 @@ function drawSteps(
   return { parts, cells, layout, x };
 }
 
-function Inputs() {
+function Inputs(): ReactElement {
   return (
     <>
       <rect x={20} y={56} width={180} height={196} rx={2} className="box-object" />
@@ -327,7 +357,7 @@ function Inputs() {
   );
 }
 
-function ImageBranch({ operatorX }: { operatorX: number }) {
+function ImageBranch({ operatorX }: ImageBranchProps): ReactElement {
   return (
     <>
       <rect x={20} y={312} width={180} height={110} rx={2} className="box-image" />
@@ -358,12 +388,7 @@ function TimingBadge({
   mark,
   title,
   spanRight,
-}: {
-  x: number;
-  mark: string;
-  title: string;
-  spanRight: number | null;
-}) {
+}: TimingBadgeProps): ReactElement {
   const isActive = spanRight !== null;
   return (
     <>
@@ -382,7 +407,7 @@ function TimingBadge({
  * score among them, a sigmoid scores each on its own) and each class takes its best one.
  * A highlighted step stands out while the others fade.
  */
-export function AggregationDiagram({ steps, activation, highlightedStep }: AggregationDiagramProps) {
+export function AggregationDiagram({ steps, activation, highlightedStep }: AggregationDiagramProps): ReactElement {
   const indexedSteps = steps.map((step, index) => ({ step, index }));
   const embeddingSteps = indexedSteps.filter(({ step }) => step.timing === "embedding");
   const similaritySteps = indexedSteps.filter(({ step }) => step.timing === "similarity");

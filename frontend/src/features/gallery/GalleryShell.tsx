@@ -2,7 +2,7 @@ import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useEffectEv
 import { galleryLayoutOf } from "@/domain/galleryLayout";
 import { directionOf, firstPosition, type GalleryPosition, moveInGallery } from "@/domain/galleryNavigation";
 import { scrollTopShowing } from "@/domain/visibleRows";
-import "./ClassificationGallery.css";
+import "./Gallery.css";
 import { GallerySection, type GallerySectionGroup } from "./GallerySection";
 
 interface GalleryShellProps<Tile, Group extends GallerySectionGroup<Tile>, Sort extends string> {
@@ -41,7 +41,7 @@ export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort
   onToggleAccepted,
   renderTile,
   inspector,
-}: GalleryShellProps<Tile, Group, Sort>) {
+}: GalleryShellProps<Tile, Group, Sort>): ReactNode {
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const [gridWidth, setGridWidth] = useState<number | null>(null);
   const grids = useRef(new Map<string, HTMLElement>());

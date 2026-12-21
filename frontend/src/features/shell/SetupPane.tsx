@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import type {
   ClassDrawing,
@@ -16,7 +16,11 @@ import { ClassEditor } from "@/features/classes/ClassEditor";
 import { classUseNoteOf } from "@/domain/classUse";
 import { effectiveMediaSelection } from "@/domain/mediaSelection";
 import { unusedPromptReasonOf } from "@/domain/unusedPrompt";
-import { ClassesGlyph, GearGlyph, MediaGlyph, ModelGlyph, TrashGlyph } from "@/components/Glyphs";
+import { ClassesGlyph } from "@/components/glyphs/ClassesGlyph";
+import { GearGlyph } from "@/components/glyphs/GearGlyph";
+import { MediaGlyph } from "@/components/glyphs/MediaGlyph";
+import { ModelGlyph } from "@/components/glyphs/ModelGlyph";
+import { TrashGlyph } from "@/components/glyphs/TrashGlyph";
 import { UndoRedoButtons } from "@/components/UndoRedoButtons";
 import { InferControl } from "@/features/inference/InferControl";
 import { InferProgress } from "@/features/inference/InferProgress";
@@ -76,7 +80,7 @@ export function SetupPane({
   onShowDrawing,
   onInfer,
   onCancel,
-}: SetupPaneProps) {
+}: SetupPaneProps): ReactNode {
   const [checkedMediaPaths, setCheckedMediaPaths] = useState<Set<string>>(new Set());
   const openPaths = useMemo(() => new Set(orderedMedia.map((entry) => entry.path)), [orderedMedia]);
   if ([...checkedMediaPaths].some((path) => !openPaths.has(path)))

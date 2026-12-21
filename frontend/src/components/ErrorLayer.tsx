@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   dismissError,
+  isModifierKey,
   isOnScreen,
   type ShownError,
   shownError,
@@ -17,7 +18,6 @@ const MINIMUM_BUBBLE_WIDTH = 240;
 /** How far a bubble may reach past the right edge of its control, e.g. over a settings button beside it. */
 const BUBBLE_OVERHANG = 48;
 const FIELD_GAP = 3;
-const MODIFIER_KEYS = ["Shift", "Control", "Alt", "Meta"];
 /** Set on a field that shows its own error in place, such as a row of the class tree. */
 export const INLINE_ERROR_ATTRIBUTE = "data-inline-error";
 
@@ -41,7 +41,7 @@ function anchorBoxOf(error: ShownError): { left: number; top: number; bottom: nu
  * Shows the error of what the user did beside the control they did it with: under a field being typed in, which turns
  * red until it is changed, or in a speech bubble pointing at a button or the point clicked until the next action.
  */
-export function ErrorLayer() {
+export function ErrorLayer(): ReactElement | null {
   const error = useSyncExternalStore(subscribeToErrors, shownError);
   useEffect(() => trackActionOrigins(), []);
   if (error === null) return null;
@@ -51,7 +51,12 @@ export function ErrorLayer() {
   return <ErrorBubble key={error.id} error={error} />;
 }
 
-function FieldError({ error, field }: { error: ShownError; field: HTMLInputElement | HTMLTextAreaElement }) {
+interface FieldErrorProps {
+  readonly error: ShownError;
+  readonly field: HTMLInputElement | HTMLTextAreaElement;
+}
+
+function FieldError({ error, field }: FieldErrorProps): ReactElement | null {
   const [box, setBox] = useState<DOMRect>(() => field.getBoundingClientRect());
   const isInline = field.hasAttribute(INLINE_ERROR_ATTRIBUTE);
 
@@ -85,7 +90,11 @@ function FieldError({ error, field }: { error: ShownError; field: HTMLInputEleme
   );
 }
 
-function ErrorBubble({ error }: { error: ShownError }) {
+interface ErrorBubbleProps {
+  readonly error: ShownError;
+}
+
+function ErrorBubble({ error }: ErrorBubbleProps): ReactElement {
   const bubble = useRef<HTMLDivElement>(null);
   const [placement, setPlacement] = useState<BubblePlacement | null>(null);
   const [widths, setWidths] = useState({ minimum: 0, maximum: MAXIMUM_BUBBLE_WIDTH });
@@ -137,7 +146,7 @@ function ErrorBubble({ error }: { error: ShownError }) {
       if (!(event.target instanceof Node && bubble.current?.contains(event.target))) clear();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!MODIFIER_KEYS.includes(event.key)) clear();
+      if (!isModifierKey(event.key)) clear();
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown, true);

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ResultStatisticsPayload, Thresholds } from "@/api/types";
 import type { ClassColors } from "@/domain/frameView";
 import { countedNoun, formatCount, formatShare, shareOf } from "@/domain/statisticsFormat";
@@ -35,7 +36,7 @@ export function OverviewView({
   thresholds,
   classColors,
   onFocusClass,
-}: OverviewViewProps) {
+}: OverviewViewProps): ReactNode {
   const recognized = statistics.recognized_count;
   const keptPictureCount = recognized - statistics.empty_picture_count;
   const usedClassCount = statistics.classes.filter((entry) => entry.kept_count > 0).length;

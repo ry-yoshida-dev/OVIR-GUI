@@ -5,23 +5,23 @@ import type { PlaybackPosition } from "@/domain/playbackPosition";
 import { useAccumulatedResource } from "@/behaviors/useAsyncResource";
 
 export interface VideoResults {
-  path: string;
-  index: FrameResultIndex;
+  readonly path: string;
+  readonly index: FrameResultIndex;
 }
 
 interface LoadedFrames {
-  payload: VideoFramesPayload;
-  isIncremental: boolean;
+  readonly payload: VideoFramesPayload;
+  readonly isIncremental: boolean;
 }
 
 interface VideoResultsOptions {
-  videoPath: string | null;
-  currentPath: string | null;
-  refreshToken: string;
-  isLiveRunning: boolean;
-  frameStep: number;
-  position: PlaybackPosition;
-  onError: (error: unknown) => void;
+  readonly videoPath: string | null;
+  readonly currentPath: string | null;
+  readonly refreshToken: string;
+  readonly isLiveRunning: boolean;
+  readonly frameStep: number;
+  readonly position: PlaybackPosition;
+  readonly onError: (error: unknown) => void;
 }
 
 const VIDEO_RESULTS_DEBOUNCE_MILLISECONDS = 200;

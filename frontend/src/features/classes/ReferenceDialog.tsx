@@ -1,7 +1,7 @@
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { api, errorMessage } from "@/api/client";
 import type { Box, ClassEntry, ReferenceDraft } from "@/api/types";
-import { hasFiles, imageFilesOf, imageFilesOfList, unreadableNoteOf } from "@/domain/droppedFiles";
+import { droppedFilesOf, hasFiles, pickedFilesOf, unreadableNoteOf } from "@/domain/droppedFiles";
 import { BoxShape } from "@/features/canvas/BoxShape";
 import { Dialog } from "@/components/Dialog";
 import { ServerBrowserDialog } from "@/features/file-browser/ServerBrowserDialog";
@@ -11,10 +11,12 @@ interface ReferenceDialogProps {
   readonly classIndex: number;
   readonly classEntry: ClassEntry;
   readonly hasShownPicture: boolean;
+  /** Suffixes of the images the server reads, lower-case with their dot. */
+  readonly imageSuffixes: readonly string[];
   readonly onClose: () => void;
 }
 
-export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, onClose }: ReferenceDialogProps) {
+export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, imageSuffixes, onClose }: ReferenceDialogProps): ReactNode {
   const [queue, setQueue] = useState<ReferenceDraft[]>([]);
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [selectedBox, setSelectedBox] = useState<number | null>(null);
@@ -41,7 +43,7 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, onClo
   };
 
   const openDropped = async (transfer: DataTransfer) => {
-    const selection = await imageFilesOf(transfer);
+    const selection = await droppedFilesOf(transfer, imageSuffixes);
     await enqueue(selection.files.map((entry) => () => api.uploadReference(entry.file)));
     const note = unreadableNoteOf(selection);
     if (note !== null) setError(note);
@@ -69,7 +71,7 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, onClo
       <Dialog
         title={
           <span>
-            Image Prompts of <span className="swatch" style={{ background: classEntry.color, display: "inline-block", verticalAlign: -1 }} />{" "}
+            Image Prompts of <span className="swatch reference-title-swatch" style={{ background: classEntry.color }} />{" "}
             {classEntry.name}
           </span>
         }
@@ -100,12 +102,7 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, onClo
         {error !== "" && <div className="error-text">{error}</div>}
         {current === null ? (
           <div
-            className="drop-zone"
-            style={{
-              borderColor: isDragOver ? "var(--accent)" : "var(--border-strong)",
-              maxWidth: "none",
-              background: isDragOver ? "var(--accent-soft)" : undefined,
-            }}
+            className={isDragOver ? "drop-zone reference-drop-zone is-drag-over" : "drop-zone reference-drop-zone"}
             onDragEnter={(event) => {
               if (!hasFiles(event.dataTransfer)) return;
               event.preventDefault();
@@ -126,7 +123,7 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, onClo
               void openDropped(event.dataTransfer);
             }}
           >
-            <div style={{ fontWeight: 600 }}>{isLoading ? "Opening images…" : "Drop example images of this class here"}</div>
+            <div className="reference-drop-title">{isLoading ? "Opening images…" : "Drop example images of this class here"}</div>
             <div className="hint">
               Each image becomes one image prompt of the class. Box the examples on it, or use the whole image.
             </div>
@@ -143,7 +140,7 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, onClo
             </div>
           </div>
         ) : (
-          <div style={{ position: "relative", flex: 1, minHeight: 360, borderRadius: "var(--radius)", overflow: "hidden", background: "var(--canvas)" }}>
+          <div className="reference-stage">
             <ZoomableImage
               src={api.draftImageUrl(current.draft_id)}
               width={current.width}
@@ -170,7 +167,6 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, onClo
                     key={index}
                     box={box}
                     color={classEntry.color}
-                    role="reference"
                     scale={scale}
                     lineWidth={2}
                     isFilled
@@ -186,11 +182,11 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, onClo
         <input
           ref={fileInput}
           type="file"
-          accept="image/*,.tif,.tiff"
+          accept={imageSuffixes.join(",")}
           multiple
           hidden
           onChange={(event) => {
-            const files = imageFilesOfList(event.target.files);
+            const files = pickedFilesOf(event.target.files, imageSuffixes);
             event.target.value = "";
             void enqueue(files.map((entry) => () => api.uploadReference(entry.file)));
           }}
@@ -201,6 +197,7 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, onClo
           mode="images"
           title="Open Example Images"
           isFolderChoosable={false}
+          acceptedSuffixes={imageSuffixes}
           onChoose={(paths) => {
             setIsBrowsing(false);
             void enqueue(paths.map((path) => () => api.openReference(path)));

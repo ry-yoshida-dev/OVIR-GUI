@@ -3,18 +3,18 @@ export type BelowMinimumStyle = "dim" | "hide";
 export const BELOW_MINIMUM_OPACITY = 0.3;
 
 export interface DisplayOptions {
-  isLabelShown: boolean;
-  isConfidenceShown: boolean;
-  isRejectedShown: boolean;
-  isComparedShown: boolean;
-  lineWidth: number;
-  isFilled: boolean;
-  isMaskShown: boolean;
-  isMaskBoxShown: boolean;
-  maskOpacity: number;
-  isScorePanelShown: boolean;
-  isInterpolated: boolean;
-  belowMinimum: BelowMinimumStyle;
+  readonly isLabelShown: boolean;
+  readonly isConfidenceShown: boolean;
+  readonly isRejectedShown: boolean;
+  readonly isComparedShown: boolean;
+  readonly lineWidth: number;
+  readonly isFilled: boolean;
+  readonly isMaskShown: boolean;
+  readonly isMaskBoxShown: boolean;
+  readonly maskOpacity: number;
+  readonly isScorePanelShown: boolean;
+  readonly isInterpolated: boolean;
+  readonly belowMinimum: BelowMinimumStyle;
 }
 
 export const DEFAULT_DISPLAY_OPTIONS: DisplayOptions = {

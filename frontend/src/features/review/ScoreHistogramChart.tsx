@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type PointerEvent, useRef } from "react";
+import { type ReactElement, type KeyboardEvent, type PointerEvent, useRef } from "react";
 import { useEditableText } from "@/behaviors/useEditableText";
 import { usePointerDrag } from "@/behaviors/usePointerDrag";
 import { clamp } from "@/domain/numbers";
@@ -46,7 +46,7 @@ export function ScoreHistogramChart({
   onChange,
   onReset,
   onEditingChange,
-}: ScoreHistogramChartProps) {
+}: ScoreHistogramChartProps): ReactElement {
   const area = useRef<HTMLDivElement>(null);
   const { text, setText } = useEditableText(
     isEditing ? threshold.toFixed(2) : "",

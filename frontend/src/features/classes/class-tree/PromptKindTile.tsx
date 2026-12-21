@@ -1,12 +1,14 @@
+import type { ReactNode } from "react";
+
 export type PromptKind = "text" | "image" | "point" | "box" | "exemplar";
 
 interface PromptKindTileProps {
-  kind: PromptKind;
+  readonly kind: PromptKind;
 }
 
 const STROKE = { fill: "none", stroke: "currentColor", strokeWidth: 1.3 } as const;
 
-function shapesOf(kind: PromptKind) {
+function shapesOf(kind: PromptKind): ReactNode {
   switch (kind) {
     case "text":
       return <path d="M3.5 3.75h9M8 3.75v8.5M6.25 12.25h3.5" {...STROKE} strokeWidth={1.6} strokeLinecap="round" />;
@@ -40,13 +42,17 @@ function shapesOf(kind: PromptKind) {
           <rect x="6.25" y="2.75" width="8" height="8" rx="1.5" {...STROKE} strokeDasharray="2 1.6" />
         </>
       );
+    default: {
+      const unknown: never = kind;
+      throw new TypeError(`Unknown prompt kind: ${String(unknown)}`);
+    }
   }
 }
 
 /**
  * Colored tile marking the kind of a prompt in menus and rows of the class tree.
  */
-export function PromptKindTile({ kind }: PromptKindTileProps) {
+export function PromptKindTile({ kind }: PromptKindTileProps): ReactNode {
   return (
     <span className={`prompt-kind-tile ${kind}`} aria-hidden="true">
       <svg viewBox="0 0 16 16">{shapesOf(kind)}</svg>

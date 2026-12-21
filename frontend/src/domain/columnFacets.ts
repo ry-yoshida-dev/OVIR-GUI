@@ -13,8 +13,8 @@ import {
 import { UNIT_RANGE, type ValueRange } from "./scoreHistogram";
 
 export interface ValueShare {
-  value: string;
-  share: number;
+  readonly value: string;
+  readonly share: number;
 }
 
 export function filterWithout(
@@ -120,8 +120,21 @@ export function roundedBound(value: number, key: ColumnKey): number {
       return Math.round(value * 100) / 100;
     case "frame":
       return Math.round(value);
-    default:
+    case "keep":
+    case "media":
+    case "class":
+    case "prompt":
+    case "template":
+    case "area":
+    case "x1":
+    case "y1":
+    case "x2":
+    case "y2":
       return Math.round(value * 10) / 10;
+    default: {
+      const unexpected: never = key;
+      throw new TypeError(`Unexpected column: ${String(unexpected)}`);
+    }
   }
 }
 

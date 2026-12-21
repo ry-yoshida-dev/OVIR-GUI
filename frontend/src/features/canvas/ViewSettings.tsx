@@ -1,7 +1,15 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import type { DisplayOptions } from "@/domain/displayOptions";
 import type { FindingShape, TaskView } from "@/domain/taskViews";
-import { Box, Car, CarMask, FrameKey, FrameTimeline, ModelKey, Picture, ScorePanel, Tag } from "./CarPictures";
+import { Car } from "@/features/canvas/car-pictures/Car";
+import { CarBox } from "@/features/canvas/car-pictures/CarBox";
+import { CarMask } from "@/features/canvas/car-pictures/CarMask";
+import { CarScorePanel } from "@/features/canvas/car-pictures/CarScorePanel";
+import { FrameKey } from "@/features/canvas/car-pictures/FrameKey";
+import { FrameTimeline } from "@/features/canvas/car-pictures/FrameTimeline";
+import { ModelKey } from "@/features/canvas/car-pictures/ModelKey";
+import { Picture } from "@/features/canvas/car-pictures/Picture";
+import { Tag } from "@/features/canvas/car-pictures/Tag";
 
 interface ViewSettingsProps {
   readonly taskView: TaskView;
@@ -30,13 +38,13 @@ type TagContent = "none" | "class" | "both" | "score";
 
 const SHAPE_CHOICES: Record<"box" | "mask", readonly Choice<ShapeStyle>[]> = {
   box: [
-    { value: "outline", label: "Outline", picture: <Picture><Car /><Box /></Picture> },
-    { value: "filled", label: "Filled", picture: <Picture><Car /><Box isFilled /></Picture> },
+    { value: "outline", label: "Outline", picture: <Picture><Car /><CarBox /></Picture> },
+    { value: "filled", label: "Filled", picture: <Picture><Car /><CarBox isFilled /></Picture> },
   ],
   mask: [
     { value: "mask", label: "Mask", picture: <Picture><Car /><CarMask /></Picture> },
-    { value: "maskAndBox", label: "Mask + box", picture: <Picture><Car /><CarMask /><Box /></Picture> },
-    { value: "box", label: "Box only", picture: <Picture><Car /><Box /></Picture> },
+    { value: "maskAndBox", label: "Mask + box", picture: <Picture><Car /><CarMask /><CarBox /></Picture> },
+    { value: "box", label: "Box only", picture: <Picture><Car /><CarBox /></Picture> },
   ],
 };
 
@@ -54,7 +62,7 @@ const TAG_CHOICES: readonly Choice<TagContent>[] = (
   picture: (
     <Picture>
       <Car />
-      <Box />
+      <CarBox />
       <Tag text={TAG_TEXTS[value]} />
     </Picture>
   ),
@@ -76,6 +84,10 @@ function withShapeStyle(display: DisplayOptions, style: ShapeStyle): DisplayOpti
     case "mask":
     case "maskAndBox":
       return { ...display, isMaskShown: true, isMaskBoxShown: style === "maskAndBox" };
+    default: {
+      const unknown: never = style;
+      throw new TypeError(`Unknown shape style: ${String(unknown)}`);
+    }
   }
 }
 
@@ -92,35 +104,37 @@ function withTagContent(display: DisplayOptions, content: TagContent): DisplayOp
   };
 }
 
+interface FindingProps {
+  readonly shape: FindingShape;
+  readonly text: string;
+  readonly opacity?: number;
+  readonly isDashed?: boolean;
+}
+
 /** One finding of the shown model on the car, as the task draws it. */
 function Finding({
   shape,
   text,
   opacity = 1,
   isDashed = false,
-}: {
-  readonly shape: FindingShape;
-  readonly text: string;
-  readonly opacity?: number;
-  readonly isDashed?: boolean;
-}) {
+}: FindingProps): ReactElement {
   if (shape === null) return <Tag text={text} x={CLASSIFICATION_TAG_X} opacity={opacity} />;
   return (
     <g opacity={opacity}>
-      <Box isDashed={isDashed} />
+      <CarBox isDashed={isDashed} />
       <Tag text={text} />
     </g>
   );
 }
 
-export function ViewSettings({ taskView, display, isComparisonAvailable, onChange }: ViewSettingsProps) {
+export function ViewSettings({ taskView, display, isComparisonAvailable, onChange }: ViewSettingsProps): ReactElement {
   const shape = taskView.findingShape;
   const shapeStyle = shape === null ? null : shapeStyleOf(shape, display);
   const comparedFinding =
     shape === null ? (
       <Tag text="car 0.88" x={CLASSIFICATION_TAG_X} y={14} isCompared />
     ) : (
-      <Box x={17} y={17} width={44} height={21} isCompared />
+      <CarBox x={17} y={17} width={44} height={21} isCompared />
     );
   const shownFinding = <Finding shape={shape} text="car 0.92" />;
 
@@ -194,7 +208,7 @@ export function ViewSettings({ taskView, display, isComparisonAvailable, onChang
             choices={showOrHide(
               <>
                 {shownFinding}
-                <ScorePanel />
+                <CarScorePanel />
               </>,
               shownFinding,
             )}
@@ -309,7 +323,7 @@ interface ChoiceTilesProps<Value> {
   readonly onSelect: (value: Value) => void;
 }
 
-function ChoiceTiles<Value>({ label, choices, selected, isDisabled = false, onSelect }: ChoiceTilesProps<Value>) {
+function ChoiceTiles<Value>({ label, choices, selected, isDisabled = false, onSelect }: ChoiceTilesProps<Value>): ReactElement {
   return (
     <div className="view-choice-tiles" role="group" aria-label={label} style={{ gridTemplateColumns: `repeat(${choices.length}, 1fr)` }}>
       {choices.map((choice) => (
@@ -335,7 +349,7 @@ interface ChoiceRowProps extends Omit<ChoiceTilesProps<boolean>, "label"> {
   readonly legend?: ReactNode;
 }
 
-function ChoiceRow({ name, note, legend, isDisabled = false, ...tiles }: ChoiceRowProps) {
+function ChoiceRow({ name, note, legend, isDisabled = false, ...tiles }: ChoiceRowProps): ReactElement {
   return (
     <div className={`view-choice-row${isDisabled ? " disabled" : ""}`}>
       <div className="view-choice-name">

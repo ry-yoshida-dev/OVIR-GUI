@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useLayoutEffect, useState } from "react";
+import { type KeyboardEvent, type ReactElement, type ReactNode, useLayoutEffect, useState } from "react";
 import { useDismiss } from "@/behaviors/useDismiss";
 import { restoreFocus } from "@/behaviors/useFocusScope";
 import { useViewportPosition } from "@/behaviors/useViewportPosition";
@@ -46,7 +46,7 @@ function itemReachedBy(key: string, items: readonly HTMLElement[]): HTMLElement 
 /**
  * Popup menu holding the focus while it is open; the arrow keys move through its items and Enter or Space chooses one.
  */
-export function Menu({ x, y, entries, onClose }: MenuProps) {
+export function Menu({ x, y, entries, onClose }: MenuProps): ReactElement {
   const { element: reference, position } = useViewportPosition<HTMLDivElement>(x, y, MENU_MARGINS);
   const [previousFocus] = useState(() => document.activeElement);
   useDismiss([reference], onClose, { isDismissedOnBlur: true });
@@ -118,8 +118,23 @@ export function Menu({ x, y, entries, onClose }: MenuProps) {
   );
 }
 
-export function useMenu() {
-  const [menu, setMenu] = useState<{ x: number; y: number; entries: readonly MenuEntry[] } | null>(null);
+/** Opens one menu at a time; `element` is the open menu, to be rendered by the caller. */
+export interface MenuOpener {
+  readonly element: ReactElement | null;
+  /** Opens a menu at a point of the viewport. */
+  readonly open: (x: number, y: number, entries: readonly MenuEntry[]) => void;
+  /** Opens a menu under an element, such as the button that opens it. */
+  readonly openBelow: (target: HTMLElement, entries: readonly MenuEntry[]) => void;
+}
+
+interface OpenMenu {
+  readonly x: number;
+  readonly y: number;
+  readonly entries: readonly MenuEntry[];
+}
+
+export function useMenu(): MenuOpener {
+  const [menu, setMenu] = useState<OpenMenu | null>(null);
   const element =
     menu === null ? null : <Menu x={menu.x} y={menu.y} entries={menu.entries} onClose={() => setMenu(null)} />;
   const open = (x: number, y: number, entries: readonly MenuEntry[]) => setMenu({ x, y, entries });

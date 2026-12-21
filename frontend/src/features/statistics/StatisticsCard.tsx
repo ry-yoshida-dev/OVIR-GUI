@@ -11,7 +11,7 @@ interface StatisticsCardProps {
 /**
  * Titled card of the statistics with an optional description below the title and a legend or control beside it.
  */
-export function StatisticsCard({ title, description, aside, className, children }: StatisticsCardProps) {
+export function StatisticsCard({ title, description, aside, className, children }: StatisticsCardProps): ReactNode {
   return (
     <section className={`statistics-card${className === undefined ? "" : ` ${className}`}`}>
       <header className="statistics-card-header">

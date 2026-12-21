@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactElement, type ReactNode, useEffect, useId, useRef } from "react";
 import { useEscapeLayer } from "@/behaviors/useEscapeLayer";
 import { useFocusScope } from "@/behaviors/useFocusScope";
 import "./Dialog.css";
@@ -22,7 +22,7 @@ interface DialogProps {
 /**
  * Window over the page, which keeps the keyboard focus while it is open and closes with Escape or a press beside it.
  */
-export function Dialog({ title, onClose, children, footer, width, height, className }: DialogProps) {
+export function Dialog({ title, onClose, children, footer, width, height, className }: DialogProps): ReactElement {
   const id = useId();
   const titleId = `${id}-title`;
   const element = useRef<HTMLDivElement>(null);

@@ -1,6 +1,7 @@
-import { memo, useMemo } from "react";
+import { memo, type ReactNode, useMemo } from "react";
 import type { TimelinePayload } from "@/api/types";
 import { joinedSpans, type TimelineSpan } from "@/domain/timelineSpans";
+import { NARROWEST_MARK, TimelineMark } from "./TimelineMark";
 
 interface TimelineMarksProps {
   readonly timeline: TimelinePayload;
@@ -8,21 +9,10 @@ interface TimelineMarksProps {
   readonly isTopClassBanded: boolean;
 }
 
-interface MarkProps {
-  readonly span: TimelineSpan<unknown>;
-  readonly frameCount: number;
-  readonly y: number;
-  readonly height: number;
-  readonly fill: string;
-  readonly opacity: number;
-}
-
 const MAX_ROWS = 8;
 const ROW_HEIGHT = 7;
 const TOP_ROW_HEIGHT = 10;
 const BOTTOM_MARGIN = 4;
-// Finest marks drawn on their own, as a share of the timeline: about a pixel on a wide screen.
-const NARROWEST_MARK = 1 / 2000;
 const PLAIN_MARK_COLOR = "var(--timeline-mark)";
 
 /**
@@ -39,24 +29,15 @@ export function timelineHeightOf(rowCount: number): number {
   return TOP_ROW_HEIGHT + rowCount * ROW_HEIGHT + BOTTOM_MARGIN;
 }
 
-function Mark({ span, frameCount, y, height, fill, opacity }: MarkProps) {
-  return (
-    <rect
-      x={span.startFrame / frameCount}
-      y={y}
-      width={Math.max(NARROWEST_MARK, (span.endFrame - span.startFrame) / frameCount)}
-      height={height}
-      fill={fill}
-      opacity={opacity}
-    />
-  );
-}
-
 /**
  * Inferred frames of a video and, below them, where each class was found. Kept apart from the playback cursor, which
  * moves on every played frame.
  */
-export const TimelineMarks = memo(function TimelineMarks({ timeline, frameCount, isTopClassBanded }: TimelineMarksProps) {
+export const TimelineMarks = memo(function TimelineMarks({
+  timeline,
+  frameCount,
+  isTopClassBanded,
+}: TimelineMarksProps): ReactNode {
   const marks = useMemo(() => {
     const { frames, frame_step: frameStep, classes } = timeline;
     const narrowestFrames = frameCount * NARROWEST_MARK;
@@ -96,7 +77,7 @@ export const TimelineMarks = memo(function TimelineMarks({ timeline, frameCount,
   return (
     <>
       {marks.inferred.map((span) => (
-        <Mark
+        <TimelineMark
           key={span.startFrame}
           span={span}
           frameCount={frameCount}
@@ -108,7 +89,7 @@ export const TimelineMarks = memo(function TimelineMarks({ timeline, frameCount,
       ))}
       {marks.rows.map((row, index) =>
         row.spans.map((span) => (
-          <Mark
+          <TimelineMark
             key={`${row.name}-${span.startFrame}`}
             span={span}
             frameCount={frameCount}

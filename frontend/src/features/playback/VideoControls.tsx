@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { api } from "@/api/client";
 import type { CurrentPicture, TimelinePayload } from "@/api/types";
 import { usePreloadedSource } from "@/behaviors/usePreloadedSource";
@@ -32,7 +32,7 @@ export function VideoControls({
   isClassification: isTopClassBanded,
   isPlaybackShown,
   onSeek,
-}: VideoControlsProps) {
+}: VideoControlsProps): ReactNode {
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [playedPath, setPlayedPath] = useState(current.path);

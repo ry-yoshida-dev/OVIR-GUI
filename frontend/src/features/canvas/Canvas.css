@@ -364,3 +364,14 @@
   stroke-width: 1.2;
 }
 
+
+.result-viewer {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.viewer-outdated {
+  color: var(--warning);
+}

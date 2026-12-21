@@ -1,5 +1,8 @@
-import { PictureChecklist } from "@/components/PicturePicker";
-import { Car, Picture, Placed } from "@/features/canvas/CarPictures";
+import type { ReactElement } from "react";
+import { PictureChecklist } from "@/components/PictureChecklist";
+import { Car } from "@/features/canvas/car-pictures/Car";
+import { Picture } from "@/features/canvas/car-pictures/Picture";
+import { Placed } from "@/features/canvas/car-pictures/Placed";
 
 interface TilingPickerProps {
   /** Increasing grid sizes the pictures are also classified on; empty classifies the whole picture only. */
@@ -55,7 +58,7 @@ function gridSizeOf(view: View): number {
 }
 
 /** The workings of the model as a small network of layers of nodes, every node joined to every node of the next layer. */
-function Network() {
+function Network(): ReactElement {
   const nodes = LAYERS.map((count, layer) =>
     Array.from({ length: count }, (_, index) => ({
       x: NETWORK_X + NODE_RADIUS + layer * LAYER_GAP,
@@ -78,8 +81,13 @@ function Network() {
   );
 }
 
+interface ArrowProps {
+  readonly left: number;
+  readonly right: number;
+}
+
 /** An arrow along the middle line, from the picture to the model it is given to. */
-function Arrow({ left, right }: { readonly left: number; readonly right: number }) {
+function Arrow({ left, right }: ArrowProps): ReactElement {
   return (
     <g>
       <line className="car-picture-time" x1={left} y1={CENTER_Y} x2={right - ARROW_HEAD} y2={CENTER_Y} />
@@ -88,8 +96,12 @@ function Arrow({ left, right }: { readonly left: number; readonly right: number 
   );
 }
 
+interface InputCarProps {
+  readonly gridSize: number;
+}
+
 /** The car as one input shows it: the bottom-right tile of a grid, or the whole picture, fitted to the input. */
-function InputCar({ gridSize }: { readonly gridSize: number }) {
+function InputCar({ gridSize }: InputCarProps): ReactElement {
   const zoom = (gridSize * INPUT_WIDTH) / PHOTO.width;
   const tileLeft = PHOTO.width * (1 - 1 / gridSize);
   const tileTop = PHOTO.height * (1 - 1 / gridSize);
@@ -101,6 +113,10 @@ function InputCar({ gridSize }: { readonly gridSize: number }) {
   );
 }
 
+interface ViewDiagramProps {
+  readonly view: View;
+}
+
 /**
  * How the model is given a picture under one view: beside the picture cut into the grid, the model is a box holding its
  * inputs and its network, with an arrow leading from the picture to the model. Every name sits on one line below what
@@ -108,7 +124,7 @@ function InputCar({ gridSize }: { readonly gridSize: number }) {
  * front being the tile with the car. The small car nearly vanishes in the shrunk whole picture, whereas in a tile it
  * stays big.
  */
-function ViewDiagram({ view }: { readonly view: View }) {
+function ViewDiagram({ view }: ViewDiagramProps): ReactElement {
   const gridSize = gridSizeOf(view);
   const inputCount = gridSize * gridSize;
   const backCards = Math.min(inputCount - 1, MAX_BACK_CARDS);
@@ -177,7 +193,7 @@ function summaryOf(gridSizes: readonly number[]): string {
  * of different sizes each fill a tile of one grid. One diagram above the options shows how the option pointed at is
  * given to the model.
  */
-export function TilingPicker({ gridSizes, isDisabled, onChange }: TilingPickerProps) {
+export function TilingPicker({ gridSizes, isDisabled, onChange }: TilingPickerProps): ReactElement {
   return (
     <PictureChecklist<View>
       label="Tiling"

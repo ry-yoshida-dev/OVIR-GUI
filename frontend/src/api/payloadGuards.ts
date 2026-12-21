@@ -319,6 +319,7 @@ export const isWorkspaceState = objectOf<Api.StateUpdate>({
   ),
   upload_directory: isString,
   accepted_suffixes: isStrings,
+  image_suffixes: isStrings,
 });
 
 const isFinding = objectOf<Api.Finding>({

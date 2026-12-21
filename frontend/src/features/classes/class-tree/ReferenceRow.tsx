@@ -1,4 +1,4 @@
-import type { DragEvent } from "react";
+import type { DragEvent, ReactNode } from "react";
 import { api } from "@/api/client";
 import type { ReferenceEntry } from "@/api/types";
 import { treeItemAttributes } from "./classTreeModel";
@@ -21,7 +21,7 @@ export function ReferenceRow({
   onDragStart,
   onDragEnd,
   onDragOver,
-}: ReferenceRowProps) {
+}: ReferenceRowProps): ReactNode {
   return (
     <div
       {...treeItemAttributes(2, isSelected)}

@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import { api, errorMessage } from "@/api/client";
 import type { DirectoryListing } from "@/api/types";
-import { isImagePath, isMediaPath } from "@/domain/droppedFiles";
+import { hasSuffixIn } from "@/domain/droppedFiles";
 import { toggledMembership } from "@/domain/sets";
 import { useAsyncResource } from "@/behaviors/useAsyncResource";
 import { onPressKeys } from "@/behaviors/pressKeys";
@@ -15,10 +15,13 @@ interface ServerBrowserDialogProps {
   readonly mode: BrowseMode;
   readonly title: string;
   readonly isFolderChoosable?: boolean;
+  /** Suffixes of the files chosen in media or images mode; a typed path ending in one is chosen as it is. */
+  readonly acceptedSuffixes?: readonly string[];
   readonly onChoose: (paths: readonly string[]) => void;
   readonly onClose: () => void;
 }
 
+const NO_SUFFIXES: readonly string[] = [];
 const LAST_DIRECTORY_KEY = "ovir-gui.last-directory";
 
 function joinPath(directory: string, name: string): string {
@@ -47,9 +50,10 @@ export function ServerBrowserDialog({
   mode,
   title,
   isFolderChoosable = true,
+  acceptedSuffixes = NO_SUFFIXES,
   onChoose,
   onClose,
-}: ServerBrowserDialogProps) {
+}: ServerBrowserDialogProps): ReactElement {
   const [pathText, setPathText] = useState("");
   const [error, setError] = useState("");
   const [selectedImages, setSelectedImages] = useState<ReadonlySet<string>>(new Set());
@@ -80,7 +84,7 @@ export function ServerBrowserDialog({
   const chooseTypedPath = () => {
     const typed = pathText.trim();
     if (typed === "") return;
-    if ((mode === "media" && isMediaPath(typed)) || (mode === "images" && isImagePath(typed))) {
+    if (mode !== "directory" && hasSuffixIn(typed, acceptedSuffixes)) {
       onChoose([typed]);
       return;
     }

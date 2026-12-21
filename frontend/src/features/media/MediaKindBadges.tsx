@@ -1,6 +1,7 @@
+import type { ReactElement } from "react";
 import { MediaKindGlyph } from "./MediaKindGlyph";
 
-export function MediaKindBadges() {
+export function MediaKindBadges(): ReactElement {
   return (
     <div className="media-kind-badges">
       <span className="media-kind-badge" title="Images">

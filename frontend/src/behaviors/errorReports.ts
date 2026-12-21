@@ -20,11 +20,18 @@ export interface ShownError {
 const CONTROL_SELECTOR =
   'button, input, textarea, select, a[href], [role="button"], [role="menuitem"], [role="option"], [role="tab"], [tabindex]:not([tabindex="-1"])';
 
+const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta"]);
+
 let lastOrigin: ErrorOrigin | null = null;
 let shown: ShownError | null = null;
 let errorCounter = 0;
 const listeners = new Set<() => void>();
 const unplacedHandlers = new Set<(message: string) => void>();
+
+/** Whether a key only modifies others, so pressing it starts no action and leaves a shown error in place. */
+export function isModifierKey(key: string): boolean {
+  return MODIFIER_KEYS.has(key);
+}
 
 function controlOf(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
@@ -63,7 +70,7 @@ export function trackActionOrigins(): () => void {
       control !== null ? { kind: "control", element: control } : { kind: "point", x: event.clientX, y: event.clientY };
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (["Shift", "Control", "Alt", "Meta"].includes(event.key)) return;
+    if (isModifierKey(event.key)) return;
     const control = controlOf(event.target);
     lastOrigin = control === null ? null : { kind: "control", element: control };
   };

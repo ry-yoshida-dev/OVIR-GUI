@@ -1,5 +1,6 @@
+import type { ReactElement } from "react";
 import type { InferenceModeValue, InferenceState } from "@/api/types";
-import { GearGlyph } from "@/components/Glyphs";
+import { GearGlyph } from "@/components/glyphs/GearGlyph";
 import { InferenceModeSettings } from "./InferenceModeSettings";
 import { PopoverButton } from "@/components/PopoverButton";
 import "./Inference.css";
@@ -15,7 +16,7 @@ interface InferControlProps {
   readonly onFrameStepChange: (frameStep: number) => void;
 }
 
-export function InferControl({ disabledReason, inference, frameStep, onInfer, onInferenceChange, onRetry, onFrameStepChange }: InferControlProps) {
+export function InferControl({ disabledReason, inference, frameStep, onInfer, onInferenceChange, onRetry, onFrameStepChange }: InferControlProps): ReactElement {
   const label = inference.modes.find((mode) => mode.value === inference.mode)?.label ?? inference.mode;
   return (
     <div className="infer-control">

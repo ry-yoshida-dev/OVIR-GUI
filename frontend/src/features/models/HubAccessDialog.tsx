@@ -2,7 +2,11 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "@/api/client";
 import type { AccessRequestValue, WeightsAccessPayload } from "@/api/types";
 import { Dialog } from "@/components/Dialog";
-import { CheckGlyph, GlobeGlyph, KeyGlyph, LockGlyph } from "@/components/Glyphs";
+import { CheckGlyph } from "@/components/glyphs/CheckGlyph";
+import { GlobeGlyph } from "@/components/glyphs/GlobeGlyph";
+import { KeyGlyph } from "@/components/glyphs/KeyGlyph";
+import { LockGlyph } from "@/components/glyphs/LockGlyph";
+import { ApprovalRequest } from "./ApprovalRequest";
 
 interface HubAccessDialogProps {
   readonly initial: WeightsAccessPayload;
@@ -12,19 +16,24 @@ interface HubAccessDialogProps {
 type LoginMethod = "browser" | "token";
 
 type Stage =
-  | { kind: "login" }
-  | { kind: "waiting"; userCode: string; verificationUrl: string }
-  | { kind: "approval"; userName: string | null; request: AccessRequestValue; isReviewedByHand: boolean | null };
+  | { readonly kind: "login" }
+  | { readonly kind: "waiting"; readonly userCode: string; readonly verificationUrl: string }
+  | {
+      readonly kind: "approval";
+      readonly userName: string | null;
+      readonly request: AccessRequestValue;
+      readonly isReviewedByHand: boolean | null;
+    };
 
 const TOKEN_PAGE = "https://huggingface.co/settings/tokens";
 /** How often an open dialog asks the hub again while the owner's approval is awaited. */
-const APPROVAL_CHECK_MS = 5000;
+const APPROVAL_CHECK_MILLISECONDS = 5000;
 
 const LOGIN_METHODS: readonly {
-  value: LoginMethod;
-  title: string;
-  description: string;
-  glyph: ReactNode;
+  readonly value: LoginMethod;
+  readonly title: string;
+  readonly description: string;
+  readonly glyph: ReactNode;
 }[] = [
   { value: "browser", title: "Browser", description: "Approve online", glyph: <GlobeGlyph /> },
   { value: "token", title: "Access token", description: "Paste a token", glyph: <KeyGlyph /> },
@@ -47,7 +56,7 @@ function stageOf(access: WeightsAccessPayload): Stage {
  * declined. While approval is awaited it asks the hub again by itself, and closes with true once the weights can be
  * downloaded.
  */
-export function HubAccessDialog({ initial, onDone }: HubAccessDialogProps) {
+export function HubAccessDialog({ initial, onDone }: HubAccessDialogProps): ReactNode {
   const repository = initial.repository;
   const modelPage = `https://huggingface.co/${repository}`;
   const [stage, setStage] = useState<Stage>(() => stageOf(initial));
@@ -92,7 +101,7 @@ export function HubAccessDialog({ initial, onDone }: HubAccessDialogProps) {
       checkRef.current().catch(() => {
         // A failed check is answered by the next one.
       });
-    }, APPROVAL_CHECK_MS);
+    }, APPROVAL_CHECK_MILLISECONDS);
     return () => window.clearInterval(timer);
   }, [isAwaitingApproval]);
 
@@ -298,85 +307,4 @@ export function HubAccessDialog({ initial, onDone }: HubAccessDialogProps) {
       </ol>
     </Dialog>
   );
-}
-
-interface ApprovalRequestProps {
-  readonly request: AccessRequestValue;
-  readonly isReviewedByHand: boolean | null;
-  readonly userName: string | null;
-  readonly modelPage: string;
-}
-
-/** Where the account's request for access stands, with what is left to do about it. */
-function ApprovalRequest({ request, isReviewedByHand, userName, modelPage }: ApprovalRequestProps) {
-  const modelPageLink = (
-    <a className="external" href={modelPage} target="_blank" rel="noreferrer">
-      Model page
-    </a>
-  );
-  switch (request) {
-    case "not_sent":
-      return (
-        <>
-          <span className="muted">
-            {isReviewedByHand === false
-              ? "Fill in the request form on the model page. Access is granted as soon as you submit it."
-              : "Fill in the request form on the model page. The owner reviews each request by hand, which can take a few days."}
-          </span>
-          <div className="hub-access-request is-open">
-            <span className="hub-access-dot" />
-            <span className="grow">Not requested yet</span>
-            <button
-              className="primary small external"
-              onClick={() => window.open(modelPage, "_blank", "noopener,noreferrer")}
-            >
-              Request Access
-            </button>
-          </div>
-        </>
-      );
-    case "pending":
-      return (
-        <>
-          <span className="muted">
-            Hugging Face emails you when the owner approves it. This dialog goes on by itself; you can also close it
-            and run again later.
-          </span>
-          <div className="hub-access-request is-pending">
-            <span className="hub-access-spinner" />
-            <span className="grow">Waiting for the owner&apos;s review</span>
-            {modelPageLink}
-          </div>
-        </>
-      );
-    case "declined":
-      return (
-        <>
-          <span className="muted">
-            The owner did not approve <b>{userName ?? "this account"}</b>. Choose another model in the Model Library.
-          </span>
-          <div className="hub-access-request is-declined">
-            <span className="hub-access-dot" />
-            <span className="grow">Request declined</span>
-            {modelPageLink}
-          </div>
-        </>
-      );
-    case "unclear":
-      return (
-        <>
-          <span className="muted">
-            Request access on{" "}
-            <a className="external" href={modelPage} target="_blank" rel="noreferrer">
-              the model page
-            </a>
-            . The owner approves it on Hugging Face.
-          </span>
-          <div className="hub-access-request is-open">
-            <span className="hub-access-dot" />
-            <span className="grow">Not approved yet</span>
-          </div>
-        </>
-      );
-  }
 }

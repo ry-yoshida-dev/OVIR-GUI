@@ -1,6 +1,6 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { placeAtAnchor } from "@/domain/viewportPlacement";
-import { InfoGlyph } from "./Glyphs";
+import { InfoGlyph } from "./glyphs/InfoGlyph";
 import "./InfoTip.css";
 
 interface InfoTipProps {
@@ -10,7 +10,7 @@ interface InfoTipProps {
 
 const EDGE_MARGIN = 8;
 
-export function InfoTip({ label, children }: InfoTipProps) {
+export function InfoTip({ label, children }: InfoTipProps): ReactElement {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const button = useRef<HTMLButtonElement>(null);

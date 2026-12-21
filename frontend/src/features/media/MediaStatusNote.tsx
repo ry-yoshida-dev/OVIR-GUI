@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { MediaEntry } from "@/api/types";
 
 interface MediaStatusNoteProps {
@@ -8,7 +9,7 @@ interface MediaStatusNoteProps {
 /**
  * Words after a media file's name saying what its recognition found or why it has no current result.
  */
-export function MediaStatusNote({ entry, isInferring }: MediaStatusNoteProps) {
+export function MediaStatusNote({ entry, isInferring }: MediaStatusNoteProps): ReactElement | null {
   if (isInferring) return <span className="media-status-note faint">inferring…</span>;
   switch (entry.state) {
     case "not_analyzed":
@@ -29,5 +30,9 @@ export function MediaStatusNote({ entry, isInferring }: MediaStatusNoteProps) {
       return <span className="media-status-note outdated">classes changed</span>;
     case "failed":
       return <span className="media-status-note failed">failed</span>;
+    default: {
+      const unknown: never = entry.state;
+      throw new TypeError(`Unknown media state: ${String(unknown)}`);
+    }
   }
 }

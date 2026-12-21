@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type PointerEvent, useMemo, useRef } from "react";
+import { type ReactElement, type KeyboardEvent, type PointerEvent, useMemo, useRef } from "react";
 import { usePointerDrag } from "@/behaviors/usePointerDrag";
 import { boundText, percentText, roundedBound, shareInRange } from "@/domain/columnFacets";
 import { clamp } from "@/domain/numbers";
@@ -22,7 +22,7 @@ const STEPS_OF_KEYS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowDo
 /**
  * Histogram of a numeric column with two handles that bound the listed range, applied while they are dragged.
  */
-export function RangeFacet({ column, numbers, domain, condition, onChange }: RangeFacetProps) {
+export function RangeFacet({ column, numbers, domain, condition, onChange }: RangeFacetProps): ReactElement {
   const isMovingLower = useRef(true);
   const lower = condition?.kind === "range" ? (condition.minimum ?? domain.lower) : domain.lower;
   const upper = condition?.kind === "range" ? (condition.maximum ?? domain.upper) : domain.upper;

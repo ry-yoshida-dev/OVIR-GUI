@@ -1,4 +1,4 @@
-import { type DragEvent, type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { type DragEvent, type ReactElement, type RefObject, useState } from "react";
 import type { AggregationMethodValue, AggregationStep, ScoreActivationValue } from "@/api/types";
 import {
   type AggregationRows,
@@ -14,38 +14,57 @@ import {
   withTiming,
 } from "@/domain/aggregationRows";
 import { useEscapeLayer } from "@/behaviors/useEscapeLayer";
-import { placeInViewport } from "@/domain/viewportPlacement";
+import { PANEL_BESIDE_MARGINS, type PanelSize } from "@/domain/panelPlacement";
+import { usePanelBeside } from "@/behaviors/usePanelBeside";
 import { AggregationDiagram } from "./AggregationDiagram";
 import { AggregationMethodPicker } from "./AggregationMethodPicker";
-import { ResetGlyph } from "@/components/Glyphs";
+import { ResetGlyph } from "@/components/glyphs/ResetGlyph";
 import "./Aggregation.css";
 
 interface AggregationPanelProps {
   readonly anchor: RefObject<HTMLElement | null>;
   readonly aggregation: AggregationRows;
   readonly defaultAggregation: AggregationRows;
-  readonly methods: { value: AggregationMethodValue; title: string }[];
+  readonly methods: readonly { readonly value: AggregationMethodValue; readonly title: string }[];
   readonly activation: ScoreActivationValue;
   readonly isDisabled: boolean;
   readonly onChange: (aggregation: AggregationRows) => void;
   readonly onClose: () => void;
 }
 
-const PANEL_MARGINS = { near: 8, far: 8 };
-const PANE_GAP = 10;
-const HEADER_OFFSET = 40;
 const MAX_PANEL_WIDTH = 1548;
 const MIN_PANEL_WIDTH = 640;
 const MIN_BESIDE_WIDTH = 1000;
-const TIMINGS: { value: RowTiming; title: string }[] = [
+const TIMINGS: readonly { readonly value: RowTiming; readonly title: string }[] = [
   { value: "none", title: "None" },
   { value: "embedding", title: "① Text vectors" },
   { value: "similarity", title: "② Similarities" },
 ];
 
 interface Preview {
-  aggregation: AggregationRows;
-  rowIndex: number | null;
+  readonly aggregation: AggregationRows;
+  readonly rowIndex: number | null;
+}
+
+/**
+ * Size of the panel that shows its whole overview at the largest scale fitting the window, beside the setup pane when
+ * there is room enough for it there and over the pane otherwise; `null` until the overview is drawn.
+ */
+function fittedSizeOf(panel: HTMLDivElement, room: number): PanelSize | null {
+  const diagram = panel.querySelector(".aggregation-diagram svg");
+  if (diagram === null) return null;
+  const panelBox = panel.getBoundingClientRect();
+  const diagramBox = diagram.getBoundingClientRect();
+  const margins = PANEL_BESIDE_MARGINS.near + PANEL_BESIDE_MARGINS.far;
+  const fittingWidth = room >= MIN_BESIDE_WIDTH ? room : window.innerWidth - margins;
+  const otherWidth = panelBox.width - diagramBox.width;
+  const contentHeight = panel.scrollHeight + panel.offsetHeight - panel.clientHeight;
+  const otherHeight = contentHeight - diagramBox.height;
+  const heightFittingWidth =
+    ((window.innerHeight - margins - otherHeight) * diagramBox.width) / diagramBox.height + otherWidth;
+  const width = Math.max(MIN_PANEL_WIDTH, Math.min(MAX_PANEL_WIDTH, fittingWidth, heightFittingWidth));
+  const height = otherHeight + ((width - otherWidth) * diagramBox.height) / diagramBox.width;
+  return { width, height };
 }
 
 /**
@@ -66,9 +85,12 @@ export function AggregationPanel({
   isDisabled,
   onChange,
   onClose,
-}: AggregationPanelProps) {
-  const panel = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ left: 0, top: 0, width: MAX_PANEL_WIDTH });
+}: AggregationPanelProps): ReactElement {
+  const { panel, position } = usePanelBeside<HTMLDivElement>(anchor, "right", {
+    sizeOf: fittedSizeOf,
+    initialWidth: MAX_PANEL_WIDTH,
+    isFollowingResize: true,
+  });
   const [highlightedStep, setHighlightedStep] = useState<number | null>(null);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
@@ -76,34 +98,6 @@ export function AggregationPanel({
 
   useEscapeLayer(() => onClose());
 
-  useLayoutEffect(() => {
-    const place = () => {
-      const field = anchor.current;
-      const diagram = panel.current?.querySelector(".aggregation-diagram svg");
-      if (field === null || panel.current === null || diagram === null || diagram === undefined) return;
-      const pane = field.closest(".pane") ?? field;
-      const panelBox = panel.current.getBoundingClientRect();
-      const diagramBox = diagram.getBoundingClientRect();
-      const left = pane.getBoundingClientRect().right + PANE_GAP;
-      const margins = PANEL_MARGINS.near + PANEL_MARGINS.far;
-      const besideWidth = window.innerWidth - left - PANEL_MARGINS.far;
-      const fittingWidth = besideWidth >= MIN_BESIDE_WIDTH ? besideWidth : window.innerWidth - margins;
-      const otherWidth = panelBox.width - diagramBox.width;
-      const contentHeight = panel.current.scrollHeight + panel.current.offsetHeight - panel.current.clientHeight;
-      const otherHeight = contentHeight - diagramBox.height;
-      const heightFittingWidth =
-        ((window.innerHeight - margins - otherHeight) * diagramBox.width) / diagramBox.height + otherWidth;
-      const width = Math.max(MIN_PANEL_WIDTH, Math.min(MAX_PANEL_WIDTH, fittingWidth, heightFittingWidth));
-      const height = otherHeight + ((width - otherWidth) * diagramBox.height) / diagramBox.width;
-      setPosition({
-        ...placeInViewport({ left, top: field.getBoundingClientRect().top - HEADER_OFFSET }, { width, height }, PANEL_MARGINS),
-        width,
-      });
-    };
-    place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, [anchor]);
 
   const steps: AggregationStep[] = stepsOf(aggregation);
   const isTogetherPossible = canAggregateTogether(aggregation);
@@ -146,7 +140,7 @@ export function AggregationPanel({
       aria-label="Aggregation"
       style={position}
     >
-      <div className="template-panel-header">
+      <div className="popover-header">
         <span className="popover-title">Aggregation</span>
         <span className="small muted">How the prompts and templates of a class become its score</span>
         <span className="grow" />
@@ -292,7 +286,7 @@ function previewHighlightOf(preview: Preview, steps: readonly AggregationStep[])
 function noteOf(
   steps: readonly AggregationStep[],
   shownSteps: readonly AggregationStep[],
-): { text: string; isRerun: boolean } {
+): { readonly text: string; readonly isRerun: boolean } {
   if (!isSameSteps(steps, shownSteps)) {
     const embeddingOf = (candidates: readonly AggregationStep[]) =>
       candidates.filter((step) => step.timing === "embedding");
@@ -319,5 +313,9 @@ function disabledMethodTitleOf(timing: RowTiming, isFollowingTogether: boolean):
       return "Text vectors are averaged and normalized again";
     case "similarity":
       return "";
+    default: {
+      const unknown: never = timing;
+      throw new TypeError(`Unknown timing: ${String(unknown)}`);
+    }
   }
 }

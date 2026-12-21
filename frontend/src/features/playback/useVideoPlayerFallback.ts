@@ -4,8 +4,8 @@ import type { CurrentPicture } from "@/api/types";
 import type { Call } from "@/behaviors/useActionRunner";
 
 export interface VideoPlayerFallback {
-  isVideoPlayerUsed: boolean;
-  onVideoPlayerFailed: (error: Error) => void;
+  readonly isVideoPlayerUsed: boolean;
+  readonly onVideoPlayerFailed: (error: Error) => void;
 }
 
 /**

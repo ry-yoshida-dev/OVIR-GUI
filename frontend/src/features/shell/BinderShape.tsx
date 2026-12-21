@@ -1,12 +1,13 @@
+import type { ReactNode } from "react";
 import type { TaskValue } from "@/api/types";
-import { backPath, tabPath, tabXOf } from "./binderGeometry";
+import { backPath, tabPath, tabXOf } from "@/domain/binderGeometry";
 
 interface BinderShapeProps {
   readonly task: TaskValue;
   readonly tasks: readonly TaskValue[];
 }
 
-export function BinderShape({ task, tasks }: BinderShapeProps) {
+export function BinderShape({ task, tasks }: BinderShapeProps): ReactNode {
   const tabX = tabXOf(Math.max(0, tasks.indexOf(task)));
   const sheetColor = `var(--sheet-${task})`;
   return (

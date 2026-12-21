@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ReactElement, useRef, useState } from "react";
 import { PLAIN_TEMPLATE } from "@/domain/textTemplate";
 import { type TemplateChoice, TemplatePanel } from "./TemplatePanel";
 import { TemplateText } from "./TemplateText";
@@ -21,7 +21,7 @@ export function TemplateField({
   examplePrompt,
   isDisabled,
   onChange,
-}: TemplateFieldProps) {
+}: TemplateFieldProps): ReactElement {
   const [isOpen, setIsOpen] = useState(false);
   const field = useRef<HTMLDivElement>(null);
   const unsaved = templates.filter((template) => template !== PLAIN_TEMPLATE && !savedTemplates.includes(template));

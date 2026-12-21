@@ -1,4 +1,4 @@
-import { type MouseEvent, useEffect, useEffectEvent, useMemo, useState } from "react";
+import { type ReactElement, type MouseEvent, useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { MediaEntry, PictureKey } from "@/api/types";
 import type { SectionName } from "@/state/useLayoutState";
 import { groupMedia } from "@/domain/mediaGroups";
@@ -35,7 +35,7 @@ export function MediaList({
   onCheckedChange,
   onSelect,
   onRemove,
-}: MediaListProps) {
+}: MediaListProps): ReactElement {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const menu = useMenu();
   const groups = useMemo(() => groupMedia(media), [media]);

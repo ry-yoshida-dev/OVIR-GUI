@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { InferenceProgress } from "@/domain/inferenceProgress";
 
 interface InferProgressProps {
@@ -8,7 +9,7 @@ interface InferProgressProps {
 }
 
 /** Keeps its height while nothing runs, so that the Infer button does not move when inference starts or ends. */
-export function InferProgress({ progress, remaining, onCancel }: InferProgressProps) {
+export function InferProgress({ progress, remaining, onCancel }: InferProgressProps): ReactElement {
   if (progress === null) return <div className="infer-progress" />;
   const { label, count, fraction, isBackground } = progress;
   return (

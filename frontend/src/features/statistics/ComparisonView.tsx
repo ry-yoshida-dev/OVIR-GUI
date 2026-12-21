@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ClassComparisonPayload, Profile, ProfileComparisonPayload } from "@/api/types";
 import { type ClassColors, classColorOf, SWATCH_FALLBACK_COLOR } from "@/domain/frameView";
 import { countedNoun, formatCount, formatScore, formatShare, shareOf } from "@/domain/statisticsFormat";
@@ -23,10 +24,10 @@ interface ComparisonViewProps {
 }
 
 interface ComparisonTotals {
-  shown: number;
-  compared: number;
-  matched: number;
-  overlapSum: number;
+  readonly shown: number;
+  readonly compared: number;
+  readonly matched: number;
+  readonly overlapSum: number;
 }
 
 function totalsOf(classes: readonly ClassComparisonPayload[]): ComparisonTotals {
@@ -64,7 +65,7 @@ export function ComparisonView({
   classColors,
   onCompare,
   onOpenPicture,
-}: ComparisonViewProps) {
+}: ComparisonViewProps): ReactNode {
   const candidates = profiles.filter((profile) => profile.key !== shownKey);
   const picker = (
     <div className="comparison-picker">
@@ -185,12 +186,12 @@ export function ComparisonView({
           <div className="class-table-scroll">
             <table className="data-table statistics-class-table comparison-class-table">
               <colgroup>
-                <col style={{ width: 150 }} />
-                <col style={{ minWidth: 220 }} />
-                <col style={{ width: 84 }} />
-                {!isClassification && <col style={{ width: 84 }} />}
-                <col style={{ width: 80 }} />
-                <col style={{ width: 96 }} />
+                <col className="class-column" />
+                <col className="found-by-column" />
+                <col className="agreement-column" />
+                {!isClassification && <col className="overlap-column" />}
+                <col className="shown-column" />
+                <col className="compared-column" />
               </colgroup>
               <thead>
                 <tr>

@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import type { MediaEntry } from "@/api/types";
 import type { DisplayOptions } from "@/domain/displayOptions";
 import type { ClassColors } from "@/domain/frameView";
+import { averageConfidence, tileAt } from "@/domain/galleryTiles";
 import { MaskOutlineCache } from "@/domain/maskOutlineCache";
 import {
   buildPictureGroups,
@@ -15,10 +16,12 @@ import {
 import type { FindingRow, TableRow } from "@/domain/resultTable";
 import type { TaskView } from "@/domain/taskViews";
 import "./PictureGallery.css";
+import { GalleryEmpty } from "./GalleryEmpty";
 import { GalleryShell } from "./GalleryShell";
-import { mediaByPathOf, panelSourceOf, tileSourceOf } from "./pictureSource";
+import { panelSourceOf, tileSourceOf } from "./pictureSource";
 import { PictureGalleryInspector } from "./PictureGalleryInspector";
 import { PictureTileView } from "./PictureTileView";
+import { useGalleryRows } from "./useGalleryRows";
 
 interface PictureGalleryProps {
   readonly taskView: TaskView;
@@ -34,9 +37,7 @@ interface PictureGalleryProps {
 }
 
 function averageConfidenceOf(group: PictureGroup): number | null {
-  const confidences = group.tiles.flatMap((tile) => tile.groupRows.map((row) => row.finding.confidence));
-  if (confidences.length === 0) return null;
-  return confidences.reduce((total, value) => total + value, 0) / confidences.length;
+  return averageConfidence(group.tiles.flatMap((tile) => tile.groupRows.map((row) => row.finding.confidence)));
 }
 
 /**
@@ -53,22 +54,17 @@ export function PictureGallery({
   onSelectRow,
   onOpenPicture,
   onSetAccepted,
-}: PictureGalleryProps) {
+}: PictureGalleryProps): ReactNode {
   const [sort, setSort] = useState<PictureGallerySortValue>("uncertain");
   const [outlineCache] = useState(() => new MaskOutlineCache(api.frame));
   const isMaskTask = taskView.findingShape === "mask";
-  const shownRows: readonly TableRow[] = useMemo(
-    () => (options.isRejectedShown ? rows : rows.filter((row) => row.kind !== "finding" || row.finding.is_accepted)),
-    [rows, options.isRejectedShown],
-  );
+  const { shownRows, mediaByPath } = useGalleryRows(rows, options.isRejectedShown, media);
   const groups: PictureGroup[] = useMemo(
     () => buildPictureGroups(shownRows, classColors, taskView.emptyPictureText, sort),
     [shownRows, classColors, taskView.emptyPictureText, sort],
   );
-  const mediaByPath: Map<string, MediaEntry> = useMemo(() => mediaByPathOf(media), [media]);
   const selectedPosition = useMemo(() => pictureTilePositionOf(groups, selectedKey), [groups, selectedKey]);
-  const selectedTile: PictureTile | null =
-    selectedPosition === null ? null : (groups[selectedPosition.groupIndex]?.tiles[selectedPosition.tileIndex] ?? null);
+  const selectedTile: PictureTile | null = tileAt(groups, selectedPosition);
   const selectedFinding: FindingRow | null =
     selectedTile === null
       ? null
@@ -81,11 +77,7 @@ export function PictureGallery({
   const selectedTileKey = selectedTile?.key ?? null;
 
   if (rows.length === 0) {
-    return (
-      <div className="picture-gallery">
-        <div className="gallery-empty">Pictures appear here after they are recognized.</div>
-      </div>
-    );
+    return <GalleryEmpty className="picture-gallery" text="Pictures appear here after they are recognized." />;
   }
 
   return (

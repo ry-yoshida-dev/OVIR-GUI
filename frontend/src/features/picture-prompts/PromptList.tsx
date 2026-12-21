@@ -1,4 +1,6 @@
-import { ListGlyph, TrashGlyph } from "@/components/Glyphs";
+import type { ReactElement } from "react";
+import { ListGlyph } from "@/components/glyphs/ListGlyph";
+import { TrashGlyph } from "@/components/glyphs/TrashGlyph";
 import { PopoverButton } from "@/components/PopoverButton";
 import { markContentText } from "./markText";
 import { isSameItem, type PromptItem } from "./promptItem";
@@ -12,17 +14,17 @@ interface PromptListProps {
 }
 
 interface Row {
-  item: PromptItem;
-  name: string;
-  className: string;
-  detail: string;
+  readonly item: PromptItem;
+  readonly name: string;
+  readonly className: string;
+  readonly detail: string;
 }
 
 /**
  * Every prompt drawn on the shown picture, one row each, so drawings lying on top of one another can still be told
  * apart, chosen and removed one at a time; pointing at a row outlines its drawing on the picture.
  */
-export function PromptList({ editor, isMarkShown, isExemplarShown, colorOf }: PromptListProps) {
+export function PromptList({ editor, isMarkShown, isExemplarShown, colorOf }: PromptListProps): ReactElement | null {
   const { prompt } = editor;
   if (prompt === null) return null;
   const rows: Row[] = [

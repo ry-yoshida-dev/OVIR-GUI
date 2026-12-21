@@ -3,15 +3,15 @@ import type { QueryKindValue } from "@/api/types";
 export type PromptInputKind = "everything" | QueryKindValue | "video";
 
 export interface PromptInput {
-  kind: PromptInputKind;
-  label: string;
-  hint: string;
+  readonly kind: PromptInputKind;
+  readonly label: string;
+  readonly hint: string;
 }
 
 export interface PromptCapabilities {
-  query_kinds: readonly QueryKindValue[];
-  is_everything_supported: boolean;
-  is_tracking_supported: boolean;
+  readonly query_kinds: readonly QueryKindValue[];
+  readonly is_everything_supported: boolean;
+  readonly is_tracking_supported: boolean;
 }
 
 const PROMPT_INPUTS: PromptInput[] = [

@@ -26,7 +26,7 @@ export function PhraseRow({
   onDragStart,
   onDragEnd,
   onDragOver,
-}: PhraseRowProps) {
+}: PhraseRowProps): ReactNode {
   return (
     <div
       {...treeItemAttributes(2, isSelected)}

@@ -44,40 +44,40 @@ export function filterOfScope(
 }
 
 export type ColumnCondition =
-  | { kind: "values"; values: string[] }
-  | { kind: "range"; minimum: number | null; maximum: number | null };
+  | { readonly kind: "values"; readonly values: readonly string[] }
+  | { readonly kind: "range"; readonly minimum: number | null; readonly maximum: number | null };
 
 export type TableFilter = Partial<Record<ColumnKey, ColumnCondition>>;
 
 export interface SortOrder {
-  key: ColumnKey;
-  isDescending: boolean;
+  readonly key: ColumnKey;
+  readonly isDescending: boolean;
 }
 
 interface RowBase {
-  key: string;
-  path: string;
-  frame: number | null;
-  seconds: number | null;
-  mediaName: string;
-  pictureOrder: number;
-  pictureWidth: number;
-  pictureHeight: number;
-  outdated: string | null;
-  scores: readonly RankedScore[];
+  readonly key: string;
+  readonly path: string;
+  readonly frame: number | null;
+  readonly seconds: number | null;
+  readonly mediaName: string;
+  readonly pictureOrder: number;
+  readonly pictureWidth: number;
+  readonly pictureHeight: number;
+  readonly outdated: string | null;
+  readonly scores: readonly RankedScore[];
   // Every finding of the picture, listed or not.
-  pictureFindings: readonly Finding[];
+  readonly pictureFindings: readonly Finding[];
 }
 
 export interface FindingRow extends RowBase {
-  kind: "finding";
-  finding: Finding;
+  readonly kind: "finding";
+  readonly finding: Finding;
 }
 
 export interface StatusRow extends RowBase {
-  kind: "status";
-  text: string;
-  isBelowMinimum: boolean;
+  readonly kind: "status";
+  readonly text: string;
+  readonly isBelowMinimum: boolean;
 }
 
 export type TableRow = FindingRow | StatusRow;
@@ -143,42 +143,54 @@ export function buildRows(
   return rows;
 }
 
+/** Value of a cell, by which rows are sorted and filtered; a status row has only its media and frame. */
 export function cellValue(
   row: TableRow,
   key: ColumnKey,
 ): string | number | null {
+  const finding = row.kind === "finding" ? row.finding : null;
   switch (key) {
     case "media":
       return row.mediaName;
     case "frame":
       return row.frame;
-    default:
-      break;
-  }
-  if (row.kind === "status") return null;
-  const finding = row.finding;
-  switch (key) {
     case "keep":
-      return finding.is_accepted ? KEPT_TEXT : REJECTED_TEXT;
+      return finding === null ? null : finding.is_accepted ? KEPT_TEXT : REJECTED_TEXT;
     case "class":
-      return finding.class_name;
+      return finding?.class_name ?? null;
     case "prompt":
-      return finding.matched_prompt;
+      return finding?.matched_prompt ?? null;
     case "template":
-      return finding.matched_template === null ? null : templateLabelOf(finding.matched_template);
+      return finding === null || finding.matched_template === null ? null : templateLabelOf(finding.matched_template);
     case "confidence":
-      return finding.confidence;
+      return finding?.confidence ?? null;
     case "area":
-      return finding.area;
+      return finding?.area ?? null;
     case "x1":
-      return finding.box?.[0] ?? null;
+      return finding?.box?.[0] ?? null;
     case "y1":
-      return finding.box?.[1] ?? null;
+      return finding?.box?.[1] ?? null;
     case "x2":
-      return finding.box?.[2] ?? null;
+      return finding?.box?.[2] ?? null;
     case "y2":
-      return finding.box?.[3] ?? null;
+      return finding?.box?.[3] ?? null;
+    default: {
+      const unexpected: never = key;
+      throw new TypeError(`Unexpected column: ${String(unexpected)}`);
+    }
   }
+}
+
+/**
+ * Text a cell shows, which also sizes its column: numbers rounded for the column, empty where the row has no value.
+ * The keep column shows a checkbox and no text.
+ */
+export function cellTextOf(row: TableRow, key: ColumnKey): string {
+  if (key === "keep") return "";
+  if (key === "frame") return frameText(row.frame, row.seconds);
+  const value = cellValue(row, key);
+  if (value === null) return "";
+  return typeof value === "number" ? formatNumber(value, key) : value;
 }
 
 function checkOf(
@@ -282,17 +294,27 @@ export function listedIndices(rows: readonly TableRow[]): Map<string, Set<number
   return listed;
 }
 
-export function groupFindings(rows: readonly TableRow[]): PictureFindings[] {
-  const groups = new Map<string, PictureFindings>();
+/** Indices gathered per picture, in the order the pictures first appear. */
+interface PictureGroup {
+  readonly path: string;
+  readonly frame: number | null;
+  readonly indices: number[];
+}
+
+function pictureGroupOf(groups: Map<string, PictureGroup>, row: TableRow): PictureGroup {
+  const pictureKey = pictureKeyOf(row.path, row.frame);
+  let group = groups.get(pictureKey);
+  if (group === undefined) {
+    group = { path: row.path, frame: row.frame, indices: [] };
+    groups.set(pictureKey, group);
+  }
+  return group;
+}
+
+export function groupFindings(rows: readonly TableRow[]): readonly PictureFindings[] {
+  const groups = new Map<string, PictureGroup>();
   for (const row of rows) {
-    if (row.kind !== "finding") continue;
-    const pictureKey = pictureKeyOf(row.path, row.frame);
-    let group = groups.get(pictureKey);
-    if (group === undefined) {
-      group = { path: row.path, frame: row.frame, indices: [] };
-      groups.set(pictureKey, group);
-    }
-    group.indices.push(row.finding.index);
+    if (row.kind === "finding") pictureGroupOf(groups, row).indices.push(row.finding.index);
   }
   return [...groups.values()];
 }
@@ -304,15 +326,10 @@ export function isExportedRow(row: TableRow): boolean {
 /**
  * Pictures some rows list, each with its exported findings; a picture listed without any keeps an empty list.
  */
-export function listedPictures(rows: readonly TableRow[]): PictureFindings[] {
-  const groups = new Map<string, PictureFindings>();
+export function listedPictures(rows: readonly TableRow[]): readonly PictureFindings[] {
+  const groups = new Map<string, PictureGroup>();
   for (const row of rows) {
-    const pictureKey = pictureKeyOf(row.path, row.frame);
-    let group = groups.get(pictureKey);
-    if (group === undefined) {
-      group = { path: row.path, frame: row.frame, indices: [] };
-      groups.set(pictureKey, group);
-    }
+    const group = pictureGroupOf(groups, row);
     if (row.kind === "finding" && isExportedRow(row)) group.indices.push(row.finding.index);
   }
   return [...groups.values()];

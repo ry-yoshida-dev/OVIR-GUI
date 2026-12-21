@@ -4,20 +4,21 @@ import { ScoreHistogram, UNIT_RANGE, type ValueRange } from "./scoreHistogram";
 export type ConfidenceMeasure = "confidence" | "similarity";
 
 export interface PromptConfidences {
-  prompt: string;
-  histogram: ScoreHistogram;
-  keptCount: number;
+  readonly prompt: string;
+  readonly histogram: ScoreHistogram;
+  readonly keptCount: number;
 }
 
 export interface ClassConfidences {
-  className: string;
-  histogram: ScoreHistogram;
-  keptCount: number;
-  prompts: readonly PromptConfidences[];
+  readonly className: string;
+  readonly histogram: ScoreHistogram;
+  readonly keptCount: number;
+  readonly prompts: readonly PromptConfidences[];
 }
 
+/** Scores of one class or prompt, gathered while the findings are read. */
 interface Tally {
-  scores: number[];
+  readonly scores: number[];
   keptCount: number;
 }
 
@@ -115,6 +116,10 @@ export class ConfidenceOverview {
         return finding.confidence;
       case "similarity":
         return finding.similarity ?? null;
+      default: {
+        const unexpected: never = measure;
+        throw new TypeError(`Unexpected confidence measure: ${String(unexpected)}`);
+      }
     }
   }
 

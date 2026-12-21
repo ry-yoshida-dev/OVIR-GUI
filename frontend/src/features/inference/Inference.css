@@ -176,6 +176,7 @@
 }
 
 .paused-notice {
+  grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -197,3 +198,7 @@
   white-space: pre-wrap;
 }
 
+
+.nms-iou-field {
+  display: flex;
+}

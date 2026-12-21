@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 export interface ShareSegment {
-  key: string;
-  label: string;
-  value: number;
-  color: string;
+  readonly key: string;
+  readonly label: string;
+  readonly value: number;
+  readonly color: string;
 }
 
 interface ShareBarProps {
@@ -15,7 +16,7 @@ interface ShareBarProps {
  * Horizontal bar split into segments by their share of the total, each naming its value when hovered; without a
  * total the segments fill the whole bar.
  */
-export function ShareBar({ segments, total, height = 8 }: ShareBarProps) {
+export function ShareBar({ segments, total, height = 8 }: ShareBarProps): ReactNode {
   const sum = segments.reduce((running, segment) => running + segment.value, 0);
   const whole = Math.max(total ?? sum, 1);
   return (
