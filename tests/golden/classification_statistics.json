@@ -1,6 +1,7 @@
 {
   "compared_model": null,
   "comparison": null,
+  "is_pending_inferable": true,
   "model": "clip/openai_vit_b32",
   "statistics": {
     "below_minimum_count": 0,

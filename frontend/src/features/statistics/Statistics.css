@@ -112,6 +112,11 @@
   background: var(--statistics-surface);
 }
 
+.statistics-warning {
+  max-width: 1080px;
+  margin: 0 auto 14px;
+}
+
 .statistics-view {
   display: flex;
   flex-direction: column;

@@ -42,7 +42,8 @@ class StatisticsViewBuilder:
         Returns
         -------
         JsonObject
-            Shown and compared models, statistics and comparison; ``null`` parts are not available.
+            Shown and compared models, whether the current model settings are those of the shown results and so can
+            infer the pictures they lack, statistics and comparison; ``null`` parts are not available.
         """
         shown: ModelProfile | None = workspace.shown_profile
         compared: ModelProfile | None = workspace.compared_profile
@@ -50,6 +51,7 @@ class StatisticsViewBuilder:
         document: JsonObject = {
             "model": None if shown is None else shown.label,
             "compared_model": None if compared is None else compared.label,
+            "is_pending_inferable": shown is not None and shown == workspace.models.current_model().profile(),
             "task": workspace.task.value,
             "statistics": None,
             "comparison": None,

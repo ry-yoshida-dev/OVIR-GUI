@@ -90,6 +90,7 @@
       }
     ]
   },
+  "is_pending_inferable": true,
   "model": "owl_vit/v2_base_patch16",
   "statistics": {
     "below_minimum_count": 0,

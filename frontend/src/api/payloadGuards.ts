@@ -544,6 +544,7 @@ const isProfileComparison = objectOf<Api.ProfileComparisonPayload>({
 export const isStatistics = objectOf<Api.StatisticsPayload>({
   model: isNullableString,
   compared_model: isNullableString,
+  is_pending_inferable: isBoolean,
   task: isTask,
   statistics: nullable(isResultStatistics),
   comparison: nullable(isProfileComparison),

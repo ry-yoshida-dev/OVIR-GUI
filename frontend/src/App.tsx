@@ -424,6 +424,7 @@ export function App(): ReactElement {
             comparedKey={state.compared_profile_key}
             onThresholdsChange={review.thresholds.change}
             onCompare={(key) => void call(() => api.compare(key))}
+            onInferAll={() => void runAction((isSkippingApproved) => api.runAll(isSkippingApproved))}
             onOpenPicture={openPicture}
             onClose={() => setIsStatisticsOpen(false)}
           />

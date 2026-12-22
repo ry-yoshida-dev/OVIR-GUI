@@ -1,6 +1,7 @@
 {
   "compared_model": null,
   "comparison": null,
+  "is_pending_inferable": true,
   "model": "grounding_dino/original_tiny",
   "statistics": {
     "below_minimum_count": 0,

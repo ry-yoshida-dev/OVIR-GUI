@@ -9,6 +9,7 @@ import { countedNoun, formatCount } from "@/domain/statisticsFormat";
 import { DEFAULT_TASK, taskViewOf } from "@/domain/taskViews";
 import { Dialog } from "@/components/Dialog";
 import { RenderErrorBoundary } from "@/components/RenderErrorBoundary";
+import { WarningStrip } from "@/components/WarningStrip";
 import { ComparisonView } from "./ComparisonView";
 import { OverviewView } from "./OverviewView";
 import { PicturesView } from "./PicturesView";
@@ -37,6 +38,7 @@ interface StatisticsDialogProps {
   readonly comparedKey: string | null;
   readonly onThresholdsChange: (thresholds: Thresholds) => void;
   readonly onCompare: (key: string | null) => void;
+  readonly onInferAll: () => void;
   readonly onOpenPicture: (path: string, frame: number | null) => void;
   readonly onClose: () => void;
 }
@@ -90,6 +92,7 @@ export function StatisticsDialog({
   comparedKey,
   onThresholdsChange,
   onCompare,
+  onInferAll,
   onOpenPicture,
   onClose,
 }: StatisticsDialogProps): ReactNode {
@@ -109,6 +112,8 @@ export function StatisticsDialog({
   const taskView = taskViewOf(payload?.task ?? DEFAULT_TASK);
   const isClassification = payload?.task === "classification";
   const statistics = payload?.statistics ?? null;
+  const pendingCount =
+    statistics === null || statistics.recognized_count === 0 ? 0 : statistics.picture_count - statistics.recognized_count;
   const openPicture = (path: string, frame: number | null) => {
     onOpenPicture(path, frame);
     onClose();
@@ -207,7 +212,7 @@ export function StatisticsDialog({
             <span className="statistics-scope">
               <span className="statistics-scope-task">{taskView.label}</span>
               <span className="statistics-scope-model">{payload.model ?? "No results shown"}</span>
-              {statistics !== null && (
+              {statistics !== null && pendingCount === 0 && (
                 <span className="statistics-scope-count">
                   {formatCount(statistics.recognized_count)} of {countedNoun(statistics.picture_count, "picture")}{" "}
                   recognized
@@ -233,6 +238,24 @@ export function StatisticsDialog({
       </nav>
       <div className="statistics-content">
         {error !== "" && <div className="error-text">{error}</div>}
+        {statistics !== null && pendingCount > 0 && (
+          <div className="statistics-warning">
+            <WarningStrip
+              action={
+                payload?.is_pending_inferable === true && (
+                  <button className="small" onClick={onInferAll}>
+                    Infer All
+                  </button>
+                )
+              }
+            >
+              {formatCount(pendingCount)} of {countedNoun(statistics.picture_count, "picture")}{" "}
+              {pendingCount === 1 ? "is" : "are"} not inferred yet and {pendingCount === 1 ? "is" : "are"} left out of
+              these statistics.
+              {payload?.is_pending_inferable !== true && " Choose the model settings of these results to infer them."}
+            </WarningStrip>
+          </div>
+        )}
         <RenderErrorBoundary key={layout.view} subject="This view">
           {content}
         </RenderErrorBoundary>

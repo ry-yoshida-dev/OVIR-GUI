@@ -40,3 +40,4 @@ Inline SVG icons, one per file, each drawn in the color of the text around it.
 | [StatisticsGlyph.tsx](StatisticsGlyph.tsx) | Bar chart icon, for statistics. |
 | [TrashGlyph.tsx](TrashGlyph.tsx) | Trash can, for deleting. |
 | [UndoGlyph.tsx](UndoGlyph.tsx) | Arrow turning back, for undo. |
+| [WarningGlyph.tsx](WarningGlyph.tsx) | Triangle with an exclamation mark, for warnings. |

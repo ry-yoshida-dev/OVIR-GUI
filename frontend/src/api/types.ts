@@ -687,6 +687,8 @@ export interface ProfileComparisonPayload {
 export interface StatisticsPayload {
   readonly model: string | null;
   readonly compared_model: string | null;
+  /** Whether the current model settings are those of the shown results, so inferring all files completes them. */
+  readonly is_pending_inferable: boolean;
   readonly task: TaskValue;
   readonly statistics: ResultStatisticsPayload | null;
   readonly comparison: ProfileComparisonPayload | null;

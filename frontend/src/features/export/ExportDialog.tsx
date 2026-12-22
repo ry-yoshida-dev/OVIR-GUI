@@ -31,6 +31,8 @@ import {
   recordOf,
 } from "@/domain/guards";
 import { ServerBrowserDialog } from "@/features/file-browser/ServerBrowserDialog";
+import { WarningStrip } from "@/components/WarningStrip";
+import { countedNoun } from "@/domain/statisticsFormat";
 import "./Export.css";
 
 interface ExportDialogProps {
@@ -275,24 +277,26 @@ export function ExportDialog({
             </div>
             {plan.issue !== "" && <div className="error-text">{plan.issue}</div>}
             {plan.pending_count > 0 && (
-              <div className="export-pending">
-                <span className="grow">
-                  {plan.pending_count} {media === "image" ? "images are" : "sampled frames are"} not inferred yet and
-                  are left out.
-                  {!plan.is_pending_inferable && " Choose the model settings of these results to infer them."}
-                </span>
-                {plan.is_pending_inferable && (
-                  <button
-                    className="small"
-                    onClick={() => {
-                      onInferAll();
-                      onClose();
-                    }}
-                  >
-                    Infer All
-                  </button>
-                )}
-              </div>
+              <WarningStrip
+                action={
+                  plan.is_pending_inferable && (
+                    <button
+                      className="small"
+                      onClick={() => {
+                        onInferAll();
+                        onClose();
+                      }}
+                    >
+                      Infer All
+                    </button>
+                  )
+                }
+              >
+                {countedNoun(plan.pending_count, media === "image" ? "image" : "sampled frame")}{" "}
+                {plan.pending_count === 1 ? "is" : "are"} not inferred yet and {plan.pending_count === 1 ? "is" : "are"}{" "}
+                left out.
+                {!plan.is_pending_inferable && " Choose the model settings of these results to infer them."}
+              </WarningStrip>
             )}
             <ExportPurposeCards
               purposes={plan.purposes}
