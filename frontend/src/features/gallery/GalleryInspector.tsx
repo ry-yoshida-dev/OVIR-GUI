@@ -27,7 +27,7 @@ export function GalleryInspector({ tile, imageSource, colorOf, onOpen, onSetAcce
   if (tile === null || imageSource === null) {
     return (
       <aside className="gallery-inspector empty">
-        <div className="gallery-inspector-hint">Select a picture to see every class score.</div>
+        <div className="gallery-inspector-hint">Select a picture to see the confidence of every class.</div>
       </aside>
     );
   }
@@ -71,7 +71,7 @@ export function GalleryInspector({ tile, imageSource, colorOf, onOpen, onSetAcce
               {margin < 0 ? "−" : "+"}
               {Math.abs(margin).toFixed(3)}
             </span>
-            <span> lead over {runnerUp.class_name}</span>
+            <span> confidence gap to {runnerUp.class_name}</span>
           </div>
         )}
       </div>

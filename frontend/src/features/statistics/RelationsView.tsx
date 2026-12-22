@@ -77,13 +77,13 @@ export function RelationsView({ statistics, classColors }: RelationsViewProps): 
       )}
       {statistics.margins !== null && (
         <StatisticsCard
-          title="Top-score margin"
-          description="Score of the top class minus that of the runner-up. Pictures near zero could as well be the other class."
+          title="Confidence gap"
+          description="Confidence of the top class minus that of the runner-up. Pictures near zero could as well be the other class."
         >
           <ColumnChart
             color="var(--stat-meter)"
             height={140}
-            axisLabel="Margin between the two best scores"
+            axisLabel="Confidence gap between the two best classes"
             columns={statistics.margins.bin_counts.map(
               (count, bin): ChartColumn => {
                 const lower = bin * (statistics.margins?.bin_width ?? 0);
@@ -92,7 +92,7 @@ export function RelationsView({ statistics, classColors }: RelationsViewProps): 
                   key: String(bin),
                   label: bin % MARGIN_LABEL_EVERY === 0 ? formatScore(lower) : "",
                   value: count,
-                  title: `Margin ${formatScore(lower)}–${formatScore(upper)}: ${countedNoun(count, "picture")}`,
+                  title: `Confidence gap ${formatScore(lower)}–${formatScore(upper)}: ${countedNoun(count, "picture")}`,
                 };
               },
             )}

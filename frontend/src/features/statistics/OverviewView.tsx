@@ -101,8 +101,8 @@ export function OverviewView({
           <StatTile
             label="Close calls"
             value={formatCount(ambiguousCountOf(statistics))}
-            detail={`top two scores within ${AMBIGUOUS_MARGIN.toFixed(2)}`}
-            hint="Pictures whose best and second-best class score almost alike"
+            detail={`top two confidences within ${AMBIGUOUS_MARGIN.toFixed(2)}`}
+            hint="Pictures whose two best classes have almost the same confidence"
           />
         ) : (
           <StatTile
@@ -114,7 +114,7 @@ export function OverviewView({
         <StatTile
           label="Borderline pictures"
           value={formatCount(statistics.borderline_picture_count)}
-          detail={`${isClassification ? "top scores" : "findings"} within ±${statistics.borderline_margin.toFixed(2)} of their minimum`}
+          detail={`${isClassification ? "top confidences" : "findings"} within ±${statistics.borderline_margin.toFixed(2)} of their minimum`}
           hint="A small change of the minimum confidence keeps or drops findings on these pictures"
         />
       </div>

@@ -15,8 +15,8 @@ describe("SCORE_COLUMNS", () => {
     expect(keysOf(SCORE_COLUMNS)).toEqual(["keep", "media", "frame", "class", "prompt", "template", "confidence"]);
   });
 
-  it("calls the confidence a score", () => {
-    expect(SCORE_COLUMNS.find((column) => column.key === "confidence")?.label).toBe("Score");
+  it("calls the confidence Confidence, as the detection table does", () => {
+    expect(SCORE_COLUMNS.find((column) => column.key === "confidence")?.label).toBe("Confidence");
   });
 });
 

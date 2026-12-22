@@ -26,7 +26,7 @@ function titleOf(tile: GalleryTile): string {
   } else if (tile.row.kind === "status") {
     lines.push(tile.row.text);
   }
-  if (tile.margin !== null) lines.push(`Lead: ${tile.margin.toFixed(3)}`);
+  if (tile.margin !== null) lines.push(`Confidence gap: ${tile.margin.toFixed(3)}`);
   for (const [rank, score] of tile.scores.slice(0, LISTED_SCORE_COUNT).entries()) {
     lines.push(`${rank + 1}. ${score.class_name} ${score.score.toFixed(3)}`);
   }
@@ -76,7 +76,7 @@ export function GalleryTileView({
       {isRejected && <span className="gallery-tile-badge">Rejected</span>}
       {!isRejected && isBelowMinimum && <span className="gallery-tile-badge">Low confidence</span>}
       {!isRejected && !isBelowMinimum && tile.isUncertain && tile.margin !== null && (
-        <span className="gallery-tile-badge warning">Δ {tile.margin.toFixed(2)}</span>
+        <span className="gallery-tile-badge warning">gap {tile.margin.toFixed(2)}</span>
       )}
       <div className="gallery-tile-footer">
         {finding !== null && (

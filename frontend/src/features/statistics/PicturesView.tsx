@@ -50,23 +50,23 @@ const CLASSIFICATION_FOCUSES: PictureFocusView[] = [
   {
     focus: "ambiguous",
     label: "Close calls",
-    description: "Pictures whose two best classes score almost alike.",
-    valueLabel: "Margin",
+    description: "Pictures whose two best classes have almost the same confidence.",
+    valueLabel: "Confidence gap",
     emptyText: "No picture has been classified yet.",
   },
   {
     focus: "empty",
     label: "Unlabelled",
-    description: "Pictures whose top score stays below the minimum, those closest to it first.",
-    valueLabel: "Top score",
+    description: "Pictures whose top confidence stays below the minimum, those closest to it first.",
+    valueLabel: "Top confidence",
     emptyText: "Every recognized picture is labelled.",
   },
   {
     focus: "borderline",
     label: "Borderline",
-    description: "Pictures whose top score lies just above or below the minimum.",
-    valueLabel: "Top score",
-    emptyText: "No top score lies near the minimum.",
+    description: "Pictures whose top confidence lies just above or below the minimum.",
+    valueLabel: "Top confidence",
+    emptyText: "No top confidence lies near the minimum.",
   },
 ];
 

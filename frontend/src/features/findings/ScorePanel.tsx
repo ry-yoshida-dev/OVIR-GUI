@@ -47,7 +47,7 @@ export function ScorePanel({ frame, listedIndices, options, classColors, onSelec
         <div
           key={score.class_name}
           className={`score-line${isKept(score.class_name) ? " top" : ""}${isRejected(score.class_name) ? " rejected" : ""}`}
-          title={`${score.class_name}: score ${score.score.toFixed(4)}, logit ${score.logit.toFixed(3)}${score.similarity === null ? "" : `, similarity ${score.similarity.toFixed(4)}`}, matched prompt "${score.matched_prompt}"`}
+          title={`${score.class_name}: confidence ${score.score.toFixed(4)}, logit ${score.logit.toFixed(3)}${score.similarity === null ? "" : `, similarity ${score.similarity.toFixed(4)}`}, matched prompt "${score.matched_prompt}"`}
           role={select === undefined ? undefined : "button"}
           tabIndex={select === undefined ? undefined : 0}
           onClick={select}

@@ -63,7 +63,7 @@ const NAV_ENTRIES: StatisticsNavEntry[] = [
     view: "relations",
     label: "Relations",
     descriptionOf: (payload) =>
-      payload.task === "classification" ? "Runner-ups and margins" : "Overlaps and co-occurrence",
+      payload.task === "classification" ? "Runner-ups and gaps" : "Overlaps and co-occurrence",
   },
   {
     view: "pictures",

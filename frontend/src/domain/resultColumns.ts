@@ -125,7 +125,7 @@ export const SCORE_COLUMNS: ColumnDefinition[] = [
   TEMPLATE,
   {
     key: "confidence",
-    label: "Score",
+    label: "Confidence",
     kind: "range",
     maxWidth: 480,
     isNumeric: true,

@@ -204,7 +204,7 @@ export function ViewSettings({ taskView, display, isComparisonAvailable, onChang
             onSelect={(isShown) => onChange({ ...display, isConfidenceShown: isShown })}
           />
           <ChoiceRow
-            name="Score panel"
+            name="Confidence panel"
             choices={showOrHide(
               <>
                 {shownFinding}

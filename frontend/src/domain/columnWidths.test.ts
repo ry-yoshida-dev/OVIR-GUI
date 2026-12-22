@@ -135,7 +135,8 @@ describe("fittedColumnWidthsOf", () => {
 
   it("makes room for the score bars beside a classification score", () => {
     stubCanvas(new FakeContext());
-    const scores: RankedScore[] = ["cat", "dog", "bird"].map((className) => ({
+    const classNames = ["cat", "dog", "bird", "fox", "owl", "cow", "pig", "hen", "elk", "bee", "ant"];
+    const scores: RankedScore[] = classNames.map((className) => ({
       class_name: className,
       score: 0.3,
       is_reaching_minimum: true,
@@ -144,8 +145,8 @@ describe("fittedColumnWidthsOf", () => {
       [picture({ path: "a.jpg", scores, findings: [finding({ index: 0, matched_template: "a close-up photo of {}" })] })],
       "classification",
     );
-    // "Score" is 50 wide in the header; "0.500" is 30 plus 24 of bars for three classes.
-    expect(widthsOf(["confidence"], rows, { task: "classification" })).toEqual([54 + 12]);
+    // "Confidence" is 100 wide in the header; "0.500" is 30 plus 72 of bars for eleven classes.
+    expect(widthsOf(["confidence"], rows, { task: "classification" })).toEqual([102 + 12]);
     // "a close-up photo of {prompt}" is 168 wide plus the 14-pixel template slot, beyond the 130-pixel header.
     expect(widthsOf(["template"], rows, { task: "classification" })).toEqual([168 + 14 + 12]);
   });

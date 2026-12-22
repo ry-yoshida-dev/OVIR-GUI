@@ -14,8 +14,8 @@ export const GALLERY_SORT_OPTIONS: {
   label: string;
   description: string;
 }[] = [
-  { value: "uncertain", label: "Least certain", description: "Smallest gap between the two best classes first" },
-  { value: "score", label: "Score", description: "Lowest score first" },
+  { value: "uncertain", label: "Confidence gap", description: "Smallest confidence gap between the two best classes first" },
+  { value: "score", label: "Confidence", description: "Lowest confidence first" },
   { value: "name", label: "Name", description: "File name, A to Z" },
 ];
 
