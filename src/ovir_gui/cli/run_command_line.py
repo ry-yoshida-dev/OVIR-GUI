@@ -79,7 +79,7 @@ class RunCommandLine:
             metavar="FAMILY/NAME",
             help="model preset, e.g. owl_vit/v2_base_patch16 (default: the model last chosen for the task in the GUI)",
         )
-        classes: argparse._MutuallyExclusiveGroup = self._parser.add_mutually_exclusive_group()
+        classes = self._parser.add_mutually_exclusive_group()
         classes.add_argument(
             "--classes",
             default=None,
