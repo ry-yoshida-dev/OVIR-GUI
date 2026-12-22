@@ -566,3 +566,7 @@
   overflow: hidden;
 }
 
+
+.pane-header-slot {
+  display: contents;
+}

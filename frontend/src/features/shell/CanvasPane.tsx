@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import type {
   CurrentPicture,
   FramePayload,
@@ -15,6 +15,7 @@ import type { TableRow } from "@/domain/resultTable";
 import type { TaskView } from "@/domain/taskViews";
 import { type CenterMode, CenterModeToggle } from "./CenterModeToggle";
 import { ClassificationGallery } from "@/features/gallery/ClassificationGallery";
+import { type GalleryHeaderSlots, GalleryHeaderSlotsContext } from "@/features/gallery/galleryHeaderSlots";
 import { CopyPictureButton } from "@/features/canvas/CopyPictureButton";
 import { SlidersGlyph } from "@/components/glyphs/SlidersGlyph";
 import { PaneHeader } from "./PaneHeader";
@@ -103,15 +104,21 @@ export function CanvasPane({
   const isGalleryShown =
     taskView.isGalleryAvailable && centerMode === "gallery";
   const shownPictureRef = useRef<ShownPicture | null>(null);
+  const [countSlot, setCountSlot] = useState<HTMLElement | null>(null);
+  const [sortSlot, setSortSlot] = useState<HTMLElement | null>(null);
+  const headerSlots: GalleryHeaderSlots = useMemo(() => ({ count: countSlot, sort: sortSlot }), [countSlot, sortSlot]);
   return (
     <div className="pane pane-canvas">
       <PaneHeader
         title={
-          isGalleryShown ? "All pictures" : (current?.name ?? "No picture")
+          isGalleryShown ? null : (current?.name ?? "No picture")
         }
         leading={
           taskView.isGalleryAvailable ? (
-            <CenterModeToggle mode={centerMode} onChange={onCenterModeChange} />
+            <>
+              <CenterModeToggle mode={centerMode} onChange={onCenterModeChange} />
+              {isGalleryShown && <span ref={setCountSlot} className="pane-header-slot" />}
+            </>
           ) : undefined
         }
         navigation={
@@ -126,6 +133,7 @@ export function CanvasPane({
               }
         }
       >
+        {isGalleryShown && <span ref={setSortSlot} className="pane-header-slot" />}
         {!isGalleryShown && (
           <CopyPictureButton
             shownPictureRef={shownPictureRef}
@@ -156,6 +164,7 @@ export function CanvasPane({
         </PopoverButton>
       </PaneHeader>
       <div className="canvas-pane-body">
+        <GalleryHeaderSlotsContext value={headerSlots}>
         <RenderErrorBoundary
           key={isGalleryShown ? "gallery" : "picture"}
           subject={isGalleryShown ? "The gallery" : "The picture"}
@@ -233,6 +242,7 @@ export function CanvasPane({
             </div>
           )}
         </RenderErrorBoundary>
+        </GalleryHeaderSlotsContext>
       </div>
     </div>
   );

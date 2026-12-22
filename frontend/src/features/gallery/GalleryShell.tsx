@@ -1,19 +1,23 @@
-import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useCallback, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { galleryLayoutOf } from "@/domain/galleryLayout";
 import { directionOf, firstPosition, type GalleryPosition, moveInGallery } from "@/domain/galleryNavigation";
 import { scrollTopShowing } from "@/domain/visibleRows";
 import { useMenu } from "@/components/Menu";
-import { SortGlyph } from "@/components/glyphs/SortGlyph";
+import { SortDirectionGlyph } from "@/components/glyphs/SortDirectionGlyph";
+import type { GallerySortOption, GallerySortOrder } from "@/domain/galleryGroups";
+import { countedNoun } from "@/domain/statisticsFormat";
 import "./Gallery.css";
 import { GallerySection, type GallerySectionGroup } from "./GallerySection";
+import { GalleryHeaderSlotsContext } from "./galleryHeaderSlots";
 
 interface GalleryShellProps<Tile, Group extends GallerySectionGroup<Tile>, Sort extends string> {
   readonly className: string;
   readonly groups: readonly (Group & GallerySectionGroup<Tile>)[];
   readonly pictureCount: number;
-  readonly sortOptions: readonly { readonly value: Sort; readonly label: string; readonly description: string }[];
-  readonly sort: Sort;
-  readonly onSortChange: (sort: Sort) => void;
+  readonly sortOptions: readonly GallerySortOption<Sort>[];
+  readonly sort: GallerySortOrder<Sort>;
+  readonly onSortChange: (sort: GallerySortOrder<Sort>) => void;
   // Null while confidences are hidden.
   readonly averageConfidenceOf: ((group: Group) => number | null) | null;
   readonly selectedPosition: GalleryPosition | null;
@@ -26,7 +30,7 @@ interface GalleryShellProps<Tile, Group extends GallerySectionGroup<Tile>, Sort 
 }
 
 /**
- * Frame shared by the galleries: the sort bar, the groups of tiles with keyboard selection, and the panel beside them.
+ * Frame shared by the galleries: the picture count and sort button in the pane header, the groups of tiles with keyboard selection, and the panel beside them.
  */
 export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort extends string>({
   className,
@@ -46,7 +50,9 @@ export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort
 }: GalleryShellProps<Tile, Group, Sort>): ReactNode {
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const sortMenu = useMenu();
-  const sortLabel = sortOptions.find((option) => option.value === sort)?.label ?? "";
+  const headerSlots = useContext(GalleryHeaderSlotsContext);
+  const sortLabel = sortOptions.find((option) => option.value === sort.value)?.label ?? "";
+  const directionName = sort.isDescending ? "Descending" : "Ascending";
   const [gridWidth, setGridWidth] = useState<number | null>(null);
   const grids = useRef(new Map<string, HTMLElement>());
   const layout = gridWidth === null ? null : galleryLayoutOf(gridWidth);
@@ -107,31 +113,46 @@ export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort
 
   return (
     <div className={className}>
-      <div className="canvas-bar">
-        <span className="grow gallery-count">{pictureCount} pictures</span>
-        <button
-          type="button"
-          className="sheet-button gallery-sort"
-          aria-haspopup="menu"
-          aria-label={`Sort pictures: ${sortLabel}`}
-          title="Order of the pictures"
-          onClick={(event) =>
-            sortMenu.openBelowEnd(
-              event.currentTarget,
-              sortOptions.map((option) => ({
-                label: option.label,
-                description: option.description,
-                isChecked: option.value === sort,
-                onSelect: () => onSortChange(option.value),
-              })),
-            )
-          }
-        >
-          <SortGlyph />
-          {sortLabel}
-        </button>
-        {sortMenu.element}
-      </div>
+      {headerSlots.count !== null &&
+        createPortal(<span className="gallery-count">{countedNoun(pictureCount, "picture")}</span>, headerSlots.count)}
+      {headerSlots.sort !== null &&
+        createPortal(
+          <>
+            <button
+              type="button"
+              className="sheet-button"
+              aria-haspopup="menu"
+              aria-label={`Sort pictures: ${sortLabel}, ${directionName.toLowerCase()}`}
+              title="Order of the pictures"
+              onClick={(event) =>
+                sortMenu.openBelowEnd(event.currentTarget, [
+                  ...sortOptions.map((option) => ({
+                    label: option.label,
+                    isChecked: option.value === sort.value,
+                    onSelect: () => onSortChange({ ...sort, value: option.value }),
+                  })),
+                  { label: "", isSeparator: true },
+                  ...[false, true].map((isDescending) => ({
+                    label: (
+                      <span className="gallery-sort-direction">
+                        <SortDirectionGlyph isDescending={isDescending} />
+                        {isDescending ? "Descending" : "Ascending"}
+                      </span>
+                    ),
+                    isChecked: sort.isDescending === isDescending,
+                    onSelect: () => onSortChange({ ...sort, isDescending }),
+                  })),
+                ])
+              }
+            >
+              <span className="gallery-sort-prefix">Sort:</span>
+              {sortLabel}
+              <SortDirectionGlyph isDescending={sort.isDescending} />
+            </button>
+            {sortMenu.element}
+          </>,
+          headerSlots.sort,
+        )}
       <div className="gallery-body">
         <div ref={setScroller} className="gallery-scroll" tabIndex={0} onKeyDown={handleKeyDown}>
           {layout !== null &&

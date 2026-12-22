@@ -1,5 +1,10 @@
 import type { ClassColors } from "./frameView";
-import { LOW_SCORE, pictureKeyOfRowKey } from "./galleryGroups";
+import {
+  compareSortValues,
+  type GallerySortOption,
+  LOW_SCORE,
+  pictureKeyOfRowKey,
+} from "./galleryGroups";
 import type { GalleryPosition } from "./galleryNavigation";
 import {
   type FindingRow,
@@ -9,14 +14,10 @@ import {
 
 export type PictureGallerySortValue = "uncertain" | "count" | "name";
 
-export const PICTURE_GALLERY_SORT_OPTIONS: {
-  value: PictureGallerySortValue;
-  label: string;
-  description: string;
-}[] = [
-  { value: "uncertain", label: "Confidence", description: "Lowest confidence first" },
-  { value: "count", label: "Count", description: "Most findings of the class first" },
-  { value: "name", label: "Name", description: "File name, A to Z" },
+export const PICTURE_GALLERY_SORT_OPTIONS: readonly GallerySortOption<PictureGallerySortValue>[] = [
+  { value: "uncertain", label: "Confidence" },
+  { value: "count", label: "Count" },
+  { value: "name", label: "Name" },
 ];
 
 /**
@@ -68,21 +69,21 @@ function compareTiles(
   left: PictureTile,
   right: PictureTile,
   sort: PictureGallerySortValue,
+  isDescending: boolean,
 ): number {
   switch (sort) {
     case "uncertain":
       return (
-        (left.lowestConfidence ?? Number.POSITIVE_INFINITY) -
-          (right.lowestConfidence ?? Number.POSITIVE_INFINITY) ||
+        compareSortValues(left.lowestConfidence, right.lowestConfidence, isDescending) ||
         compareByName(left, right)
       );
     case "count":
       return (
-        right.groupRows.length - left.groupRows.length ||
+        compareSortValues(left.groupRows.length, right.groupRows.length, isDescending) ||
         compareByName(left, right)
       );
     case "name":
-      return compareByName(left, right);
+      return isDescending ? compareByName(right, left) : compareByName(left, right);
     default: {
       const unexpected: never = sort;
       throw new TypeError(`Unexpected picture gallery sort: ${String(unexpected)}`);
@@ -152,6 +153,7 @@ export function buildPictureGroups(
   classColors: ClassColors,
   emptyText: string,
   sort: PictureGallerySortValue,
+  isDescending = false,
 ): PictureGroup[] {
   const classTiles = new Map<string, PictureTile[]>();
   const statusTiles = new Map<string, PictureTile[]>();
@@ -199,7 +201,7 @@ export function buildPictureGroups(
     color: classColors[name] ?? null,
     isStatus: false,
     tiles: (classTiles.get(name) ?? []).sort((left, right) =>
-      compareTiles(left, right, sort),
+      compareTiles(left, right, sort, isDescending),
     ),
   }));
   for (const [text, tiles] of statusTiles) {
@@ -209,7 +211,7 @@ export function buildPictureGroups(
       className: null,
       color: null,
       isStatus: true,
-      tiles: tiles.sort(compareByName),
+      tiles: tiles.sort((left, right) => compareTiles(left, right, sort, isDescending)),
     });
   }
   return groups;

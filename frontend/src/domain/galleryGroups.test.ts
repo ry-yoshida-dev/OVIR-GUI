@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { RankedScore } from "@/api/types";
 import {
   buildGalleryGroups,
+  compareSortValues,
   type GalleryGroup,
   LOW_SCORE,
   pictureKeyOfRowKey,
@@ -235,5 +236,29 @@ describe("buildGalleryGroups", () => {
     const rows = [statusRow({ path: "/b.png" }, "Low confidence"), statusRow({ path: "/a.png" }, "Low confidence")];
     const tiles = buildGalleryGroups(rows, {}, "score")[0]?.tiles ?? [];
     expect(tiles.map((tile) => tile.pictureKey)).toEqual(["/a.png@", "/b.png@"]);
+  });
+
+  it("sorts by score from the highest when descending, ties by name", () => {
+    const rows = [
+      findingRow({ path: "/c.png" }, "dog", 0.7),
+      findingRow({ path: "/b.png" }, "dog", 0.9),
+      findingRow({ path: "/a.png" }, "dog", 0.7),
+    ];
+    const tiles = buildGalleryGroups(rows, {}, "score", true)[0]?.tiles ?? [];
+    expect(tiles.map((tile) => tile.pictureKey)).toEqual(["/b.png@", "/a.png@", "/c.png@"]);
+  });
+
+  it("sorts by name from Z when descending, status tiles too", () => {
+    const rows = [statusRow({ path: "/a.png" }, "Low confidence"), statusRow({ path: "/b.png" }, "Low confidence")];
+    const tiles = buildGalleryGroups(rows, {}, "name", true)[0]?.tiles ?? [];
+    expect(tiles.map((tile) => tile.pictureKey)).toEqual(["/b.png@", "/a.png@"]);
+  });
+});
+
+describe("compareSortValues", () => {
+  it("puts missing values last in either direction", () => {
+    expect(compareSortValues(null, 0.5, false)).toBeGreaterThan(0);
+    expect(compareSortValues(null, 0.5, true)).toBeGreaterThan(0);
+    expect(compareSortValues(0.2, 0.5, true)).toBeGreaterThan(0);
   });
 });

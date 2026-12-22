@@ -1,11 +1,15 @@
 import type { ReactElement } from "react";
 import { Glyph } from "./Glyph";
 
-export function SortGlyph(): ReactElement {
+interface SortDirectionGlyphProps {
+  readonly isDescending: boolean;
+}
+
+export function SortDirectionGlyph({ isDescending }: SortDirectionGlyphProps): ReactElement {
   return (
     <Glyph>
       <path
-        d="M5 2.5v11M2.5 11 5 13.5 7.5 11M11 13.5v-11M8.5 5 11 2.5 13.5 5"
+        d={isDescending ? "M8 2.5v11M4 9.5l4 4 4-4" : "M8 13.5v-11M4 6.5l4-4 4 4"}
         fill="none"
         stroke="currentColor"
         strokeWidth="1.5"

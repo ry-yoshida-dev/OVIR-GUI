@@ -9,14 +9,41 @@ import {
 
 export type GallerySortValue = "uncertain" | "score" | "name";
 
-export const GALLERY_SORT_OPTIONS: {
-  value: GallerySortValue;
-  label: string;
-  description: string;
-}[] = [
-  { value: "uncertain", label: "Confidence gap", description: "Smallest confidence gap between the two best classes first" },
-  { value: "score", label: "Confidence", description: "Lowest confidence first" },
-  { value: "name", label: "Name", description: "File name, A to Z" },
+/**
+ * One way to order a gallery.
+ */
+export interface GallerySortOption<Sort extends string> {
+  readonly value: Sort;
+  readonly label: string;
+}
+
+/**
+ * The order of a gallery: what it sorts by, and whether from the largest.
+ */
+export interface GallerySortOrder<Sort extends string> {
+  readonly value: Sort;
+  readonly isDescending: boolean;
+}
+
+/**
+ * Compares two values of a gallery order, the tiles without one last in either direction.
+ */
+export function compareSortValues(
+  left: number | null,
+  right: number | null,
+  isDescending: boolean,
+): number {
+  if (left === null || right === null) {
+    if (left === right) return 0;
+    return left === null ? 1 : -1;
+  }
+  return isDescending ? right - left : left - right;
+}
+
+export const GALLERY_SORT_OPTIONS: readonly GallerySortOption<GallerySortValue>[] = [
+  { value: "uncertain", label: "Confidence gap" },
+  { value: "score", label: "Confidence" },
+  { value: "name", label: "Name" },
 ];
 
 export const SMALL_MARGIN = 0.1;
@@ -85,28 +112,32 @@ function compareByName(left: GalleryTile, right: GalleryTile): number {
   );
 }
 
-function certaintyOf(tile: GalleryTile): number {
-  return tile.margin ?? tile.finding?.confidence ?? Number.POSITIVE_INFINITY;
+function certaintyOf(tile: GalleryTile): number | null {
+  return tile.margin ?? tile.finding?.confidence ?? null;
 }
 
 function compareTiles(
   left: GalleryTile,
   right: GalleryTile,
   sort: GallerySortValue,
+  isDescending: boolean,
 ): number {
   switch (sort) {
     case "uncertain":
       return (
-        certaintyOf(left) - certaintyOf(right) || compareByName(left, right)
+        compareSortValues(certaintyOf(left), certaintyOf(right), isDescending) ||
+        compareByName(left, right)
       );
     case "score":
       return (
-        (left.finding?.confidence ?? Number.POSITIVE_INFINITY) -
-          (right.finding?.confidence ?? Number.POSITIVE_INFINITY) ||
-        compareByName(left, right)
+        compareSortValues(
+          left.finding?.confidence ?? null,
+          right.finding?.confidence ?? null,
+          isDescending,
+        ) || compareByName(left, right)
       );
     case "name":
-      return compareByName(left, right);
+      return isDescending ? compareByName(right, left) : compareByName(left, right);
     default: {
       const unexpected: never = sort;
       throw new TypeError(`Unexpected gallery sort: ${String(unexpected)}`);
@@ -118,6 +149,7 @@ export function buildGalleryGroups(
   rows: readonly TableRow[],
   classColors: ClassColors,
   sort: GallerySortValue,
+  isDescending = false,
 ): GalleryGroup[] {
   const classOrder: string[] = Object.keys(classColors);
   const classGroups = new Map<string, GalleryTile[]>();
@@ -156,7 +188,7 @@ export function buildGalleryGroups(
     color: classColors[name] ?? null,
     isStatus: false,
     tiles: (classGroups.get(name) ?? []).sort((left, right) =>
-      compareTiles(left, right, sort),
+      compareTiles(left, right, sort, isDescending),
     ),
   }));
   for (const [text, tiles] of statusGroups) {
@@ -165,7 +197,7 @@ export function buildGalleryGroups(
       title: text,
       color: null,
       isStatus: true,
-      tiles: tiles.sort(compareByName),
+      tiles: tiles.sort((left, right) => compareTiles(left, right, sort, isDescending)),
     });
   }
   return groups;

@@ -1,10 +1,8 @@
-.canvas-bar .segmented,
 .prompt-toolbar .segmented,
 .pane-canvas > .pane-header .segmented {
   border-color: var(--canvas-line);
 }
 
-.canvas-bar .segmented button,
 .prompt-toolbar .segmented button,
 .pane-canvas > .pane-header .segmented button {
   background: transparent;
@@ -12,7 +10,6 @@
   border-right-color: var(--canvas-line);
 }
 
-.canvas-bar .segmented button.active,
 .prompt-toolbar .segmented button.active {
   background: var(--accent);
   color: var(--accent-text);
@@ -439,4 +436,3 @@ table.data-table td.spacer-cell {
   color: var(--text-faint);
   font-size: 16px;
 }
-

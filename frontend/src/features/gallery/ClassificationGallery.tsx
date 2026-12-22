@@ -6,6 +6,7 @@ import {
   buildGalleryGroups,
   GALLERY_SORT_OPTIONS,
   type GalleryGroup,
+  type GallerySortOrder,
   type GallerySortValue,
   type GalleryTile,
 } from "@/domain/galleryGroups";
@@ -49,10 +50,10 @@ export function ClassificationGallery({
   onOpenPicture,
   onSetAccepted,
 }: ClassificationGalleryProps): ReactNode {
-  const [sort, setSort] = useState<GallerySortValue>("uncertain");
+  const [sort, setSort] = useState<GallerySortOrder<GallerySortValue>>({ value: "uncertain", isDescending: false });
   const { shownRows, mediaByPath } = useGalleryRows(rows, options.isRejectedShown, media);
   const groups: GalleryGroup[] = useMemo(
-    () => buildGalleryGroups(shownRows, classColors, sort),
+    () => buildGalleryGroups(shownRows, classColors, sort.value, sort.isDescending),
     [shownRows, classColors, sort],
   );
   const selectedPosition = useMemo(() => positionOf(groups, selectedKey), [groups, selectedKey]);

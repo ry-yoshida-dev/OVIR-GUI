@@ -36,7 +36,7 @@ Inline SVG icons, one per file, each drawn in the color of the text around it.
 | [ResetGlyph.tsx](ResetGlyph.tsx) | Circular arrow, for resetting. |
 | [SaveGlyph.tsx](SaveGlyph.tsx) | Disk icon, for saving. |
 | [SlidersGlyph.tsx](SlidersGlyph.tsx) | Sliders icon, for adjustable settings. |
-| [SortGlyph.tsx](SortGlyph.tsx) | Up and down arrows, for the order of a list. |
+| [SortDirectionGlyph.tsx](SortDirectionGlyph.tsx) | One arrow, up for ascending and down for descending order. |
 | [StatisticsGlyph.tsx](StatisticsGlyph.tsx) | Bar chart icon, for statistics. |
 | [TrashGlyph.tsx](TrashGlyph.tsx) | Trash can, for deleting. |
 | [UndoGlyph.tsx](UndoGlyph.tsx) | Arrow turning back, for undo. |

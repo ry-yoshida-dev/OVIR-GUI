@@ -195,9 +195,15 @@ describe("buildPictureGroups", () => {
       ]);
     });
 
-    it("sorts by count from the most findings, ties by name", () => {
-      expect(tileKeysOf(buildPictureGroups(rows, {}, EMPTY_TEXT, "count"))).toEqual([
+    it("sorts by count from the most findings when descending, ties by name", () => {
+      expect(tileKeysOf(buildPictureGroups(rows, {}, EMPTY_TEXT, "count", true))).toEqual([
         ["/img2.png@|class:dog", "/img3.png@|class:dog", "/img10.png@|class:dog"],
+      ]);
+    });
+
+    it("sorts by count from the fewest findings when ascending", () => {
+      expect(tileKeysOf(buildPictureGroups(rows, {}, EMPTY_TEXT, "count"))).toEqual([
+        ["/img3.png@|class:dog", "/img10.png@|class:dog", "/img2.png@|class:dog"],
       ]);
     });
 

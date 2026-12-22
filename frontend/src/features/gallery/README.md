@@ -13,8 +13,9 @@ Galleries of the center pane.
 | [Gallery.css](Gallery.css) | Styles shared by both galleries. |
 | [GalleryEmpty.tsx](GalleryEmpty.tsx) | What a gallery shows before it has any picture. |
 | [GalleryInspector.tsx](GalleryInspector.tsx) | Detail panel of the selected classified picture. |
+| [galleryHeaderSlots.ts](galleryHeaderSlots.ts) | Places in the pane header where the gallery shows its picture count and sort button. |
 | [GallerySection.tsx](GallerySection.tsx) | One group of tiles under its heading, drawing only the rows near the view. |
-| [GalleryShell.tsx](GalleryShell.tsx) | Sort bar, scrolling, keyboard selection and side panel shared by both galleries. |
+| [GalleryShell.tsx](GalleryShell.tsx) | Picture count and sort button in the pane header, scrolling, keyboard selection and side panel shared by both galleries. |
 | [GalleryTileView.tsx](GalleryTileView.tsx) | Tile of a classified picture. |
 | [PictureGallery.css](PictureGallery.css) | Styles of the picture gallery. |
 | [PictureGallery.tsx](PictureGallery.tsx) | Gallery of pictures with their findings. |

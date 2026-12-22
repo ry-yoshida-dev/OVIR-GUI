@@ -3,6 +3,7 @@ import { api } from "@/api/client";
 import type { MediaEntry } from "@/api/types";
 import type { DisplayOptions } from "@/domain/displayOptions";
 import type { ClassColors } from "@/domain/frameView";
+import type { GallerySortOrder } from "@/domain/galleryGroups";
 import { averageConfidence, tileAt } from "@/domain/galleryTiles";
 import { MaskOutlineCache } from "@/domain/maskOutlineCache";
 import {
@@ -55,12 +56,12 @@ export function PictureGallery({
   onOpenPicture,
   onSetAccepted,
 }: PictureGalleryProps): ReactNode {
-  const [sort, setSort] = useState<PictureGallerySortValue>("uncertain");
+  const [sort, setSort] = useState<GallerySortOrder<PictureGallerySortValue>>({ value: "uncertain", isDescending: false });
   const [outlineCache] = useState(() => new MaskOutlineCache(api.frame));
   const isMaskTask = taskView.findingShape === "mask";
   const { shownRows, mediaByPath } = useGalleryRows(rows, options.isRejectedShown, media);
   const groups: PictureGroup[] = useMemo(
-    () => buildPictureGroups(shownRows, classColors, taskView.emptyPictureText, sort),
+    () => buildPictureGroups(shownRows, classColors, taskView.emptyPictureText, sort.value, sort.isDescending),
     [shownRows, classColors, taskView.emptyPictureText, sort],
   );
   const selectedPosition = useMemo(() => pictureTilePositionOf(groups, selectedKey), [groups, selectedKey]);
