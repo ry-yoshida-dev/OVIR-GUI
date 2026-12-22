@@ -13,7 +13,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-14T23:25:21.49491Z"
+exclude-newer = "2026-12-15T00:32:59.162009Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -454,7 +454,7 @@ dependencies = [
 [[package]]
 name = "edit-history"
 version = "0.0.1"
-source = { git = "https://github.com/ry-yoshida-dev/EditHistory.git#592df5dec15be685dbc12f5e0610cd56fbf834b3" }
+source = { git = "https://github.com/ry-yoshida-dev/PythonEditHistory.git#d40c3dc7633078064eb2a4aa0bf669e51280b7b1" }
 
 [[package]]
 name = "fastapi"
@@ -1755,7 +1755,7 @@ requires-dist = [
     { name = "basedpyright", marker = "extra == 'dev'" },
     { name = "classification-format", git = "https://github.com/ry-yoshida-dev/ClassificationFormat.git" },
     { name = "dataclass-initializer", git = "https://github.com/ry-yoshida-dev/DataclassInitializer.git" },
-    { name = "edit-history", git = "https://github.com/ry-yoshida-dev/EditHistory.git" },
+    { name = "edit-history", git = "https://github.com/ry-yoshida-dev/PythonEditHistory.git" },
     { name = "fastapi" },
     { name = "ffmpeg-installer", git = "https://github.com/ry-yoshida-dev/FFmpegInstaller.git" },
     { name = "file-handler", git = "https://github.com/ry-yoshida-dev/FileHandler.git" },
