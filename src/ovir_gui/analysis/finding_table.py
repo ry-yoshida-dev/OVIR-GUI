@@ -4,7 +4,7 @@ from itertools import pairwise
 
 import numpy as np
 
-from ..data_types import BoolArray, FloatArray, IntArray
+from ..data_types import BoolArray, Float64Array, Int64Array
 from ..media import FrameKey
 from ..result_library import StoredResult
 from ..results import Finding
@@ -25,13 +25,13 @@ class FindingTable:
     class_names : tuple[str, ...]
         Classes, indexed by ``class_indices``: the known ones first, then those only the findings name, in order of
         appearance.
-    picture_indices : IntArray
+    picture_indices : Int64Array
         Picture of every finding in ascending order, shape (N,).
-    class_indices : IntArray
+    class_indices : Int64Array
         Class of every finding, shape (N,).
-    finding_indices : IntArray
+    finding_indices : Int64Array
         Position of every finding in its result, shape (N,).
-    confidences : FloatArray
+    confidences : Float64Array
         Confidence of every finding, shape (N,).
     is_accepted : BoolArray
         Whether the user did not reject the finding, shape (N,).
@@ -41,10 +41,10 @@ class FindingTable:
 
     frame_keys: tuple[FrameKey, ...]
     class_names: tuple[str, ...]
-    picture_indices: IntArray
-    class_indices: IntArray
-    finding_indices: IntArray
-    confidences: FloatArray
+    picture_indices: Int64Array
+    class_indices: Int64Array
+    finding_indices: Int64Array
+    confidences: Float64Array
     is_accepted: BoolArray
     is_kept: BoolArray
 
@@ -88,7 +88,7 @@ class FindingTable:
                 confidences.append(finding.confidence)
                 is_accepted.append(finding.index not in rejected)
                 is_passing.append(finding.index in passing)
-        picture_indices: IntArray = np.repeat(np.arange(len(finding_counts), dtype=np.int64), finding_counts)
+        picture_indices: Int64Array = np.repeat(np.arange(len(finding_counts), dtype=np.int64), finding_counts)
         accepted_column: BoolArray = np.array(is_accepted, dtype=np.bool_)
         return cls(
             frame_keys=tuple(results),
@@ -101,13 +101,13 @@ class FindingTable:
             is_kept=accepted_column & np.array(is_passing, dtype=np.bool_),
         )
 
-    def selected(self, rows: IntArray | BoolArray | slice) -> "FindingTable":
+    def selected(self, rows: Int64Array | BoolArray | slice) -> "FindingTable":
         """
         Build the table of some findings.
 
         Parameters
         ----------
-        rows : IntArray | BoolArray | slice
+        rows : Int64Array | BoolArray | slice
             Positions of the rows in ascending order, a mask over all of them, or a range.
 
         Returns
@@ -135,8 +135,8 @@ class FindingTable:
         tuple[FindingTable, ...]
             Findings of every class of ``class_names``, possibly none.
         """
-        order: IntArray = np.argsort(self.class_indices, kind="stable")
-        ends: IntArray = np.cumsum(np.bincount(self.class_indices, minlength=len(self.class_names)))
+        order: Int64Array = np.argsort(self.class_indices, kind="stable")
+        ends: Int64Array = np.cumsum(np.bincount(self.class_indices, minlength=len(self.class_names)))
         return tuple(self.selected(rows) for rows in np.split(order, ends[:-1])) if self.class_names else ()
 
     def by_picture(self) -> tuple["FindingTable", ...]:
@@ -151,13 +151,13 @@ class FindingTable:
         bounds: list[int] = np.searchsorted(self.picture_indices, np.arange(len(self.frame_keys) + 1)).tolist()
         return tuple(self.selected(slice(start, end)) for start, end in pairwise(bounds))
 
-    def count_by_picture(self) -> IntArray:
+    def count_by_picture(self) -> Int64Array:
         """
         Count the findings of every picture.
 
         Returns
         -------
-        IntArray
+        Int64Array
             Count per picture of ``frame_keys``, shape (P,).
         """
         return np.bincount(self.picture_indices, minlength=len(self.frame_keys))

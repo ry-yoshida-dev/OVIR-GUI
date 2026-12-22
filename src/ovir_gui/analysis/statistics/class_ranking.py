@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ...data_types import FloatArray, IntArray
+from ...data_types import Float64Array, Int64Array
 from ...result_library import StoredResult
 from ...results import ClassScore
 from ..class_matrix import ClassMatrix
@@ -51,8 +51,8 @@ class ClassRanking:
             if len(class_scores) < 2:
                 margins.append(None)
                 continue
-            scores: FloatArray = np.array([score.score for score in class_scores], dtype=np.float64)
-            ranked: IntArray = np.argsort(-scores, kind="stable")
+            scores: Float64Array = np.array([score.score for score in class_scores], dtype=np.float64)
+            ranked: Int64Array = np.argsort(-scores, kind="stable")
             top: ClassScore = class_scores[int(ranked[0])]
             second: ClassScore = class_scores[int(ranked[1])]
             margins.append(max(0.0, min(1.0, top.score - second.score)))

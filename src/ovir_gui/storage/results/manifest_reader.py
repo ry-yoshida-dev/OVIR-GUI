@@ -6,7 +6,7 @@ from typing import ClassVar
 import numpy as np
 from file_handler import JsonFields
 
-from ...data_types import FloatArray, ImageSize, JsonValue, UInt8Array
+from ...data_types import Float64Array, ImageSize, JsonValue, UInt8Array
 from ...inference import ClassificationModel, ModelProfile, ProfileOption
 from ...media import FrameKey, MediaStamp
 from ...prompting import PromptSignature, QueriedClass, QueryKind, ReferenceBox, ReferenceImage
@@ -364,7 +364,7 @@ class ResultsManifestReader:
         layout_index: int = JsonFields.integer_of(entry.get("layout"), "layout")
         if not 0 <= layout_index < len(layouts):
             raise ValueError(f"logits must index layouts. got {layout_index}")
-        values: FloatArray = self._number_array_of(entry.get("values"), "logits")
+        values: Float64Array = self._number_array_of(entry.get("values"), "logits")
         layout: LogitLayout = layouts[layout_index]
         if values.shape[0] != len(layout.embeddings):
             raise ValueError(
@@ -414,7 +414,7 @@ class ResultsManifestReader:
         return self._layouts.setdefault(layout, layout)
 
     @staticmethod
-    def _number_array_of(value: JsonValue, description: str) -> FloatArray:
+    def _number_array_of(value: JsonValue, description: str) -> Float64Array:
         """Read a JSON array of numbers of any length at once, e.g. thousands of logits, rejecting booleans."""
         values: list[JsonValue] = JsonFields.list_of(value, description)
         if not all(type(item) is float or type(item) is int for item in values):

@@ -4,7 +4,7 @@ from typing import ClassVar
 
 import numpy as np
 
-from ...data_types import BoolArray, IntArray
+from ...data_types import BoolArray, Int64Array
 from ...media import FrameKey
 from ...result_library import StoredResult
 from ...results import RecognitionTask, RecognizedInstance
@@ -248,10 +248,10 @@ class ResultStatistics:
     @classmethod
     def _overlaps_of(cls, kept: FindingTable, results: Sequence[StoredResult]) -> ClassMatrix:
         matcher: InstanceMatcher = InstanceMatcher(cls.OVERLAP_THRESHOLD)
-        first_classes: list[IntArray] = [np.empty(0, dtype=np.int64)]
-        second_classes: list[IntArray] = [np.empty(0, dtype=np.int64)]
+        first_classes: list[Int64Array] = [np.empty(0, dtype=np.int64)]
+        second_classes: list[Int64Array] = [np.empty(0, dtype=np.int64)]
         for stored, picture in zip(results, kept.by_picture(), strict=True):
-            classes: IntArray = picture.class_indices
+            classes: Int64Array = picture.class_indices
             instances: list[RecognizedInstance] = [
                 stored.result.instances[index] for index in picture.finding_indices.tolist()
             ]
@@ -259,6 +259,6 @@ class ResultStatistics:
             pairs: OverlappingPairs = matcher.overlapping(instances, instances, is_compared)
             first_classes.append(classes[pairs.first_indices])
             second_classes.append(classes[pairs.second_indices])
-        first: IntArray = np.concatenate(first_classes)
-        second: IntArray = np.concatenate(second_classes)
+        first: Int64Array = np.concatenate(first_classes)
+        second: Int64Array = np.concatenate(second_classes)
         return ClassMatrix.of(kept.class_names, np.concatenate((first, second)), np.concatenate((second, first)))

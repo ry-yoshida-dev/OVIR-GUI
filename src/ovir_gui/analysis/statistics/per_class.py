@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ...data_types import IntArray
+from ...data_types import Int64Array
 from ..finding_table import FindingTable
 from .confidence.summary import ConfidenceSummary
 from .confidence.threshold_curve import ThresholdCurve
@@ -67,7 +67,7 @@ class ClassStatistics:
         """
         accepted: FindingTable = findings.selected(findings.is_accepted)
         kept: FindingTable = findings.selected(findings.is_kept)
-        counts_by_picture: IntArray = np.unique(kept.picture_indices, return_counts=True)[1]
+        counts_by_picture: Int64Array = np.unique(kept.picture_indices, return_counts=True)[1]
         return cls(
             class_name=class_name,
             picture_count=counts_by_picture.size,

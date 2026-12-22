@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ...data_types import IntArray
+from ...data_types import Int64Array
 from ...media import FrameKey
 from ...result_library import StoredResult
 from ...results import RecognitionTask
@@ -174,7 +174,7 @@ class ProfileComparison:
     def _pictures_of(
         shown: FindingTable, compared: FindingTable, matches: FindingMatches
     ) -> tuple[PictureDisagreement, ...]:
-        matched_counts: IntArray = np.bincount(matches.picture_indices, minlength=len(shown.frame_keys))
+        matched_counts: Int64Array = np.bincount(matches.picture_indices, minlength=len(shown.frame_keys))
         return tuple(
             PictureDisagreement(
                 frame_key=frame_key, shown_count=shown_count, compared_count=compared_count, matched_count=matched_count

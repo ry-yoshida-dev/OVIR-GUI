@@ -43,6 +43,7 @@ dependencies = [
     "edit-history @ git+https://github.com/ry-yoshida-dev/PythonEditHistory.git",
     "file-handler @ git+https://github.com/ry-yoshida-dev/FileHandler.git",
     "ffmpeg-installer @ git+https://github.com/ry-yoshida-dev/FFmpegInstaller.git",
+    "array-type @ git+https://github.com/ry-yoshida-dev/ArrayType.git@9000dfb88da405c2bff976895afdfff6a76096b4",
 ]
 
 [project.scripts]

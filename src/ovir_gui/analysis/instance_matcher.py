@@ -4,7 +4,7 @@ from typing import ClassVar
 
 import numpy as np
 
-from ..data_types import BoolArray, FloatArray
+from ..data_types import BoolArray, Float64Array
 from ..results import InstanceMask, PixelBoxes, RecognizedInstance
 from .overlapping_pairs import OverlappingPairs
 
@@ -58,11 +58,11 @@ class InstanceMatcher:
         """
         if not is_compared.any():
             return OverlappingPairs.none()
-        overlaps: FloatArray = self._boxes_of(first).intersection_over_union(self._boxes_of(second))
-        first_mask_areas: FloatArray = self._mask_areas_of(first)
-        second_mask_areas: FloatArray = self._mask_areas_of(second)
+        overlaps: Float64Array = self._boxes_of(first).intersection_over_union(self._boxes_of(second))
+        first_mask_areas: Float64Array = self._mask_areas_of(first)
+        second_mask_areas: Float64Array = self._mask_areas_of(second)
         # A mask IoU is at most the smaller area over the larger one; without both masks the bound is NaN.
-        mask_bounds: FloatArray = np.minimum(first_mask_areas[:, None], second_mask_areas) / np.maximum(
+        mask_bounds: Float64Array = np.minimum(first_mask_areas[:, None], second_mask_areas) / np.maximum(
             first_mask_areas[:, None], second_mask_areas
         )
         is_masked: BoolArray = ~np.isnan(mask_bounds)
@@ -114,7 +114,7 @@ class InstanceMatcher:
         return PixelBoxes.of(instance.box for instance in instances)
 
     @staticmethod
-    def _mask_areas_of(instances: Sequence[RecognizedInstance]) -> FloatArray:
+    def _mask_areas_of(instances: Sequence[RecognizedInstance]) -> Float64Array:
         return np.array(
             [np.nan if instance.mask is None else instance.mask.area for instance in instances], dtype=np.float64
         )

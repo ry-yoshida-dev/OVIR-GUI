@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ....data_types import FloatArray
+from ....data_types import Float64Array
 
 
 @dataclass(frozen=True)
@@ -45,13 +45,13 @@ class ConfidenceSummary:
     mean: float
 
     @classmethod
-    def of(cls, confidences: FloatArray) -> "ConfidenceSummary | None":
+    def of(cls, confidences: Float64Array) -> "ConfidenceSummary | None":
         """
         Summarize confidences, interpolating quantiles between the closest values.
 
         Parameters
         ----------
-        confidences : FloatArray
+        confidences : Float64Array
             Confidences in any order, shape (N,).
 
         Returns

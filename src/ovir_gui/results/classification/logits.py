@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ...data_types import FloatArray
+from ...data_types import Float64Array
 from .logit_layout import LogitLayout
 
 
@@ -18,7 +18,7 @@ class ClassifierLogits:
     ----------
     layout : LogitLayout
         Text vectors the logits belong to, the same object for the pictures of a run.
-    values : FloatArray
+    values : Float64Array
         Read-only copy of the logit of every vector of ``layout``, shape (E,).
 
     Raises
@@ -28,11 +28,11 @@ class ClassifierLogits:
     """
 
     layout: LogitLayout
-    values: FloatArray
+    values: Float64Array
 
     def __post_init__(self) -> None:
         if self.values.shape != (len(self.layout.embeddings),):
             raise ValueError(f"values must have shape ({len(self.layout.embeddings)},). got {self.values.shape}")
-        values: FloatArray = self.values.astype(np.float64, copy=True)
+        values: Float64Array = self.values.astype(np.float64, copy=True)
         values.setflags(write=False)
         object.__setattr__(self, "values", values)

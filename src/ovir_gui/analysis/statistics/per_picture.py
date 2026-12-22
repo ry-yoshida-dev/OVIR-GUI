@@ -4,7 +4,7 @@ from itertools import pairwise
 
 import numpy as np
 
-from ...data_types import FloatArray, IntArray
+from ...data_types import Float64Array, Int64Array
 from ...media import FrameKey
 from ..finding_table import FindingTable
 
@@ -57,7 +57,7 @@ class PictureStatistics:
             One entry per picture of ``findings``.
         """
         accepted: FindingTable = findings.selected(findings.is_accepted)
-        best_confidences: FloatArray = np.full(len(findings.frame_keys), -np.inf, dtype=np.float64)
+        best_confidences: Float64Array = np.full(len(findings.frame_keys), -np.inf, dtype=np.float64)
         np.maximum.at(best_confidences, accepted.picture_indices, accepted.confidences)
         kept: FindingTable = findings.selected(findings.is_kept)
         return tuple(
@@ -93,8 +93,8 @@ class PictureStatistics:
         pairs, first_rows, counts = np.unique(
             kept.picture_indices * class_count + kept.class_indices, return_index=True, return_counts=True
         )
-        pictures: IntArray = pairs // class_count
-        order: IntArray = np.lexsort((first_rows, -counts, pictures))
+        pictures: Int64Array = pairs // class_count
+        order: Int64Array = np.lexsort((first_rows, -counts, pictures))
         names: list[str] = [kept.class_names[index] for index in (pairs % class_count)[order].tolist()]
         bounds: list[int] = np.searchsorted(pictures, np.arange(len(kept.frame_keys) + 1)).tolist()
         return [tuple(names[start:end]) for start, end in pairwise(bounds)]

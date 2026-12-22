@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ...data_types import FloatArray, IntArray
+from ...data_types import Float64Array, Int64Array
 from ...result_library import StoredResult
 from ...results import RecognizedInstance
 from ..finding_table import FindingTable
@@ -18,17 +18,17 @@ class FindingMatches:
 
     Attributes
     ----------
-    picture_indices : IntArray
+    picture_indices : Int64Array
         Picture of every match, shape (N,).
-    class_indices : IntArray
+    class_indices : Int64Array
         Class of every match, shape (N,).
-    overlaps : FloatArray | None
+    overlaps : Float64Array | None
         Intersection over union of every matched pair of instances, shape (N,); ``None`` for classifications.
     """
 
-    picture_indices: IntArray
-    class_indices: IntArray
-    overlaps: FloatArray | None
+    picture_indices: Int64Array
+    class_indices: Int64Array
+    overlaps: Float64Array | None
 
     @classmethod
     def of_labels(cls, shown: FindingTable, compared: FindingTable) -> "FindingMatches":
@@ -48,7 +48,7 @@ class FindingMatches:
             One match per picture and class kept by both.
         """
         class_count: int = max(1, len(shown.class_names))
-        matched: IntArray = np.intersect1d(
+        matched: Int64Array = np.intersect1d(
             shown.picture_indices * class_count + shown.class_indices,
             compared.picture_indices * class_count + compared.class_indices,
         )
@@ -85,8 +85,8 @@ class FindingMatches:
             Matched pairs, the most overlapping ones of a picture first.
         """
         pair_counts: list[int] = []
-        class_indices: list[IntArray] = [np.empty(0, dtype=np.int64)]
-        overlaps: list[FloatArray] = [np.empty(0, dtype=np.float64)]
+        class_indices: list[Int64Array] = [np.empty(0, dtype=np.int64)]
+        overlaps: list[Float64Array] = [np.empty(0, dtype=np.float64)]
         for shown_stored, compared_stored, shown_picture, compared_picture in zip(
             shown_results, compared_results, shown.by_picture(), compared.by_picture(), strict=True
         ):

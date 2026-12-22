@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ..data_types import FloatArray, IntArray
+from ..data_types import Float64Array, Int64Array
 
 
 @dataclass(frozen=True, eq=False)
@@ -12,17 +12,17 @@ class OverlappingPairs:
 
     Attributes
     ----------
-    first_indices : IntArray
+    first_indices : Int64Array
         Position of the first instance of every pair, shape (N,).
-    second_indices : IntArray
+    second_indices : Int64Array
         Position of the second instance of every pair, shape (N,).
-    overlaps : FloatArray
+    overlaps : Float64Array
         Intersection over union of every pair, shape (N,).
     """
 
-    first_indices: IntArray
-    second_indices: IntArray
-    overlaps: FloatArray
+    first_indices: Int64Array
+    second_indices: Int64Array
+    overlaps: Float64Array
 
     @classmethod
     def none(cls) -> "OverlappingPairs":
@@ -50,5 +50,5 @@ class OverlappingPairs:
         OverlappingPairs
             These pairs.
         """
-        rows: IntArray = np.array(positions, dtype=np.int64)
+        rows: Int64Array = np.array(positions, dtype=np.int64)
         return OverlappingPairs(self.first_indices[rows], self.second_indices[rows], self.overlaps[rows])

@@ -3,7 +3,7 @@ from typing import ClassVar
 
 import numpy as np
 
-from ....data_types import FloatArray, IntArray
+from ....data_types import Float64Array, Int64Array
 
 
 @dataclass(frozen=True)
@@ -37,15 +37,15 @@ class ThresholdCurve:
             raise ValueError(f"a threshold curve needs {expected} counts per series")
 
     @classmethod
-    def of(cls, confidences: FloatArray, picture_indices: IntArray) -> "ThresholdCurve":
+    def of(cls, confidences: Float64Array, picture_indices: Int64Array) -> "ThresholdCurve":
         """
         Count what every minimum keeps.
 
         Parameters
         ----------
-        confidences : FloatArray
+        confidences : Float64Array
             Confidences of the accepted findings of the class, shape (N,).
-        picture_indices : IntArray
+        picture_indices : Int64Array
             Picture of every finding in ascending order, shape (N,).
 
         Returns
@@ -53,8 +53,8 @@ class ThresholdCurve:
         ThresholdCurve
             Counts per step.
         """
-        picture_starts: IntArray = np.flatnonzero(np.diff(picture_indices, prepend=-1))
-        best_confidences: FloatArray = (
+        picture_starts: Int64Array = np.flatnonzero(np.diff(picture_indices, prepend=-1))
+        best_confidences: Float64Array = (
             np.maximum.reduceat(confidences, picture_starts) if picture_starts.size > 0 else confidences
         )
         return cls(
@@ -63,7 +63,7 @@ class ThresholdCurve:
         )
 
     @classmethod
-    def _counts_reaching_steps(cls, confidences: FloatArray) -> tuple[int, ...]:
-        reached_steps: IntArray = np.clip((confidences * cls.STEP_COUNT + 1e-9).astype(np.int64), 0, cls.STEP_COUNT)
-        counts: IntArray = np.bincount(reached_steps, minlength=cls.STEP_COUNT + 1)
+    def _counts_reaching_steps(cls, confidences: Float64Array) -> tuple[int, ...]:
+        reached_steps: Int64Array = np.clip((confidences * cls.STEP_COUNT + 1e-9).astype(np.int64), 0, cls.STEP_COUNT)
+        counts: Int64Array = np.bincount(reached_steps, minlength=cls.STEP_COUNT + 1)
         return tuple(np.cumsum(counts[::-1])[::-1].tolist())

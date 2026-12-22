@@ -4,7 +4,7 @@ from typing import ClassVar
 
 import numpy as np
 
-from ..data_types import FloatArray, IntArray
+from ..data_types import Float64Array, Int64Array
 from .finding_table import FindingTable
 
 
@@ -42,7 +42,7 @@ class ClassMatrix:
             raise ValueError("counts must not be negative")
 
     @classmethod
-    def of(cls, class_names: Sequence[str], rows: IntArray, columns: IntArray) -> "ClassMatrix":
+    def of(cls, class_names: Sequence[str], rows: Int64Array, columns: Int64Array) -> "ClassMatrix":
         """
         Count pairs of classes.
 
@@ -50,9 +50,9 @@ class ClassMatrix:
         ----------
         class_names : Sequence[str]
             Classes of the rows and columns.
-        rows : IntArray
+        rows : Int64Array
             Position of the row class of every pair, shape (N,).
-        columns : IntArray
+        columns : Int64Array
             Position of the column class of every pair, shape (N,).
 
         Returns
@@ -83,20 +83,20 @@ class ClassMatrix:
             Counts in class order.
         """
         size: int = len(rows.class_names)
-        counts: IntArray = np.zeros((size, size), dtype=np.int64)
+        counts: Int64Array = np.zeros((size, size), dtype=np.int64)
         for start in range(0, len(rows.frame_keys), cls.PICTURE_CHUNK):
-            row_presence: FloatArray = cls._presence(rows, start)
-            column_presence: FloatArray = row_presence if columns is rows else cls._presence(columns, start)
+            row_presence: Float64Array = cls._presence(rows, start)
+            column_presence: Float64Array = row_presence if columns is rows else cls._presence(columns, start)
             counts += (row_presence.T @ column_presence).astype(np.int64)
         return cls._of_counts(rows.class_names, counts)
 
     @classmethod
-    def _presence(cls, findings: FindingTable, start: int) -> FloatArray:
+    def _presence(cls, findings: FindingTable, start: int) -> Float64Array:
         first, last = np.searchsorted(findings.picture_indices, (start, start + cls.PICTURE_CHUNK)).tolist()
-        presence: FloatArray = np.zeros((cls.PICTURE_CHUNK, len(findings.class_names)), dtype=np.float64)
+        presence: Float64Array = np.zeros((cls.PICTURE_CHUNK, len(findings.class_names)), dtype=np.float64)
         presence[findings.picture_indices[first:last] - start, findings.class_indices[first:last]] = 1.0
         return presence
 
     @classmethod
-    def _of_counts(cls, class_names: Sequence[str], counts: IntArray) -> "ClassMatrix":
+    def _of_counts(cls, class_names: Sequence[str], counts: Int64Array) -> "ClassMatrix":
         return cls(class_names=tuple(class_names), counts=tuple(map(tuple, counts.tolist())))

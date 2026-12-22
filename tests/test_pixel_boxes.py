@@ -3,7 +3,7 @@ import random
 import numpy as np
 import pytest
 
-from ovir_gui.data_types import FloatArray
+from ovir_gui.data_types import Float64Array
 from ovir_gui.results import PixelBox, PixelBoxes
 
 
@@ -22,7 +22,7 @@ class TestPixelBoxes:
         rng: random.Random = random.Random(11)
         first: list[PixelBox] = [random_box_of(rng) for _ in range(60)]
         second: list[PixelBox] = [random_box_of(rng) for _ in range(45)]
-        overlaps: FloatArray = PixelBoxes.of(first).intersection_over_union(PixelBoxes.of(second))
+        overlaps: Float64Array = PixelBoxes.of(first).intersection_over_union(PixelBoxes.of(second))
         assert overlaps.tolist() == [[one.intersection_over_union(other) for other in second] for one in first]
 
     def test_no_boxes(self) -> None:

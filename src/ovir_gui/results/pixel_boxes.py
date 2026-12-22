@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ..data_types import FloatArray
+from ..data_types import Float64Array
 from .pixel_box import PixelBox
 
 
@@ -14,7 +14,7 @@ class PixelBoxes:
 
     Attributes
     ----------
-    xyxy : FloatArray
+    xyxy : Float64Array
         ``(left, top, right, bottom)`` of every box, shape (N, 4).
 
     Raises
@@ -23,7 +23,7 @@ class PixelBoxes:
         If ``xyxy`` is not of shape (N, 4).
     """
 
-    xyxy: FloatArray
+    xyxy: Float64Array
 
     def __post_init__(self) -> None:
         if self.xyxy.ndim != 2 or self.xyxy.shape[1] != 4:
@@ -49,7 +49,7 @@ class PixelBoxes:
     def __len__(self) -> int:
         return int(self.xyxy.shape[0])
 
-    def intersection_over_union(self, other: "PixelBoxes") -> FloatArray:
+    def intersection_over_union(self, other: "PixelBoxes") -> Float64Array:
         """
         Overlap of every pair of these boxes and the other boxes.
 
@@ -63,23 +63,23 @@ class PixelBoxes:
 
         Returns
         -------
-        FloatArray
+        Float64Array
             Intersection area divided by union area in ``[0, 1]`` of each pair, shape (N, M); ``0`` when both boxes
             are empty.
         """
-        first: FloatArray = self.xyxy
-        second: FloatArray = other.xyxy
+        first: Float64Array = self.xyxy
+        second: Float64Array = other.xyxy
         # Two-dimensional temporaries reused in place keep large comparisons fast.
-        widths: FloatArray = np.minimum(first[:, 2, None], second[:, 2])
+        widths: Float64Array = np.minimum(first[:, 2, None], second[:, 2])
         widths -= np.maximum(first[:, 0, None], second[:, 0])
         np.maximum(widths, 0.0, out=widths)
-        heights: FloatArray = np.minimum(first[:, 3, None], second[:, 3])
+        heights: Float64Array = np.minimum(first[:, 3, None], second[:, 3])
         heights -= np.maximum(first[:, 1, None], second[:, 1])
         np.maximum(heights, 0.0, out=heights)
-        intersections: FloatArray = widths
+        intersections: Float64Array = widths
         intersections *= heights
-        first_areas: FloatArray = (first[:, 2] - first[:, 0]) * (first[:, 3] - first[:, 1])
-        second_areas: FloatArray = (second[:, 2] - second[:, 0]) * (second[:, 3] - second[:, 1])
-        unions: FloatArray = np.add(first_areas[:, None], second_areas, out=heights)
+        first_areas: Float64Array = (first[:, 2] - first[:, 0]) * (first[:, 3] - first[:, 1])
+        second_areas: Float64Array = (second[:, 2] - second[:, 0]) * (second[:, 3] - second[:, 1])
+        unions: Float64Array = np.add(first_areas[:, None], second_areas, out=heights)
         unions -= intersections
         return np.divide(intersections, unions, out=np.zeros_like(intersections), where=unions > 0.0)
