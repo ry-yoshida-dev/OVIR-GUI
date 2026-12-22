@@ -587,13 +587,6 @@ export interface ThresholdCurvePayload {
   readonly picture_counts: readonly number[];
 }
 
-export interface SizeDistributionPayload {
-  readonly small_count: number;
-  readonly medium_count: number;
-  readonly large_count: number;
-  readonly median_area_share: number | null;
-}
-
 export interface ClassStatisticsPayload {
   readonly class_name: string;
   readonly picture_count: number;
@@ -605,7 +598,6 @@ export interface ClassStatisticsPayload {
   readonly confidences: ConfidenceSummaryPayload | null;
   readonly kept_confidences: ConfidenceSummaryPayload | null;
   readonly threshold_curve: ThresholdCurvePayload;
-  readonly sizes: SizeDistributionPayload | null;
 }
 
 export interface ClassMatrixPayload {
@@ -621,14 +613,12 @@ export interface PictureStatisticsPayload {
   readonly kept_count: number;
   readonly kept_class_names: readonly string[];
   readonly best_confidence: number | null;
-  readonly borderline_count: number;
   readonly top_margin: number | null;
 }
 
 export interface PictureListsPayload {
   readonly most_kept: readonly PictureStatisticsPayload[];
   readonly empty: readonly PictureStatisticsPayload[];
-  readonly borderline: readonly PictureStatisticsPayload[];
   readonly ambiguous: readonly PictureStatisticsPayload[];
 }
 
@@ -640,9 +630,7 @@ export interface ResultStatisticsPayload {
   readonly rejected_count: number;
   readonly below_minimum_count: number;
   readonly empty_picture_count: number;
-  readonly borderline_picture_count: number;
   readonly threshold_step_count: number;
-  readonly borderline_margin: number;
   readonly overlap_threshold: number;
   readonly classes: readonly ClassStatisticsPayload[];
   readonly kept_count_distribution: readonly number[];

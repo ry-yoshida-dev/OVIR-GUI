@@ -458,7 +458,6 @@ const isPictureStatistics = arrayOf(
     kept_count: isNumber,
     kept_class_names: isStrings,
     best_confidence: isNullableNumber,
-    borderline_count: isNumber,
     top_margin: isNullableNumber,
   }),
 );
@@ -471,9 +470,7 @@ const isResultStatistics = objectOf<Api.ResultStatisticsPayload>({
   rejected_count: isNumber,
   below_minimum_count: isNumber,
   empty_picture_count: isNumber,
-  borderline_picture_count: isNumber,
   threshold_step_count: isNumber,
-  borderline_margin: isNumber,
   overlap_threshold: isNumber,
   classes: arrayOf(
     objectOf<Api.ClassStatisticsPayload>({
@@ -487,21 +484,12 @@ const isResultStatistics = objectOf<Api.ResultStatisticsPayload>({
       confidences: nullable(isConfidenceSummary),
       kept_confidences: nullable(isConfidenceSummary),
       threshold_curve: objectOf<Api.ThresholdCurvePayload>({ finding_counts: isNumbers, picture_counts: isNumbers }),
-      sizes: nullable(
-        objectOf<Api.SizeDistributionPayload>({
-          small_count: isNumber,
-          medium_count: isNumber,
-          large_count: isNumber,
-          median_area_share: isNullableNumber,
-        }),
-      ),
     }),
   ),
   kept_count_distribution: isNumbers,
   picture_lists: objectOf<Api.PictureListsPayload>({
     most_kept: isPictureStatistics,
     empty: isPictureStatistics,
-    borderline: isPictureStatistics,
     ambiguous: isPictureStatistics,
   }),
   co_occurrence: isClassMatrix,

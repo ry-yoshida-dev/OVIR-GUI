@@ -5,7 +5,7 @@ import { countedNoun, formatCount, formatScore } from "@/domain/statisticsFormat
 import { type PictureListItem, PictureList } from "./PictureList";
 import { StatisticsCard } from "./StatisticsCard";
 
-type PictureFocus = "most_kept" | "empty" | "borderline" | "ambiguous";
+type PictureFocus = "most_kept" | "empty" | "ambiguous";
 
 interface PictureFocusView {
   readonly focus: PictureFocus;
@@ -37,13 +37,6 @@ const DETECTION_FOCUSES: PictureFocusView[] = [
     valueLabel: "Best confidence",
     emptyText: "Every recognized picture keeps a finding.",
   },
-  {
-    focus: "borderline",
-    label: "Borderline",
-    description: "Pictures with findings just above or below their minimum, which a small change keeps or drops.",
-    valueLabel: "Borderline",
-    emptyText: "No finding lies near its minimum.",
-  },
 ];
 
 const CLASSIFICATION_FOCUSES: PictureFocusView[] = [
@@ -60,13 +53,6 @@ const CLASSIFICATION_FOCUSES: PictureFocusView[] = [
     description: "Pictures whose top confidence stays below the minimum, those closest to it first.",
     valueLabel: "Top confidence",
     emptyText: "Every recognized picture is labelled.",
-  },
-  {
-    focus: "borderline",
-    label: "Borderline",
-    description: "Pictures whose top confidence lies just above or below the minimum.",
-    valueLabel: "Top confidence",
-    emptyText: "No top confidence lies near the minimum.",
   },
 ];
 
@@ -93,13 +79,6 @@ function itemOf(picture: PictureStatisticsPayload, focus: PictureFocus, isClassi
         detail: isClassification ? "" : countedNoun(picture.finding_count, "finding"),
         share: picture.best_confidence ?? 0,
       };
-    case "borderline":
-      return {
-        ...base,
-        value: isClassification ? formatScore(picture.best_confidence) : formatCount(picture.borderline_count),
-        detail: isClassification ? "" : `${formatCount(picture.kept_count)} kept`,
-        share: isClassification ? (picture.best_confidence ?? 0) : picture.borderline_count / largest,
-      };
     case "ambiguous":
       return {
         ...base,
@@ -114,9 +93,8 @@ function itemOf(picture: PictureStatisticsPayload, focus: PictureFocus, isClassi
   }
 }
 
-function largestOf(pictures: readonly PictureStatisticsPayload[], focus: PictureFocus): number {
-  const values = pictures.map((picture) => (focus === "borderline" ? picture.borderline_count : picture.kept_count));
-  return Math.max(1, ...values);
+function largestKeptCountOf(pictures: readonly PictureStatisticsPayload[]): number {
+  return Math.max(1, ...pictures.map((picture) => picture.kept_count));
 }
 
 function totalOf(statistics: ResultStatisticsPayload, focus: PictureFocus): number {
@@ -125,8 +103,6 @@ function totalOf(statistics: ResultStatisticsPayload, focus: PictureFocus): numb
       return statistics.recognized_count - statistics.empty_picture_count;
     case "empty":
       return statistics.empty_picture_count;
-    case "borderline":
-      return statistics.borderline_picture_count;
     case "ambiguous":
       return statistics.recognized_count;
     default: {
@@ -145,7 +121,7 @@ export function PicturesView({ statistics, isClassification, classColors, onOpen
   const shown = focuses.find((entry) => entry.focus === chosen) ?? focuses[0];
   if (shown === undefined) return null;
   const pictures = statistics.picture_lists[shown.focus];
-  const largest = largestOf(pictures, shown.focus);
+  const largest = largestKeptCountOf(pictures);
   const total = totalOf(statistics, shown.focus);
 
   return (

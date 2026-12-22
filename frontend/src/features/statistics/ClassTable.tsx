@@ -6,9 +6,9 @@ import { type ClassColors, classColorOf, SWATCH_FALLBACK_COLOR } from "@/domain/
 import { formatCount, formatScore, formatShare, shareOf } from "@/domain/statisticsFormat";
 import { ConfidenceStrip } from "./ConfidenceStrip";
 import { ShareBar } from "./ShareBar";
-import { REVIEW_COLORS, SIZE_COLORS } from "./statisticsColors";
+import { REVIEW_COLORS } from "./statisticsColors";
 
-type SortKey = "class" | "kept" | "review" | "pictures" | "density" | "confidence" | "size";
+type SortKey = "class" | "kept" | "review" | "pictures" | "density" | "confidence";
 
 interface SortOrder {
   readonly key: SortKey;
@@ -44,8 +44,6 @@ function sortValueOf(entry: ClassStatisticsPayload, key: SortKey): number {
       return densityOf(entry);
     case "confidence":
       return entry.confidences?.median ?? -1;
-    case "size":
-      return entry.sizes?.median_area_share ?? -1;
     default: {
       const unknown: never = key;
       throw new TypeError(`Unknown sort key: ${String(unknown)}`);
@@ -63,8 +61,8 @@ function sortedClasses(classes: readonly ClassStatisticsPayload[], order: SortOr
 
 /**
  * Every class in one row: how many findings it keeps, how the review treated its findings, how many pictures show
- * it, how its confidences spread against its minimum and, for instances, how large they are. Headers sort the rows
- * and a row opens the thresholds of its class.
+ * it, how many it keeps on one picture and how its confidences spread against its minimum. Headers sort the rows and
+ * a row opens the thresholds of its class.
  */
 export function ClassTable({
   classes,
@@ -104,7 +102,6 @@ export function ClassTable({
           <col className="pictures-column" />
           {!isClassification && <col className="density-column" />}
           <col className="confidence-column" />
-          {!isClassification && <col className="size-column" />}
         </colgroup>
         <thead>
           <tr>
@@ -126,8 +123,6 @@ export function ClassTable({
               "Spread of the confidences of every finding: whiskers 10th–90th percentile, box the middle half, bar the median. The shaded band falls below the minimum.",
               "confidence-header",
             )}
-            {!isClassification &&
-              header("size", "Size", "Small (< 32²), medium (< 96²) and large objects by pixel area, and the median share of the picture")}
           </tr>
         </thead>
         <tbody>
@@ -205,31 +200,6 @@ export function ClassTable({
                     <span className="confidence-cell-median">{formatScore(entry.confidences?.median ?? null)}</span>
                   </div>
                 </td>
-                {!isClassification && (
-                  <td>
-                    {entry.sizes === null || entry.kept_count === 0 ? (
-                      <span className="faint">–</span>
-                    ) : (
-                      <div className="size-cell">
-                        <ShareBar
-                          segments={[
-                            { key: "small", label: "Small", value: entry.sizes.small_count, color: SIZE_COLORS.small },
-                            {
-                              key: "medium",
-                              label: "Medium",
-                              value: entry.sizes.medium_count,
-                              color: SIZE_COLORS.medium,
-                            },
-                            { key: "large", label: "Large", value: entry.sizes.large_count, color: SIZE_COLORS.large },
-                          ]}
-                        />
-                        <span className="size-cell-share" title="Median share of the picture">
-                          {formatShare(entry.sizes.median_area_share)}
-                        </span>
-                      </div>
-                    )}
-                  </td>
-                )}
               </tr>
             );
           })}

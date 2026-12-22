@@ -44,7 +44,6 @@ class ResultStatistics:
     """
 
     OVERLAP_THRESHOLD: ClassVar[float] = 0.5
-    BORDERLINE_MARGIN: ClassVar[float] = 0.05
 
     picture_count: int
     classes: tuple[ClassStatistics, ...]
@@ -89,10 +88,10 @@ class ResultStatistics:
         return cls(
             picture_count=len(results),
             classes=tuple(
-                ClassStatistics.of(name, class_findings, is_sized=not is_classification)
+                ClassStatistics.of(name, class_findings)
                 for name, class_findings in zip(findings.class_names, findings.by_class(), strict=True)
             ),
-            pictures=PictureStatistics.of_pictures(findings, ranking.margins, cls.BORDERLINE_MARGIN),
+            pictures=PictureStatistics.of_pictures(findings, ranking.margins),
             co_occurrence=ClassMatrix.of_shared_pictures(kept, kept),
             overlaps=None if is_classification else cls._overlaps_of(kept, tuple(results.values())),
             runner_ups=ranking.runner_ups if is_classification else None,
@@ -199,38 +198,6 @@ class ResultStatistics:
             key=lambda picture: 1.0 if picture.best_confidence is None else -picture.best_confidence,
         )
         return tuple(ranked[:limit])
-
-    def borderline_pictures(self, limit: int) -> tuple[PictureStatistics, ...]:
-        """
-        Pictures whose kept findings depend most on the exact minimums.
-
-        Parameters
-        ----------
-        limit : int
-            Most pictures returned.
-
-        Returns
-        -------
-        tuple[PictureStatistics, ...]
-            Pictures with borderline findings, most first.
-        """
-        ranked: list[PictureStatistics] = sorted(
-            (picture for picture in self.pictures if picture.borderline_count > 0),
-            key=lambda picture: -picture.borderline_count,
-        )
-        return tuple(ranked[:limit])
-
-    @property
-    def borderline_picture_count(self) -> int:
-        """
-        Pictures with at least one borderline finding.
-
-        Returns
-        -------
-        int
-            Count of such pictures.
-        """
-        return sum(1 for picture in self.pictures if picture.borderline_count > 0)
 
     def ambiguous_pictures(self, limit: int) -> tuple[PictureStatistics, ...]:
         """

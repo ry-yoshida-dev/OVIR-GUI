@@ -4,12 +4,6 @@ export const REVIEW_COLORS = {
   rejected: "var(--review-rejected)",
 } as const;
 
-export const SIZE_COLORS = {
-  small: "var(--size-small)",
-  medium: "var(--size-medium)",
-  large: "var(--size-large)",
-} as const;
-
 export const COMPARISON_COLORS = {
   shown: "var(--family-slot-1)",
   compared: "var(--family-slot-0)",

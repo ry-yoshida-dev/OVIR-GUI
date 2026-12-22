@@ -13,7 +13,6 @@ from ...analysis import (
     PictureStatistics,
     ProfileComparison,
     ResultStatistics,
-    SizeDistribution,
     ThresholdCurve,
 )
 from ...data_types import JsonObject, JsonValue
@@ -79,16 +78,13 @@ class StatisticsViewBuilder:
             "rejected_count": statistics.rejected_count,
             "below_minimum_count": statistics.below_minimum_count,
             "empty_picture_count": statistics.empty_picture_count,
-            "borderline_picture_count": statistics.borderline_picture_count,
             "threshold_step_count": ThresholdCurve.STEP_COUNT,
-            "borderline_margin": ResultStatistics.BORDERLINE_MARGIN,
             "overlap_threshold": ResultStatistics.OVERLAP_THRESHOLD,
             "classes": [cls._class_statistics(entry) for entry in statistics.classes],
             "kept_count_distribution": list[JsonValue](statistics.kept_count_distribution(cls.KEPT_COUNT_BUCKETS)),
             "picture_lists": {
                 "most_kept": cls._pictures(statistics.most_kept_pictures(limit)),
                 "empty": cls._pictures(statistics.empty_pictures(limit)),
-                "borderline": cls._pictures(statistics.borderline_pictures(limit)),
                 "ambiguous": cls._pictures(statistics.ambiguous_pictures(limit)),
             },
             "co_occurrence": cls._matrix(statistics.co_occurrence),
@@ -113,7 +109,6 @@ class StatisticsViewBuilder:
                 "finding_counts": list[JsonValue](entry.threshold_curve.finding_counts),
                 "picture_counts": list[JsonValue](entry.threshold_curve.picture_counts),
             },
-            "sizes": None if entry.sizes is None else cls._sizes(entry.sizes),
         }
 
     @staticmethod
@@ -133,15 +128,6 @@ class StatisticsViewBuilder:
         }
 
     @staticmethod
-    def _sizes(sizes: SizeDistribution) -> JsonObject:
-        return {
-            "small_count": sizes.small_count,
-            "medium_count": sizes.medium_count,
-            "large_count": sizes.large_count,
-            "median_area_share": sizes.median_area_share,
-        }
-
-    @staticmethod
     def _pictures(pictures: Iterable[PictureStatistics]) -> list[JsonValue]:
         return [
             {
@@ -152,7 +138,6 @@ class StatisticsViewBuilder:
                 "kept_count": picture.kept_count,
                 "kept_class_names": list[JsonValue](picture.kept_class_names),
                 "best_confidence": picture.best_confidence,
-                "borderline_count": picture.borderline_count,
                 "top_margin": picture.top_margin,
             }
             for picture in pictures

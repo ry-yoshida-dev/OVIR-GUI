@@ -9,7 +9,6 @@ from .statistics.confidence.threshold_curve import ThresholdCurve
 from .statistics.per_class import ClassStatistics
 from .statistics.per_picture import PictureStatistics
 from .statistics.profile import ResultStatistics
-from .statistics.size.distribution import SizeDistribution
 
 __all__ = [
     "AnalysisSnapshot",
@@ -22,6 +21,5 @@ __all__ = [
     "PictureStatistics",
     "ProfileComparison",
     "ResultStatistics",
-    "SizeDistribution",
     "ThresholdCurve",
 ]

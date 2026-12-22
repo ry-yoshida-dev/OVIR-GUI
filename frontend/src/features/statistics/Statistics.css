@@ -392,20 +392,17 @@ table.data-table.statistics-class-table tbody tr:last-child td {
 }
 
 .review-cell,
-.size-cell,
 .confidence-cell {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.review-cell .share-bar,
-.size-cell .share-bar {
+.review-cell .share-bar {
   flex: 1;
 }
 
 .review-cell-share,
-.size-cell-share,
 .confidence-cell-median {
   min-width: 38px;
   text-align: right;
@@ -621,19 +618,6 @@ button.threshold-card-reset {
   font-variant-numeric: tabular-nums;
 }
 
-.relation-layout {
-  display: grid;
-  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-
-@media (max-width: 960px) {
-  .relation-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .pair-ranking {
   list-style: none;
   margin: 0;
@@ -644,9 +628,10 @@ button.threshold-card-reset {
 }
 
 .pair-ranking li {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+  display: grid;
+  grid-template-columns: minmax(160px, 260px) minmax(160px, 420px) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
 }
 
 .pair-ranking-names {
@@ -777,22 +762,12 @@ button.threshold-card-reset {
   background: color-mix(in oklch, var(--success) var(--cell-share), var(--statistics-surface));
 }
 
-.class-matrix-cell.neutral {
-  background: var(--stat-track);
-  color: var(--text-muted);
-  font-weight: 600;
-}
-
 .class-matrix-cell.inverse {
   color: var(--heat-ink);
 }
 
 .class-matrix-cell.zero {
   background: var(--statistics-surface);
-}
-
-.class-matrix-cell.void {
-  background: transparent;
 }
 
 .column-chart {
@@ -1111,10 +1086,6 @@ button.picture-list-row:hover .picture-list-open {
 
 .statistics-class-table .confidence-column {
   min-width: 180px;
-}
-
-.statistics-class-table .size-column {
-  width: 132px;
 }
 
 .comparison-class-table .found-by-column {

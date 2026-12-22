@@ -5,8 +5,6 @@
   "model": "grounding_dino/original_tiny",
   "statistics": {
     "below_minimum_count": 0,
-    "borderline_margin": 0.05,
-    "borderline_picture_count": 0,
     "classes": [
       {
         "below_minimum_count": 0,
@@ -38,12 +36,6 @@
         "peak_count": 2,
         "picture_count": 5,
         "rejected_count": 0,
-        "sizes": {
-          "large_count": 0,
-          "median_area_share": 0.046875,
-          "medium_count": 0,
-          "small_count": 10
-        },
         "threshold_curve": {
           "finding_counts": [
             10,
@@ -283,12 +275,6 @@
         "peak_count": 1,
         "picture_count": 5,
         "rejected_count": 0,
-        "sizes": {
-          "large_count": 0,
-          "median_area_share": 0.046875,
-          "medium_count": 0,
-          "small_count": 5
-        },
         "threshold_curve": {
           "finding_counts": [
             5,
@@ -528,12 +514,6 @@
         "peak_count": 1,
         "picture_count": 5,
         "rejected_count": 0,
-        "sizes": {
-          "large_count": 0,
-          "median_area_share": 0.046875,
-          "medium_count": 0,
-          "small_count": 5
-        },
         "threshold_curve": {
           "finding_counts": [
             5,
@@ -813,12 +793,10 @@
     "picture_count": 5,
     "picture_lists": {
       "ambiguous": [],
-      "borderline": [],
       "empty": [],
       "most_kept": [
         {
           "best_confidence": 0.9,
-          "borderline_count": 0,
           "finding_count": 4,
           "frame": null,
           "kept_class_names": [
@@ -833,7 +811,6 @@
         },
         {
           "best_confidence": 0.9,
-          "borderline_count": 0,
           "finding_count": 4,
           "frame": null,
           "kept_class_names": [
@@ -848,7 +825,6 @@
         },
         {
           "best_confidence": 0.9,
-          "borderline_count": 0,
           "finding_count": 4,
           "frame": 0,
           "kept_class_names": [
@@ -863,7 +839,6 @@
         },
         {
           "best_confidence": 0.86,
-          "borderline_count": 0,
           "finding_count": 4,
           "frame": 4,
           "kept_class_names": [
@@ -878,7 +853,6 @@
         },
         {
           "best_confidence": 0.82,
-          "borderline_count": 0,
           "finding_count": 4,
           "frame": 8,
           "kept_class_names": [

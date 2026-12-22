@@ -26,9 +26,6 @@ class PictureStatistics:
         Classes of the kept findings, most findings first.
     best_confidence : float | None
         Highest confidence of an accepted finding, kept or not; ``None`` without one.
-    borderline_count : int
-        Accepted findings whose confidence lies within ``ResultStatistics.BORDERLINE_MARGIN`` of the minimum of their
-        phrase, on either side, so a small change of the minimum keeps or drops them.
     top_margin : float | None
         Score of the top class minus the score of the runner-up of a classification; ``None`` otherwise.
     """
@@ -38,12 +35,11 @@ class PictureStatistics:
     kept_count: int
     kept_class_names: tuple[str, ...]
     best_confidence: float | None
-    borderline_count: int
     top_margin: float | None
 
     @classmethod
     def of_pictures(
-        cls, findings: FindingTable, top_margins: Sequence[float | None], borderline_margin: float
+        cls, findings: FindingTable, top_margins: Sequence[float | None]
     ) -> tuple["PictureStatistics", ...]:
         """
         Gather the statistics of every picture.
@@ -54,8 +50,6 @@ class PictureStatistics:
             Every listed finding of the pictures.
         top_margins : Sequence[float | None]
             ``top_margin`` of every picture.
-        borderline_margin : float
-            Largest distance of a borderline confidence from its minimum.
 
         Returns
         -------
@@ -65,9 +59,6 @@ class PictureStatistics:
         accepted: FindingTable = findings.selected(findings.is_accepted)
         best_confidences: FloatArray = np.full(len(findings.frame_keys), -np.inf, dtype=np.float64)
         np.maximum.at(best_confidences, accepted.picture_indices, accepted.confidences)
-        borderline: FindingTable = accepted.selected(
-            np.abs(accepted.confidences - accepted.minimums) <= borderline_margin
-        )
         kept: FindingTable = findings.selected(findings.is_kept)
         return tuple(
             cls(
@@ -76,7 +67,6 @@ class PictureStatistics:
                 kept_count=kept_count,
                 kept_class_names=kept_class_names,
                 best_confidence=best_confidence if np.isfinite(best_confidence) else None,
-                borderline_count=borderline_count,
                 top_margin=top_margin,
             )
             for (
@@ -85,7 +75,6 @@ class PictureStatistics:
                 kept_count,
                 kept_class_names,
                 best_confidence,
-                borderline_count,
                 top_margin,
             ) in zip(
                 findings.frame_keys,
@@ -93,7 +82,6 @@ class PictureStatistics:
                 kept.count_by_picture().tolist(),
                 cls._class_names_by_picture(kept),
                 best_confidences.tolist(),
-                borderline.count_by_picture().tolist(),
                 top_margins,
                 strict=True,
             )

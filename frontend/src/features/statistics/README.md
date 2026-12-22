@@ -9,7 +9,7 @@ Statistics dialog.
 | Component | Responsibility |
 |---|---|
 | [ChartLegend.tsx](ChartLegend.tsx) | Legend of a chart. |
-| [ClassMatrixChart.tsx](ClassMatrixChart.tsx) | Matrix chart over class pairs. |
+| [ClassMatrixChart.tsx](ClassMatrixChart.tsx) | Matrix chart of the labels of two models, agreement on the diagonal. |
 | [ClassTable.tsx](ClassTable.tsx) | Per-class statistics table. |
 | [ColumnChart.tsx](ColumnChart.tsx) | Column chart. |
 | [ComparisonView.tsx](ComparisonView.tsx) | View comparing two result profiles. |

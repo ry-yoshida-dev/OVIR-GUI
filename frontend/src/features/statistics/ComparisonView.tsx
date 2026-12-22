@@ -257,8 +257,6 @@ export function ComparisonView({
           <ClassMatrixChart
             matrix={comparison.confusion}
             classColors={classColors}
-            diagonal="agreement"
-            isLowerTriangle={false}
             rowTitle="Shown model"
             columnTitle="Compared model"
             cellTitleOf={(row, column, count) =>

@@ -8,7 +8,6 @@ from ovir_gui.analysis import (
     ConfidenceSummary,
     ProfileComparison,
     ResultStatistics,
-    SizeDistribution,
     ThresholdCurve,
 )
 from ovir_gui.analysis.finding_table import FindingTable
@@ -109,18 +108,6 @@ class TestConfidenceSummary:
         assert ConfidenceSummary.of(np.empty(0)) is None
 
 
-class TestSizeDistribution:
-    """
-    Sizes follow the COCO bounds.
-    """
-
-    def test_bounds(self) -> None:
-        areas = np.array([32.0**2 - 1.0, 32.0**2, 96.0**2, 96.0**2 + 1.0])
-        sizes: SizeDistribution = SizeDistribution.of(areas, np.array([0.1, 0.2, 0.4, 0.5]))
-        assert (sizes.small_count, sizes.medium_count, sizes.large_count) == (1, 1, 2)
-        assert sizes.median_area_share == pytest.approx(0.3)
-
-
 class TestResultStatistics:
     """
     Classes, pictures and class relations of one profile, after the review.
@@ -151,9 +138,6 @@ class TestResultStatistics:
         assert car.peak_count == 2
         assert (dog.rejected_count, dog.below_minimum_count, dog.kept_count) == (1, 1, 0)
         assert car.threshold_curve.picture_counts[10] == 2
-        assert car.sizes is not None
-        assert (car.sizes.small_count, car.sizes.medium_count) == (0, 2)
-        assert car.sizes.median_area_share == pytest.approx(0.08)
         assert statistics.co_occurrence.counts[0] == (1, 0, 1)
         assert statistics.overlaps is not None
         assert statistics.overlaps.counts[0][2] == 1
@@ -163,8 +147,6 @@ class TestResultStatistics:
         assert statistics.kept_count_distribution(3) == (2, 0, 1)
         assert [picture.frame_key for picture in statistics.empty_pictures(5)] == [THIRD, SECOND]
         assert statistics.pictures[0].kept_class_names == ("car", "bus")
-        assert statistics.pictures[0].borderline_count == 1
-        assert [picture.frame_key for picture in statistics.borderline_pictures(5)] == [FIRST]
 
     def test_classification(self) -> None:
         results: dict[FrameKey, StoredResult] = stored_of(
@@ -184,7 +166,6 @@ class TestResultStatistics:
         assert statistics.runner_ups.counts == ((0, 1), (1, 0))
         assert statistics.margins is not None
         assert sum(statistics.margins.bin_counts) == 2
-        assert statistics.classes[0].sizes is None
         assert [picture.frame_key for picture in statistics.ambiguous_pictures(1)] == [FIRST]
 
 

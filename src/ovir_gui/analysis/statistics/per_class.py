@@ -6,7 +6,6 @@ from ...data_types import IntArray
 from ..finding_table import FindingTable
 from .confidence.summary import ConfidenceSummary
 from .confidence.threshold_curve import ThresholdCurve
-from .size.distribution import SizeDistribution
 
 
 @dataclass(frozen=True)
@@ -36,8 +35,6 @@ class ClassStatistics:
         Spread of the confidences of the kept findings; ``None`` without kept findings.
     threshold_curve : ThresholdCurve
         What every minimum confidence would keep of the accepted findings.
-    sizes : SizeDistribution | None
-        Sizes of the kept findings; ``None`` for classifications, which have no area.
     """
 
     class_name: str
@@ -50,10 +47,9 @@ class ClassStatistics:
     confidences: ConfidenceSummary | None
     kept_confidences: ConfidenceSummary | None
     threshold_curve: ThresholdCurve
-    sizes: SizeDistribution | None
 
     @classmethod
-    def of(cls, class_name: str, findings: FindingTable, is_sized: bool) -> "ClassStatistics":
+    def of(cls, class_name: str, findings: FindingTable) -> "ClassStatistics":
         """
         Gather the statistics of one class.
 
@@ -63,13 +59,11 @@ class ClassStatistics:
             Class.
         findings : FindingTable
             Every listed finding of the class.
-        is_sized : bool
-            Whether the findings have an area.
 
         Returns
         -------
         ClassStatistics
-            Counts, confidences and sizes of the findings.
+            Counts and confidences of the findings.
         """
         accepted: FindingTable = findings.selected(findings.is_accepted)
         kept: FindingTable = findings.selected(findings.is_kept)
@@ -85,5 +79,4 @@ class ClassStatistics:
             confidences=ConfidenceSummary.of(findings.confidences),
             kept_confidences=ConfidenceSummary.of(kept.confidences),
             threshold_curve=ThresholdCurve.of(accepted.confidences, accepted.picture_indices),
-            sizes=SizeDistribution.of(kept.areas, kept.area_shares) if is_sized else None,
         )
