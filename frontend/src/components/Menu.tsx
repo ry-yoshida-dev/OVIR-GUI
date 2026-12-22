@@ -6,6 +6,8 @@ import "./Menu.css";
 
 export interface MenuEntry {
   readonly label: ReactNode;
+  /** Line under the label telling what the item does. */
+  readonly description?: string;
   /** Shown in place of the check mark column. */
   readonly icon?: ReactNode;
   readonly onSelect?: () => void;
@@ -19,6 +21,8 @@ export interface MenuEntry {
 interface MenuProps {
   readonly x: number;
   readonly y: number;
+  // When true, `x` is where the right edge of the menu goes.
+  readonly isEndAligned?: boolean;
   readonly entries: readonly MenuEntry[];
   readonly onClose: () => void;
 }
@@ -46,8 +50,8 @@ function itemReachedBy(key: string, items: readonly HTMLElement[]): HTMLElement 
 /**
  * Popup menu holding the focus while it is open; the arrow keys move through its items and Enter or Space chooses one.
  */
-export function Menu({ x, y, entries, onClose }: MenuProps): ReactElement {
-  const { element: reference, position } = useViewportPosition<HTMLDivElement>(x, y, MENU_MARGINS);
+export function Menu({ x, y, isEndAligned = false, entries, onClose }: MenuProps): ReactElement {
+  const { element: reference, position } = useViewportPosition<HTMLDivElement>(x, y, MENU_MARGINS, isEndAligned);
   const [previousFocus] = useState(() => document.activeElement);
   useDismiss([reference], onClose, { isDismissedOnBlur: true });
   useLayoutEffect(() => {
@@ -96,7 +100,7 @@ export function Menu({ x, y, entries, onClose }: MenuProps): ReactElement {
         ) : (
           <div
             key={index}
-            className={`menu-item${entry.isDisabled === true ? " disabled" : ""}`}
+            className={`menu-item${entry.isDisabled === true ? " disabled" : ""}${entry.description === undefined ? "" : " described"}`}
             role={entry.isChecked === undefined ? "menuitem" : "menuitemcheckbox"}
             aria-checked={entry.isChecked}
             aria-disabled={entry.isDisabled === true}
@@ -109,7 +113,14 @@ export function Menu({ x, y, entries, onClose }: MenuProps): ReactElement {
             }}
           >
             {entry.icon ?? <span style={{ width: 12 }}>{entry.isChecked === true ? "✓" : ""}</span>}
-            <span>{entry.label}</span>
+            {entry.description === undefined ? (
+              <span>{entry.label}</span>
+            ) : (
+              <span className="menu-item-text">
+                <span>{entry.label}</span>
+                <span className="menu-item-description">{entry.description}</span>
+              </span>
+            )}
             {entry.shortcut !== undefined && <span className="shortcut">{entry.shortcut}</span>}
           </div>
         ),
@@ -125,22 +136,31 @@ export interface MenuOpener {
   readonly open: (x: number, y: number, entries: readonly MenuEntry[]) => void;
   /** Opens a menu under an element, such as the button that opens it. */
   readonly openBelow: (target: HTMLElement, entries: readonly MenuEntry[]) => void;
+  /** Opens a menu under an element, its right edge under the right edge of the element. */
+  readonly openBelowEnd: (target: HTMLElement, entries: readonly MenuEntry[]) => void;
 }
 
 interface OpenMenu {
   readonly x: number;
   readonly y: number;
+  readonly isEndAligned: boolean;
   readonly entries: readonly MenuEntry[];
 }
 
 export function useMenu(): MenuOpener {
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const element =
-    menu === null ? null : <Menu x={menu.x} y={menu.y} entries={menu.entries} onClose={() => setMenu(null)} />;
-  const open = (x: number, y: number, entries: readonly MenuEntry[]) => setMenu({ x, y, entries });
+    menu === null ? null : (
+      <Menu x={menu.x} y={menu.y} isEndAligned={menu.isEndAligned} entries={menu.entries} onClose={() => setMenu(null)} />
+    );
+  const open = (x: number, y: number, entries: readonly MenuEntry[]) => setMenu({ x, y, isEndAligned: false, entries });
   const openBelow = (target: HTMLElement, entries: readonly MenuEntry[]) => {
     const bounds = target.getBoundingClientRect();
-    setMenu({ x: bounds.left, y: bounds.bottom + 2, entries });
+    setMenu({ x: bounds.left, y: bounds.bottom + 2, isEndAligned: false, entries });
   };
-  return { element, open, openBelow };
+  const openBelowEnd = (target: HTMLElement, entries: readonly MenuEntry[]) => {
+    const bounds = target.getBoundingClientRect();
+    setMenu({ x: bounds.right, y: bounds.bottom + 2, isEndAligned: true, entries });
+  };
+  return { element, open, openBelow, openBelowEnd };
 }

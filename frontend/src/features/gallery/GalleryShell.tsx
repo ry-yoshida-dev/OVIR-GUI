@@ -2,6 +2,8 @@ import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useEffectEv
 import { galleryLayoutOf } from "@/domain/galleryLayout";
 import { directionOf, firstPosition, type GalleryPosition, moveInGallery } from "@/domain/galleryNavigation";
 import { scrollTopShowing } from "@/domain/visibleRows";
+import { useMenu } from "@/components/Menu";
+import { SortGlyph } from "@/components/glyphs/SortGlyph";
 import "./Gallery.css";
 import { GallerySection, type GallerySectionGroup } from "./GallerySection";
 
@@ -9,7 +11,7 @@ interface GalleryShellProps<Tile, Group extends GallerySectionGroup<Tile>, Sort 
   readonly className: string;
   readonly groups: readonly (Group & GallerySectionGroup<Tile>)[];
   readonly pictureCount: number;
-  readonly sortOptions: readonly { readonly value: Sort; readonly label: string }[];
+  readonly sortOptions: readonly { readonly value: Sort; readonly label: string; readonly description: string }[];
   readonly sort: Sort;
   readonly onSortChange: (sort: Sort) => void;
   // Null while confidences are hidden.
@@ -43,6 +45,8 @@ export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort
   inspector,
 }: GalleryShellProps<Tile, Group, Sort>): ReactNode {
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
+  const sortMenu = useMenu();
+  const sortLabel = sortOptions.find((option) => option.value === sort)?.label ?? "";
   const [gridWidth, setGridWidth] = useState<number | null>(null);
   const grids = useRef(new Map<string, HTMLElement>());
   const layout = gridWidth === null ? null : galleryLayoutOf(gridWidth);
@@ -105,20 +109,28 @@ export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort
     <div className={className}>
       <div className="canvas-bar">
         <span className="grow gallery-count">{pictureCount} pictures</span>
-        <div className="segmented gallery-sort" role="tablist" aria-label="Sort tiles">
-          {sortOptions.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="tab"
-              aria-selected={option.value === sort}
-              className={option.value === sort ? "active" : ""}
-              onClick={() => onSortChange(option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          className="sheet-button gallery-sort"
+          aria-haspopup="menu"
+          aria-label={`Sort pictures: ${sortLabel}`}
+          title="Order of the pictures"
+          onClick={(event) =>
+            sortMenu.openBelowEnd(
+              event.currentTarget,
+              sortOptions.map((option) => ({
+                label: option.label,
+                description: option.description,
+                isChecked: option.value === sort,
+                onSelect: () => onSortChange(option.value),
+              })),
+            )
+          }
+        >
+          <SortGlyph />
+          {sortLabel}
+        </button>
+        {sortMenu.element}
       </div>
       <div className="gallery-body">
         <div ref={setScroller} className="gallery-scroll" tabIndex={0} onKeyDown={handleKeyDown}>

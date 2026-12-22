@@ -17,19 +17,22 @@ export function useViewportPosition<Element extends HTMLElement>(
   left: number,
   top: number,
   margins: ViewportMargins,
+  // When true, `left` is where the right edge of the element goes.
+  isEndAligned = false,
 ): ViewportAnchoring<Element> {
   const element = useRef<Element>(null);
   const [position, setPosition] = useState<ViewportPosition>({ left, top });
   const { near, far } = margins;
   useLayoutEffect(() => {
     if (element.current === null) return;
+    const bounds = element.current.getBoundingClientRect();
     setPosition(
       placeInViewport(
-        { left, top },
-        element.current.getBoundingClientRect(),
+        { left: isEndAligned ? left - bounds.width : left, top },
+        bounds,
         { near, far },
       ),
     );
-  }, [left, top, near, far]);
+  }, [left, top, near, far, isEndAligned]);
   return { element, position };
 }

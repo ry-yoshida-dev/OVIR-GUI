@@ -12,10 +12,11 @@ export type PictureGallerySortValue = "uncertain" | "count" | "name";
 export const PICTURE_GALLERY_SORT_OPTIONS: {
   value: PictureGallerySortValue;
   label: string;
+  description: string;
 }[] = [
-  { value: "uncertain", label: "Least certain" },
-  { value: "count", label: "Count" },
-  { value: "name", label: "Name" },
+  { value: "uncertain", label: "Least certain", description: "Lowest confidence first" },
+  { value: "count", label: "Count", description: "Most findings of the class first" },
+  { value: "name", label: "Name", description: "File name, A to Z" },
 ];
 
 /**

@@ -28,6 +28,22 @@
   pointer-events: none;
 }
 
+.menu-item.described {
+  align-items: flex-start;
+  padding: 6px 10px;
+}
+
+.menu-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menu-item-description {
+  color: var(--text-faint);
+  font-size: var(--font-size-caption);
+}
+
 .menu-item .shortcut {
   margin-left: auto;
   color: var(--text-faint);

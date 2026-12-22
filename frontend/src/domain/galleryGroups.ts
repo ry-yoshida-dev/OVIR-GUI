@@ -12,10 +12,11 @@ export type GallerySortValue = "uncertain" | "score" | "name";
 export const GALLERY_SORT_OPTIONS: {
   value: GallerySortValue;
   label: string;
+  description: string;
 }[] = [
-  { value: "uncertain", label: "Least certain" },
-  { value: "score", label: "Score" },
-  { value: "name", label: "Name" },
+  { value: "uncertain", label: "Least certain", description: "Smallest gap between the two best classes first" },
+  { value: "score", label: "Score", description: "Lowest score first" },
+  { value: "name", label: "Name", description: "File name, A to Z" },
 ];
 
 export const SMALL_MARGIN = 0.1;
