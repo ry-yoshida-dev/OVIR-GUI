@@ -28,12 +28,12 @@ class ExportTargets:
     @property
     def claimed_paths(self) -> tuple[Path, ...]:
         """
-        Files reserved so far, written or about to be.
+        Files reserved or announced so far, written or about to be.
 
         Returns
         -------
         tuple[Path, ...]
-            Files in the order they were claimed.
+            Files in the order they were claimed or announced.
         """
         return tuple(self._claimed_paths)
 
@@ -59,6 +59,23 @@ class ExportTargets:
         self._occupied.add(self._identity_of(candidate))
         self._claimed_paths.append(candidate)
         return candidate
+
+    def announce(self, target: Path) -> Path:
+        """
+        Note a file about to be written under exactly this name, such as a label file, without reserving it.
+
+        Parameters
+        ----------
+        target : Path
+            File about to be written, so a cancelled export removes it even when it is only partly written.
+
+        Returns
+        -------
+        Path
+            ``target``.
+        """
+        self._claimed_paths.append(target)
+        return target
 
     def _identity_of(self, path: Path) -> str:
         directory: Path = path.parent

@@ -3,6 +3,8 @@ import io
 import json
 import tempfile
 import threading
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 import cv2
@@ -13,7 +15,7 @@ from held_recognizer_session import HeldRecognizerSession
 
 from ovir_gui.batch import BatchError, BatchRunner, CallingThreadScheduler
 from ovir_gui.cli import CommandLine, LaunchOptions, RunCommandLine, RunOptions
-from ovir_gui.export import ExportFormat, ExportReport
+from ovir_gui.export import ExportFormat, ExportProgress, ExportReport
 from ovir_gui.inference import ComputeDevice, DeviceAvailability, ModelSelector, PresetCatalog
 from ovir_gui.media import InferenceMode, MediaKind
 from ovir_gui.results import RecognitionTask
@@ -330,6 +332,36 @@ class TestBatchRun:
             workspace.stop()
             _ = workspace.wait_until_stopped(10.0)
             scheduler.close()
+
+    def test_interrupted_export_stops_and_removes_what_it_wrote(
+        self, tmp_path: Path, media_directory: Path, run_directories: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        writing: threading.Event = threading.Event()
+        outcomes: list[bool] = []
+
+        def write_until_cancelled(progress: ExportProgress, title: str, total_count: int | None) -> None:
+            writing.set()
+            deadline: float = time.monotonic() + 10.0
+            while not progress.is_cancelled and time.monotonic() < deadline:
+                time.sleep(0.005)
+            outcomes.append(progress.is_cancelled)
+            progress.check()
+
+        run_until: Callable[[CallingThreadScheduler, Callable[[], bool]], None] = CallingThreadScheduler.run_until
+
+        def interrupted(scheduler: CallingThreadScheduler, is_reached: Callable[[], bool]) -> None:
+            run_until(scheduler, lambda: writing.is_set() or is_reached())
+            if writing.is_set():
+                raise KeyboardInterrupt
+
+        monkeypatch.setattr(ExportProgress, "begin", write_until_cancelled)
+        monkeypatch.setattr(CallingThreadScheduler, "run_until", interrupted)
+        output: Path = tmp_path / "out"
+        with pytest.raises(KeyboardInterrupt):
+            _ = self._run(tmp_path, [*self._image_arguments(media_directory), "--out", str(output)])
+        assert outcomes == [True]
+        assert not output.exists()
+        assert list(run_directories.iterdir()) == []
 
     def test_data_directory_of_a_finished_run_is_deleted(
         self, tmp_path: Path, media_directory: Path, run_directories: Path

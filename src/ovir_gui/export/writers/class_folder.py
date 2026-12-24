@@ -7,6 +7,7 @@ from file_handler import FileName
 
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
+from ..progress import ExportProgress
 
 
 class ClassFolderWriter:
@@ -18,6 +19,17 @@ class ClassFolderWriter:
     """
 
     UNLABELED_DIRECTORY_NAME: ClassVar[str] = "_unlabeled"
+
+    def __init__(self, progress: ExportProgress | None = None) -> None:
+        """
+        Write as a part of an export.
+
+        Parameters
+        ----------
+        progress : ExportProgress | None, optional
+            Progress of the export, stopping it once cancelled; ``None`` follows nothing.
+        """
+        self._progress: ExportProgress = progress or ExportProgress()
 
     def write(self, items: Sequence[ExportItem], pictures: PictureFiles, directory: Path) -> tuple[Path, ...]:
         """
@@ -36,6 +48,11 @@ class ClassFolderWriter:
         -------
         tuple[Path, ...]
             Written files.
+
+        Raises
+        ------
+        ExportCancelled
+            If the export was cancelled meanwhile.
         """
         written: list[Path] = []
         for item in items:
@@ -48,6 +65,7 @@ class ClassFolderWriter:
                 else (self.UNLABELED_DIRECTORY_NAME,)
             )
             for folder_name in dict.fromkeys(folder_names):
+                self._progress.check()
                 target: Path = pictures.targets.claim(directory / folder_name / source.name)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source, target)

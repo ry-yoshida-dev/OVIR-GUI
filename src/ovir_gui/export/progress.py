@@ -11,9 +11,9 @@ class ExportProgress:
     """
     Tells how far an export running off the owning thread is, and stops it once the user cancelled it.
 
-    The writers call ``begin`` at every stage and ``advance`` after every picture or frame; both raise
-    ``ExportCancelled`` once ``cancel`` was called, so the export stops at the next picture. Steps are reported at most
-    every ``REPORT_INTERVAL_SECONDS``, apart from the start of a stage and its last picture.
+    The writers call ``begin`` at every stage, ``advance`` after every picture or frame and ``check`` where nothing is
+    counted; all raise ``ExportCancelled`` once ``cancel`` was called, so the export stops at the next picture. Steps
+    are reported at most every ``REPORT_INTERVAL_SECONDS``, apart from the start of a stage and its last picture.
     """
 
     REPORT_INTERVAL_SECONDS: ClassVar[float] = 0.25

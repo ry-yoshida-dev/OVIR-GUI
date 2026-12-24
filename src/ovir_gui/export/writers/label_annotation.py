@@ -7,7 +7,6 @@ from classification_format import (
     AnnotationWriter,
     CsvLayout,
     CsvWriter,
-    HuggingFaceWriter,
     ImageAnnotation,
     LabelAnnotation,
     LabelPresence,
@@ -15,6 +14,9 @@ from classification_format import (
 
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
+from ..pictures.targets import ExportTargets
+from ..progress import ExportProgress
+from .cancellable_hugging_face import CancellableHuggingFaceWriter
 
 
 class LabelAnnotationWriter:
@@ -26,7 +28,11 @@ class LabelAnnotationWriter:
     """
 
     def __init__(
-        self, annotation_format: AnnotationFormat, csv_layout: CsvLayout | None, is_confidence_included: bool
+        self,
+        annotation_format: AnnotationFormat,
+        csv_layout: CsvLayout | None,
+        is_confidence_included: bool,
+        progress: ExportProgress | None = None,
     ) -> None:
         """
         Write one classification format.
@@ -39,6 +45,8 @@ class LabelAnnotationWriter:
             Column layout of a CSV table; ``None`` for the other formats.
         is_confidence_included : bool
             Whether scores are written where the format allows.
+        progress : ExportProgress | None, optional
+            Progress of the export, stopping it once cancelled; ``None`` follows nothing.
 
         Raises
         ------
@@ -50,6 +58,7 @@ class LabelAnnotationWriter:
         self._annotation_format: AnnotationFormat = annotation_format
         self._csv_layout: CsvLayout | None = csv_layout
         self._is_confidence_included: bool = is_confidence_included
+        self._progress: ExportProgress = progress or ExportProgress()
 
     def write(
         self, items: Sequence[ExportItem], pictures: PictureFiles, class_names: Sequence[str], directory: Path
@@ -77,9 +86,12 @@ class LabelAnnotationWriter:
         ------
         ValueError
             If the format cannot hold a name, or a written image would replace a source.
+        ExportCancelled
+            If the export was cancelled meanwhile.
         """
         annotations: list[ImageAnnotation] = []
         for item in items:
+            self._progress.check()
             picture_path: Path | None = pictures.path_of(item.frame_key)
             if picture_path is None:
                 continue
@@ -101,13 +113,14 @@ class LabelAnnotationWriter:
                     ),
                 )
             )
-        return self._writer().write(AnnotationDataset.from_images(annotations, class_names=class_names), directory)
+        dataset: AnnotationDataset = AnnotationDataset.from_images(annotations, class_names=class_names)
+        return self._writer(pictures.targets).write(dataset, directory)
 
-    def _writer(self) -> AnnotationWriter:
+    def _writer(self, targets: ExportTargets) -> AnnotationWriter:
         match self._annotation_format:
             case AnnotationFormat.CSV if self._csv_layout is not None:
                 return CsvWriter(self._csv_layout)
             case AnnotationFormat.HUGGING_FACE:
-                return HuggingFaceWriter(is_confidence_included=self._is_confidence_included)
+                return CancellableHuggingFaceWriter(self._is_confidence_included, targets, self._progress)
             case _:
                 return self._annotation_format.create_writer()

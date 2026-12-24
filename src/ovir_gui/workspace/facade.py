@@ -661,9 +661,14 @@ class Workspace:
         self._file_watch.start()
 
     def stop(self) -> None:
-        """Stop watching the files and preparing playable copies, and ask the worker to quit, without waiting."""
+        """
+        Stop watching the files and preparing playable copies, and ask a running export and the worker to quit.
+
+        Returns without waiting; the export removes the files it created.
+        """
         self._file_watch.stop()
         self._playback.stop()
+        self._exports.cancel()
         self._jobs.stop()
 
     def wait_until_stopped(self, timeout_seconds: float) -> bool:

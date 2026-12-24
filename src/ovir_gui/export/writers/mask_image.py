@@ -8,6 +8,7 @@ from PIL import Image
 from ...results import RecognizedInstance
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
+from ..progress import ExportProgress
 
 
 class MaskImageWriter:
@@ -21,6 +22,17 @@ class MaskImageWriter:
 
     MASK_DIRECTORY_NAME: ClassVar[str] = "masks"
     CLASSES_FILE_NAME: ClassVar[str] = "classes.txt"
+
+    def __init__(self, progress: ExportProgress | None = None) -> None:
+        """
+        Write as a part of an export.
+
+        Parameters
+        ----------
+        progress : ExportProgress | None, optional
+            Progress of the export, stopping it once cancelled; ``None`` follows nothing.
+        """
+        self._progress: ExportProgress = progress or ExportProgress()
 
     def write(
         self, items: Sequence[ExportItem], pictures: PictureFiles, class_names: Sequence[str], directory: Path
@@ -48,6 +60,8 @@ class MaskImageWriter:
         ------
         ValueError
             If more than 255 classes are exported.
+        ExportCancelled
+            If the export was cancelled meanwhile.
         """
         names: list[str] = list(class_names)
         for item in items:
@@ -60,6 +74,7 @@ class MaskImageWriter:
         mask_directory.mkdir(parents=True, exist_ok=True)
         written: list[Path] = []
         for item in items:
+            self._progress.check()
             if pictures.path_of(item.frame_key) is None:
                 continue
             width: int = item.result.image_size.width
@@ -70,6 +85,7 @@ class MaskImageWriter:
                 range(len(item.result.instances)), key=lambda index: item.result.instances[index].confidence
             )
             for index in order:
+                self._progress.check()
                 drawn: RecognizedInstance = item.result.instances[index]
                 if drawn.mask is None:
                     continue

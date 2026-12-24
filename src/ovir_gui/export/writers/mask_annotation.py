@@ -17,6 +17,8 @@ from segmentation_format import (
 from ...data_types import BoolArray, JsonValue
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
+from ..pictures.targets import ExportTargets
+from ..progress import ExportProgress
 from .cropped_mask_polygonizer import CroppedMaskPolygonizer
 
 
@@ -29,7 +31,9 @@ class MaskAnnotationWriter:
     one ``annotations.json`` with continuous ids, YOLO and LabelMe into one label file per picture.
     """
 
-    def __init__(self, annotation_format: AnnotationFormat, is_confidence_included: bool) -> None:
+    def __init__(
+        self, annotation_format: AnnotationFormat, is_confidence_included: bool, progress: ExportProgress | None = None
+    ) -> None:
         """
         Write one mask format.
 
@@ -39,9 +43,12 @@ class MaskAnnotationWriter:
             Mask format.
         is_confidence_included : bool
             Whether confidences are written where the format allows.
+        progress : ExportProgress | None, optional
+            Progress of the export, stopping it once cancelled; ``None`` follows nothing.
         """
         self._annotation_format: AnnotationFormat = annotation_format
         self._is_confidence_included: bool = is_confidence_included
+        self._progress: ExportProgress = progress or ExportProgress()
 
     def write(
         self, items: Sequence[ExportItem], pictures: PictureFiles, class_names: Sequence[str], directory: Path
@@ -69,6 +76,8 @@ class MaskAnnotationWriter:
         ------
         ValueError
             If a picture is named like the class list YOLO writes, or the format holds no instances.
+        ExportCancelled
+            If the export was cancelled meanwhile.
         """
         located: list[tuple[Path, ExportItem]] = []
         for item in items:
@@ -84,34 +93,44 @@ class MaskAnnotationWriter:
             case AnnotationFormat.COCO:
                 return self._write_coco(located, all_class_names, directory)
             case AnnotationFormat.YOLO:
-                return self._write_yolo(located, all_class_names, directory)
+                return self._write_yolo(located, all_class_names, pictures.targets, directory)
             case AnnotationFormat.LABELME:
-                return self._write_labelme(located, directory)
+                return self._write_labelme(located, pictures.targets, directory)
             case AnnotationFormat.SEMANTIC_MASK:
                 raise ValueError(f"{self._annotation_format.value} does not hold instances.")
 
     def _write_yolo(
-        self, located: Sequence[tuple[Path, ExportItem]], class_names: tuple[str, ...], directory: Path
+        self,
+        located: Sequence[tuple[Path, ExportItem]],
+        class_names: tuple[str, ...],
+        targets: ExportTargets,
+        directory: Path,
     ) -> tuple[Path, ...]:
         writer: YoloWriter = YoloWriter(
             is_confidence_included=self._is_confidence_included, polygonizer=CroppedMaskPolygonizer()
         )
         written: dict[Path, None] = {}
         for picture_path, item in located:
+            self._progress.check()
             image: ImageAnnotation = self._image(picture_path, item)
             dataset: AnnotationDataset = AnnotationDataset(images=(image,), class_names=class_names)
+            label_path: Path = targets.announce(writer.label_path(image, directory))
+            _ = targets.announce(writer.class_list_file.path(directory))
             # Checks the names and writes the class list; the lines of the instances follow one by one.
             written.update(dict.fromkeys(writer.write(dataset, directory)))
-            with writer.label_path(image, directory).open("w", encoding="utf-8", newline="\n") as label_file:
+            with label_path.open("w", encoding="utf-8", newline="\n") as label_file:
                 for instance in self._instances(item):
                     single: ImageAnnotation = replace(image, instances=(instance,))
                     label_file.writelines(f"{line}\n" for line in writer.build_lines(single, dataset))
         return tuple(written)
 
-    def _write_labelme(self, located: Sequence[tuple[Path, ExportItem]], directory: Path) -> tuple[Path, ...]:
+    def _write_labelme(
+        self, located: Sequence[tuple[Path, ExportItem]], targets: ExportTargets, directory: Path
+    ) -> tuple[Path, ...]:
         writer: LabelMeWriter = LabelMeWriter(polygonizer=CroppedMaskPolygonizer())
         written: dict[Path, None] = {}
         for picture_path, item in located:
+            self._progress.check()
             image: ImageAnnotation = self._image(picture_path, item)
             document: dict[str, JsonValue] = writer.build_document(image, directory)
             shapes: list[JsonValue] = []
@@ -122,7 +141,7 @@ class MaskAnnotationWriter:
                         shape["group_id"] = index
                     shapes.append(shape)
             document["shapes"] = shapes
-            target: Path = writer.label_path(image, directory)
+            target: Path = targets.announce(writer.label_path(image, directory))
             target.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
             written[target] = None
         return tuple(written)
@@ -139,6 +158,7 @@ class MaskAnnotationWriter:
             "categories"
         ]
         for picture_path, item in located:
+            self._progress.check()
             picture: ImageAnnotation = self._image(picture_path, item)
             image_id: int = len(images) + 1
             document: dict[str, JsonValue] = writer.build_document(AnnotationDataset((picture,), class_names))
@@ -163,10 +183,10 @@ class MaskAnnotationWriter:
         size: ImageSize = ImageSize(width=item.result.image_size.width, height=item.result.image_size.height)
         return ImageAnnotation(image_path=picture_path, image_size=size)
 
-    @staticmethod
-    def _instances(item: ExportItem) -> Iterator[InstanceAnnotation]:
+    def _instances(self, item: ExportItem) -> Iterator[InstanceAnnotation]:
         """Instances with their full-resolution masks, each built only when it is asked for."""
         for instance in item.result.instances:
+            self._progress.check()
             if instance.mask is None:
                 continue
             mask: BoolArray = instance.mask.dense(item.result.image_size.width, item.result.image_size.height)

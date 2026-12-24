@@ -7,20 +7,27 @@ from object_detection_format import (
     AnnotationDataset,
     AnnotationFormat,
     CocoWriter,
+    CreateMlWriter,
     ImageAnnotation,
     ImageSize,
+    LabelMeWriter,
     ObjectAnnotation,
+    PascalVocWriter,
     YoloWriter,
 )
 
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
+from ..pictures.targets import ExportTargets
+from ..progress import ExportProgress
 
 
 class BoxAnnotationWriter:
     """Writes the boxes of exported instances in a box format of ``object_detection_format``."""
 
-    def __init__(self, annotation_format: AnnotationFormat, is_confidence_included: bool) -> None:
+    def __init__(
+        self, annotation_format: AnnotationFormat, is_confidence_included: bool, progress: ExportProgress | None = None
+    ) -> None:
         """
         Write one box format.
 
@@ -30,9 +37,12 @@ class BoxAnnotationWriter:
             Box format.
         is_confidence_included : bool
             Whether confidences are written where the format allows.
+        progress : ExportProgress | None, optional
+            Progress of the export, stopping it once cancelled; ``None`` follows nothing.
         """
         self._annotation_format: AnnotationFormat = annotation_format
         self._is_confidence_included: bool = is_confidence_included
+        self._progress: ExportProgress = progress or ExportProgress()
 
     def write(
         self, items: Sequence[ExportItem], pictures: PictureFiles, class_names: Sequence[str], directory: Path
@@ -60,9 +70,12 @@ class BoxAnnotationWriter:
         ------
         ValueError
             If a picture is named like the class list YOLO writes.
+        ExportCancelled
+            If the export was cancelled meanwhile.
         """
         annotations: list[ImageAnnotation] = []
         for item in items:
+            self._progress.check()
             picture_path: Path | None = pictures.path_of(item.frame_key)
             if picture_path is None:
                 continue
@@ -87,22 +100,42 @@ class BoxAnnotationWriter:
             case AnnotationFormat.COCO:
                 return CocoWriter(is_confidence_included=self._is_confidence_included).write(dataset, directory)
             case AnnotationFormat.YOLO:
-                return self._write_yolo(dataset, directory)
-            case _:
-                return self._annotation_format.create_writer().write(dataset, directory)
+                return self._write_yolo(dataset, pictures.targets, directory)
+            case AnnotationFormat.LABELME:
+                return self._write_per_picture(LabelMeWriter(), dataset, pictures.targets, directory)
+            case AnnotationFormat.PASCAL_VOC:
+                return self._write_per_picture(PascalVocWriter(), dataset, pictures.targets, directory)
+            case AnnotationFormat.CREATEML:
+                return CreateMlWriter().write(dataset, directory)
 
-    def _write_yolo(self, dataset: AnnotationDataset, directory: Path) -> tuple[Path, ...]:
+    def _write_per_picture(
+        self,
+        writer: LabelMeWriter | PascalVocWriter,
+        dataset: AnnotationDataset,
+        targets: ExportTargets,
+        directory: Path,
+    ) -> tuple[Path, ...]:
+        written: list[Path] = []
+        for image in dataset.images:
+            self._progress.check()
+            label_path: Path = targets.announce(writer.label_path(image, directory))
+            writer.write_label(image, dataset, label_path)
+            written.append(label_path)
+        return tuple(written)
+
+    def _write_yolo(self, dataset: AnnotationDataset, targets: ExportTargets, directory: Path) -> tuple[Path, ...]:
         # YoloWriter.write uses the encoding of the system, which cannot hold every class name on Windows.
         writer: YoloWriter = YoloWriter(is_confidence_included=self._is_confidence_included)
         class_path: Path = directory / writer.class_file_name
         written: list[Path] = []
         for image in dataset.images:
+            self._progress.check()
             label_path: Path = writer.label_path(image, directory)
             if label_path.name.casefold() == writer.class_file_name.casefold():
                 raise ValueError(f"the labels of {image.image_path.name} would replace {writer.class_file_name}.")
-            self._write_lines(writer.build_lines(image, dataset), label_path)
+            self._write_lines(writer.build_lines(image, dataset), targets.announce(label_path))
             written.append(label_path)
-        self._write_lines(dataset.class_names, class_path)
+        self._write_lines(dataset.class_names, targets.announce(class_path))
         return (*written, class_path)
 
     @staticmethod

@@ -129,13 +129,13 @@ class ResultExporter:
                 pictures.prepare(frame_keys, export_format.picture_identity, Path(temporary))
                 pictures.skip_missing()
                 progress.begin("Writing labels", None)
-                written.extend(self._write_format(items, task, options, class_names, pictures))
+                written.extend(self._write_format(items, task, options, class_names, pictures, progress))
         else:
             if export_format.is_picture_file_needed:
                 pictures.prepare(frame_keys, export_format.picture_identity, directory)
             written.extend(pictures.written_paths)
             progress.begin("Writing labels", None)
-            written.extend(self._write_format(items, task, options, class_names, pictures))
+            written.extend(self._write_format(items, task, options, class_names, pictures, progress))
         exported: list[ExportItem] = [item for item in items if item.frame_key not in pictures.skipped_keys]
         annotated_count: int | None = None
         if options.is_annotated_image_saved:
@@ -149,6 +149,8 @@ class ResultExporter:
             )
             written.extend(video_paths)
             annotated_count = (annotated_count or 0) + len(video_paths)
+        # A cancel arriving while the last file was written must not end as a finished export.
+        progress.check()
         return ExportReport(
             format_name=export_format.label,
             output_directory=directory,
@@ -205,11 +207,11 @@ class ResultExporter:
         frame_keys: list[FrameKey] = [item.frame_key for item in items]
         if not export_format.is_picture_copied:
             pictures.plan(frame_keys, export_format.picture_identity, options.output_directory)
-            return self._write_format(items, task, options, class_names, pictures)
+            return self._write_format(items, task, options, class_names, pictures, ExportProgress())
         with tempfile.TemporaryDirectory(prefix="ovir_export_") as temporary:
             pictures.prepare(frame_keys, export_format.picture_identity, Path(temporary))
             pictures.skip_missing()
-            return self._write_format(items, task, options, class_names, pictures)
+            return self._write_format(items, task, options, class_names, pictures, ExportProgress())
 
     @staticmethod
     def _require_exportable(items: Sequence[ExportItem], task: RecognitionTask, options: ExportOptions) -> None:
@@ -225,14 +227,19 @@ class ResultExporter:
         options: ExportOptions,
         class_names: Sequence[str],
         pictures: PictureFiles,
+        progress: ExportProgress,
     ) -> tuple[Path, ...]:
         directory: Path = options.output_directory
         is_confidence_included: bool = options.is_confidence_included
         match options.export_format:
             case ExportFormat.CSV:
-                return (TableExportWriter(is_confidence_included).write_csv(items, task, class_names, directory),)
+                return (
+                    TableExportWriter(is_confidence_included, progress).write_csv(items, task, class_names, directory),
+                )
             case ExportFormat.JSON:
-                return (TableExportWriter(is_confidence_included).write_json(items, task, class_names, directory),)
+                return (
+                    TableExportWriter(is_confidence_included, progress).write_json(items, task, class_names, directory),
+                )
             case (
                 ExportFormat.COCO
                 | ExportFormat.YOLO
@@ -243,14 +250,14 @@ class ResultExporter:
                 box_format: BoxAnnotationFormat | None = options.export_format.box_annotation_format
                 if box_format is None:
                     raise ValueError(f"{options.export_format.label} has no box writer.")
-                return BoxAnnotationWriter(box_format, is_confidence_included).write(
+                return BoxAnnotationWriter(box_format, is_confidence_included, progress).write(
                     items, pictures, class_names, directory
                 )
             case ExportFormat.COCO_SEGMENTATION | ExportFormat.YOLO_SEGMENTATION | ExportFormat.LABELME_SEGMENTATION:
                 mask_format: MaskAnnotationFormat | None = options.export_format.mask_annotation_format
                 if mask_format is None:
                     raise ValueError(f"{options.export_format.label} has no mask writer.")
-                return MaskAnnotationWriter(mask_format, is_confidence_included).write(
+                return MaskAnnotationWriter(mask_format, is_confidence_included, progress).write(
                     items, pictures, class_names, directory
                 )
             case (
@@ -264,12 +271,12 @@ class ResultExporter:
                 if label_format is None:
                     raise ValueError(f"{options.export_format.label} has no classification writer.")
                 return LabelAnnotationWriter(
-                    label_format, options.export_format.csv_layout, is_confidence_included
+                    label_format, options.export_format.csv_layout, is_confidence_included, progress
                 ).write(items, pictures, class_names, directory)
             case ExportFormat.MASK_PNG:
-                return MaskImageWriter().write(items, pictures, class_names, directory)
+                return MaskImageWriter(progress).write(items, pictures, class_names, directory)
             case ExportFormat.CLASS_FOLDERS:
-                return ClassFolderWriter().write(items, pictures, directory)
+                return ClassFolderWriter(progress).write(items, pictures, directory)
             case ExportFormat.CROPPED_OBJECTS:
                 return CroppedObjectWriter(options.crop_options, is_confidence_included).write(
                     items, pictures, directory

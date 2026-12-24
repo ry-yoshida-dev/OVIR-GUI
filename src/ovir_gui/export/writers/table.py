@@ -8,6 +8,7 @@ from ...data_types import JsonValue
 from ...results import RecognitionTask
 from ..finding_cells import FindingCells
 from ..pictures.item import ExportItem
+from ..progress import ExportProgress
 
 
 class TableExportWriter:
@@ -23,7 +24,7 @@ class TableExportWriter:
     JSON_NAME: ClassVar[str] = "results.json"
     LABEL_SEPARATOR: ClassVar[str] = ";"
 
-    def __init__(self, is_confidence_included: bool) -> None:
+    def __init__(self, is_confidence_included: bool, progress: ExportProgress | None = None) -> None:
         """
         Write tables with or without confidences.
 
@@ -31,8 +32,11 @@ class TableExportWriter:
         ----------
         is_confidence_included : bool
             Whether confidences and scores are written.
+        progress : ExportProgress | None, optional
+            Progress of the export, stopping it once cancelled; ``None`` follows nothing.
         """
         self._is_confidence_included: bool = is_confidence_included
+        self._progress: ExportProgress = progress or ExportProgress()
 
     def write_csv(
         self, items: Sequence[ExportItem], task: RecognitionTask, class_names: Sequence[str], directory: Path
@@ -55,6 +59,11 @@ class TableExportWriter:
         -------
         Path
             Written file.
+
+        Raises
+        ------
+        ExportCancelled
+            If the export was cancelled meanwhile.
         """
         directory.mkdir(parents=True, exist_ok=True)
         rows: list[list[str]] = (
@@ -88,11 +97,17 @@ class TableExportWriter:
         -------
         Path
             Written file.
+
+        Raises
+        ------
+        ExportCancelled
+            If the export was cancelled meanwhile.
         """
         directory.mkdir(parents=True, exist_ok=True)
         classes: tuple[str, ...] = self._with_result_classes(items, class_names)
         pictures: list[JsonValue] = []
         for item in items:
+            self._progress.check()
             entry: dict[str, JsonValue] = {
                 "media": str(item.frame_key.path),
                 "frame": item.frame_key.frame_index,
@@ -134,8 +149,16 @@ class TableExportWriter:
             pictures.append(entry)
         document: dict[str, JsonValue] = {"task": task.value, "classes": list(classes), "pictures": pictures}
         target: Path = directory / self.JSON_NAME
-        target.write_text(json.dumps(document, ensure_ascii=False, indent=1), encoding="utf-8")
+        target.write_text(self._indented(document), encoding="utf-8")
         return target
+
+    def _indented(self, document: dict[str, JsonValue]) -> str:
+        # Indenting is the slow part of a large document, so it can be stopped as well.
+        chunks: list[str] = []
+        for chunk in json.JSONEncoder(ensure_ascii=False, indent=1).iterencode(document):
+            self._progress.check()
+            chunks.append(chunk)
+        return "".join(chunks)
 
     def _label_rows(self, items: Sequence[ExportItem], class_names: Sequence[str]) -> list[list[str]]:
         header: list[str] = ["media", "frame", "seconds", "labels"]
@@ -143,6 +166,7 @@ class TableExportWriter:
             header.extend(f"score:{name}" for name in class_names)
         rows: list[list[str]] = [header]
         for item in items:
+            self._progress.check()
             row: list[str] = [
                 *FindingCells.picture(item.frame_key, item.seconds),
                 self.LABEL_SEPARATOR.join(item.labels),
@@ -160,6 +184,7 @@ class TableExportWriter:
         header.extend(["x_min", "y_min", "x_max", "y_max", "area"])
         rows: list[list[str]] = [header]
         for item in items:
+            self._progress.check()
             for index in range(len(item.result.instances)):
                 cells: FindingCells = FindingCells(item.frame_key, item.seconds, item.result.finding_of(index))
                 row: list[str] = list(cells.leading)

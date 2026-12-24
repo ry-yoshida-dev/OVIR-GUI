@@ -5,14 +5,17 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pytest
+from counted_cancel_progress import CountedCancelProgress
 from PIL import Image
 
 from ovir_gui.data_types import ImageSize
 from ovir_gui.export import (
     CropOptions,
+    ExportCancelled,
     ExportFormat,
     ExportItem,
     ExportOptions,
+    ExportProgress,
     ExportReport,
     LabelPreview,
     LabelPreviewer,
@@ -95,6 +98,7 @@ class TestExportPictures:
         task: RecognitionTask,
         directory: Path,
         is_annotated: bool = False,
+        progress: ExportProgress | None = None,
     ) -> ExportReport:
         media: dict[Path, MediaItem] = {
             key.path: MediaItem.open(key.path) if key.frame_index is not None else MediaItem.image(key.path)
@@ -107,7 +111,7 @@ class TestExportPictures:
             is_annotated_video_saved=is_annotated and any(key.frame_index is not None for key in keys),
         )
         return ResultExporter(media, {"車": "#ff0000"}, True).write(
-            [cls._item(key, task) for key in keys], task, options, CLASS_NAMES
+            [cls._item(key, task) for key in keys], task, options, CLASS_NAMES, progress
         )
 
     @staticmethod
@@ -173,6 +177,28 @@ class TestExportPictures:
         keys: list[FrameKey] = [FrameKey(self._image(tmp_path / name / "0001.jpg")) for name in ("cam1", "cam2")]
         _ = self._export(keys, export_format, task, tmp_path / "out")
         assert expected <= set(self._contents(tmp_path / "out"))
+
+    @pytest.mark.parametrize("export_format", list(ExportFormat))
+    def test_cancel_stops_the_labels_and_removes_what_was_written(
+        self, export_format: ExportFormat, tmp_path: Path
+    ) -> None:
+        keys: list[FrameKey] = [FrameKey(self._image(tmp_path / f"{index}.jpg")) for index in range(3)]
+        task: RecognitionTask = sorted(export_format.tasks, key=str)[-1]
+        cancelled_count: int = 0
+        for allowed_count in range(1000):
+            progress: CountedCancelProgress = CountedCancelProgress("Writing labels", allowed_count)
+            output: Path = tmp_path / f"out{allowed_count}"
+            try:
+                _ = self._export(keys, export_format, task, output, progress=progress)
+            except ExportCancelled as cancelled:
+                cancelled_count += 1
+                assert cancelled.replaced_count == 0
+                assert not output.exists()
+            else:
+                assert not progress.is_cancelled
+                break
+        # The start of the stage, every picture and the end of the export.
+        assert cancelled_count >= len(keys) + 1
 
     def test_names_avoid_every_other_picture(self) -> None:
         keys: list[FrameKey] = [
