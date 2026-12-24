@@ -27,6 +27,8 @@ export interface MediaEntry {
   readonly description: string;
   readonly frame_count: number | null;
   readonly fps: number | null;
+  /** False when the frames of a video are shown at uneven times, which `FrameTimesPayload` tells. */
+  readonly is_frame_rate_constant: boolean;
   // Changes whenever the file changes; null when the file cannot be inspected.
   readonly version: string | null;
   // Changes whenever the shown results of a video do; null for an image.
@@ -43,6 +45,8 @@ export interface CurrentPicture {
   readonly height: number | null;
   readonly frame_count: number | null;
   readonly fps: number | null;
+  /** False when the frames of a video are shown at uneven times, which `FrameTimesPayload` tells. */
+  readonly is_frame_rate_constant: boolean;
   readonly playback: PlaybackValue;
   readonly timestamp: string | null;
   readonly is_sampled: boolean;
@@ -578,6 +582,12 @@ export interface ResultsUpdate extends ResultsPayload {
   readonly since: string | null;
   /** Open files in list order, which orders the pictures; `null` with only the changed pictures. */
   readonly paths: readonly string[] | null;
+}
+
+/** Times of the frames of a video whose frame rate varies. */
+export interface FrameTimesPayload {
+  /** Seconds from the first frame, one per frame. */
+  readonly seconds: readonly number[];
 }
 
 export interface TimelinePayload {

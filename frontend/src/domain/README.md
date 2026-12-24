@@ -35,6 +35,7 @@ Pure TypeScript logic without React: computations, formatting and data models us
 | [findingPainter.ts](findingPainter.ts) | Draws findings of a video frame on a canvas. |
 | [followingValue.ts](followingValue.ts) | Holds back the loaded results until the loaded state is at least as new. |
 | [frameResultIndex.ts](frameResultIndex.ts) | Index of video frame results by frame number. |
+| [frameTimes.ts](frameTimes.ts) | When each frame of a video is shown, evenly spaced or not. |
 | [frameView.ts](frameView.ts) | View model of a frame's findings and class colors. |
 | [galleryGroups.ts](galleryGroups.ts) | Grouping and sorting of classification gallery pictures. |
 | [galleryLayout.ts](galleryLayout.ts) | Columns and row heights of a gallery. |

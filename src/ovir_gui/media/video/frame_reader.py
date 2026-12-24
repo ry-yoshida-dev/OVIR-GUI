@@ -10,6 +10,7 @@ from time_series_iterator import IndexBase, VideoBackend, VideoIterationParamete
 
 from ...data_types import UInt8Array
 from .info import VideoInfo
+from .timed_frame_reader import TimedFrameReader
 
 
 class VideoFrameReader:
@@ -18,7 +19,8 @@ class VideoFrameReader:
 
     Frames are addressed by zero-based index, which is the time id of an iterator with ``IndexBase.ZERO``. Reading
     several frames streams through the video once with the largest stride that reaches every requested frame, skipping
-    the frames in between without decoding them, so a sampled video is read at the cost of its samples.
+    the frames in between without decoding them, so a sampled video is read at the cost of its samples. Frames that are
+    not evenly spaced in time are found by their time instead.
     """
 
     def __init__(self, path: Path, video: VideoInfo) -> None:
@@ -56,6 +58,10 @@ class VideoFrameReader:
         """
         wanted: list[int] = sorted({index for index in frame_indices if 0 <= index < self._video.frame_count})
         if not wanted:
+            return
+        if self._video.frame_seconds is not None:
+            for frame_index, pixels in TimedFrameReader(self._path, self._video.frame_seconds).read(wanted):
+                yield frame_index, self._to_image(pixels)
             return
         step: int = self._stride_of(wanted)
         iterator: VideoIterator = VideoIterator(
@@ -105,6 +111,10 @@ class VideoFrameReader:
         """
         if not 0 <= frame_index < self._video.frame_count:
             raise ValueError(f"frame {frame_index} lies outside the {self._video.frame_count} frames.")
+        if self._video.frame_seconds is not None:
+            for _, image in self.read([frame_index]):
+                return image
+            raise ValueError(f"frame {frame_index} of {self._path.name} cannot be decoded.")
         iterator: VideoIterator = VideoIterator(
             paths=[str(self._path)], params=self._parameters(frame_index, frame_index, 1)
         )

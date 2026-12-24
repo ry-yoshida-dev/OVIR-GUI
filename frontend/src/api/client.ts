@@ -11,6 +11,7 @@ import {
   isExportPlan,
   isFolderEntryCount,
   isFramePayload,
+  isFrameTimes,
   isHubLogin,
   isLabelPreview,
   isObjectDocument,
@@ -40,6 +41,7 @@ import type {
   ExportPreviewRequest,
   ExportRequest,
   FramePayload,
+  FrameTimesPayload,
   HubLoginPayload,
   InferenceModeValue,
   LabelModeValue,
@@ -257,6 +259,8 @@ export const api = {
       form,
     );
   },
+  frameTimes: (path: string, version: string | null): Promise<FrameTimesPayload> =>
+    get(`/api/media/frame-times?${query({ path, ...versionQuery(version) })}`, isFrameTimes),
   closedUploads: (): Promise<ClosedUploadsPayload> => get("/api/uploads/closed", isClosedUploads),
   deleteClosedUploads: (): Promise<void> => post("/api/uploads/closed/delete"),
   missingFiles: (): Promise<MissingFilesPayload> => get("/api/results/missing", isMissingFiles),

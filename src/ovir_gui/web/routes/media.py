@@ -7,7 +7,7 @@ from fastapi import APIRouter, File, Header, Query, Response, UploadFile
 from fastapi.responses import FileResponse
 
 from ...data_types import JsonObject
-from ...media import InferenceMode, MediaItem
+from ...media import InferenceMode, MediaItem, VideoInfo
 from ...workspace import ClosedUploads, MissingFileResults, MissingFileSelection, UploadSelection, Workspace
 from ..context import WebContext
 from ..previews.cache import PicturePreviewCache
@@ -30,11 +30,12 @@ class MediaRoutes:
     Requests about images and videos.
 
     They open, close, show and upload media, delete the uploads no task has open and the results of missing files, serve
-    previews, the video files played in the browser and their playable copies, and set video sampling, background
-    recognition and server folder listings.
+    previews, frame times, the video files played in the browser and their playable copies, and set video sampling,
+    background recognition and server folder listings.
     """
 
     VIDEO_CACHE_CONTROL: ClassVar[str] = "private, no-cache"
+    VERSIONED_CACHE_CONTROL: ClassVar[str] = "private, max-age=86400"
     SHOWN_FOLDER_COUNT: ClassVar[int] = 3
     FALLBACK_VIDEO_MEDIA_TYPE: ClassVar[str] = "application/octet-stream"
 
@@ -183,6 +184,13 @@ class MediaRoutes:
             if_none_match: Annotated[str | None, Header()] = None,
         ) -> Response:
             return await self._picture_response(path, frame, v, max_side, if_none_match)
+
+        @router.get("/media/frame-times")
+        async def frame_times(path: str, response: Response, v: str | None = None) -> JsonObject:
+            video: VideoInfo = context.workspace.media_item(Path(path)).video_info
+            if v:
+                response.headers["Cache-Control"] = self.VERSIONED_CACHE_CONTROL
+            return {"seconds": [round(video.seconds_of(index), 6) for index in range(video.frame_count)]}
 
         @router.post("/media/playback")
         async def prepare_playback(body: PathBody) -> JsonObject:

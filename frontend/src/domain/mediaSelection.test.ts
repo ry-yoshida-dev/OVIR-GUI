@@ -16,6 +16,7 @@ function mediaEntry(path: string): MediaEntry {
     description: "",
     frame_count: null,
     fps: null,
+    is_frame_rate_constant: true,
     version: null,
   };
 }

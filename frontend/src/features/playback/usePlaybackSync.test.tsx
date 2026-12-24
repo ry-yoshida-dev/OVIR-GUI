@@ -17,6 +17,7 @@ function video(path: string, frame: number): CurrentPicture {
     height: 48,
     frame_count: 50,
     fps: 10,
+    is_frame_rate_constant: true,
     playback: "ready",
     timestamp: null,
     is_sampled: true,

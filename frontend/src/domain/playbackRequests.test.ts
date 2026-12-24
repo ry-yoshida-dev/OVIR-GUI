@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CurrentPicture } from "@/api/types";
+import { FrameTimes } from "@/domain/frameTimes";
 import {
   isInferAllLive,
   isPlaybackFollowed,
@@ -12,6 +13,7 @@ import {
 
 const VIDEO = "/media/clip.mp4";
 const OTHER = "/media/other.mp4";
+const TIMES = new FrameTimes(100, 10);
 
 function after(...actions: readonly PlaybackRequestAction[]): PlaybackRequests {
   return actions.reduce(playbackRequestsReducer, NO_PLAYBACK_REQUESTS);
@@ -32,6 +34,7 @@ function video(frame: number): CurrentPicture {
     height: 48,
     frame_count: 100,
     fps: 10,
+    is_frame_rate_constant: true,
     playback: "ready",
     timestamp: "0:00.000",
     is_sampled: true,
@@ -125,21 +128,21 @@ describe("followed playback", () => {
 
 describe("shownPicture", () => {
   it("shows the pending frame of the shown video with its timestamp and sampling", () => {
-    expect(shownPicture(video(0), { path: VIDEO, frame: 25 }, 5)).toEqual({
+    expect(shownPicture(video(0), { path: VIDEO, frame: 25 }, 5, TIMES)).toEqual({
       ...video(0),
       frame: 25,
       timestamp: "0:02.500",
       is_sampled: true,
     });
-    expect(shownPicture(video(0), { path: VIDEO, frame: 26 }, 5)?.is_sampled).toBe(false);
+    expect(shownPicture(video(0), { path: VIDEO, frame: 26 }, 5, TIMES)?.is_sampled).toBe(false);
   });
 
   it("shows the server's picture for another file, an image or nothing pending", () => {
     const current = video(3);
-    expect(shownPicture(current, null, 1)).toBe(current);
-    expect(shownPicture(current, { path: OTHER, frame: 9 }, 1)).toBe(current);
+    expect(shownPicture(current, null, 1, TIMES)).toBe(current);
+    expect(shownPicture(current, { path: OTHER, frame: 9 }, 1, TIMES)).toBe(current);
     const image: CurrentPicture = { ...current, kind: "image", frame: null };
-    expect(shownPicture(image, { path: VIDEO, frame: 9 }, 1)).toBe(image);
-    expect(shownPicture(null, { path: VIDEO, frame: 9 }, 1)).toBeNull();
+    expect(shownPicture(image, { path: VIDEO, frame: 9 }, 1, TIMES)).toBe(image);
+    expect(shownPicture(null, { path: VIDEO, frame: 9 }, 1, TIMES)).toBeNull();
   });
 });

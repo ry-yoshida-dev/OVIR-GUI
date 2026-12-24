@@ -39,6 +39,7 @@ const isMediaEntry = objectOf<Api.MediaEntry>({
   description: isString,
   frame_count: isNullableNumber,
   fps: isNullableNumber,
+  is_frame_rate_constant: isBoolean,
   version: isNullableString,
   results_revision: isNullableString,
 });
@@ -53,6 +54,7 @@ const isCurrentPicture = objectOf<Api.CurrentPicture>({
   height: isNullableNumber,
   frame_count: isNullableNumber,
   fps: isNullableNumber,
+  is_frame_rate_constant: isBoolean,
   playback: oneOf("none", "preparing", "ready", "failed"),
   timestamp: isNullableString,
   is_sampled: isBoolean,
@@ -558,6 +560,8 @@ export const isClosedUploads = objectOf<Api.ClosedUploadsPayload>({
   size_bytes: isNumber,
   is_closing_undoable: isBoolean,
 });
+
+export const isFrameTimes = objectOf<Api.FrameTimesPayload>({ seconds: isNumbers });
 
 export const isMissingFiles = objectOf<Api.MissingFilesPayload>({
   serial: isNumber,

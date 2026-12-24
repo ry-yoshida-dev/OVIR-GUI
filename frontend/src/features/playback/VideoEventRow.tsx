@@ -1,12 +1,13 @@
 import { memo, type ReactNode } from "react";
 import { onPressKeys } from "@/behaviors/pressKeys";
+import type { FrameTimes } from "@/domain/frameTimes";
 import type { VideoEvent } from "@/domain/videoEvents";
 import { formatSeconds } from "@/domain/videoTime";
 
 interface VideoEventRowProps {
   readonly event: VideoEvent;
   readonly height: number;
-  readonly fps: number;
+  readonly frameTimes: FrameTimes;
   readonly color: string;
   readonly isActive: boolean;
   readonly onHoverClass: (className: string | null) => void;
@@ -19,12 +20,14 @@ interface VideoEventRowProps {
 export const VideoEventRow = memo(function VideoEventRow({
   event,
   height,
-  fps,
+  frameTimes,
   color,
   isActive,
   onHoverClass,
   onSeek,
 }: VideoEventRowProps): ReactNode {
+  const startSeconds = frameTimes.secondsOf(event.startFrame);
+  const endSeconds = frameTimes.secondsOf(event.shownEndFrame);
   const seekToStart = () => onSeek(event.startFrame, true);
   const seekToPeak = () => onSeek(event.peakFrame, true);
   return (
@@ -42,9 +45,9 @@ export const VideoEventRow = memo(function VideoEventRow({
         <span className="swatch event-swatch" style={{ background: color }} />
         {event.className}
       </td>
-      <td className="mono">{formatSeconds(event.startFrame / fps)}</td>
-      <td className="mono">{formatSeconds(event.shownEndFrame / fps)}</td>
-      <td className="mono number">{((event.shownEndFrame - event.startFrame) / fps).toFixed(1)}s</td>
+      <td className="mono">{formatSeconds(startSeconds)}</td>
+      <td className="mono">{formatSeconds(endSeconds)}</td>
+      <td className="mono number">{(endSeconds - startSeconds).toFixed(1)}s</td>
       <td
         className="mono number link"
         tabIndex={0}

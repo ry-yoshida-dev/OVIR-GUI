@@ -1,5 +1,6 @@
 import { memo, type ReactNode, useEffect, useState } from "react";
 import { useVisibleRows } from "@/behaviors/useVisibleRows";
+import type { FrameTimes } from "@/domain/frameTimes";
 import { type ClassColors, classColorOf } from "@/domain/frameView";
 import type { VideoEvent } from "@/domain/videoEvents";
 import { scrollTopShowing } from "@/domain/visibleRows";
@@ -10,7 +11,7 @@ import { VideoEventRow } from "./VideoEventRow";
 interface VideoEventTableProps {
   readonly events: readonly VideoEvent[];
   readonly playhead: Playhead | null;
-  readonly fps: number;
+  readonly frameTimes: FrameTimes;
   readonly classColors: ClassColors;
   readonly isFollowing: boolean;
   readonly onHoverClass: (className: string | null) => void;
@@ -26,7 +27,7 @@ const OVERSCAN = 12;
 export const VideoEventTable = memo(function VideoEventTable({
   events,
   playhead,
-  fps,
+  frameTimes,
   classColors,
   isFollowing,
   onHoverClass,
@@ -84,7 +85,7 @@ export const VideoEventTable = memo(function VideoEventTable({
               key={event.key}
               event={event}
               height={ROW_HEIGHT}
-              fps={fps}
+              frameTimes={frameTimes}
               color={classColorOf(classColors, event.className)}
               isActive={active.has(event.key)}
               onHoverClass={onHoverClass}

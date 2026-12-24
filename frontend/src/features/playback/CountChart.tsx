@@ -1,5 +1,6 @@
 import { type CSSProperties, memo, type ReactNode, useMemo, useRef, useState } from "react";
 import { usePointerDrag } from "@/behaviors/usePointerDrag";
+import type { FrameTimes } from "@/domain/frameTimes";
 import { type ClassColors, classColorOf } from "@/domain/frameView";
 import { countPathsOf } from "@/domain/countPaths";
 import { countTicksOf } from "@/domain/countTicks";
@@ -9,7 +10,7 @@ import { formatSeconds, frameAtRatio, tickSecondsOf } from "@/domain/videoTime";
 interface CountChartProps {
   readonly summary: VideoEventSummary;
   readonly frameCount: number;
-  readonly fps: number;
+  readonly frameTimes: FrameTimes;
   readonly classColors: ClassColors;
   readonly hiddenClasses: ReadonlySet<string>;
   readonly focusedClass: string | null;
@@ -70,7 +71,7 @@ function nearestPositionOf(sampleFrames: readonly number[], frame: number): numb
 export const CountChart = memo(function CountChart({
   summary,
   frameCount,
-  fps,
+  frameTimes,
   classColors,
   hiddenClasses,
   focusedClass,
@@ -83,7 +84,7 @@ export const CountChart = memo(function CountChart({
   const plot = useRef<HTMLDivElement>(null);
   const [hoverPosition, setHoverPosition] = useState<number | null>(null);
   const { tracks, events, sampleFrames, sampleEndFrames } = summary;
-  const durationSeconds = frameCount / fps;
+  const { durationSeconds } = frameTimes;
   const xOf = (frame: number): number => (frame / frameCount) * PLOT_WIDTH;
   const scale = useMemo(() => scaleOf(Math.max(0, ...tracks.map((track) => track.peakCount))), [tracks]);
   const paths = useMemo(
@@ -133,7 +134,7 @@ export const CountChart = memo(function CountChart({
       <div className="track-corner" />
       <div className="track-ruler">
         {tickSecondsOf(durationSeconds).map((seconds) => (
-          <span key={seconds} style={{ left: `${(seconds / durationSeconds) * 100}%` }}>
+          <span key={seconds} style={{ left: `${(frameTimes.frameAt(seconds) / frameCount) * 100}%` }}>
             {formatSeconds(seconds)}
           </span>
         ))}
@@ -271,7 +272,7 @@ export const CountChart = memo(function CountChart({
             style={{ left: `${hoverRatio * 100}%` }}
           >
             <div className="chart-tooltip-time mono">
-              {formatSeconds(hoverFrame / fps)} · #{hoverFrame}
+              {formatSeconds(frameTimes.secondsOf(hoverFrame))} · #{hoverFrame}
             </div>
             {tooltipRows.length === 0 ? (
               <div className="muted">nothing kept</div>

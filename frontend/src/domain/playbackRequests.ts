@@ -1,4 +1,5 @@
 import type { CurrentPicture } from "@/api/types";
+import type { FrameTimes } from "@/domain/frameTimes";
 import { formatSeconds } from "@/domain/videoTime";
 
 /** A frame picked in the browser that the server has not shown yet. */
@@ -55,7 +56,6 @@ export const NO_PLAYBACK_REQUESTS: PlaybackRequests = {
   serial: 0,
 };
 
-const FALLBACK_FRAMES_PER_SECOND = 30;
 const TIMESTAMP_FRACTION_DIGITS = 3;
 
 function observedLive(live: LiveRequest | null, path: string | null, isRecognitionRunning: boolean): LiveRequest | null {
@@ -138,15 +138,15 @@ export function shownPicture(
   serverCurrent: CurrentPicture | null,
   pendingFrame: FrameRequest | null,
   frameStep: number,
+  frameTimes: FrameTimes,
 ): CurrentPicture | null {
   if (serverCurrent === null) return null;
   if (pendingFrame === null || pendingFrame.path !== serverCurrent.path || serverCurrent.kind !== "video")
     return serverCurrent;
-  const fps = serverCurrent.fps ?? FALLBACK_FRAMES_PER_SECOND;
   return {
     ...serverCurrent,
     frame: pendingFrame.frame,
-    timestamp: formatSeconds(pendingFrame.frame / fps, TIMESTAMP_FRACTION_DIGITS),
+    timestamp: formatSeconds(frameTimes.secondsOf(pendingFrame.frame), TIMESTAMP_FRACTION_DIGITS),
     is_sampled: pendingFrame.frame % frameStep === 0,
   };
 }

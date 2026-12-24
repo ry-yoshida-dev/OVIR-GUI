@@ -15,7 +15,7 @@ Pytest suite of `ovir_gui`. It runs without model weights: `FakeRecognizerSessio
 | [fake_recognizer_session.py](./fake_recognizer_session.py) | `FakeRecognizerSession`: deterministic detection and classification results without loading weights. |
 | [golden_snapshot.py](./golden_snapshot.py) | `GoldenSnapshot`: compares API documents with the files recorded under `golden/` (`OVIR_GUI_UPDATE_GOLDEN=1` records them again). |
 | [golden/](./golden) | API documents recorded for `GoldenSnapshot`. |
-| [saved_data/](./saved_data) | Files saved by earlier versions, e.g. the results archive of version 4. |
+| [saved_data/](./saved_data) | Files saved by earlier versions, e.g. the results archive of version 4, and a short video whose frame rate varies. |
 | [held_recognizer_session.py](./held_recognizer_session.py) | `HeldRecognizerSession`: fake session whose recognitions wait for the test, fail for chosen models or pictures, and can fake a GPU running out of memory above a number of pictures. |
 | [manual_scheduled_call.py](./manual_scheduled_call.py) | `ManualScheduledCall`: handle of a delayed callback of `ManualTaskScheduler`. |
 | [manual_task_scheduler.py](./manual_task_scheduler.py) | `ManualTaskScheduler`: task scheduler whose delayed calls and blocking work run when the test says so. |
@@ -99,6 +99,7 @@ Pytest suite of `ovir_gui`. It runs without model weights: `FakeRecognizerSessio
 | [test_saved_results.py](./test_saved_results.py) | `TestSavedResults`: saved results are read when their file is opened, those of other files stay on disk untouched, and those of files that no longer exist are deleted once confirmed. |
 | [test_store_round_trips.py](./test_store_round_trips.py) | `TestStoreRoundTrips`: the session, class minimums, duplicate suppression and results read back what they wrote; results of unreachable media survive a save, results of changed media are dropped, and an unreadable archive or results folder is set aside. |
 | [test_upload_store.py](./test_upload_store.py) | `TestUploadStore`: uploads are streamed to disk, identical content reuses its copy and other content is numbered, partial files are not listed, and deleting removes emptied folders but nothing outside. |
+| [test_varying_frame_rate.py](./test_varying_frame_rate.py) | `TestVaryingFrameRate`: frames of a video whose frame rate varies are read and timed as they are shown, wherever reading starts, and the browser is told the times. |
 | [test_weights_access_wait.py](./test_weights_access_wait.py) | `TestWeightsAccessWait`: recognition whose model needs a Hugging Face login stops without an error and asks to log in, the job runs again after the login, and a declined login is not asked again until the user runs. |
 | [test_weights_storage.py](./test_weights_storage.py) | `TestWeightsStorage`: downloaded weights are found in the Hugging Face hub cache and Ultralytics directories, sized, listed once in order, and deleted. |
 | [test_workspace_flow.py](./test_workspace_flow.py) | `TestWorkspaceFlow`: characterization of the state, result, frame, timeline, statistics, comparison, export, restart, show reply and change event payloads against `golden/`, findings reviewed away from the event loop, and undoing and redoing a close and a bulk rejection. |

@@ -26,4 +26,5 @@ Video playback with findings.
 | [VideoResultPlayer.tsx](VideoResultPlayer.tsx) | Video player drawing findings on each frame. |
 | [VideoTimeline.tsx](VideoTimeline.tsx) | Seekable timeline. |
 | [usePlaybackSync.ts](usePlaybackSync.ts) | Keeps playback, frame results and the shown frame in sync. |
+| [useFrameTimes.ts](useFrameTimes.ts) | Times of the frames of a video, loaded when its frame rate varies. |
 | [useVideoPlayerFallback.ts](useVideoPlayerFallback.ts) | Falls back to server-decoded frames when the browser player fails. |

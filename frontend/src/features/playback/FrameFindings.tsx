@@ -1,5 +1,6 @@
 import { type ReactNode, useMemo } from "react";
 import type { FrameResultIndex } from "@/domain/frameResultIndex";
+import type { FrameTimes } from "@/domain/frameTimes";
 import { type ClassColors, classColorOf } from "@/domain/frameView";
 import { formatSeconds } from "@/domain/videoTime";
 import { type Playhead, usePlayedFrame } from "./usePlayedFrame";
@@ -7,14 +8,14 @@ import { type Playhead, usePlayedFrame } from "./usePlayedFrame";
 interface FrameFindingsProps {
   readonly playhead: Playhead;
   readonly results: FrameResultIndex;
-  readonly fps: number;
+  readonly frameTimes: FrameTimes;
   readonly classColors: ClassColors;
 }
 
 /**
  * Position in the video and how many findings of each class are kept on the frame in view.
  */
-export function FrameFindings({ playhead, results, fps, classColors }: FrameFindingsProps): ReactNode {
+export function FrameFindings({ playhead, results, frameTimes, classColors }: FrameFindingsProps): ReactNode {
   const frame = usePlayedFrame(playhead);
   const counts = useMemo(() => {
     const found = new Map<string, number>();
@@ -28,7 +29,7 @@ export function FrameFindings({ playhead, results, fps, classColors }: FrameFind
   return (
     <>
       <span className="mono small">
-        {formatSeconds(frame / fps)} · #{frame}
+        {formatSeconds(frameTimes.secondsOf(frame))} · #{frame}
       </span>
       {counts.size === 0 ? (
         <span className="muted small">nothing here</span>

@@ -13,6 +13,7 @@ import {
   shownPicture,
 } from "@/domain/playbackRequests";
 import type { Call } from "@/behaviors/useActionRunner";
+import { useFrameTimes } from "./useFrameTimes";
 import { useKeyedInstance } from "@/behaviors/useKeyedInstance";
 
 interface PlaybackSyncOptions {
@@ -64,9 +65,10 @@ export function usePlaybackSync({
   const checked = playbackRequestsReducer(requests, observation);
   if (checked !== requests) dispatch(observation);
 
+  const frameTimes = useFrameTimes(serverCurrent);
   const current = useMemo(
-    () => shownPicture(serverCurrent, checked.pendingFrame, frameStep),
-    [serverCurrent, checked.pendingFrame, frameStep],
+    () => shownPicture(serverCurrent, checked.pendingFrame, frameStep, frameTimes),
+    [serverCurrent, checked.pendingFrame, frameStep, frameTimes],
   );
   const currentPath = current?.path ?? null;
   const position = useKeyedInstance(

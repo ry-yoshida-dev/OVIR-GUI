@@ -9,6 +9,7 @@ import { CountChart } from "./CountChart";
 import { FrameFindings } from "./FrameFindings";
 import { GapBridgingPicture } from "./GapBridgingPicture";
 import { PlaybackCursor } from "./PlaybackCursor";
+import { useFrameTimes } from "./useFrameTimes";
 import { VideoEventTable } from "./VideoEventTable";
 import { ExportGlyph } from "@/components/glyphs/ExportGlyph";
 import { shortcutText } from "@/domain/shortcutText";
@@ -69,7 +70,7 @@ export function VideoFindingsPanel({
     [position, isFollowingPlayer, shownFrame],
   );
   const frameCount = Math.max(1, current?.frame_count ?? video.frame_count ?? 1);
-  const fps = current?.fps ?? video.fps ?? 30;
+  const frameTimes = useFrameTimes(current ?? video);
   const summary = useMemo(
     () =>
       new VideoEventBuilder(
@@ -136,7 +137,7 @@ export function VideoFindingsPanel({
                 <CountChart
                   summary={summary}
                   frameCount={frameCount}
-                  fps={fps}
+                  frameTimes={frameTimes}
                   classColors={classColors}
                   hiddenClasses={hiddenClasses}
                   focusedClass={focusedClass}
@@ -154,7 +155,7 @@ export function VideoFindingsPanel({
             {playhead === null ? (
               <span className="muted small">Click the chart or an event to open this video.</span>
             ) : (
-              <FrameFindings playhead={playhead} results={results} fps={fps} classColors={classColors} />
+              <FrameFindings playhead={playhead} results={results} frameTimes={frameTimes} classColors={classColors} />
             )}
           </div>
           <div className="video-findings-bar">
@@ -191,7 +192,7 @@ export function VideoFindingsPanel({
           <VideoEventTable
             events={listedEvents}
             playhead={playhead}
-            fps={fps}
+            frameTimes={frameTimes}
             classColors={classColors}
             isFollowing={isFollowing}
             onHoverClass={setHoveredClass}

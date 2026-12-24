@@ -5,6 +5,7 @@ import { usePreloadedSource } from "@/behaviors/usePreloadedSource";
 import { clamp } from "@/domain/numbers";
 import { formatSeconds } from "@/domain/videoTime";
 import { NumberField } from "@/components/NumberField";
+import { useFrameTimes } from "./useFrameTimes";
 import { VideoTimeline } from "./VideoTimeline";
 
 interface VideoControlsProps {
@@ -38,6 +39,7 @@ export function VideoControls({
   const [playedPath, setPlayedPath] = useState(current.path);
   const frameCount = current.frame_count ?? 1;
   const fps = current.fps ?? 30;
+  const frameTimes = useFrameTimes(current);
   const lastFrame = frameCount - 1;
 
   if (playedPath !== current.path) {
@@ -109,7 +111,8 @@ export function VideoControls({
           ))}
         </select>
         <span className="mono small">
-          {formatSeconds(frame / fps, TIME_FRACTION_DIGITS)} / {formatSeconds(frameCount / fps, TIME_FRACTION_DIGITS)}
+          {formatSeconds(frameTimes.secondsOf(frame), TIME_FRACTION_DIGITS)} /{" "}
+          {formatSeconds(frameTimes.durationSeconds, TIME_FRACTION_DIGITS)}
         </span>
         <span className="small muted">frame</span>
         <NumberField value={frame} minimum={0} maximum={lastFrame} step={1} width={76} onCommit={(value) => onSeek(Math.round(value), true)} />

@@ -185,6 +185,7 @@ class PageStateBuilder:
             "description": status.description,
             "frame_count": None if item.video is None else item.video.frame_count,
             "fps": None if item.video is None else item.video.fps,
+            "is_frame_rate_constant": item.video is None or item.video.frame_seconds is None,
             "version": version,
             "results_revision": results_revision,
         }
@@ -235,6 +236,7 @@ class PageStateBuilder:
             "is_brightness_adjusted": shown_file.is_brightness_adjusted,
             "frame_count": None if item.video is None else item.video.frame_count,
             "fps": None if item.video is None else item.video.fps,
+            "is_frame_rate_constant": item.video is None or item.video.frame_seconds is None,
             "playback": workspace.playback.state_of(item.path).value,
             "timestamp": None
             if item.video is None or frame_key.frame_index is None
