@@ -114,6 +114,7 @@
       "name": "a_first.png",
       "path": "<tmp>/media/a_first.png",
       "recognized_count": 1,
+      "results_revision": null,
       "state": "done",
       "version": "<volatile>"
     },
@@ -128,6 +129,7 @@
       "name": "b_second.png",
       "path": "<tmp>/media/b_second.png",
       "recognized_count": 1,
+      "results_revision": null,
       "state": "done",
       "version": "<volatile>"
     },
@@ -142,6 +144,7 @@
       "name": "c_clip.mp4",
       "path": "<tmp>/media/c_clip.mp4",
       "recognized_count": 3,
+      "results_revision": "<volatile>",
       "state": "done",
       "version": "<volatile>"
     }

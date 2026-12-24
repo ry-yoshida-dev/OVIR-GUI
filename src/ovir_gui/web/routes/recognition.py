@@ -94,8 +94,12 @@ class RecognitionRoutes:
             return JsonResponse(await context.result_views.frame(context.workspace, Path(path), frame))
 
         @router.get("/video-frames")
-        async def video_frames(path: str, after: int | None = None, until: int | None = None) -> JsonResponse:
-            return JsonResponse(await context.result_views.video_frames(context.workspace, Path(path), after, until))
+        async def video_frames(
+            path: str, after: int | None = None, until: int | None = None, since: str | None = None
+        ) -> JsonResponse:
+            return JsonResponse(
+                await context.result_views.video_frames(context.workspace, Path(path), after, until, since)
+            )
 
         @router.get("/timeline")
         async def timeline(path: str) -> JsonResponse:

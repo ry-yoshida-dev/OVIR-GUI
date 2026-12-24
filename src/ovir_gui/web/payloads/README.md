@@ -22,4 +22,6 @@ Builders of the JSON documents the routes of `web` answer with, one per part of 
 | [result_table_shape.py](./result_table_shape.py) | `ResultTableShape` is what the result table lists, whose change sends the whole table again. |
 | [revised_entries.py](./revised_entries.py) | `RevisedEntries` numbers the entries of a list sent to browsers by the revision that changed them. |
 | [shown_file.py](./shown_file.py) | `ShownFile` is the file of the shown picture as it is on disk now, or why it cannot be read. |
+| [video_results_basis.py](./video_results_basis.py) | `VideoResultsBasis` is what all frames of a video depend on besides their results. |
+| [video_revisions.py](./video_revisions.py) | `VideoRevisions` numbers the results of every open video, so browsers load only the frames that changed. |
 | [statistics_view_builder.py](./statistics_view_builder.py) | `StatisticsViewBuilder` builds the class, picture and relation statistics and the comparison with another profile. |

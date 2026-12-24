@@ -78,7 +78,8 @@ class TestMediaRoutes:
         video_path: Path = media_directory / "clip.mp4"
         response: Response = client.get("/api/video-frames", params={"path": str(video_path)})
         assert response.status_code == 200
-        assert response.json() == {"path": str(video_path), "frames": []}
+        assert response.json()["path"] == str(video_path)
+        assert response.json()["frames"] == []
 
     def test_playing_video_is_followed_by_automatic_inference(self, client: TestClient, media_directory: Path) -> None:
         video_path: str = str(media_directory / "clip.mp4")

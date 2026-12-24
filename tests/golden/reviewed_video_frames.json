@@ -171,5 +171,7 @@
       "task": "detection"
     }
   ],
-  "path": "<tmp>/media/c_clip.mp4"
+  "path": "<tmp>/media/c_clip.mp4",
+  "revision": "<volatile>",
+  "since": null
 }

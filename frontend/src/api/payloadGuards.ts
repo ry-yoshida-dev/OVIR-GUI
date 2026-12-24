@@ -40,6 +40,7 @@ const isMediaEntry = objectOf<Api.MediaEntry>({
   frame_count: isNullableNumber,
   fps: isNullableNumber,
   version: isNullableString,
+  results_revision: isNullableString,
 });
 
 const isCurrentPicture = objectOf<Api.CurrentPicture>({
@@ -382,7 +383,12 @@ export const isFramePayload = objectOf<Api.FramePayload>({
   ),
 });
 
-export const isVideoFrames = objectOf<Api.VideoFramesPayload>({ path: isString, frames: arrayOf(isFramePayload) });
+export const isVideoFrames = objectOf<Api.VideoFramesPayload>({
+  path: isString,
+  revision: isString,
+  since: isNullableString,
+  frames: arrayOf(isFramePayload),
+});
 
 export const isResults = objectOf<Api.ResultsUpdate>({
   profile_key: isNullableString,

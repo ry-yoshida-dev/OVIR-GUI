@@ -69,12 +69,6 @@ export function useShownResults({
     frameRefreshToken,
     reportFailure("the result of the shown picture"),
   );
-  const timeline = useTimeline(
-    isVideo ? currentPath : null,
-    `${state?.shown_profile_key}:${JSON.stringify(state?.thresholds)}:${resultsVersion}:${state?.sampling.frame_step}:${state?.classes.length}`,
-    reportFailure("the timeline of the video"),
-  );
-
   const chartedVideo: MediaEntry | null = useMemo(() => {
     const videos = state?.media.filter((entry) => entry.kind === "video") ?? [];
     const preferredPath = isVideo ? currentPath : lastVideoPath;
@@ -82,11 +76,22 @@ export function useShownResults({
       videos.find((entry) => entry.path === preferredPath) ?? videos[0] ?? null
     );
   }, [state?.media, isVideo, currentPath, lastVideoPath]);
+  const timeline = useTimeline(
+    isVideo ? currentPath : null,
+    // The lines of the classes carry their names and colors.
+    JSON.stringify([
+      isVideo ? chartedVideo?.results_revision : null,
+      state?.sampling.frame_step,
+      state?.classes.map((entry) => [entry.name, entry.color]),
+    ]),
+    reportFailure("the timeline of the video"),
+  );
+
   const chartedVideoPath = chartedVideo?.path ?? null;
   const videoResults = useVideoResults({
     videoPath: chartedVideoPath,
     currentPath,
-    refreshToken: frameRefreshToken,
+    revision: chartedVideo?.results_revision ?? null,
     isLiveRunning,
     frameStep: state?.sampling.frame_step ?? 1,
     position,

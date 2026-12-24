@@ -1,13 +1,15 @@
 import type { FramePayload, VideoFramesPayload } from "@/api/types";
 import { FindingInterpolator } from "./findingInterpolator";
 
+type VideoFrames = Pick<VideoFramesPayload, "path" | "frames">;
+
 export class FrameResultIndex {
   private readonly frames: FramePayload[];
   private readonly frameIndices: number[];
   private readonly samplingGap: number;
   private readonly isGapRepeated: boolean;
 
-  constructor(payload: VideoFramesPayload) {
+  constructor(payload: VideoFrames) {
     this.frames = payload.frames.filter((frame) => frame.frame !== null);
     this.frameIndices = this.frames.map((frame) => frame.frame ?? 0);
     const common = FrameResultIndex.commonGapOf(this.frameIndices);
@@ -26,7 +28,7 @@ export class FrameResultIndex {
     return this.isGapRepeated ? this.samplingGap : frameStep;
   }
 
-  merged(payload: VideoFramesPayload): FrameResultIndex {
+  merged(payload: VideoFrames): FrameResultIndex {
     const byFrame = new Map<number, FramePayload>(
       this.frames.map((frame) => [frame.frame ?? 0, frame]),
     );

@@ -23,6 +23,8 @@ class ResultCatalog:
         self._frame_indices: dict[Path, list[int]] = {}
         self._revisions: dict[Path, int] = {}
         self._revision: int = 0
+        self._changed_at: dict[FrameKey, int] = {}
+        self._removed_at: dict[Path, int] = {}
         self._sorted_seconds: list[float] = []
 
     def __len__(self) -> int:
@@ -87,7 +89,7 @@ class ResultCatalog:
         """
         if frame_key not in self._results and frame_key.frame_index is not None:
             bisect.insort(self._frame_indices.setdefault(frame_key.path, []), frame_key.frame_index)
-        self._mark_changed(frame_key.path)
+        self._mark_changed(frame_key)
         self._forget_seconds(self._results.get(frame_key))
         self._results[frame_key] = stored
         if stored.inference_seconds is not None:
@@ -123,6 +125,31 @@ class ResultCatalog:
             Count growing with every recorded, reviewed, scored or removed result of the file.
         """
         return self._revisions.get(path, 0)
+
+    def frames_changed_since(self, path: Path, revision: int) -> list[int] | None:
+        """
+        Find the frames of a video whose result changed after a revision.
+
+        Parameters
+        ----------
+        path : Path
+            Video file.
+        revision : int
+            Earlier ``revision_of`` the video.
+
+        Returns
+        -------
+        list[int] | None
+            Frame indices in ascending order; ``None`` when a result was removed since or the revision is not an
+            earlier one.
+        """
+        if self._removed_at.get(path, 0) > revision or revision > self.revision_of(path):
+            return None
+        return [
+            frame_index
+            for frame_index in self._frame_indices.get(path, ())
+            if self._changed_at[FrameKey(path, frame_index)] > revision
+        ]
 
     @property
     def revision(self) -> int:
@@ -271,7 +298,7 @@ class ResultCatalog:
         if stored is None:
             raise KeyError(f"{frame_key.label} has not been recognized")
         changed: StoredResult = stored.with_accepted(frozenset(indices), is_accepted)
-        self._mark_changed(frame_key.path)
+        self._mark_changed(frame_key)
         self._results[frame_key] = changed
 
     def rescore(self, rescored: Callable[[FrameResult], FrameResult]) -> None:
@@ -289,7 +316,7 @@ class ResultCatalog:
             result: FrameResult = rescored(stored.result)
             if result is not stored.result:
                 self._results[frame_key] = replace(stored, result=result)
-            self._mark_changed(frame_key.path)
+            self._mark_changed(frame_key)
 
     def prompt_change_of(self, frame_key: FrameKey, current: PromptSignature) -> PromptChange | None:
         """
@@ -323,7 +350,8 @@ class ResultCatalog:
         if removed is None:
             return
         self._forget_seconds(removed)
-        self._mark_changed(frame_key.path)
+        self._mark_changed(frame_key)
+        self._removed_at[frame_key.path] = self._changed_at.pop(frame_key)
         if frame_key.frame_index is None:
             return
         indices: list[int] = self._frame_indices.get(frame_key.path, [])
@@ -337,6 +365,8 @@ class ResultCatalog:
         if stored is not None and stored.inference_seconds is not None:
             self._sorted_seconds.pop(bisect.bisect_left(self._sorted_seconds, stored.inference_seconds))
 
-    def _mark_changed(self, path: Path) -> None:
-        self._revisions[path] = self._revisions.get(path, 0) + 1
+    def _mark_changed(self, frame_key: FrameKey) -> None:
+        revision: int = self._revisions.get(frame_key.path, 0) + 1
+        self._revisions[frame_key.path] = revision
+        self._changed_at[frame_key] = revision
         self._revision += 1

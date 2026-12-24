@@ -15,6 +15,7 @@ from .list_revision import ListRevision
 from .listed_entry import ListedEntry
 from .listed_picture import ListedPicture
 from .result_table_shape import ResultTableShape
+from .video_revisions import VideoRevisions
 
 
 class ResultViewBuilder:
@@ -31,10 +32,20 @@ class ResultViewBuilder:
     outlines of a whole video or listing thousands of pictures takes long. The entry of each picture in the result
     table is kept and sent again while its stored result, its time, its prompt change and the review filter stay the
     same, so a table reloaded after every mini-batch of a long recognition only builds the pictures that changed, and
-    only those are sent to a browser that holds the table from before.
+    only those are sent to a browser that holds the table from before. Likewise only the changed frames of a video are
+    sent to a browser that holds the others.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, video_revisions: VideoRevisions) -> None:
+        """
+        Start without any kept entry.
+
+        Parameters
+        ----------
+        video_revisions : VideoRevisions
+            Revisions of the results of the open videos, shared with the media list.
+        """
+        self._video_revisions: VideoRevisions = video_revisions
         self._listed_entries: dict[FrameKey, ListedEntry] = {}
         self._results_lock: asyncio.Lock = asyncio.Lock()
         self._revision: ListRevision = ListRevision()
@@ -69,7 +80,12 @@ class ResultViewBuilder:
         return await asyncio.to_thread(self._frame_of, view)
 
     async def video_frames(
-        self, workspace: Workspace, path: Path, after_frame: int | None = None, until_frame: int | None = None
+        self,
+        workspace: Workspace,
+        path: Path,
+        after_frame: int | None = None,
+        until_frame: int | None = None,
+        since: str | None = None,
     ) -> JsonObject:
         """
         Describe the findings of every recognized frame of a video, drawn over the video while it plays.
@@ -85,11 +101,14 @@ class ResultViewBuilder:
             first frame when absent.
         until_frame : int | None, optional
             Only frames up to this one; to the last frame when absent.
+        since : str | None, optional
+            Revision of the results the browser holds, to be sent only the frames changed since.
 
         Returns
         -------
         JsonObject
-            The payload of ``frame`` for each recognized frame, in frame order.
+            The payload of ``frame`` for each recognized frame, in frame order, the revision of the results and the
+            revision the frames follow (``null`` when they do not depend on the frames held).
 
         Raises
         ------
@@ -102,16 +121,23 @@ class ResultViewBuilder:
         item.require_video()
         context: FrameViewContext = FrameViewContext.of(workspace)
         catalog: ResultCatalog | None = context.shown_catalog
-        frame_indices: list[int] = [] if catalog is None else catalog.frame_indices_of(path)
+        revision: str = self._video_revisions.text_of(workspace, item)
+        changed: list[int] | None = self._video_revisions.frames_changed_since(workspace, item, since)
+        recognized: list[int] = [] if catalog is None else catalog.frame_indices_of(path)
         first_frame: int = -1 if after_frame is None else after_frame
-        frame_indices = [
+        frame_indices: list[int] = [
             frame_index
-            for frame_index in frame_indices
+            for frame_index in (recognized if changed is None else changed)
             if frame_index > first_frame and (until_frame is None or frame_index <= until_frame)
         ]
         views: list[FrameView] = [context.view_of(item.key_at(frame_index)) for frame_index in frame_indices]
         frames: list[JsonValue] = await asyncio.to_thread(lambda: [self._frame_of(view) for view in views])
-        return {"path": str(path), "frames": frames}
+        return {
+            "path": str(path),
+            "revision": revision,
+            "since": None if changed is None else since,
+            "frames": frames,
+        }
 
     async def results(self, workspace: Workspace, since: str | None = None) -> JsonObject:
         """

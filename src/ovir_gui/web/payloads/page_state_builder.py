@@ -20,6 +20,7 @@ from .model_panel_builder import ModelPanelBuilder
 from .result_view_builder import ResultViewBuilder
 from .revised_entries import RevisedEntries
 from .shown_file import ShownFile
+from .video_revisions import VideoRevisions
 
 
 class PageStateBuilder:
@@ -37,6 +38,7 @@ class PageStateBuilder:
         model_panel: ModelPanelBuilder,
         class_views: ClassViewBuilder,
         result_views: ResultViewBuilder,
+        video_revisions: VideoRevisions,
     ) -> None:
         """
         Combine the builders of the parts of the page.
@@ -51,11 +53,14 @@ class PageStateBuilder:
             Builder of the classes and review settings.
         result_views : ResultViewBuilder
             Builder of the profile list.
+        video_revisions : VideoRevisions
+            Revisions of the results of the open videos.
         """
         self._preview_cache: PicturePreviewCache = preview_cache
         self._model_panel: ModelPanelBuilder = model_panel
         self._class_views: ClassViewBuilder = class_views
         self._result_views: ResultViewBuilder = result_views
+        self._video_revisions: VideoRevisions = video_revisions
         self._media_entries: RevisedEntries = RevisedEntries()
         self._file_versions: FileVersions = FileVersions()
 
@@ -90,9 +95,18 @@ class PageStateBuilder:
         compared: ModelProfile | None = workspace.compared_profile
         shown: ModelProfile | None = workspace.shown_profile
         warning: StatusMessage | None = workspace.notifier.warning
+        self._video_revisions.forget_except({item.path for item in workspace.media})
         self._media_entries.update(
             [
-                (str(item.path), self._media_entry(item, statuses[item.path], versions.get(item.path)))
+                (
+                    str(item.path),
+                    self._media_entry(
+                        item,
+                        statuses[item.path],
+                        versions.get(item.path),
+                        self._video_revisions.text_of(workspace, item) if item.is_video else None,
+                    ),
+                )
                 for item in workspace.media
             ]
         )
@@ -153,7 +167,9 @@ class PageStateBuilder:
         return {"path": str(frame_key.path), "frame": frame_key.frame_index}
 
     @staticmethod
-    def _media_entry(item: MediaItem, status: MediaStatus, version: str | None) -> JsonObject:
+    def _media_entry(
+        item: MediaItem, status: MediaStatus, version: str | None, results_revision: str | None
+    ) -> JsonObject:
         return {
             "path": str(item.path),
             "name": item.path.name,
@@ -167,6 +183,7 @@ class PageStateBuilder:
             "frame_count": None if item.video is None else item.video.frame_count,
             "fps": None if item.video is None else item.video.fps,
             "version": version,
+            "results_revision": results_revision,
         }
 
     async def _inspected_shown_file(self, workspace: Workspace) -> ShownFile | None:

@@ -4,6 +4,7 @@ from .classes.prompt_assembler import PromptAssembler
 from .classes.prompt_preparation import PromptPreparation
 from .classes.saved_sets import SavedClassSets
 from .classes.workbench import ClassWorkbench
+from .counting.change_basis import ChangeBasis
 from .exporting.activity import ExportActivity
 from .exporting.coordinator import ExportCoordinator
 from .exporting.plan import ExportPlan
@@ -55,6 +56,7 @@ __all__ = [
     "ActionReply",
     "ActionStatus",
     "BackgroundPlanner",
+    "ChangeBasis",
     "ClassFile",
     "ClassWorkbench",
     "ClosedUploads",

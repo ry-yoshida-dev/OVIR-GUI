@@ -251,6 +251,10 @@ class TestWorkspaceFlow:
             assert results_after["revision"] != results_before["revision"]  # A browser held the table of another run.
             assert {**results_after, "revision": None} == {**results_before, "revision": None}
             state_after: JsonDict = self._state(restarted)
+            assert self._results_revisions(state_after) != self._results_revisions(state_before)
+            for state in (state_before, state_after):
+                for entry in cast(list[JsonDict], state["media"]):
+                    del entry["results_revision"]
             for key in ("media", "profiles", "shown_profile_key", "sampling", "inference", "task", "thresholds"):
                 assert state_after[key] == state_before[key], key
         assert (tmp_path / "data" / "results" / "profiles.json").is_file()
@@ -399,6 +403,44 @@ class TestWorkspaceFlow:
         assert accepted == [index != indices[0] for index in indices]
         assert client.post("/api/findings/acceptance/redo").is_success
         assert not any(finding["is_accepted"] for finding in self._findings_of(client, image_path))
+
+    def test_only_changed_frames_of_a_video_are_sent_again(self, client: TestClient, media_directory: Path) -> None:
+        image_path: str = str(media_directory / "a_first.png")
+        video_path: str = str(media_directory / "c_clip.mp4")
+
+        def frames_since(revision: object) -> JsonDict:
+            since: dict[str, str] = {} if revision is None else {"since": str(revision)}
+            return client.get("/api/video-frames", params={"path": video_path, **since}).json()
+
+        def reject_first(path: str, frame: int | None) -> None:
+            assert client.post(
+                "/api/findings/acceptance",
+                json={"findings": [{"path": path, "frame": frame, "indices": [0]}], "is_accepted": False},
+            ).is_success
+
+        held: JsonDict = frames_since(None)
+        assert held["since"] is None
+        assert self._results_revisions(self._state(client))[video_path] == held["revision"]
+        reject_first(image_path, None)
+        assert self._results_revisions(self._state(client))[video_path] == held["revision"]
+        assert frames_since(held["revision"])["frames"] == []
+
+        reject_first(video_path, FRAME_STEP)
+        changed: JsonDict = frames_since(held["revision"])
+        assert changed["since"] == held["revision"]
+        assert self._results_revisions(self._state(client))[video_path] == changed["revision"] != held["revision"]
+        assert [frame["frame"] for frame in cast(list[JsonDict], changed["frames"])] == [FRAME_STEP]
+
+        assert client.put(
+            "/api/thresholds", json={"default_minimum": 0.6, "class_minimums": {}, "prompt_minimums": {}}
+        ).is_success
+        whole: JsonDict = frames_since(changed["revision"])
+        assert whole["since"] is None
+        assert len(cast(list[JsonDict], whole["frames"])) == len(cast(list[JsonDict], held["frames"]))
+
+    @staticmethod
+    def _results_revisions(state: JsonDict) -> dict[object, object]:
+        return {entry["path"]: entry["results_revision"] for entry in cast(list[JsonDict], state["media"])}
 
     def _history(self, client: TestClient, name: str) -> JsonDict:
         history: object = self._state(client)[name]

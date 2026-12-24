@@ -12,6 +12,7 @@ function mediaEntry(path: string, kind: MediaKindValue): MediaEntry {
     recognized_count: 0,
     kept_count: 0,
     is_file_changed: false,
+    results_revision: null,
     description: "",
     frame_count: kind === "video" ? 100 : null,
     fps: kind === "video" ? 30 : null,

@@ -3,6 +3,10 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 interface AsyncResourceOptions<Value> {
   debounceMilliseconds?: number | ((previous: Value | null) => number);
   isStaleShown?: boolean;
+  /** Loads naming the same queue run one at a time, the last one asked for following the one running. */
+  queue?: string | null;
+  /** Delay after which a failed load is tried again while its key is still wanted; not at all when absent. */
+  retryMilliseconds?: number;
   initialValue?: Value;
   onLoaded?: (value: Value) => void;
   onError?: (error: unknown) => void;
@@ -16,6 +20,11 @@ interface AccumulatedResourceOptions<Loaded, Value>
 interface LoadedEntry<Value> {
   key: string;
   value: Value;
+}
+
+interface QueuedLoad {
+  readonly queue: string;
+  readonly serial: number;
 }
 
 function keepLoaded<Value>(loaded: Value): Value {
@@ -35,6 +44,8 @@ export function useAccumulatedResource<Loaded, Value>(
     accumulate,
     debounceMilliseconds = 0,
     isStaleShown = true,
+    queue = null,
+    retryMilliseconds,
     initialValue,
     onLoaded,
     onError,
@@ -46,19 +57,25 @@ export function useAccumulatedResource<Loaded, Value>(
       : { key, value: initialValue },
   );
   if (key === null && entry !== null) setEntry(null);
-  const previous = entry?.value ?? null;
-  const startLoading = useEffectEvent(() => load(previous));
+  // Read by loads that start before the last loaded value is rendered.
+  const latest = useRef<Value | null>(entry?.value ?? null);
+  const startLoading = useEffectEvent(() => load(latest.current));
   const delayOf = useEffectEvent(() =>
     typeof debounceMilliseconds === "function"
-      ? debounceMilliseconds(previous)
+      ? debounceMilliseconds(latest.current)
       : debounceMilliseconds,
   );
   const settle = useEffectEvent((loadedKey: string, loaded: Loaded) => {
-    const value = accumulate(loaded, previous);
+    const value = accumulate(loaded, latest.current);
+    latest.current = value;
     setEntry({ key: loadedKey, value });
     onLoaded?.(value);
   });
   const fail = useEffectEvent((error: unknown) => onError?.(error));
+  const queueOf = useEffectEvent(() => queue);
+  const retryDelayOf = useEffectEvent(() => retryMilliseconds);
+  const running = useRef<QueuedLoad | null>(null);
+  const waiting = useRef<(() => void) | null>(null);
   const startedCount = useRef(0);
   const settledSerial = useRef(0);
 
@@ -73,12 +90,20 @@ export function useAccumulatedResource<Loaded, Value>(
   useEffect(() => {
     if (key === null) {
       settledSerial.current = startedCount.current;
+      latest.current = null;
       return;
     }
     let isCurrent = true;
+    let timer: number | undefined;
+    const loadQueue = queueOf();
     const start = () => {
+      if (loadQueue !== null && running.current?.queue === loadQueue) {
+        waiting.current = start;
+        return;
+      }
       startedCount.current += 1;
       const serial = startedCount.current;
+      if (loadQueue !== null) running.current = { queue: loadQueue, serial };
       startLoading()
         .then((loaded) => {
           if (serial <= settledSerial.current) return;
@@ -86,15 +111,26 @@ export function useAccumulatedResource<Loaded, Value>(
           settle(key, loaded);
         })
         .catch((error: unknown) => {
-          if (isCurrent) fail(error);
+          if (!isCurrent) return;
+          fail(error);
+          const retryDelay = retryDelayOf();
+          if (retryDelay !== undefined) timer = window.setTimeout(start, retryDelay);
+        })
+        .finally(() => {
+          if (running.current?.serial !== serial) return;
+          running.current = null;
+          const next = waiting.current;
+          waiting.current = null;
+          next?.();
         });
     };
     const delay = delayOf();
-    const timer = delay > 0 ? window.setTimeout(start, delay) : undefined;
-    if (timer === undefined) start();
+    if (delay > 0) timer = window.setTimeout(start, delay);
+    else start();
     return () => {
       isCurrent = false;
       window.clearTimeout(timer);
+      if (waiting.current === start) waiting.current = null;
     };
   }, [key]);
 

@@ -11,6 +11,7 @@ from .payloads.page_state_builder import PageStateBuilder
 from .payloads.reply_builder import ReplyBuilder
 from .payloads.result_view_builder import ResultViewBuilder
 from .payloads.statistics_view_builder import StatisticsViewBuilder
+from .payloads.video_revisions import VideoRevisions
 from .previews.cache import PicturePreviewCache
 from .reference_drafts.store import ReferenceDraftStore
 from .server_files.directory_browser import DirectoryBrowser
@@ -39,12 +40,17 @@ class WebContext:
         self.upload_lock: asyncio.Lock = asyncio.Lock()
         self.hub: EventHub = EventHub()
         self.preview_cache: PicturePreviewCache = PicturePreviewCache()
-        self.result_views: ResultViewBuilder = ResultViewBuilder()
+        video_revisions: VideoRevisions = VideoRevisions()
+        self.result_views: ResultViewBuilder = ResultViewBuilder(video_revisions)
         self.class_views: ClassViewBuilder = ClassViewBuilder()
         self.statistics_views: StatisticsViewBuilder = StatisticsViewBuilder()
         self.replies: ReplyBuilder = ReplyBuilder()
         self.page_state: PageStateBuilder = PageStateBuilder(
-            self.preview_cache, ModelPanelBuilder(BenchmarkCatalog.bundled()), self.class_views, self.result_views
+            self.preview_cache,
+            ModelPanelBuilder(BenchmarkCatalog.bundled()),
+            self.class_views,
+            self.result_views,
+            video_revisions,
         )
         self.drafts: ReferenceDraftStore = ReferenceDraftStore()
         self.documents: ObjectDocumentBuilder = ObjectDocumentBuilder()

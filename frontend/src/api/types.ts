@@ -29,6 +29,8 @@ export interface MediaEntry {
   readonly fps: number | null;
   // Changes whenever the file changes; null when the file cannot be inspected.
   readonly version: string | null;
+  // Changes whenever the shown results of a video do; null for an image.
+  readonly results_revision: string | null;
 }
 
 export interface CurrentPicture {
@@ -529,6 +531,9 @@ export interface FramePayload {
 
 export interface VideoFramesPayload {
   readonly path: string;
+  readonly revision: string;
+  /** Revision of the results these frames change; null when they do not depend on frames held. */
+  readonly since: string | null;
   readonly frames: readonly FramePayload[];
 }
 

@@ -190,12 +190,12 @@ export const api = {
     ),
   timeline: (path: string): Promise<TimelinePayload> =>
     get(`/api/timeline?${query({ path })}`, isTimeline),
-  videoFrames: (
-    path: string,
-    range: { afterFrame: number; untilFrame: number } | null = null,
-  ): Promise<VideoFramesPayload> =>
+  /** The results of every inferred frame, or only those that changed since the revision the browser holds. */
+  videoFrames: (path: string, since: string | null): Promise<VideoFramesPayload> =>
+    get(`/api/video-frames?${query(since === null ? { path } : { path, since })}`, isVideoFrames),
+  videoFramesBetween: (path: string, afterFrame: number, untilFrame: number): Promise<VideoFramesPayload> =>
     get(
-      `/api/video-frames?${query(range === null ? { path } : { path, after: String(range.afterFrame), until: String(range.untilFrame) })}`,
+      `/api/video-frames?${query({ path, after: String(afterFrame), until: String(untilFrame) })}`,
       isVideoFrames,
     ),
   statistics: (): Promise<StatisticsPayload> => get("/api/statistics", isStatistics),

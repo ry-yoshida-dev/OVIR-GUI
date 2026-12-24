@@ -9,6 +9,7 @@ from ..prompting import FramePrompt, PicturePrompts, PromptChange, PromptSignatu
 from ..result_library import ProfileSummary, ResultCatalog, ResultLibrary, StoredResult
 from ..review import ClassThresholds, DuplicateSuppression, ReviewFilter
 from .classes.workbench import ClassWorkbench
+from .counting.change_basis import ChangeBasis
 from .counting.coverage import FileCoverage
 from .counting.file_cache import FileCache
 from .counting.finding_tally import FindingTally
@@ -224,6 +225,28 @@ class ResultReadModel:
             return None
         current: PromptSignature = current_of(frame_key).for_query_kinds(profile.query_kinds)
         return ResultChange(PromptChange.between(stored.signature, current), self.is_file_changed(frame_key, stored))
+
+    def change_basis(self, item: MediaItem) -> ChangeBasis:
+        """
+        Gather what ``change_check`` compares the results of one file with.
+
+        Parameters
+        ----------
+        item : MediaItem
+            Open image or video.
+
+        Returns
+        -------
+        ChangeBasis
+            Equal to an earlier one while every unchanged result of the file is as outdated as it was.
+        """
+        return ChangeBasis(
+            item=item,
+            profile=self._working.shown_profile,
+            class_signature=self._workbench.class_signature,
+            drawings=self._workbench.picture_board.prompts.of_media(item.path),
+            stamp=self._working.file_stamps.get(item.path),
+        )
 
     def media_statuses(self) -> dict[Path, MediaStatus]:
         """
