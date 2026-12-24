@@ -10,5 +10,6 @@ from [tests/end_to_end_server.py](../../tests/end_to_end_server.py) with the fak
 | Component | Responsibility |
 |---|---|
 | [endToEndServer.ts](endToEndServer.ts) | Port and access token of the server the tests start. |
+| [fileBrowser.spec.ts](fileBrowser.spec.ts) | The server file dialog opens the folder typed, ignores the second click of a double click on a folder, and draws only the files in view. |
 | [smoke.spec.ts](smoke.spec.ts) | Opens media, adds a class, infers, rejects a finding and exports through the interface. |
 | [textEntry.spec.ts](textEntry.spec.ts) | Keys converting a text do not end its entry, and Enter opening or closing a dialog presses no button besides. |
