@@ -47,6 +47,12 @@ class TestWebLauncher:
     def test_address_of_the_newer_ip_version_is_bracketed(self, tmp_path: Path) -> None:
         assert self._launcher(tmp_path, host="::1").url.startswith("http://[::1]:8000/")
 
+    def test_data_directory_is_told_and_a_new_one_explained(self, tmp_path: Path) -> None:
+        [told] = self._launcher(tmp_path).notices
+        assert str(tmp_path) in told
+        [_, explained] = self._launcher(tmp_path / "ovir_gui_data").notices
+        assert "--data-dir" in explained
+
     def test_invalid_embedding_origin_is_explained(self, tmp_path: Path) -> None:
         with pytest.raises(LaunchError, match="localhost:3000"):
             _ = WebLauncher("127.0.0.1", 8000, False, tmp_path, ("localhost:3000",), None)

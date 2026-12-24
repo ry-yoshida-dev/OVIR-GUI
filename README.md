@@ -20,6 +20,9 @@ it.
 
 ## Installation
 
+Python 3.13 or later and [uv](https://docs.astral.sh/uv/getting-started/installation/) are needed; uv downloads a fitting
+Python itself when none is installed. Run the commands in a copy of this repository:
+
 ```bash
 uv sync                # the dependency versions tested in CI, from uv.lock
 ```
@@ -68,6 +71,14 @@ the results are kept in a temporary folder and the run prints the command openin
 ovir-gui run ~/images --task detection --classes "cat,dog" --export coco --out ./export
 ovir-gui run ~/footage --out ./export   # task, model and classes last used in the GUI
 ovir-gui run ~/images --classes person --min-confidence 0.5 --export yolo --out ./people
+```
+
+Classes, results, uploads and the last session are kept in the data directory: `ovir_gui_data` in the folder
+`ovir-gui` is started from, printed at start. Started from another folder it opens another, empty one; to have the
+same results everywhere, always name one directory:
+
+```bash
+ovir-gui --data-dir ~/ovir_gui_data
 ```
 
 Files uploaded from a browser are kept in the data directory until **Delete Closed Uploads** in the **+** menu of the

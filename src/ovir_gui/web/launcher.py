@@ -79,6 +79,7 @@ class WebLauncher:
         self._port: int = port
         self._is_browser_opened: bool = is_browser_opened
         self._data_directory: Path = data_directory
+        self._is_data_directory_new: bool = not data_directory.is_dir()
         try:
             self._embedding_policy: EmbeddingPolicy = EmbeddingPolicy.of(embed_origins)
         except ValueError as error:
@@ -108,9 +109,15 @@ class WebLauncher:
         Returns
         -------
         tuple[str, ...]
-            A warning when other computers can reach the server, and the root folders when the browser is limited.
+            Where the data is kept, a warning when other computers can reach the server, and the root folders when the
+            browser is limited.
         """
-        notices: list[str] = []
+        notices: list[str] = [f"Classes, results and uploads are kept in {self._data_directory}"]
+        if self._is_data_directory_new:
+            notices.append(
+                "  This folder is new. To find earlier results, start from the folder used then or name its data "
+                + "directory with --data-dir."
+            )
         if not self._is_loopback(self._host):
             notices.append(
                 "\n".join(

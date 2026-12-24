@@ -86,7 +86,7 @@ Pytest suite of `ovir_gui`. It runs without model weights: `FakeRecognizerSessio
 | [test_placed_copies.py](./test_placed_copies.py) | `TestPlacedCopies`: exporting again after a class changed removes the copies and crops in the folder of the earlier class, and keeps files changed since, foreign files and pictures not exported again. |
 | [test_playback_proxy_writer.py](./test_playback_proxy_writer.py) | `TestPlaybackProxyWriter`: videos of any size get a copy the browser plays. |
 | [test_request_paths.py](./test_request_paths.py) | `TestRequestPaths`: a file is found by the path it was opened with, and result documents cover the files asked for. |
-| [test_web_launcher.py](./test_web_launcher.py) | `TestWebLauncher`: one server runs on a data directory, its address opens with any token, and it stops although a browser is still receiving a response. |
+| [test_web_launcher.py](./test_web_launcher.py) | `TestWebLauncher`: one server runs on a data directory, its address opens with any token, the data directory is told at start, and it stops although a browser is still receiving a response. |
 | [test_damaged_results_startup.py](./test_damaged_results_startup.py) | `TestDamagedResultsStartup`: a damaged results archive of an earlier version, or a damaged part of the results folder, costs only what it held, is kept aside, and the application starts. |
 | [test_file_versions.py](./test_file_versions.py) | `TestFileVersions`: versions of the open files are read once, again after the refresh interval, at once for a new file, and as none for a missing file. |
 | [test_damaged_settings.py](./test_damaged_settings.py) | `TestDamagedSettings`: a damaged settings file reads as absent so the defaults apply, and the next save replaces it. |

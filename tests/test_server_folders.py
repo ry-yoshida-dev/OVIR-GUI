@@ -164,14 +164,14 @@ class TestRootFolderLaunch:
 
     @pytest.mark.parametrize("host", ["127.0.0.1", "::1", "localhost"])
     def test_a_loopback_start_warns_of_nothing(self, tmp_path: Path, host: str) -> None:
-        assert WebLauncher(host, 8000, False, tmp_path, (), LAUNCH_TOKEN).notices == ()
+        assert WebLauncher(host, 8000, False, tmp_path, (), LAUNCH_TOKEN).notices[1:] == ()
 
     @pytest.mark.parametrize("host", ["0.0.0.0", "::", "192.168.1.20"])
     def test_a_network_start_warns(self, tmp_path: Path, host: str) -> None:
-        [warning] = WebLauncher(host, 8123, False, tmp_path, (), LAUNCH_TOKEN).notices
+        [_, warning] = WebLauncher(host, 8123, False, tmp_path, (), LAUNCH_TOKEN).notices
         assert warning.startswith(f"Warning: other computers can reach OVIR on {host}, over plain HTTP.")
         assert "ssh -L 8123:localhost:8123" in warning
 
     def test_the_root_folders_are_told(self, tmp_path: Path) -> None:
         launcher: WebLauncher = WebLauncher("127.0.0.1", 8000, False, tmp_path, (), LAUNCH_TOKEN, [tmp_path])
-        assert launcher.notices == (f"Only these folders can be browsed, opened and exported to: {tmp_path}",)
+        assert launcher.notices[1:] == (f"Only these folders can be browsed, opened and exported to: {tmp_path}",)

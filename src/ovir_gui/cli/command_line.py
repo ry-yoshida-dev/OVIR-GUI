@@ -80,7 +80,8 @@ class CommandLine:
             "--data-dir",
             type=Path,
             default=None,
-            help=f"directory keeping classes, results and uploads (default ./{self.DEFAULT_DATA_DIRECTORY_NAME})",
+            help="directory keeping classes, results and uploads "
+            + f"(default {self.DEFAULT_DATA_DIRECTORY_NAME} in the folder it is started from)",
         )
         self._parser.add_argument(
             "--download-ffmpeg",
