@@ -1,7 +1,7 @@
 import io
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
@@ -12,6 +12,7 @@ from httpx2 import Response
 from PIL import Image
 
 from ovir_gui.inference import DeviceAvailability, ModelSelector, PresetCatalog
+from ovir_gui.prompting import ReferenceImage
 from ovir_gui.storage import ClassSet, ClassSetStore
 from ovir_gui.web import EmbeddingPolicy, WebApplication
 from ovir_gui.workspace import WorkspaceStores
@@ -46,12 +47,43 @@ class TestClassSetRoutes:
     def _names(client: TestClient) -> list[str]:
         return [entry["name"] for entry in client.get("/api/state").json()["classes"]]
 
-    def _add_reference(self, client: TestClient, color: str) -> None:
+    @staticmethod
+    def _draft_body(client: TestClient, color: str) -> dict[str, object]:
         content: io.BytesIO = io.BytesIO()
         Image.new("RGB", (40, 30), color).save(content, "PNG")
         files: dict[str, tuple[str, bytes]] = {"file": (f"{color}.png", content.getvalue())}
         draft: Response = client.post("/api/references/drafts", files=files)
-        body: dict[str, object] = {"draft_id": draft.json()["draft_id"], "class_index": 0, "boxes": []}
+        return {"draft_id": draft.json()["draft_id"], "class_index": 0, "boxes": []}
+
+    def _add_reference(self, client: TestClient, color: str) -> None:
+        assert client.post("/api/references", json=self._draft_body(client, color)).is_success
+
+    def test_reference_sent_twice_is_added_once(self, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+        is_reading: threading.Event = threading.Event()
+        may_finish: threading.Event = threading.Event()
+        read: Callable[[str, Image.Image], ReferenceImage] = ReferenceImage.of
+
+        def slow_read(name: str, image: Image.Image) -> ReferenceImage:
+            is_reading.set()
+            assert may_finish.wait(WAIT_SECONDS)
+            return read(name, image)
+
+        monkeypatch.setattr(ReferenceImage, "of", slow_read)
+        body: dict[str, object] = self._draft_body(client, "red")
+        with ThreadPoolExecutor(1) as executor:
+            adding: Future[Response] = executor.submit(client.post, "/api/references", json=body)
+            assert is_reading.wait(WAIT_SECONDS)
+            releasing: threading.Timer = threading.Timer(1.0, may_finish.set)
+            releasing.start()
+            again: Response = client.post("/api/references", json=body)
+            assert adding.result().is_success
+        assert not again.is_success
+        assert "no longer open" in again.text
+        assert len(client.get("/api/state").json()["classes"][0]["references"]) == 1
+
+    def test_reference_refused_can_be_sent_again(self, client: TestClient) -> None:
+        body: dict[str, object] = self._draft_body(client, "red")
+        assert not client.post("/api/references", json={**body, "class_index": 99}).is_success
         assert client.post("/api/references", json=body).is_success
 
     def test_saved_set_is_loaded_again_with_its_images(self, client: TestClient) -> None:

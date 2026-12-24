@@ -179,29 +179,28 @@ class ClassRoutes:
         @router.post("/references")
         async def add_reference(body: ReferenceBoxesBody) -> JsonObject:
             workspace: Workspace = context.workspace
-            draft: ReferenceDraft = context.drafts.get(body.draft_id)
-            class_names: tuple[str, ...] = workspace.class_names
-            if not 0 <= body.class_index < len(class_names):
-                raise IndexError(f"No class {body.class_index}.")
-            width, height = draft.image.size
-            corners: tuple[BoxCorners, ...] = tuple(
-                BoxCorners.of(value).clamped(float(width), float(height))
-                for value in body.boxes or [[0.0, 0.0, float(width), float(height)]]
-            )
-            reference: ReferenceImage = await asyncio.to_thread(ReferenceImage.of, draft.name, draft.image)
-            boxes: tuple[ReferenceBox, ...] = tuple(
-                ReferenceBox(
-                    reference_image=reference,
-                    class_name=class_names[body.class_index],
-                    left=corner.left,
-                    top=corner.top,
-                    right=corner.right,
-                    bottom=corner.bottom,
+            with context.drafts.used(body.draft_id) as draft:
+                class_names: tuple[str, ...] = workspace.class_names
+                if not 0 <= body.class_index < len(class_names):
+                    raise IndexError(f"No class {body.class_index}.")
+                width, height = draft.image.size
+                corners: tuple[BoxCorners, ...] = tuple(
+                    BoxCorners.of(value).clamped(float(width), float(height))
+                    for value in body.boxes or [[0.0, 0.0, float(width), float(height)]]
                 )
-                for corner in corners
-            )
-            workspace.edit_classes(lambda bench: bench.add_reference_boxes(boxes, draft.image))
-            context.drafts.discard(body.draft_id)
+                reference: ReferenceImage = await asyncio.to_thread(ReferenceImage.of, draft.name, draft.image)
+                boxes: tuple[ReferenceBox, ...] = tuple(
+                    ReferenceBox(
+                        reference_image=reference,
+                        class_name=class_names[body.class_index],
+                        left=corner.left,
+                        top=corner.top,
+                        right=corner.right,
+                        bottom=corner.bottom,
+                    )
+                    for corner in corners
+                )
+                workspace.edit_classes(lambda bench: bench.add_reference_boxes(boxes, draft.image))
             return {}
 
         @router.get("/class-sets")

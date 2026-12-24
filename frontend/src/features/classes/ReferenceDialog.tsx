@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { api, errorMessage } from "@/api/client";
 import type { Box, ClassEntry, ReferenceDraft } from "@/api/types";
 import { droppedFilesOf, hasFiles, pickedFilesOf, unreadableNoteOf } from "@/domain/droppedFiles";
@@ -21,11 +21,13 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, image
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [selectedBox, setSelectedBox] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
   const [isBrowsing, setIsBrowsing] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [addedCount, setAddedCount] = useState(0);
   const [error, setError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  const isAddingNow = useRef(false);
   const current = queue[0] ?? null;
 
   const enqueue = async (loaders: (() => Promise<ReferenceDraft>)[]) => {
@@ -55,14 +57,21 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, image
     setSelectedBox(null);
   };
 
-  const submit = async (submitted: Box[]) => {
-    if (current === null) return;
+  const submit = async (event: MouseEvent, submitted: Box[]) => {
+    // The second click of a double click would add the image again, or the next one waiting.
+    if (current === null || isAddingNow.current || event.detail > 1) return;
+    isAddingNow.current = true;
+    setIsAdding(true);
     try {
       await api.addReference(current.draft_id, classIndex, submitted);
       setAddedCount((count) => count + 1);
+      setError("");
       advance();
     } catch (caught) {
       setError(errorMessage(caught));
+    } finally {
+      isAddingNow.current = false;
+      setIsAdding(false);
     }
   };
 
@@ -90,9 +99,17 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, image
                 {queue.length > 1 ? `${queue.length - 1} more images waiting · ` : ""}Drag to draw boxes around the
                 examples; Shift-drag or wheel to move and zoom.
               </span>
-              <button onClick={advance}>Skip</button>
-              <button onClick={() => void submit([])}>Use Whole Image</button>
-              <button className="primary" disabled={boxes.length === 0} onClick={() => void submit(boxes)}>
+              <button disabled={isAdding} onClick={advance}>
+                Skip
+              </button>
+              <button disabled={isAdding} onClick={(event) => void submit(event, [])}>
+                Use Whole Image
+              </button>
+              <button
+                className="primary"
+                disabled={isAdding || boxes.length === 0}
+                onClick={(event) => void submit(event, boxes)}
+              >
                 Add {boxes.length} Box{boxes.length === 1 ? "" : "es"}
               </button>
             </>

@@ -1,5 +1,7 @@
 import uuid
 from collections import OrderedDict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import ClassVar
 
 from PIL import Image
@@ -32,9 +34,7 @@ class ReferenceDraftStore:
             Draft with a new identifier.
         """
         draft: ReferenceDraft = ReferenceDraft(draft_id=uuid.uuid4().hex, name=name, image=image)
-        self._drafts[draft.draft_id] = draft
-        while len(self._drafts) > self.CAPACITY:
-            self._drafts.popitem(last=False)
+        self._keep(draft)
         return draft
 
     def get(self, draft_id: str) -> ReferenceDraft:
@@ -60,13 +60,37 @@ class ReferenceDraftStore:
             raise KeyError("The reference image is no longer open; add it again.")
         return self._drafts[draft_id]
 
-    def discard(self, draft_id: str) -> None:
+    @contextmanager
+    def used(self, draft_id: str) -> Iterator[ReferenceDraft]:
         """
-        Forget a draft.
+        Use a draft up, so that a request sent twice does not add its image twice.
+
+        The draft is out of the store from the start, and is put back if the block fails.
 
         Parameters
         ----------
         draft_id : str
-            Identifier of the draft; nothing happens if it is unknown.
+            Identifier of the draft.
+
+        Yields
+        ------
+        ReferenceDraft
+            Draft taken out of the store.
+
+        Raises
+        ------
+        KeyError
+            If no draft has the identifier any more.
         """
-        self._drafts.pop(draft_id, None)
+        draft: ReferenceDraft = self.get(draft_id)
+        del self._drafts[draft_id]
+        try:
+            yield draft
+        except BaseException:
+            self._keep(draft)
+            raise
+
+    def _keep(self, draft: ReferenceDraft) -> None:
+        self._drafts[draft.draft_id] = draft
+        while len(self._drafts) > self.CAPACITY:
+            self._drafts.popitem(last=False)
