@@ -1,15 +1,29 @@
-import { type KeyboardEvent, type ReactNode, useCallback, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useCallback, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { galleryLayoutOf } from "@/domain/galleryLayout";
 import { directionOf, firstPosition, type GalleryPosition, moveInGallery } from "@/domain/galleryNavigation";
 import { scrollTopShowing } from "@/domain/visibleRows";
+import { useStoredState } from "@/behaviors/useStoredState";
 import { useMenu } from "@/components/Menu";
+import { Splitter } from "@/components/Splitter";
 import { SortDirectionGlyph } from "@/components/glyphs/SortDirectionGlyph";
 import type { GallerySortOption, GallerySortOrder } from "@/domain/galleryGroups";
+import { isNumber } from "@/domain/guards";
+import { clamp } from "@/domain/numbers";
 import { countedNoun } from "@/domain/statisticsFormat";
 import "./Gallery.css";
 import { GallerySection, type GallerySectionGroup } from "./GallerySection";
 import { GalleryHeaderSlotsContext } from "./galleryHeaderSlots";
+
+interface InspectorLayout {
+  readonly width: number;
+}
+
+const DEFAULT_INSPECTOR_LAYOUT: InspectorLayout = { width: 280 };
+const INSPECTOR_MINIMUM_WIDTH = 240;
+const INSPECTOR_MAXIMUM_WIDTH = 900;
+// Width the tiles keep beside the widest panel.
+const TILES_MINIMUM_WIDTH = 220;
 
 interface GalleryShellProps<Tile, Group extends GallerySectionGroup<Tile>, Sort extends string> {
   readonly className: string;
@@ -30,7 +44,7 @@ interface GalleryShellProps<Tile, Group extends GallerySectionGroup<Tile>, Sort 
 }
 
 /**
- * Frame shared by the galleries: the picture count and sort button in the pane header, the groups of tiles with keyboard selection, and the panel beside them.
+ * Frame shared by the galleries: the picture count and sort button in the pane header, the groups of tiles with keyboard selection, and the panel beside them, whose width is dragged and remembered.
  */
 export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort extends string>({
   className,
@@ -49,6 +63,13 @@ export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort
   inspector,
 }: GalleryShellProps<Tile, Group, Sort>): ReactNode {
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
+  const [body, setBody] = useState<HTMLElement | null>(null);
+  const [bodyWidth, setBodyWidth] = useState<number | null>(null);
+  const [inspectorLayout, setInspectorLayout] = useStoredState<InspectorLayout>(
+    "ovir-gui.gallery-inspector",
+    DEFAULT_INSPECTOR_LAYOUT,
+    { width: isNumber },
+  );
   const sortMenu = useMenu();
   const headerSlots = useContext(GalleryHeaderSlotsContext);
   const sortLabel = sortOptions.find((option) => option.value === sort.value)?.label ?? "";
@@ -68,6 +89,20 @@ export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort
     observer.observe(scroller);
     return () => observer.disconnect();
   }, [scroller]);
+
+  useEffect(() => {
+    if (body === null) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry !== undefined) setBodyWidth(entry.contentRect.width);
+    });
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [body]);
+  const inspectorMaximumWidth =
+    bodyWidth === null
+      ? INSPECTOR_MAXIMUM_WIDTH
+      : clamp(bodyWidth - TILES_MINIMUM_WIDTH, INSPECTOR_MINIMUM_WIDTH, INSPECTOR_MAXIMUM_WIDTH);
+  const inspectorWidth = clamp(inspectorLayout.width, INSPECTOR_MINIMUM_WIDTH, inspectorMaximumWidth);
 
   const registerGrid = useCallback((groupKey: string, grid: HTMLElement | null) => {
     if (grid === null) grids.current.delete(groupKey);
@@ -153,7 +188,11 @@ export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort
           </>,
           headerSlots.sort,
         )}
-      <div className="gallery-body">
+      <div
+        ref={setBody}
+        className="gallery-body"
+        style={{ "--gallery-inspector-width": `${inspectorWidth}px` } as CSSProperties}
+      >
         <div ref={setScroller} className="gallery-scroll" tabIndex={0} onKeyDown={handleKeyDown}>
           {layout !== null &&
             groups.map((group) => (
@@ -168,6 +207,18 @@ export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort
               />
             ))}
         </div>
+        <Splitter
+          label="Width of the picture details"
+          size={inspectorWidth}
+          minimum={INSPECTOR_MINIMUM_WIDTH}
+          maximum={inspectorMaximumWidth}
+          onResize={(delta) =>
+            setInspectorLayout((current) => {
+              const shown = clamp(current.width, INSPECTOR_MINIMUM_WIDTH, inspectorMaximumWidth);
+              return { width: clamp(shown - delta, INSPECTOR_MINIMUM_WIDTH, inspectorMaximumWidth) };
+            })
+          }
+        />
         {inspector}
       </div>
     </div>
