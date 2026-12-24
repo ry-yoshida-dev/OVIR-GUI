@@ -38,6 +38,7 @@ from .playback.state import PlaybackState
 from .recognition.media_state import MediaState
 from .recognition.media_status import MediaStatus
 from .recognition.model_choice import ModelChoice
+from .recognition.result_change import ResultChange
 from .recognition.settings import RecognitionSettings
 from .recognition.text_templates import TextTemplateLibrary
 from .result_read_model import ResultReadModel
@@ -85,6 +86,7 @@ __all__ = [
     "PromptAssembler",
     "PromptPreparation",
     "RecognitionSettings",
+    "ResultChange",
     "ResultProfiles",
     "ResultReadModel",
     "ReviewSettings",

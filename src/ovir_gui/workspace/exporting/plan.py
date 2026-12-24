@@ -16,7 +16,7 @@ class ExportPlan:
     media_kind : MediaKind
         Whether the images or the videos are exported.
     picture_count : int
-        Pictures of the media kind with a result of the profile.
+        Pictures of the media kind with a result of the profile, but for those whose file was replaced since.
     pending_count : int
         Expected pictures of the media kind without an up-to-date result, left out of the export.
     is_pending_inferable : bool

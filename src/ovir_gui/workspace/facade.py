@@ -30,6 +30,7 @@ from .jobs.runner import InferenceRunner
 from .messages.status_notifier import StatusNotifier
 from .messages.topic import WorkspaceTopic
 from .open_media.closed_uploads import ClosedUploads
+from .open_media.file_watch import OpenFileWatch
 from .open_media.media_list import MediaList
 from .playback.preparer import PlaybackPreparer
 from .recognition.model_choice import ModelChoice
@@ -66,7 +67,8 @@ class Workspace:
     first. While the shown video plays, its frames ahead of playback are recognized first, so the player can show them
     as it goes. A foreground job (Infer, Infer All, Update Outdated) interrupts it after the current
     mini-batch. Every task keeps its own classes and drawings, shown again when the task is chosen. Editing the classes
-    keeps every result and reports pictures recognized with other classes as outdated.
+    keeps every result and reports pictures recognized with other classes as outdated, as it does with pictures whose
+    file was replaced, once ``watch_files`` was called.
     Results are saved shortly after every change, the session whenever it changes.
     """
 
@@ -123,6 +125,7 @@ class Workspace:
         self._profiles: ResultProfiles = parts.profiles
         self._jobs: InferenceRunner = parts.jobs
         self._media_list: MediaList = parts.media_list
+        self._file_watch: OpenFileWatch = parts.file_watch
         self._picture_prompts: PicturePromptEditor = parts.picture_prompts
         self._closed_uploads: ClosedUploads = ClosedUploads(
             stores.upload_store,
@@ -653,8 +656,13 @@ class Workspace:
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS, WorkspaceTopic.CLASS_SETS)
         self._jobs.restart_background()
 
+    def watch_files(self) -> None:
+        """Notice from now on when an open file is replaced on disk, so its results are outdated."""
+        self._file_watch.start()
+
     def stop(self) -> None:
-        """Abort the preparation of playable copies and ask the recognition worker to quit, without waiting."""
+        """Stop watching the files and preparing playable copies, and ask the worker to quit, without waiting."""
+        self._file_watch.stop()
         self._playback.stop()
         self._jobs.stop()
 

@@ -207,7 +207,7 @@ export function ProfileTable({
                         disabled={busyReason !== null}
                         title={
                           busyReason ??
-                          `${profile.outdated_count} pictures were recognized before the classes changed; recognize them again`
+                          `${profile.outdated_count} pictures were recognized before the classes or the files changed; recognize them again`
                         }
                         onClick={(event) => {
                           event.stopPropagation();
@@ -219,7 +219,7 @@ export function ProfileTable({
                     ) : (
                       <span
                         className="profile-outdated"
-                        title={`${profile.outdated_count} pictures were recognized before the classes changed; select this model to re-run them`}
+                        title={`${profile.outdated_count} pictures were recognized before the classes or the files changed; select this model to re-run them`}
                       >
                         ⚠ {profile.outdated_count}
                       </span>

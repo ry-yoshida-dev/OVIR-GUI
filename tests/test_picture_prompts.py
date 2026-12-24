@@ -20,7 +20,7 @@ from ovir_gui.prompting import (
     QueriedClass,
     QueryKind,
 )
-from ovir_gui.result_library import ResultLibrary
+from ovir_gui.result_library import ResultLibrary, StoredResult
 from ovir_gui.results import FrameResult, InstanceMask, RecognitionTask, RecognizedInstance
 from ovir_gui.storage import PicturePromptStore, ResultsStore
 
@@ -320,7 +320,7 @@ class TestDrawingPersistence:
         restored: ResultLibrary = store.load()
         restored_profile: ModelProfile = restored.profiles[0]
         assert restored_profile.is_sequential is False
-        change: PromptChange | None = restored.prompt_change_of(
-            restored_profile, frame_key, prompt.signature_of(frame_key)
-        )
-        assert change is not None and change.is_unchanged
+        stored: StoredResult | None = restored.catalog_of(restored_profile).stored_of(frame_key)
+        assert stored is not None
+        current: PromptSignature = prompt.signature_of(frame_key).for_query_kinds(restored_profile.query_kinds)
+        assert PromptChange.between(stored.signature, current).is_unchanged

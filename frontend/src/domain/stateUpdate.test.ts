@@ -11,6 +11,7 @@ function entry(path: string, recognizedCount = 0): MediaEntry {
     expected_count: 1,
     recognized_count: recognizedCount,
     kept_count: 0,
+    is_file_changed: false,
     description: "",
     frame_count: null,
     fps: null,

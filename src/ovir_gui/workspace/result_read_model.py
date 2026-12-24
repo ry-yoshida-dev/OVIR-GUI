@@ -4,7 +4,7 @@ from pathlib import Path
 
 from ..analysis import AnalysisSnapshot
 from ..inference import ModelProfile
-from ..media import FrameKey, MediaItem, VideoSampling
+from ..media import FrameKey, MediaItem, MediaStamp, VideoSampling
 from ..prompting import FramePrompt, PicturePrompts, PromptChange, PromptSignature, QueryKind
 from ..result_library import ProfileSummary, ResultCatalog, ResultLibrary, StoredResult
 from ..review import ClassThresholds, DuplicateSuppression, ReviewFilter
@@ -15,6 +15,7 @@ from .counting.finding_tally import FindingTally
 from .jobs.background_planner import BackgroundPlanner
 from .recognition.media_state import MediaState
 from .recognition.media_status import MediaStatus
+from .recognition.result_change import ResultChange
 from .recognition.settings import RecognitionSettings
 from .review.settings import ReviewSettings
 from .working_state import WorkingState
@@ -22,7 +23,7 @@ from .working_state import WorkingState
 type CoverageContext = tuple[
     ResultCatalog, VideoSampling, PromptSignature, frozenset[QueryKind], bool, frozenset[FrameKey]
 ]
-type CoverageVersion = tuple[MediaItem, int, FramePrompt]
+type CoverageVersion = tuple[MediaItem, int, FramePrompt, MediaStamp | None]
 
 
 class ResultReadModel:
@@ -33,8 +34,9 @@ class ResultReadModel:
     statistics and comparisons of the shown results.
 
     A result is up to date while what the classes and drawings query on its picture, narrowed to the query kinds of
-    its profile, is what it was recognized with. The counts of every file are kept until something they depend on
-    changes, so asking again while results arrive counts only the changed files.
+    its profile, is what it was recognized with, and while its media file is the one that was recognized. The
+    counts of every file are kept until something they depend on changes, so asking again while results arrive counts
+    only the changed files.
     """
 
     def __init__(
@@ -177,15 +179,33 @@ class ResultReadModel:
         """
         return tuple(key for path in self._working.media for key in catalog.keys_of(path))
 
-    def change_check(self) -> Callable[[FrameKey], PromptChange | None]:
+    def is_file_changed(self, frame_key: FrameKey, stored: StoredResult) -> bool:
         """
-        Tell how the classes changed since pictures were recognized with the shown profile.
+        Whether the media file of a result was replaced since the picture was recognized.
+
+        Parameters
+        ----------
+        frame_key : FrameKey
+            Recognized picture.
+        stored : StoredResult
+            Its result.
+
+        Returns
+        -------
+        bool
+            False for a file not read yet or out of reach, such as one on a disconnected drive.
+        """
+        return self._working.file_stamps.get(frame_key.path, stored.media_stamp) != stored.media_stamp
+
+    def change_check(self) -> Callable[[FrameKey], ResultChange | None]:
+        """
+        Tell what changed since pictures were recognized with the shown profile.
 
         What the classes query now is read once for every picture looked up.
 
         Returns
         -------
-        Callable[[FrameKey], PromptChange | None]
+        Callable[[FrameKey], ResultChange | None]
             Change of a picture, ``None`` when it has no result of the shown profile or no profile is shown.
         """
         profile: ModelProfile | None = self._working.shown_profile
@@ -193,10 +213,17 @@ class ResultReadModel:
             return lambda frame_key: None
         current_of: Callable[[FrameKey], PromptSignature] = self.signature_for(profile)
 
-        def change_of(frame_key: FrameKey) -> PromptChange | None:
-            return self._library.prompt_change_of(profile, frame_key, current_of(frame_key))
+        return lambda frame_key: self._change_of(profile, frame_key, current_of)
 
-        return change_of
+    def _change_of(
+        self, profile: ModelProfile, frame_key: FrameKey, current_of: Callable[[FrameKey], PromptSignature]
+    ) -> ResultChange | None:
+        catalog: ResultCatalog | None = self.catalog_of(profile)
+        stored: StoredResult | None = None if catalog is None else catalog.stored_of(frame_key)
+        if stored is None:
+            return None
+        current: PromptSignature = current_of(frame_key).for_query_kinds(profile.query_kinds)
+        return ResultChange(PromptChange.between(stored.signature, current), self.is_file_changed(frame_key, stored))
 
     def media_statuses(self) -> dict[Path, MediaStatus]:
         """
@@ -258,9 +285,9 @@ class ResultReadModel:
             picture_count=len(expected_keys.union(frame_keys)),
         )
 
-    def outdated_keys(self, profile: ModelProfile, frame_keys: tuple[FrameKey, ...]) -> dict[FrameKey, PromptChange]:
+    def outdated_keys(self, profile: ModelProfile, frame_keys: tuple[FrameKey, ...]) -> dict[FrameKey, ResultChange]:
         """
-        Pictures whose result of a profile was recognized with other classes.
+        Pictures whose result of a profile was recognized with other classes or before their file was replaced.
 
         Parameters
         ----------
@@ -271,10 +298,16 @@ class ResultReadModel:
 
         Returns
         -------
-        dict[FrameKey, PromptChange]
-            How the classes changed for every outdated picture, in the order of ``frame_keys``.
+        dict[FrameKey, ResultChange]
+            What changed for every outdated picture, in the order of ``frame_keys``.
         """
-        return self._library.outdated_keys(profile, self.signature_for(profile), frame_keys)
+        current_of: Callable[[FrameKey], PromptSignature] = self.signature_for(profile)
+        changes: dict[FrameKey, ResultChange] = {}
+        for frame_key in frame_keys:
+            change: ResultChange | None = self._change_of(profile, frame_key, current_of)
+            if change is not None and not change.is_unchanged:
+                changes[frame_key] = change
+        return changes
 
     def up_to_date_check(self, profile: ModelProfile | None) -> Callable[[FrameKey], bool]:
         """
@@ -288,7 +321,7 @@ class ResultReadModel:
         Returns
         -------
         Callable[[FrameKey], bool]
-            True for a picture recognized with what the classes and drawings query on it now.
+            True for a picture of an unchanged file recognized with what the classes and drawings query on it now.
         """
         if profile is None or profile not in self._library:
             return lambda frame_key: False
@@ -300,7 +333,7 @@ class ResultReadModel:
 
         def is_up_to_date(frame_key: FrameKey) -> bool:
             stored: StoredResult | None = catalog.stored_of(frame_key)
-            if stored is None:
+            if stored is None or self.is_file_changed(frame_key, stored):
                 return False
             current: PromptSignature = current_of(frame_key)
             narrowed: PromptSignature | None = narrowed_signatures.get(current)
@@ -448,10 +481,20 @@ class ResultReadModel:
             stored: list[FrameKey] = [key for key in expected if key in catalog]
             recognized_count: int = sum(map(is_up_to_date, stored))
             failed_count: int = sum(1 for key in expected if key in failures and key not in catalog) if failures else 0
-            return FileCoverage(len(expected), recognized_count, len(stored) - recognized_count, failed_count)
+            is_file_changed: bool = any(
+                self.is_file_changed(key, result) for key in stored if (result := catalog.stored_of(key)) is not None
+            )
+            return FileCoverage(
+                len(expected), recognized_count, len(stored) - recognized_count, failed_count, is_file_changed
+            )
 
         def coverage_of(item: MediaItem) -> FileCoverage:
-            version: CoverageVersion = (item, catalog.revision_of(item.path), prompts.of_media(item.path))
+            version: CoverageVersion = (
+                item,
+                catalog.revision_of(item.path),
+                prompts.of_media(item.path),
+                self._working.file_stamps.get(item.path),
+            )
             return coverages.value_of(item.path, version, lambda: count(item))
 
         return coverage_of
@@ -471,5 +514,6 @@ class ResultReadModel:
             recognized_count=coverage.recognized_count,
             outdated_count=coverage.outdated_count,
             failed_count=coverage.failed_count,
+            is_file_changed=coverage.is_file_changed,
             kept_count=kept_count,
         )

@@ -14,7 +14,7 @@ class MediaState(Enum):
     DONE : str
         Every expected picture recognized with the current classes.
     OUTDATED : str
-        Some pictures were recognized with other classes.
+        Some pictures were recognized with other classes or before their file was replaced.
     FAILED : str
         Recognition failed for some pictures.
     """
@@ -39,7 +39,7 @@ class MediaState(Enum):
         recognized_count : int
             Pictures with an up-to-date result.
         outdated_count : int
-            Pictures recognized with other classes.
+            Pictures recognized with other classes or before their file was replaced.
         failed_count : int
             Pictures that could not be recognized.
 

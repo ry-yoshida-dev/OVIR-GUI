@@ -17,6 +17,7 @@ const BASE = {
   pictureWidth: 640,
   pictureHeight: 480,
   outdated: null,
+  isFileChanged: false,
   scores: [],
   pictureFindings: [],
 };
@@ -111,8 +112,8 @@ describe("galleryTileTitle", () => {
     expect(galleryTileTitle(STATUS_ROW, ["Rejected"])).toBe("/pictures/a.jpg\nRejected");
   });
 
-  it("adds the frame and the classes the picture was inferred with", () => {
-    const row: TableRow = { ...STATUS_ROW, frame: 12, outdated: "cat, dog" };
-    expect(galleryTileTitle(row, [])).toBe("/pictures/a.jpg\nFrame #12\nInferred with other classes: cat, dog");
+  it("adds the frame and why the result is outdated", () => {
+    const row: TableRow = { ...STATUS_ROW, frame: 12, outdated: "Inferred with other classes: added cat" };
+    expect(galleryTileTitle(row, [])).toBe("/pictures/a.jpg\nFrame #12\nInferred with other classes: added cat");
   });
 });

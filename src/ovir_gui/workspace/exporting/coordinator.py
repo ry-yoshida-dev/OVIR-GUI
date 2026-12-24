@@ -184,15 +184,20 @@ class ExportCoordinator:
         )
         catalog: ResultCatalog | None = self._library.catalog_of(profile) if profile in self._library else None
         picture_count: int = (
-            0
-            if catalog is None
-            else sum(1 for key in self._read_model.recognized_keys(catalog) if key.media_kind is media_kind)
+            0 if catalog is None else sum(1 for key in self._exportable_keys(catalog) if key.media_kind is media_kind)
         )
         issue: str = ""
         if self._is_busy():
             issue = "An inference or export is running."
         elif picture_count == 0:
-            issue = "Nothing is inferred yet."
+            is_file_changed: bool = catalog is not None and any(
+                key.media_kind is media_kind for key in self._read_model.recognized_keys(catalog)
+            )
+            issue = (
+                "The files changed after they were inferred; infer them again."
+                if is_file_changed
+                else "Nothing is inferred yet."
+            )
         return ExportPlan(
             profile=profile,
             media_kind=media_kind,
@@ -277,6 +282,13 @@ class ExportCoordinator:
             self._notifier.inform("Nothing to export.")
             return
         items: list[ExportItem] = self._items(profile, request.media_kind, request.listed_indices)
+        catalog: ResultCatalog = self._library.catalog_of(profile)
+        changed_count: int = sum(
+            1
+            for key in set(self._read_model.recognized_keys(catalog)).difference(self._exportable_keys(catalog))
+            if key.media_kind is request.media_kind
+            and (request.listed_indices is None or key in request.listed_indices)
+        )
         exporter: ResultExporter = ResultExporter(
             self._working.media, self._workbench.class_colors(), request.is_label_confidence_shown
         )
@@ -291,7 +303,7 @@ class ExportCoordinator:
         self._notifier.changed(WorkspaceTopic.STATE)
         self._scheduler.run_blocking(
             lambda: exporter.write(items, profile.task, request.options, class_names, progress),
-            lambda report: self._on_written(report, request.media_kind, on_ended),
+            lambda report: self._on_written(report, request.media_kind, changed_count, on_ended),
             lambda error: self._on_failed(error, on_ended),
         )
 
@@ -306,7 +318,7 @@ class ExportCoordinator:
             review_filter=self._review.filter_of(profile.task), listed_indices=listed_indices
         )
         items: list[ExportItem] = []
-        for frame_key in self._read_model.recognized_keys(catalog):
+        for frame_key in self._exportable_keys(catalog):
             is_unlisted: bool = listed_indices is not None and frame_key not in listed_indices
             if frame_key.media_kind is not media_kind or is_unlisted:
                 continue
@@ -315,6 +327,14 @@ class ExportCoordinator:
                 seconds: float | None = self._working.media[frame_key.path].seconds_at(frame_key)
                 items.append(selection.item_of(frame_key, stored, seconds))
         return items
+
+    def _exportable_keys(self, catalog: ResultCatalog) -> tuple[FrameKey, ...]:
+        # The findings of a replaced file are those of another picture.
+        return tuple(
+            key
+            for key in self._read_model.recognized_keys(catalog)
+            if (stored := catalog.stored_of(key)) is not None and not self._read_model.is_file_changed(key, stored)
+        )
 
     def _on_step(self, progress: ExportProgress, step: ExportStep) -> None:
         if progress is not self._progress or self._activity is None:
@@ -326,17 +346,24 @@ class ExportCoordinator:
         self._progress = None
         self._activity = None
 
-    def _on_written(self, report: ExportReport, media_kind: MediaKind, on_ended: Callable[[], None]) -> None:
+    def _on_written(
+        self, report: ExportReport, media_kind: MediaKind, changed_count: int, on_ended: Callable[[], None]
+    ) -> None:
         self._ended()
         self._last_export = report
         self._last_export_media_kind = media_kind
         annotated_note: str = "" if report.annotated_count is None else f", {report.annotated_count} annotated"
-        skipped_note: str = f" ({report.skipped_count} unreadable skipped)" if report.skipped_count else ""
+        skipped: list[str] = []
+        if report.skipped_count:
+            skipped.append(f"{report.skipped_count} unreadable skipped")
+        if changed_count:
+            skipped.append(f"{changed_count} left out as their files changed after they were inferred")
+        skipped_note: str = f" ({'; '.join(skipped)})" if skipped else ""
         self._notifier.inform(
             f"Exported {report.format_name}: {report.picture_count} pictures{skipped_note}, "
             + f"{report.finding_count} findings, {report.file_count} files{annotated_note} "
             + f"to {report.output_directory}.",
-            is_warning=report.skipped_count > 0,
+            is_warning=bool(skipped),
         )
         on_ended()
 

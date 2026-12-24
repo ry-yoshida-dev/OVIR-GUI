@@ -214,7 +214,7 @@ export function ResultViewer({
             {countNote}
             {resultNote}
             {shownFrame !== null && shownFrame.outdated !== null && (
-              <span className="viewer-outdated" title={`Inferred with other classes: ${shownFrame.outdated}`}>
+              <span className="viewer-outdated" title={shownFrame.outdated}>
                 {" "}
                 ⚠ outdated
               </span>

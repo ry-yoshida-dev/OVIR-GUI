@@ -25,6 +25,7 @@ function base({ path, frame = null, pictureOrder = 0 }: PictureOptions) {
     pictureHeight: 480,
     pictureFindings: [],
     outdated: null,
+    isFileChanged: false,
     scores: [],
   };
 }

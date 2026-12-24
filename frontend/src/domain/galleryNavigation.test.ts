@@ -22,6 +22,7 @@ function findingRow(path: string, className: string, index: number): FindingRow 
     pictureHeight: 480,
     pictureFindings: [],
     outdated: null,
+    isFileChanged: false,
     scores: [],
     finding: {
       index,

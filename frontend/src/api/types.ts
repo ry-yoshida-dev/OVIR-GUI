@@ -20,6 +20,8 @@ export interface MediaEntry {
   readonly kind: MediaKindValue;
   readonly state: MediaStateValue;
   readonly expected_count: number;
+  // Whether some results are from before the file was replaced.
+  readonly is_file_changed: boolean;
   readonly recognized_count: number;
   readonly kept_count: number;
   readonly description: string;
@@ -538,6 +540,8 @@ export interface ResultPicture {
   readonly width: number;
   readonly height: number;
   readonly outdated: string | null;
+  // Whether the file was replaced after it was inferred; exports leave such results out.
+  readonly is_file_changed: boolean;
   readonly scores: readonly RankedScore[];
   readonly findings: readonly Finding[];
 }

@@ -28,6 +28,7 @@ function base({ path, frame = null, pictureOrder = 0, scores = [] }: PictureOpti
     pictureHeight: 480,
     pictureFindings: [],
     outdated: null,
+    isFileChanged: false,
     scores,
   };
 }

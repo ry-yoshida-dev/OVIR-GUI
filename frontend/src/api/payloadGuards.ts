@@ -33,6 +33,7 @@ const isMediaEntry = objectOf<Api.MediaEntry>({
   kind: isMediaKind,
   state: oneOf("not_analyzed", "partial", "done", "outdated", "failed"),
   expected_count: isNumber,
+  is_file_changed: isBoolean,
   recognized_count: isNumber,
   kept_count: isNumber,
   description: isString,
@@ -398,6 +399,7 @@ export const isResults = objectOf<Api.ResultsUpdate>({
       width: isNumber,
       height: isNumber,
       outdated: isNullableString,
+      is_file_changed: isBoolean,
       scores: arrayOf(
         objectOf<Api.RankedScore>({ class_name: isString, score: isNumber, is_reaching_minimum: isBoolean }),
       ),

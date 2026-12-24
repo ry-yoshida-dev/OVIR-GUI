@@ -64,6 +64,7 @@ interface RowBase {
   readonly pictureWidth: number;
   readonly pictureHeight: number;
   readonly outdated: string | null;
+  readonly isFileChanged: boolean;
   readonly scores: readonly RankedScore[];
   // Every finding of the picture, listed or not.
   readonly pictureFindings: readonly Finding[];
@@ -114,6 +115,7 @@ export function buildRows(
       pictureWidth: picture.width,
       pictureHeight: picture.height,
       outdated: picture.outdated,
+      isFileChanged: picture.is_file_changed,
       scores: picture.scores,
       pictureFindings: picture.findings,
     };
@@ -320,7 +322,7 @@ export function groupFindings(rows: readonly TableRow[]): readonly PictureFindin
 }
 
 export function isExportedRow(row: TableRow): boolean {
-  return row.kind === "finding" && row.finding.is_accepted && row.finding.is_passing;
+  return row.kind === "finding" && row.finding.is_accepted && row.finding.is_passing && !row.isFileChanged;
 }
 
 /**

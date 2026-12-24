@@ -4,12 +4,11 @@ from pathlib import Path
 from ...data_types import JsonObject, JsonValue
 from ...inference import MaskGenerationModel, ModelProfile
 from ...media import FrameKey, MediaItem, VideoInfo
-from ...prompting import PromptChange
 from ...result_library import ProfileSummary, ResultCatalog, StoredResult
 from ...results import Finding, FrameResult, RecognizedInstance
 from ...review import ClassThresholds, ReviewFilter
 from ...vocabulary import ClassColors
-from ...workspace import Workspace
+from ...workspace import ResultChange, Workspace
 from .frame_view import FrameView
 from .frame_view_context import FrameViewContext
 from .list_revision import ListRevision
@@ -183,7 +182,7 @@ class ResultViewBuilder:
         profile: ModelProfile | None = workspace.shown_profile
         assert profile is not None
         recognized: tuple[FrameKey, ...] = workspace.read_model.recognized_keys(catalog)
-        outdated: dict[FrameKey, PromptChange] = workspace.read_model.outdated_keys(profile, recognized)
+        outdated: dict[FrameKey, ResultChange] = workspace.read_model.outdated_keys(profile, recognized)
         listed: list[ListedPicture] = []
         for frame_key in recognized:
             stored: StoredResult | None = catalog.stored_of(frame_key)
@@ -315,6 +314,7 @@ class ResultViewBuilder:
             "width": result.image_size.width,
             "height": result.image_size.height,
             "outdated": None if picture.change is None else picture.change.description,
+            "is_file_changed": picture.change is not None and picture.change.is_file_changed,
             "scores": [
                 {
                     "class_name": score.class_name,
@@ -331,7 +331,7 @@ class ResultViewBuilder:
     @classmethod
     def _frame_of(cls, view: FrameView) -> JsonObject:
         stored: StoredResult | None = view.stored
-        change: PromptChange | None = view.change
+        change: ResultChange | None = view.change
         compared_result: FrameResult | None = view.compared_result
         return {
             "path": str(view.frame_key.path),

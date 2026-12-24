@@ -115,6 +115,10 @@ class InferenceOutcomeHandler:
             Results and timing.
         """
         profile: ModelProfile = job.profile
+        # The worker may read a replaced file before the watch of the open files does; its result is not outdated.
+        self._working.file_stamps.update(
+            (frame_key.path, media_stamp) for frame_key, media_stamp in zip(frame_keys, media_stamps, strict=True)
+        )
         seconds_per_picture: float = outcome.inference_seconds / max(1, len(frame_keys))
         for frame_key, result, media_stamp in zip(frame_keys, outcome.results, media_stamps, strict=True):
             self._library.record(

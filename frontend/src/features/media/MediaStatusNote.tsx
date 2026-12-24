@@ -27,7 +27,9 @@ export function MediaStatusNote({ entry, isInferring }: MediaStatusNoteProps): R
         </span>
       );
     case "outdated":
-      return <span className="media-status-note outdated">classes changed</span>;
+      return (
+        <span className="media-status-note outdated">{entry.is_file_changed ? "file changed" : "classes changed"}</span>
+      );
     case "failed":
       return <span className="media-status-note failed">failed</span>;
     default: {

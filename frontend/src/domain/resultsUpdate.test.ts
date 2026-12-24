@@ -3,7 +3,7 @@ import type { ResultPicture, ResultsUpdate } from "@/api/types";
 import { updatedResults } from "./resultsUpdate";
 
 function picture(path: string, frame: number | null, outdated: string | null = null): ResultPicture {
-  return { path, name: path, frame, seconds: null, width: 4, height: 3, outdated, scores: [], findings: [] };
+  return { path, name: path, frame, seconds: null, width: 4, height: 3, outdated, is_file_changed: false, scores: [], findings: [] };
 }
 
 const HELD: ResultsUpdate = {

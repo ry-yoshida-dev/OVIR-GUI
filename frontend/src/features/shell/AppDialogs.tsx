@@ -103,7 +103,7 @@ export function AppDialogs({
           <ExportDialog
             media={media}
             exportRows={exportRows}
-            listedPictureCount={media === "image" ? listedPictures(imageListedRows).length : null}
+            listedPictureCount={media === "image" ? listedPictures(imageListedRows.filter((row) => !row.isFileChanged)).length : null}
             onExport={(choice) => exportResults(media, choice)}
             onLoadPreview={(choice) =>
               api.exportPreview({ ...choice, media, listed_findings: listedPayloadOf(media) })

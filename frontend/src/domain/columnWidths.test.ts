@@ -52,6 +52,7 @@ function picture(overrides: Partial<ResultPicture> & Pick<ResultPicture, "path">
     width: 640,
     height: 480,
     outdated: null,
+    is_file_changed: false,
     scores: [],
     findings: [],
     ...overrides,

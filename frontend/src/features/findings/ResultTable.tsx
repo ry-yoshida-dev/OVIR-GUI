@@ -390,7 +390,7 @@ export function ResultTable({
                               column.key === "media"
                                 ? row.outdated === null
                                   ? row.path
-                                  : `${row.path}\nInferred with other classes: ${row.outdated}`
+                                  : `${row.path}\n${row.outdated}`
                                 : undefined
                             }
                           >

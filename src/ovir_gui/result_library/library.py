@@ -1,11 +1,10 @@
-from collections.abc import Callable, Iterable
 from functools import partial
 
 from open_vocabulary_classification import AggregationTiming, PromptAggregation, ScoreActivation
 
 from ..inference import ClassificationModel, ClassificationScorer, ModelProfile
 from ..media import FrameKey, MediaStamp
-from ..prompting import PromptChange, PromptSignature
+from ..prompting import PromptSignature
 from ..results import FrameResult, RecognitionTask
 from .catalog import ResultCatalog
 
@@ -171,70 +170,6 @@ class ResultLibrary:
             Time the model spent on the picture; ``None`` when it was not measured.
         """
         self.add(profile).record(frame_key, self._scored(profile, result), signature, media_stamp, inference_seconds)
-
-    def prompt_change_of(
-        self, profile: ModelProfile, frame_key: FrameKey, current: PromptSignature
-    ) -> PromptChange | None:
-        """
-        How the classes changed since a picture was recognized with a profile.
-
-        Parameters
-        ----------
-        profile : ModelProfile
-            Model and options.
-        frame_key : FrameKey
-            Picture to look up.
-        current : PromptSignature
-            What the classes query on the picture now, with every query kind and the drawings the picture depends
-            on with the profile.
-
-        Returns
-        -------
-        PromptChange | None
-            ``None`` when the picture has no result of the profile.
-        """
-        catalog: ResultCatalog | None = self._catalogs.get(profile)
-        if catalog is None:
-            return None
-        return catalog.prompt_change_of(frame_key, current.for_query_kinds(profile.query_kinds))
-
-    def outdated_keys(
-        self,
-        profile: ModelProfile,
-        current_of: Callable[[FrameKey], PromptSignature],
-        frame_keys: Iterable[FrameKey],
-    ) -> dict[FrameKey, PromptChange]:
-        """
-        Pictures recognized with other classes than the current ones.
-
-        Parameters
-        ----------
-        profile : ModelProfile
-            Model and options.
-        current_of : Callable[[FrameKey], PromptSignature]
-            What the classes query on a picture now, with every query kind and the drawings the picture depends on
-            with the profile.
-        frame_keys : Iterable[FrameKey]
-            Pictures to check.
-
-        Returns
-        -------
-        dict[FrameKey, PromptChange]
-            Change of every outdated picture among ``frame_keys``.
-        """
-        catalog: ResultCatalog | None = self._catalogs.get(profile)
-        if catalog is None:
-            return {}
-        changes: dict[FrameKey, PromptChange] = {}
-        for frame_key in frame_keys:
-            if frame_key not in catalog:
-                continue
-            change: PromptChange | None = catalog.prompt_change_of(
-                frame_key, current_of(frame_key).for_query_kinds(profile.query_kinds)
-            )
-            if change is not None and not change.is_unchanged:
-                changes[frame_key] = change
-        return changes
 
     def remove(self, profile: ModelProfile) -> None:
         """

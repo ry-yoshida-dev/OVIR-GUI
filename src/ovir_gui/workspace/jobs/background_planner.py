@@ -1,4 +1,5 @@
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import ClassVar
 
 from ...inference import ModelProfile
@@ -104,6 +105,18 @@ class BackgroundPlanner:
     def forget_failures(self) -> None:
         """Try every failed picture again."""
         self._failed_keys.clear()
+
+    def forget_failures_on(self, paths: frozenset[Path]) -> None:
+        """
+        Try the failed pictures of some files again.
+
+        Parameters
+        ----------
+        paths : frozenset[Path]
+            Files that changed.
+        """
+        for profile, failed in self._failed_keys.items():
+            self._failed_keys[profile] = frozenset(key for key in failed if key.path not in paths)
 
     def failures_of(self, profile: ModelProfile) -> frozenset[FrameKey]:
         """

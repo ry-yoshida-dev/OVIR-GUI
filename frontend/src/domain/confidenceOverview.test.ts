@@ -31,6 +31,7 @@ function payloadOf(...findingsByPicture: Finding[][]): ResultsPayload {
         width: 100,
         height: 100,
         outdated: null,
+        is_file_changed: false,
         scores: [],
         findings,
       }),

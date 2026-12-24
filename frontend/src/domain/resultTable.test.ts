@@ -47,6 +47,7 @@ function picture(overrides: Partial<ResultPicture> & Pick<ResultPicture, "path">
     width: 640,
     height: 480,
     outdated: null,
+    is_file_changed: false,
     scores: [],
     findings: [],
     ...overrides,
@@ -560,6 +561,11 @@ describe("groupFindings", () => {
 describe("isExportedRow", () => {
   it("exports only accepted passing findings", () => {
     expect(GROUPED_ROWS.map((row) => isExportedRow(row))).toEqual([true, false, true, false, false]);
+  });
+
+  it("leaves out findings of a file replaced since", () => {
+    const replaced = GROUPED_ROWS.map((row) => ({ ...row, isFileChanged: true }));
+    expect(replaced.some((row) => isExportedRow(row))).toBe(false);
   });
 });
 

@@ -19,6 +19,7 @@ from ..jobs.engine import InferenceEngine
 from ..jobs.outcome_handler import InferenceOutcomeHandler
 from ..jobs.runner import InferenceRunner
 from ..messages.status_notifier import StatusNotifier
+from ..open_media.file_watch import OpenFileWatch
 from ..open_media.media_list import MediaList
 from ..playback.preparer import PlaybackPreparer
 from ..recognition.model_choice import ModelChoice
@@ -228,6 +229,9 @@ class WorkspaceBuilder:
                 self._settings_changed,
                 workbench.forget_drawing_steps_except,
             ),
+            file_watch=OpenFileWatch(
+                self._scheduler, self._working, self._notifier, lambda changed: self._files_changed(changed, jobs)
+            ),
             picture_prompts=PicturePromptEditor(
                 self._working,
                 self._settings,
@@ -239,6 +243,11 @@ class WorkspaceBuilder:
                 jobs.restart_background,
             ),
         )
+
+    def _files_changed(self, changed: frozenset[Path], jobs: InferenceRunner) -> None:
+        # A replaced file may be readable now.
+        self._planner.forget_failures_on(changed)
+        jobs.continue_background()
 
     def _load_results(self) -> ResultLibrary:
         try:

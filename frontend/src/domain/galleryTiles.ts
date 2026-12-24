@@ -49,14 +49,13 @@ export function galleryTileClassName(states: GalleryTileStates): string {
 }
 
 /**
- * Tooltip of a gallery tile: the picture's path and frame, the given details, and the classes it was inferred with
- * when those have changed since.
+ * Tooltip of a gallery tile: the picture's path and frame, the given details, and why its result is outdated, if it is.
  */
 export function galleryTileTitle(row: TableRow, details: readonly string[]): string {
   const lines: string[] = [row.path];
   const frame = frameText(row.frame, row.seconds);
   if (frame !== "") lines.push(`Frame ${frame}`);
   lines.push(...details);
-  if (row.outdated !== null) lines.push(`Inferred with other classes: ${row.outdated}`);
+  if (row.outdated !== null) lines.push(row.outdated);
   return lines.join("\n");
 }

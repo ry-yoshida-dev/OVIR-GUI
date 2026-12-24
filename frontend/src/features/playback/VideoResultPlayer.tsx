@@ -97,7 +97,7 @@ export function VideoResultPlayer(props: VideoResultPlayerProps): ReactNode {
         <div className="video-hud">
           {current.name} ({current.width}×{current.height}) · {resultNote}
           {shown !== null && shown.outdated !== null && (
-            <span className="video-hud-outdated" title={`Inferred with other classes: ${shown.outdated}`}>
+            <span className="video-hud-outdated" title={shown.outdated}>
               {" "}
               ⚠ outdated
             </span>

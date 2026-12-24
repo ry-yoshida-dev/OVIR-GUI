@@ -161,6 +161,7 @@ class PageStateBuilder:
             "state": status.state.value,
             "expected_count": status.expected_count,
             "recognized_count": status.recognized_count,
+            "is_file_changed": status.is_file_changed,
             "kept_count": status.kept_count,
             "description": status.description,
             "frame_count": None if item.video is None else item.video.frame_count,

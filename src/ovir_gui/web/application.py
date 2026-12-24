@@ -168,6 +168,7 @@ class WebApplication:
             workspace.media_list.open_paths(self._initial_paths, is_undoable=False)
         else:
             workspace.media_list.restore_session()
+        workspace.watch_files()
         await self._context.media_opened()
         try:
             yield

@@ -3,11 +3,10 @@ from dataclasses import dataclass
 
 from ...inference import ModelProfile
 from ...media import FrameKey
-from ...prompting import PromptChange
 from ...result_library import ResultCatalog
 from ...results import RecognitionTask
 from ...review import ReviewFilter
-from ...workspace import Workspace
+from ...workspace import ResultChange, Workspace
 from .frame_view import FrameView
 
 
@@ -28,8 +27,8 @@ class FrameViewContext:
         Results of the compared profile, ``None`` while none is compared.
     compared_profile : ModelProfile | None
         Profile compared with the shown one.
-    change_of : Callable[[FrameKey], PromptChange | None]
-        How the classes changed since a picture was recognized with the shown profile.
+    change_of : Callable[[FrameKey], ResultChange | None]
+        What changed since a picture was recognized with the shown profile.
     """
 
     task: RecognitionTask
@@ -37,7 +36,7 @@ class FrameViewContext:
     shown_catalog: ResultCatalog | None
     compared_catalog: ResultCatalog | None
     compared_profile: ModelProfile | None
-    change_of: Callable[[FrameKey], PromptChange | None]
+    change_of: Callable[[FrameKey], ResultChange | None]
 
     @classmethod
     def of(cls, workspace: Workspace) -> "FrameViewContext":
@@ -52,7 +51,7 @@ class FrameViewContext:
         Returns
         -------
         FrameViewContext
-            Catalogs, review filter and prompt changes as they are now.
+            Catalogs, review filter and changes as they are now.
         """
         return cls(
             task=workspace.task,

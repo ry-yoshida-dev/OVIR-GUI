@@ -9,6 +9,7 @@ from ..exporting.coordinator import ExportCoordinator
 from ..jobs.background_planner import BackgroundPlanner
 from ..jobs.runner import InferenceRunner
 from ..messages.status_notifier import StatusNotifier
+from ..open_media.file_watch import OpenFileWatch
 from ..open_media.media_list import MediaList
 from ..playback.preparer import PlaybackPreparer
 from ..recognition.model_choice import ModelChoice
@@ -65,6 +66,8 @@ class WorkspaceParts:
         Recognition jobs.
     media_list : MediaList
         Opening and closing of media.
+    file_watch : OpenFileWatch
+        Notices open files replaced on disk.
     picture_prompts : PicturePromptEditor
         Editing of the drawings.
     """
@@ -87,4 +90,5 @@ class WorkspaceParts:
     profiles: ResultProfiles
     jobs: InferenceRunner
     media_list: MediaList
+    file_watch: OpenFileWatch
     picture_prompts: PicturePromptEditor
