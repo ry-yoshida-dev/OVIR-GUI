@@ -1,6 +1,6 @@
 import uuid
 from collections import OrderedDict
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import ClassVar
 
@@ -61,7 +61,7 @@ class ReferenceDraftStore:
         return self._drafts[draft_id]
 
     @contextmanager
-    def used(self, draft_id: str) -> Iterator[ReferenceDraft]:
+    def used(self, draft_id: str) -> Generator[ReferenceDraft]:
         """
         Use a draft up, so that a request sent twice does not add its image twice.
 
