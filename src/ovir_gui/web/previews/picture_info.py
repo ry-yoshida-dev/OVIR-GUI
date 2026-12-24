@@ -4,7 +4,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class PictureInfo:
     """
-    Version and upright size of an image file.
+    Version, upright size and depth of an image file.
 
     Attributes
     ----------
@@ -14,8 +14,11 @@ class PictureInfo:
         Upright width in pixels.
     height : int
         Upright height in pixels.
+    is_brightness_adjusted : bool
+        Whether the picture has more than 8 bits per pixel and is shown and recognized scaled to 8.
     """
 
     version: str
     width: int
     height: int
+    is_brightness_adjusted: bool

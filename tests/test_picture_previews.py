@@ -57,6 +57,18 @@ class TestPicturePreviews:
             _ = client.get(f"/?token={ACCESS_TOKEN}")
             yield client
 
+    @pytest.mark.parametrize(("mode", "is_adjusted"), [("I;16", True), ("L", False)])
+    def test_state_tells_whether_the_brightness_was_adjusted(
+        self, tmp_path: Path, mode: str, is_adjusted: bool
+    ) -> None:
+        path: Path = tmp_path / "gray.png"
+        Image.new(mode, (40, 30), 100).save(path)
+        with self._client(tmp_path, [path]) as client:
+            _ = client.get(f"/?token={ACCESS_TOKEN}")
+            current: dict[str, object] = client.get("/api/state").json()["current"]
+        assert current["error"] is None
+        assert current["is_brightness_adjusted"] is is_adjusted
+
     def test_thumbnail_has_the_size_asked_for(self, client: TestClient, photo_path: Path) -> None:
         thumbnail: Response = client.get("/api/media/image", params={"path": str(photo_path), "max_side": 100})
         viewer: Response = client.get("/api/media/image", params={"path": str(photo_path)})

@@ -21,6 +21,7 @@ function video(path: string, frame: number): CurrentPicture {
     timestamp: null,
     is_sampled: true,
     error: null,
+    is_brightness_adjusted: false,
   };
 }
 

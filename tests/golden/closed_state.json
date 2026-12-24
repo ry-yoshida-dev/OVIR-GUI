@@ -73,6 +73,7 @@
     "frame": null,
     "frame_count": null,
     "height": 40,
+    "is_brightness_adjusted": false,
     "is_sampled": true,
     "kind": "image",
     "name": "b_second.png",

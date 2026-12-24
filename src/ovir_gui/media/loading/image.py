@@ -6,6 +6,7 @@ from typing import ClassVar
 
 from PIL import Image, ImageOps
 
+from .brightness_scaling import BrightnessScaling
 from .too_large import PictureTooLargeError
 
 
@@ -23,7 +24,7 @@ class LoadedImage:
     path : Path
         Source file.
     image : Image.Image
-        RGB pixels given to the model.
+        RGB pixels given to the model; grayscale of more than 8 bits is scaled to the range of the picture.
     """
 
     MAXIMUM_PIXEL_COUNT: ClassVar[int] = 500_000_000
@@ -94,7 +95,8 @@ class LoadedImage:
                 _ = source.draft("RGB", (shown_side, shown_side))
             # Turned upright in place, the decoded pixels are copied only once, into the RGB image kept after closing.
             _ = ImageOps.exif_transpose(source, in_place=True)
-            rgb_image: Image.Image = source.convert("RGB")
+            is_deep: bool = BrightnessScaling.is_needed_for(source)
+            rgb_image: Image.Image = (BrightnessScaling.scaled(source) if is_deep else source).convert("RGB")
         return cls(path=path, image=rgb_image)
 
 

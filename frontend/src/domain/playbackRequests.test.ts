@@ -36,6 +36,7 @@ function video(frame: number): CurrentPicture {
     timestamp: "0:00.000",
     is_sampled: true,
     error: null,
+    is_brightness_adjusted: false,
   };
 }
 

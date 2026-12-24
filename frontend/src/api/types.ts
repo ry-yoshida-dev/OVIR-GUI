@@ -44,6 +44,8 @@ export interface CurrentPicture {
   readonly is_sampled: boolean;
   /** Why the file cannot be read; null when it can. */
   readonly error: string | null;
+  /** Whether an image of more than 8 bits per pixel is shown and recognized scaled to 8. */
+  readonly is_brightness_adjusted: boolean;
 }
 
 export type LvisSplitValue = "minival" | "val";

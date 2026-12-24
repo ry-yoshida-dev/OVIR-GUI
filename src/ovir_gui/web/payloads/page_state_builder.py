@@ -183,7 +183,12 @@ class PageStateBuilder:
             info: PictureInfo = self._preview_cache.info_of(item.path)
         except (OSError, ValueError) as error:
             return ShownFile(item, None, None if item.video is None else item.video.size, str(error))
-        return ShownFile(item, info.version, ImageSize(info.width, info.height))
+        return ShownFile(
+            item,
+            info.version,
+            ImageSize(info.width, info.height),
+            is_brightness_adjusted=info.is_brightness_adjusted,
+        )
 
     @staticmethod
     def _current(workspace: Workspace, shown_file: ShownFile) -> JsonValue:
@@ -200,6 +205,7 @@ class PageStateBuilder:
             "width": None if shown_file.size is None else shown_file.size.width,
             "height": None if shown_file.size is None else shown_file.size.height,
             "error": shown_file.error,
+            "is_brightness_adjusted": shown_file.is_brightness_adjusted,
             "frame_count": None if item.video is None else item.video.frame_count,
             "fps": None if item.video is None else item.video.fps,
             "playback": workspace.playback.state_of(item.path).value,

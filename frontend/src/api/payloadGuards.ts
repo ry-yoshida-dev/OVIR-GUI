@@ -55,6 +55,7 @@ const isCurrentPicture = objectOf<Api.CurrentPicture>({
   timestamp: isNullableString,
   is_sampled: isBoolean,
   error: isNullableString,
+  is_brightness_adjusted: isBoolean,
 });
 
 const isPreset = objectOf<Api.PresetEntry>({

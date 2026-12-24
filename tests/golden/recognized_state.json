@@ -73,6 +73,7 @@
     "frame": null,
     "frame_count": null,
     "height": 48,
+    "is_brightness_adjusted": false,
     "is_sampled": true,
     "kind": "image",
     "name": "a_first.png",

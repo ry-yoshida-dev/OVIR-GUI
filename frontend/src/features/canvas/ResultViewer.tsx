@@ -210,6 +210,7 @@ export function ResultViewer({
           <span>
             {" · "}
             {current.name} ({current.width}×{current.height}){frameNote}
+            {current.is_brightness_adjusted && " · brightness adjusted"}
             {countNote}
             {resultNote}
             {shownFrame !== null && shownFrame.outdated !== null && (

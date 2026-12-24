@@ -6,7 +6,7 @@ from typing import ClassVar
 
 from PIL import Image
 
-from ...media import LoadedImage, MediaItem, VideoFrameReader
+from ...media import BrightnessScaling, LoadedImage, MediaItem, VideoFrameReader
 from .image import ImagePreview
 from .key import PreviewKey
 from .latest import LatestPreviews
@@ -92,10 +92,13 @@ class PicturePreviewCache:
             return cached
         with LoadedImage.opened(path) as image:
             width, height = image.size
+            is_brightness_adjusted: bool = BrightnessScaling.is_needed_for(image)
             orientation: object = image.getexif().get(self.ORIENTATION_TAG)
         if isinstance(orientation, int) and orientation in self.TRANSPOSING_ORIENTATIONS:
             width, height = height, width
-        info: PictureInfo = PictureInfo(version=version, width=width, height=height)
+        info: PictureInfo = PictureInfo(
+            version=version, width=width, height=height, is_brightness_adjusted=is_brightness_adjusted
+        )
         with self._lock:
             self._infos[path] = info
         return info
