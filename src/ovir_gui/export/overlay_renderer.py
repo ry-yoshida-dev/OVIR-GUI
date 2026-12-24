@@ -1,10 +1,11 @@
 from collections.abc import Mapping
 from typing import ClassVar
 
+import cv2
 import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
-from ..data_types import BoolArray
+from ..data_types import UInt8Array
 from ..results import ClassScore, FrameResult, RecognizedInstance
 from .label_fonts import LabelFonts
 
@@ -68,14 +69,22 @@ class OverlayRenderer:
         return self._draw_boxes(canvas, result.instances)
 
     def _tint_masks(self, canvas: Image.Image, instances: list[RecognizedInstance]) -> Image.Image:
-        pixels: np.ndarray = np.asarray(canvas, dtype=np.float64).copy()
+        pixels: UInt8Array = np.array(canvas, dtype=np.uint8)
+        levels: np.ndarray = np.arange(256, dtype=np.float64)[:, np.newaxis]
         for instance in sorted(instances, key=lambda item: item.confidence):
             if instance.mask is None:
                 continue
-            region: BoolArray = instance.mask.dense(canvas.width, canvas.height)
+            area, region = instance.mask.region_in(canvas.width, canvas.height)
+            if region.size == 0:
+                continue
             color: np.ndarray = np.array(self._color_of(instance.class_name), dtype=np.float64)
-            pixels[region] = (1.0 - self.MASK_OPACITY) * pixels[region] + self.MASK_OPACITY * color
-        return Image.fromarray(pixels.round().clip(0, 255).astype(np.uint8), mode="RGB")
+            # The tint of every brightness is looked up, so no picture is held in floating point.
+            tints: UInt8Array = (
+                ((1.0 - self.MASK_OPACITY) * levels + self.MASK_OPACITY * color).round().clip(0, 255).astype(np.uint8)
+            )
+            tinted: np.ndarray = cv2.LUT(pixels[area], tints.reshape(1, 256, 3))
+            np.copyto(pixels[area], tinted, where=region[:, :, np.newaxis])
+        return Image.fromarray(pixels, mode="RGB")
 
     def _draw_boxes(self, canvas: Image.Image, instances: tuple[RecognizedInstance, ...]) -> Image.Image:
         scale: float = max(canvas.size) / self.REFERENCE_SIDE

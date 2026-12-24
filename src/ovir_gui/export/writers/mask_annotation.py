@@ -1,29 +1,32 @@
 import json
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from segmentation_format import (
     AnnotationDataset,
     AnnotationFormat,
-    AnnotationWriter,
     CocoWriter,
     ImageAnnotation,
     ImageSize,
     InstanceAnnotation,
+    LabelMeWriter,
     YoloWriter,
 )
 
 from ...data_types import BoolArray, JsonValue
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
+from .cropped_mask_polygonizer import CroppedMaskPolygonizer
 
 
 class MaskAnnotationWriter:
     """
     Writes the masks of exported instances in a format of ``segmentation_format``.
 
-    Full-resolution masks are built one picture at a time, so exporting long videos never holds every mask in memory;
-    COCO documents of single pictures are merged into one ``annotations.json`` with continuous ids.
+    Full-resolution masks are built one instance at a time, so neither a long video nor a large picture with many
+    instances holds more than one in memory. What the format's writer makes of the single instances is merged: COCO into
+    one ``annotations.json`` with continuous ids, YOLO and LabelMe into one label file per picture.
     """
 
     def __init__(self, annotation_format: AnnotationFormat, is_confidence_included: bool) -> None:
@@ -65,7 +68,7 @@ class MaskAnnotationWriter:
         Raises
         ------
         ValueError
-            If a picture is named like the class list YOLO writes.
+            If a picture is named like the class list YOLO writes, or the format holds no instances.
         """
         located: list[tuple[Path, ExportItem]] = []
         for item in items:
@@ -80,72 +83,95 @@ class MaskAnnotationWriter:
         match self._annotation_format:
             case AnnotationFormat.COCO:
                 return self._write_coco(located, all_class_names, directory)
-            case _:
-                return self._write_per_picture(located, all_class_names, directory)
+            case AnnotationFormat.YOLO:
+                return self._write_yolo(located, all_class_names, directory)
+            case AnnotationFormat.LABELME:
+                return self._write_labelme(located, directory)
+            case AnnotationFormat.SEMANTIC_MASK:
+                raise ValueError(f"{self._annotation_format.value} does not hold instances.")
 
-    def _write_per_picture(
+    def _write_yolo(
         self, located: Sequence[tuple[Path, ExportItem]], class_names: tuple[str, ...], directory: Path
     ) -> tuple[Path, ...]:
-        writer: AnnotationWriter = self._writer()
+        writer: YoloWriter = YoloWriter(
+            is_confidence_included=self._is_confidence_included, polygonizer=CroppedMaskPolygonizer()
+        )
         written: dict[Path, None] = {}
         for picture_path, item in located:
-            dataset: AnnotationDataset = AnnotationDataset(
-                images=(self._image(picture_path, item),), class_names=class_names
-            )
+            image: ImageAnnotation = self._image(picture_path, item)
+            dataset: AnnotationDataset = AnnotationDataset(images=(image,), class_names=class_names)
+            # Checks the names and writes the class list; the lines of the instances follow one by one.
             written.update(dict.fromkeys(writer.write(dataset, directory)))
+            with writer.label_path(image, directory).open("w", encoding="utf-8", newline="\n") as label_file:
+                for instance in self._instances(item):
+                    single: ImageAnnotation = replace(image, instances=(instance,))
+                    label_file.writelines(f"{line}\n" for line in writer.build_lines(single, dataset))
+        return tuple(written)
+
+    def _write_labelme(self, located: Sequence[tuple[Path, ExportItem]], directory: Path) -> tuple[Path, ...]:
+        writer: LabelMeWriter = LabelMeWriter(polygonizer=CroppedMaskPolygonizer())
+        written: dict[Path, None] = {}
+        for picture_path, item in located:
+            image: ImageAnnotation = self._image(picture_path, item)
+            document: dict[str, JsonValue] = writer.build_document(image, directory)
+            shapes: list[JsonValue] = []
+            for index, instance in enumerate(self._instances(item)):
+                single: ImageAnnotation = replace(image, instances=(instance,))
+                for shape in self._entries(writer.build_document(single, directory), "shapes"):
+                    if shape["group_id"] is not None:
+                        shape["group_id"] = index
+                    shapes.append(shape)
+            document["shapes"] = shapes
+            target: Path = writer.label_path(image, directory)
+            target.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+            written[target] = None
         return tuple(written)
 
     def _write_coco(
         self, located: Sequence[tuple[Path, ExportItem]], class_names: tuple[str, ...], directory: Path
     ) -> tuple[Path, ...]:
-        writer: CocoWriter = CocoWriter(is_confidence_included=self._is_confidence_included)
+        writer: CocoWriter = CocoWriter(
+            is_confidence_included=self._is_confidence_included, polygonizer=CroppedMaskPolygonizer()
+        )
         images: list[JsonValue] = []
         annotations: list[JsonValue] = []
         categories: JsonValue = writer.build_document(AnnotationDataset(images=(), class_names=class_names))[
             "categories"
         ]
         for picture_path, item in located:
-            dataset: AnnotationDataset = AnnotationDataset(
-                images=(self._image(picture_path, item),), class_names=class_names
-            )
-            document: dict[str, JsonValue] = writer.build_document(dataset)
+            picture: ImageAnnotation = self._image(picture_path, item)
             image_id: int = len(images) + 1
+            document: dict[str, JsonValue] = writer.build_document(AnnotationDataset((picture,), class_names))
             for image in self._entries(document, "images"):
                 image["id"] = image_id
                 images.append(image)
-            for annotation in self._entries(document, "annotations"):
-                annotation["id"] = len(annotations) + 1
-                annotation["image_id"] = image_id
-                annotations.append(annotation)
+            for instance in self._instances(item):
+                single: AnnotationDataset = AnnotationDataset(
+                    images=(replace(picture, instances=(instance,)),), class_names=class_names
+                )
+                for annotation in self._entries(writer.build_document(single), "annotations"):
+                    annotation["id"] = len(annotations) + 1
+                    annotation["image_id"] = image_id
+                    annotations.append(annotation)
         merged: dict[str, JsonValue] = {"images": images, "annotations": annotations, "categories": categories}
         target: Path = directory / writer.file_name
         target.write_text(json.dumps(merged, ensure_ascii=False), encoding="utf-8")
         return (target,)
 
-    def _writer(self) -> AnnotationWriter:
-        match self._annotation_format:
-            case AnnotationFormat.YOLO:
-                return YoloWriter(is_confidence_included=self._is_confidence_included)
-            case _:
-                return self._annotation_format.create_writer()
-
     @staticmethod
     def _image(picture_path: Path, item: ExportItem) -> ImageAnnotation:
-        width: int = item.result.image_size.width
-        height: int = item.result.image_size.height
-        instances: list[InstanceAnnotation] = []
+        size: ImageSize = ImageSize(width=item.result.image_size.width, height=item.result.image_size.height)
+        return ImageAnnotation(image_path=picture_path, image_size=size)
+
+    @staticmethod
+    def _instances(item: ExportItem) -> Iterator[InstanceAnnotation]:
+        """Instances with their full-resolution masks, each built only when it is asked for."""
         for instance in item.result.instances:
             if instance.mask is None:
                 continue
-            mask: BoolArray = instance.mask.dense(width, height)
-            if not bool(mask.any()):
-                continue
-            instances.append(
-                InstanceAnnotation(mask=mask, class_name=instance.class_name, confidence=instance.confidence)
-            )
-        return ImageAnnotation(
-            image_path=picture_path, image_size=ImageSize(width=width, height=height), instances=tuple(instances)
-        )
+            mask: BoolArray = instance.mask.dense(item.result.image_size.width, item.result.image_size.height)
+            if bool(mask.any()):
+                yield InstanceAnnotation(mask=mask, class_name=instance.class_name, confidence=instance.confidence)
 
     @staticmethod
     def _entries(document: dict[str, JsonValue], key: str) -> list[dict[str, JsonValue]]:

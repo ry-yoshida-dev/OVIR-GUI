@@ -5,7 +5,6 @@ from typing import ClassVar
 import numpy as np
 from PIL import Image
 
-from ...data_types import BoolArray
 from ...results import RecognizedInstance
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
@@ -74,9 +73,9 @@ class MaskImageWriter:
                 drawn: RecognizedInstance = item.result.instances[index]
                 if drawn.mask is None:
                     continue
-                region: BoolArray = drawn.mask.dense(width, height)
-                class_map[region] = names.index(drawn.class_name) + 1
-                instance_map[region] = index + 1
+                area, region = drawn.mask.region_in(width, height)
+                class_map[area][region] = names.index(drawn.class_name) + 1
+                instance_map[area][region] = index + 1
             name: str = pictures.names.name_of(item.frame_key)
             class_path: Path = pictures.targets.claim(mask_directory / f"{name}_classes.png")
             instance_path: Path = pictures.targets.claim(mask_directory / f"{name}_instances.png")

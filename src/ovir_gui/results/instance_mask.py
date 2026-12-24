@@ -98,7 +98,7 @@ class InstanceMask:
             Mask of shape (height, width).
         """
         bits: UInt8Array = np.unpackbits(self.packed_bits, count=self.width * self.height)
-        return bits.astype(np.bool_).reshape(self.height, self.width)
+        return bits.view(np.bool_).reshape(self.height, self.width)
 
     @property
     def box(self) -> PixelBox:
@@ -134,11 +134,32 @@ class InstanceMask:
             Mask of shape (height, width); parts of the crop outside the image are dropped.
         """
         dense_mask: BoolArray = np.zeros((height, width), dtype=np.bool_)
+        area, region = self.region_in(width, height)
+        dense_mask[area] = region
+        return dense_mask
+
+    def region_in(self, width: int, height: int) -> tuple[tuple[slice, slice], BoolArray]:
+        """
+        Part of the source image the instance lies in, sparing the memory of a full-resolution mask.
+
+        Parameters
+        ----------
+        width : int
+            Width of the source image.
+        height : int
+            Height of the source image.
+
+        Returns
+        -------
+        tuple[tuple[slice, slice], BoolArray]
+            Rows and columns of the image, and the mask of just these; parts of the crop outside the image are
+            dropped, so both are empty when all of it is outside.
+        """
+        top: int = min(height, self.top)
+        left: int = min(width, self.left)
         bottom: int = min(height, self.top + self.height)
         right: int = min(width, self.left + self.width)
-        if bottom > self.top and right > self.left:
-            dense_mask[self.top : bottom, self.left : right] = self.crop[: bottom - self.top, : right - self.left]
-        return dense_mask
+        return (slice(top, bottom), slice(left, right)), self.crop[: bottom - top, : right - left]
 
     def intersection_over_union(self, other: "InstanceMask") -> float:
         """
