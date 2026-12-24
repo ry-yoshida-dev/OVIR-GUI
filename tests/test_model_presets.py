@@ -158,6 +158,16 @@ class TestModelPresets:
         assert customized.overrides.batch_size == 1
         assert customized.profile() == selector.model_of(setup).profile()
 
+    def test_picture_long_side_limit_tells_results_apart(self) -> None:
+        selector: ModelSelector = ModelSelector(CATALOG, DeviceAvailability.detect())
+        setup: ModelSetup = ModelRegistry.read_preset(CATALOG.presets[0]).as_setup()
+        full: RecognitionModel = selector.model_of(setup)
+        shrunk: RecognitionModel = selector.model_of(replace(setup, picture_long_side_limit=2048))
+        assert full.profile() == ModelRegistry.read_preset(CATALOG.presets[0]).profile()
+        assert shrunk.profile() != full.profile()
+        assert shrunk.profile().options_text.endswith("Size ≤2048px")
+        assert shrunk.loading_signature() == full.loading_signature()
+
     @pytest.mark.parametrize("batch_size", [0, 3, 6])
     def test_batch_size_must_be_power_of_two(self, batch_size: int) -> None:
         selection: ModelSelection = ModelRegistry.read_preset(CATALOG.presets[0]).as_setup().as_selection()

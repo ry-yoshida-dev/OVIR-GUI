@@ -98,6 +98,7 @@ const isModelSelection = objectOf<Api.ModelSelection>({
   text_templates: nullable(isStrings),
   aggregation: nullable(isAggregationSteps),
   batch_size: isNullableNumber,
+  picture_long_side_limit: isNullableNumber,
 });
 
 const isDrawingKind = oneOf<Api.DrawingKindValue>("exemplar", "mark");
@@ -128,6 +129,7 @@ const isModelState = objectOf<Api.ModelState>({
   precisions: arrayOf(objectOf<Api.PrecisionEntry>({ value: isString, label: isString, is_available: isBoolean })),
   idle_unload_minutes: isNullableNumber,
   idle_unload_choices: isNumbers,
+  picture_long_side_range: isPoint,
   box_detectors: arrayOf(
     objectOf<Api.BoxDetectorEntry>({ label: isString, licenses: isStrings, weights_path: isString }),
   ),

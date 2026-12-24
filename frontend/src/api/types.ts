@@ -180,6 +180,8 @@ export interface ModelSelection {
   readonly text_templates: readonly string[] | null;
   readonly aggregation: readonly AggregationStep[] | null;
   readonly batch_size: number | null;
+  /** Pixels the long side of a recognized picture may have at most, larger ones being shrunk; null keeps full size. */
+  readonly picture_long_side_limit: number | null;
 }
 
 export type AggregationUnitValue = "template" | "prompt" | "template_and_prompt";
@@ -214,6 +216,8 @@ export interface ModelState {
   /** Minutes without inference before the model is unloaded; null while it stays loaded. */
   readonly idle_unload_minutes: number | null;
   readonly idle_unload_choices: readonly number[];
+  /** Smallest and largest limit of the long side of a recognized picture. */
+  readonly picture_long_side_range: readonly [number, number];
   readonly box_detectors: readonly BoxDetectorEntry[];
   readonly licenses: readonly LicenseEntry[];
   readonly selection: ModelSelection;

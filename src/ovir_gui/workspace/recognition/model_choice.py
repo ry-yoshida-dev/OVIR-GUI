@@ -277,6 +277,7 @@ class ModelChoice:
                 device=current.device,
                 precision=current.precision,
                 overrides=chosen.overrides.with_batch_size(self._batch_size_moving(current, chosen)),
+                picture_long_side_limit=current.picture_long_side_limit,
             )
         )
         self._left_setups[current.backend, current.preset_name] = current
@@ -301,7 +302,8 @@ class ModelChoice:
         Choose a preset of the current task with its own values.
 
         The aggregation is kept, as its steps on similarities score the stored classifications of every model, and so is
-        the usage of a segmentation model when the new one offers it.
+        the usage of a segmentation model when the new one offers it, and the size large pictures are shrunk to, which
+        depends on the memory of the computer rather than on the model.
 
         Parameters
         ----------
@@ -326,7 +328,13 @@ class ModelChoice:
             raise KeyError(f"No {task.value} model family is named {family}.")
         backend: str = self._model_selector.closest_backend(task, family, preset_name, self.usage)
         chosen: ModelSetup = self._model_selector.preset_setup(task, backend, preset_name)
-        self.select_model(replace(chosen, overrides=chosen.overrides.carried_over(self.setup.overrides)))
+        self.select_model(
+            replace(
+                chosen,
+                overrides=chosen.overrides.carried_over(self.setup.overrides),
+                picture_long_side_limit=self.setup.picture_long_side_limit,
+            )
+        )
 
     def accept_license(self, dependency: LicensedDependency) -> None:
         """

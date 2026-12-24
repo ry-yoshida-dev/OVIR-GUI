@@ -1,5 +1,11 @@
+from typing import ClassVar
+
+
 class OverrideLimits:
     """Values a preset override may take, checked the same way in the flat ``ModelSelection`` and typed overrides."""
+
+    PICTURE_LONG_SIDE_MINIMUM: ClassVar[int] = 256
+    PICTURE_LONG_SIDE_MAXIMUM: ClassVar[int] = 16384
 
     @staticmethod
     def check_threshold(name: str, value: float | None) -> None:
@@ -38,6 +44,29 @@ class OverrideLimits:
         """
         if batch_size is not None and (batch_size < 1 or batch_size & (batch_size - 1)):
             raise ValueError(f"batch_size must be a positive power of two. got {batch_size}")
+
+    @staticmethod
+    def check_picture_long_side_limit(limit: int | None) -> None:
+        """
+        Refuse a limit of the long side of a picture outside the sizes offered.
+
+        Parameters
+        ----------
+        limit : int | None
+            Pixels the long side of a recognized picture may have at most, or ``None`` when pictures are not shrunk.
+
+        Raises
+        ------
+        ValueError
+            If the limit is outside ``[PICTURE_LONG_SIDE_MINIMUM, PICTURE_LONG_SIDE_MAXIMUM]``.
+        """
+        if limit is not None and not OverrideLimits.PICTURE_LONG_SIDE_MINIMUM <= limit <= (
+            OverrideLimits.PICTURE_LONG_SIDE_MAXIMUM
+        ):
+            raise ValueError(
+                f"picture_long_side_limit must be in [{OverrideLimits.PICTURE_LONG_SIDE_MINIMUM}, "
+                f"{OverrideLimits.PICTURE_LONG_SIDE_MAXIMUM}]. got {limit}"
+            )
 
     @staticmethod
     def check_tiling_grid_sizes(sizes: tuple[int, ...]) -> None:

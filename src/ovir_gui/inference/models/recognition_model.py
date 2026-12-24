@@ -1,3 +1,4 @@
+import copy
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from typing import TYPE_CHECKING, ClassVar, Self
@@ -56,6 +57,7 @@ class RecognitionModel(ABC):
         if preset.task is not self.TASK:
             raise ValueError(f"{type(self).__name__} needs a {self.TASK.value} preset. got {preset.label}")
         self._preset: ModelPreset = preset
+        self._picture_long_side_limit: int | None = None
 
     @classmethod
     def from_preset(cls, preset: ModelPreset) -> Self:
@@ -232,6 +234,36 @@ class RecognitionModel(ABC):
         return 1
 
     @property
+    def picture_long_side_limit(self) -> int | None:
+        """
+        Pixels the long side of a recognized picture may have at most.
+
+        Returns
+        -------
+        int | None
+            Limit larger pictures are shrunk to before recognition; ``None`` recognizes them at full size.
+        """
+        return self._picture_long_side_limit
+
+    def with_picture_long_side_limit(self, limit: int | None) -> Self:
+        """
+        Change the size larger pictures are shrunk to before recognition.
+
+        Parameters
+        ----------
+        limit : int | None
+            Pixels the long side may have at most, or ``None`` for full size.
+
+        Returns
+        -------
+        Self
+            Copy of this model with the limit; the loaded weights stay usable, as the limit is applied to the pictures.
+        """
+        changed: Self = copy.copy(self)
+        changed._picture_long_side_limit = limit
+        return changed
+
+    @property
     @abstractmethod
     def supported_query_kinds(self) -> frozenset[QueryKind]:
         """
@@ -403,6 +435,7 @@ class RecognitionModel(ABC):
             device=self.device,
             precision=self.precision,
             overrides=self.overrides,
+            picture_long_side_limit=self._picture_long_side_limit,
         )
 
     def setup_of(self, selection: ModelSelection) -> ModelSetup:
@@ -432,6 +465,7 @@ class RecognitionModel(ABC):
             device=selection.device,
             precision=selection.precision,
             overrides=self.fitted(self.OVERRIDES.of_selection(selection)),
+            picture_long_side_limit=selection.picture_long_side_limit,
         )
 
     def fitted(self, overrides: ModelOverrides) -> ModelOverrides:
@@ -540,8 +574,10 @@ class RecognitionModel(ABC):
         Returns
         -------
         ModelProfile
-            Task, model, device, precision and options.
+            Task, model, device, precision and options, ending with the long side limit when pictures are shrunk,
+            since shrunk pictures give other results; without one, profiles stay those saved before shrinking existed.
         """
+        limit: int | None = self._picture_long_side_limit
         return ModelProfile(
             task=self.TASK,
             backend=self.backend,
@@ -549,7 +585,7 @@ class RecognitionModel(ABC):
             weights_path=self.weights_path,
             device=self.device.value,
             precision=self.precision.short_name,
-            options=self.options,
+            options=self.options if limit is None else (*self.options, ProfileOption("Size", f"≤{limit}px")),
             query_kinds=self.supported_query_kinds,
             is_sequential=self.is_sequential,
         )

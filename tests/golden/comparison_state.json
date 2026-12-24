@@ -887,6 +887,10 @@
         "value": "ultralytics"
       }
     ],
+    "picture_long_side_range": [
+      256,
+      16384
+    ],
     "precisions": "<volatile>",
     "prompt_mode": "classes",
     "saved_templates": [
@@ -902,6 +906,7 @@
       "device": "auto",
       "image_pooling": null,
       "nms_iou_threshold": 0.3,
+      "picture_long_side_limit": null,
       "precision": "float32",
       "preset_name": "v2_base_patch16",
       "text_templates": null,

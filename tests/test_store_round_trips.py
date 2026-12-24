@@ -61,6 +61,7 @@ class TestStoreRoundTrips:
             confidence_threshold=0.25,
             nms_iou_threshold=0.5,
             batch_size=2,
+            picture_long_side_limit=2048,
         )
         video_path: Path = tmp_path / "clip.mp4"
         session: Session = Session(

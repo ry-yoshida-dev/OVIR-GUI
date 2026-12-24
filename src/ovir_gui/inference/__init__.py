@@ -40,6 +40,7 @@ from .models.segmentation.recognition_model import SegmentationModel
 from .presets.backend_traits import BackendTraits
 from .presets.catalog import PresetCatalog
 from .presets.model import ModelPreset
+from .presets.override_limits import OverrideLimits
 from .presets.reference import PresetReference
 from .presets.segmentation_mode import SegmentationMode
 from .presets.segmentation_target import SegmentationTarget
@@ -84,6 +85,7 @@ __all__ = [
     "ModelSetup",
     "ObjectTrackingModel",
     "ObjectTrackingOverrides",
+    "OverrideLimits",
     "PresetCatalog",
     "PresetReference",
     "ProfileOption",

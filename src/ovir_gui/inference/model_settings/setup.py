@@ -29,6 +29,8 @@ class ModelSetup:
         Floating-point type to run in.
     overrides : ModelOverrides
         Values of the preset changed by the user, of the type of the model class reading the preset.
+    picture_long_side_limit : int | None
+        Pixels the long side of a recognized picture may have at most; ``None`` recognizes pictures at full size.
     """
 
     task: RecognitionTask
@@ -37,6 +39,7 @@ class ModelSetup:
     device: ComputeDevice
     precision: ComputePrecision
     overrides: ModelOverrides
+    picture_long_side_limit: int | None = None
 
     def as_selection(self) -> ModelSelection:
         """
@@ -55,5 +58,6 @@ class ModelSetup:
                 preset_name=self.preset_name,
                 device=self.device,
                 precision=self.precision,
+                picture_long_side_limit=self.picture_long_side_limit,
             )
         )

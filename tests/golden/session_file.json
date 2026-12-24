@@ -19,6 +19,7 @@
       "confidence": null,
       "device": "auto",
       "nms": null,
+      "picture_long_side": null,
       "pooling": null,
       "precision": "float32",
       "preset": "original_tiny",

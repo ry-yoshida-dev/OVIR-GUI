@@ -17,6 +17,7 @@ const SELECTION: ModelSelection = {
   text_templates: null,
   aggregation: null,
   batch_size: 8,
+  picture_long_side_limit: null,
 };
 const MODEL = {
   selection: SELECTION,

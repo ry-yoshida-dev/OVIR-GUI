@@ -13,6 +13,7 @@ from ..model_hub.offline_switch import HubOfflineSwitch
 from ..models.recognition_model import RecognitionModel
 from ..models.recognizer import Recognizer
 from .outcome import RecognitionOutcome
+from .picture_shrinking import PictureShrinking
 
 
 class RecognizerSession:
@@ -95,7 +96,8 @@ class RecognizerSession:
         model : RecognitionModel
             Settings to run with.
         pictures : Sequence[KeyedPicture]
-            RGB pictures with their keys.
+            RGB pictures with their keys; those whose long side exceeds the model's ``picture_long_side_limit`` are
+            recognized shrunk, and their results mapped back to the full size.
         prompt : LabeledPrompt
             Classes with their queries and the drawings of the pictures.
 
@@ -118,9 +120,19 @@ class RecognizerSession:
         started_at: float = perf_counter()
         results: tuple[FrameResult, ...] | None = None
         memory_error_message: str = ""
+        limit: int | None = model.picture_long_side_limit
+        shrinking: PictureShrinking | None = None if limit is None else PictureShrinking(limit)
         try:
             with HubOfflineSwitch.loading_later(self._is_loaded_offline):
-                results = tuple(recognizer.recognize(pictures, prompt))
+                if shrinking is None:
+                    results = tuple(recognizer.recognize(pictures, prompt))
+                else:
+                    results = shrinking.enlarged_results(
+                        recognizer.recognize(
+                            shrinking.shrunk_pictures(pictures), shrinking.shrunk_prompt(prompt, pictures)
+                        ),
+                        pictures,
+                    )
         except RuntimeError as error:
             if not DeviceMemoryError.describes(error):
                 raise

@@ -188,6 +188,7 @@ class SessionStore:
             if selection.aggregation is None
             else [dict[str, JsonValue](step.to_mapping()) for step in selection.aggregation.steps],
             "batch_size": selection.batch_size,
+            "picture_long_side": selection.picture_long_side_limit,
         }
 
     @classmethod
@@ -248,4 +249,7 @@ class SessionStore:
             batch_size=None
             if content.get("batch_size") is None
             else JsonFields.integer_of(content.get("batch_size"), "batch_size"),
+            picture_long_side_limit=None
+            if content.get("picture_long_side") is None
+            else JsonFields.integer_of(content.get("picture_long_side"), "picture_long_side"),
         )

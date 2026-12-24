@@ -128,6 +128,7 @@ class RecognitionRoutes:
                         [AggregationStep.from_mapping(step.model_dump()) for step in body.aggregation]
                     ),
                     batch_size=body.batch_size,
+                    picture_long_side_limit=body.picture_long_side_limit,
                 )
             )
             return {}

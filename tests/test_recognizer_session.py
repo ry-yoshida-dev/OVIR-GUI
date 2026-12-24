@@ -17,6 +17,7 @@ class TestRecognizerSession:
     def _failing_model(error: Exception) -> RecognitionModel:
         model: MagicMock = MagicMock(spec=RecognitionModel)
         model.loading_signature.return_value = ("weights",)
+        model.picture_long_side_limit = None
         model.build_recognizer.return_value.model = model
         model.build_recognizer.return_value.recognize.side_effect = error
         return cast(RecognitionModel, model)
@@ -24,6 +25,7 @@ class TestRecognizerSession:
     def test_first_pictures_after_loading_ahead_report_the_load(self) -> None:
         model: MagicMock = MagicMock(spec=RecognitionModel)
         model.loading_signature.return_value = ("weights",)
+        model.picture_long_side_limit = None
         model.build_recognizer.return_value.model = model
         model.build_recognizer.return_value.recognize.return_value = []
         requested: RecognitionModel = cast(RecognitionModel, model)

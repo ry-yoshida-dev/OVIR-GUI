@@ -15,6 +15,7 @@ from ...inference import (
     ModelSelection,
     ModelSelector,
     ModelSetup,
+    OverrideLimits,
     RecognitionModel,
     SegmentationTarget,
     SegmentationUsage,
@@ -120,6 +121,10 @@ class ModelPanelBuilder:
                     and availability.is_precision_supported(selection.device, precision),
                 }
                 for precision in ComputePrecision
+            ],
+            "picture_long_side_range": [
+                OverrideLimits.PICTURE_LONG_SIDE_MINIMUM,
+                OverrideLimits.PICTURE_LONG_SIDE_MAXIMUM,
             ],
             "idle_unload_minutes": workspace.jobs.idle_unload_minutes,
             "idle_unload_choices": list[JsonValue](workspace.jobs.IDLE_MINUTE_CHOICES),
@@ -241,6 +246,7 @@ class ModelPanelBuilder:
             "text_templates": None if selection.text_templates is None else list[JsonValue](selection.text_templates),
             "aggregation": None if selection.aggregation is None else ModelPanelBuilder._steps(selection.aggregation),
             "batch_size": selection.batch_size,
+            "picture_long_side_limit": selection.picture_long_side_limit,
         }
 
     @staticmethod

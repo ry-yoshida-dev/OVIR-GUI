@@ -16,6 +16,8 @@ interface InferenceSettingsProps {
 }
 
 const NEVER_UNLOADED = "never";
+/** Long side large pictures are first shrunk to when shrinking is turned on. */
+const DEFAULT_PICTURE_LONG_SIDE = 2048;
 
 function idleTimeTitle(minutes: number): string {
   return minutes % 60 === 0 ? `After ${minutes / 60} h idle` : `After ${minutes} min idle`;
@@ -33,6 +35,8 @@ export function InferenceSettings({
   const taskView = taskViewOf(task);
   const confidenceLabel = model.tuning.confidence_label;
   const batchSize = selection.batch_size;
+  const pictureLongSide = selection.picture_long_side_limit;
+  const [smallestLongSide, largestLongSide] = model.picture_long_side_range;
   return (
     <div className={`form-grid${isDisabled ? " waits-for-job" : ""}`} title={disabledReason ?? undefined}>
       <span>Device</span>
@@ -84,6 +88,32 @@ export function InferenceSettings({
           </span>
         </>
       )}
+      <span>Picture size</span>
+      <div className="row picture-size-field">
+        <label title="Recognize large pictures shrunk, so that models enlarging every mask to the picture size do not run out of memory; boxes and masks are mapped back to the full picture">
+          <input
+            type="checkbox"
+            checked={pictureLongSide !== null}
+            disabled={isDisabled}
+            onChange={(event) =>
+              change({ picture_long_side_limit: event.target.checked ? DEFAULT_PICTURE_LONG_SIDE : null })
+            }
+          />
+          Shrink to
+        </label>
+        <NumberField
+          value={pictureLongSide ?? DEFAULT_PICTURE_LONG_SIDE}
+          minimum={smallestLongSide}
+          maximum={largestLongSide}
+          step={1}
+          isDisabled={isDisabled || pictureLongSide === null}
+          onCommit={(value) => change({ picture_long_side_limit: Math.round(value) })}
+          width={72}
+          title={`Long side in pixels, from ${smallestLongSide} to ${largestLongSide}`}
+        />
+        <span>px</span>
+      </div>
+      <span className="picture-size-note">Long side. Smaller pictures stay as they are.</span>
       <span>Unload model</span>
       <select
         value={model.idle_unload_minutes === null ? NEVER_UNLOADED : String(model.idle_unload_minutes)}

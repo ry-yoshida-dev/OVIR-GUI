@@ -50,12 +50,16 @@ class ModelSelection:
     batch_size : int | None
         Pictures per forward pass, a power of two; ``None`` keeps the preset's, and models running one picture at a
         time ignore it.
+    picture_long_side_limit : int | None
+        Pixels the long side of a recognized picture may have at most, larger pictures being shrunk to it first;
+        ``None`` recognizes every picture at its full size.
 
     Raises
     ------
     ValueError
         If a threshold is outside ``[0, 1]``, a tiling grid is smaller than 2, the grids are not increasing, no text
-        template is given or the batch size is not a positive power of two.
+        template is given, the batch size is not a positive power of two or the long side limit is outside the sizes
+        offered.
     """
 
     task: RecognitionTask
@@ -71,6 +75,7 @@ class ModelSelection:
     text_templates: tuple[str, ...] | None = None
     aggregation: PromptAggregation | None = None
     batch_size: int | None = None
+    picture_long_side_limit: int | None = None
 
     def __post_init__(self) -> None:
         OverrideLimits.check_threshold("confidence_threshold", self.confidence_threshold)
@@ -78,3 +83,4 @@ class ModelSelection:
         OverrideLimits.check_tiling_grid_sizes(self.tiling_grid_sizes)
         OverrideLimits.check_text_templates(self.text_templates)
         OverrideLimits.check_batch_size(self.batch_size)
+        OverrideLimits.check_picture_long_side_limit(self.picture_long_side_limit)

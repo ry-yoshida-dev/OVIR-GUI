@@ -35,6 +35,8 @@ class ModelSelectionBody(BaseModel):
         preset's own.
     batch_size : int | None
         Pictures per forward pass, a power of two; ``None`` keeps the preset's own.
+    picture_long_side_limit : int | None
+        Pixels the long side of a recognized picture may have at most; ``None`` recognizes pictures at full size.
     """
 
     backend: str
@@ -49,3 +51,4 @@ class ModelSelectionBody(BaseModel):
     text_templates: list[str] | None = None
     aggregation: list[AggregationStepBody] | None = None
     batch_size: int | None = None
+    picture_long_side_limit: int | None = None

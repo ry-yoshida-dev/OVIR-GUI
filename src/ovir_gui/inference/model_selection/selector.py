@@ -406,6 +406,7 @@ class ModelSelector:
                     device=setup.device,
                     precision=setup.precision,
                     overrides=moved.overrides if batch_size is None else moved.overrides.with_batch_size(batch_size),
+                    picture_long_side_limit=setup.picture_long_side_limit,
                 )
             )
         base: RecognitionModel = self.base_model(setup.task, setup.backend, setup.preset_name)
@@ -452,7 +453,9 @@ class ModelSelector:
             If the box detector preset is not a detection preset, or the overrides belong to another kind of model.
         """
         base: RecognitionModel = self.base_model(setup.task, setup.backend, setup.preset_name)
-        return base.customized(setup, self.box_detector_model)
+        return base.customized(setup, self.box_detector_model).with_picture_long_side_limit(
+            setup.picture_long_side_limit
+        )
 
     def base_model(self, task: RecognitionTask, backend: str, preset_name: str) -> RecognitionModel:
         """

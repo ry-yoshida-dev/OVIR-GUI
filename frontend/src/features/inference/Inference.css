@@ -202,3 +202,14 @@
 .nms-iou-field {
   display: flex;
 }
+
+.picture-size-field {
+  align-items: center;
+}
+
+.picture-size-note {
+  grid-column: 2 / -1;
+  margin-top: -6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
