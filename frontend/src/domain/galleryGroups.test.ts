@@ -133,6 +133,20 @@ describe("buildGalleryGroups", () => {
     expect(tileKeysOf(groups)).toEqual([[cat.key, other.key], [status.key]]);
   });
 
+  it("shows many pictures with several findings once each without searching the group for every finding", () => {
+    const rows = Array.from({ length: 20_000 }, (_, picture) =>
+      Array.from({ length: 10 }, (__, index) =>
+        findingRow({ path: `/${picture}.png` }, `c${index}`, index === 1 ? 0.9 : 0.5, { index }),
+      ),
+    ).flat();
+    const started = performance.now();
+    const [group] = buildGalleryGroups(rows, {}, "name", false, "none");
+    // This takes about 0.04 s, and took over 5 s while the group was searched.
+    expect(performance.now() - started).toBeLessThan(1500);
+    expect(group?.tiles.length).toBe(20_000);
+    expect(new Set(group?.tiles.map((tile) => tile.finding?.confidence))).toEqual(new Set([0.9]));
+  });
+
   it("leaves out a failing finding unless it is the top class of the picture", () => {
     const top = findingRow({ path: "/a.png", scores: [score("dog", 0.3)] }, "dog", 0.3, { isPassing: false });
     const other = findingRow({ path: "/b.png", scores: [score("cat", 0.4)] }, "dog", 0.2, { isPassing: false });

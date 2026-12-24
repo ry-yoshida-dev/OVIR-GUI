@@ -436,9 +436,9 @@ export function ReviewPanel({
   const overlaps = useMemo(
     () =>
       shownModeValue === "overlap" && !isCollapsed
-        ? OverlapOverview.of(results, reviewFilter)
+        ? OverlapOverview.of(results, thresholds)
         : null,
-    [shownModeValue, isCollapsed, results, reviewFilter],
+    [shownModeValue, isCollapsed, results, thresholds],
   );
 
   const toggleExpanded = (className: string) =>

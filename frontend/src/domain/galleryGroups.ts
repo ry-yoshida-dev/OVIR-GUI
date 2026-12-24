@@ -158,9 +158,8 @@ function compareTiles(
 }
 
 // Keeps the class a picture is best shown under once it has a single tile: a passing one, then the most confident.
-function replaceIfBetter(tiles: GalleryTile[] | undefined, pictureKey: string, row: FindingRow): void {
+function replaceIfBetter(tiles: GalleryTile[] | undefined, index: number, row: FindingRow): void {
   if (tiles === undefined) return;
-  const index = tiles.findIndex((tile) => tile.pictureKey === pictureKey);
   const current = tiles[index]?.finding;
   if (current === undefined || current === null) return;
   const isBetter =
@@ -184,7 +183,8 @@ export function buildGalleryGroups(
   const classOrder: string[] = Object.keys(classColors);
   const classGroups = new Map<string, GalleryTile[]>();
   const statusGroups = new Map<string, GalleryTile[]>();
-  const seenTileKeys = new Set<string>();
+  // Position of each tile in its group: searching a group of 20,000 pictures for every finding would take seconds.
+  const tileIndices = new Map<string, number>();
   for (const row of rows) {
     if (
       row.kind === "finding" &&
@@ -196,15 +196,16 @@ export function buildGalleryGroups(
     const groupKey =
       row.kind === "status" ? row.text : grouping === "class" ? row.finding.class_name : UNGROUPED_KEY;
     const tileKey = `${pictureKeyOf(row.path, row.frame)}|${groupKey}`;
-    if (seenTileKeys.has(tileKey)) {
-      if (row.kind === "finding" && grouping === "none") replaceIfBetter(classGroups.get(groupKey), pictureKeyOf(row.path, row.frame), row);
+    const heldIndex = tileIndices.get(tileKey);
+    if (heldIndex !== undefined) {
+      if (row.kind === "finding" && grouping === "none") replaceIfBetter(classGroups.get(groupKey), heldIndex, row);
       continue;
     }
-    seenTileKeys.add(tileKey);
     const target = row.kind === "finding" ? classGroups : statusGroups;
     const tile =
       row.kind === "finding" ? findingTileOf(row) : statusTileOf(row);
     const tiles = target.get(groupKey);
+    tileIndices.set(tileKey, tiles?.length ?? 0);
     if (tiles === undefined) target.set(groupKey, [tile]);
     else tiles.push(tile);
   }

@@ -1,8 +1,10 @@
-import type { Box, ResultsPayload } from "@/api/types";
+import type { Box, DuplicateSuppression, ResultsPayload, Thresholds } from "@/api/types";
 import { ReviewFilter } from "./reviewFilter";
 import { ScoreHistogram } from "./scoreHistogram";
 
 export const MINIMUM_CHARTED_OVERLAP = 0.05;
+
+const NO_SUPPRESSION: DuplicateSuppression = { is_enabled: false, overlap_threshold: 1, class_overlap_thresholds: {} };
 
 export class OverlapOverview {
   readonly overall: ScoreHistogram;
@@ -16,10 +18,12 @@ export class OverlapOverview {
     this.classHistograms = classHistograms;
   }
 
+  /** Overlaps of the findings reaching their minimum; the overlap limits being chosen on the chart do not change it. */
   static of(
     payload: ResultsPayload | null,
-    reviewFilter: ReviewFilter,
+    thresholds: Thresholds,
   ): OverlapOverview {
+    const reviewFilter = new ReviewFilter(thresholds, NO_SUPPRESSION);
     const allOverlaps: number[] = [];
     const classOverlaps = new Map<string, number[]>();
     for (const picture of payload?.pictures ?? []) {

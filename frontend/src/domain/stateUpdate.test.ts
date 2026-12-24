@@ -48,6 +48,20 @@ describe("updatedState", () => {
     expect(updated?.media_revision).toBe("run.4");
   });
 
+  it("keeps the held classes and review settings while they hold the same data", () => {
+    const settings = (minimum: number) => ({
+      classes: [{ name: "bird", phrases: ["a bird"] }],
+      thresholds: { default_minimum: minimum, class_minimums: {}, prompt_minimums: {} },
+      suppression: { is_enabled: true, overlap_threshold: 0.5, class_overlap_thresholds: {} },
+    });
+    const held = { ...HELD, ...settings(0.3) } as unknown as StateUpdate;
+    const next = { ...state([], "run.3", "run.3"), ...settings(0.4) } as unknown as StateUpdate;
+    const updated = updatedState(held, next);
+    expect(updated?.classes).toBe(held.classes);
+    expect(updated?.suppression).toBe(held.suppression);
+    expect(updated?.thresholds).toBe(next.thresholds);
+  });
+
   it("needs every file when the changes follow another media list", () => {
     expect(updatedState(HELD, state([], "run.9", "run.2"))).toBeNull();
     expect(updatedState(null, state([], "run.4", "run.3"))).toBeNull();
