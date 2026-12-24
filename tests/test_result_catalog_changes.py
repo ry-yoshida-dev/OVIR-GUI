@@ -10,7 +10,10 @@ VIDEO: Path = Path("clip.mp4")
 
 
 class TestResultCatalogChanges:
-    """The catalog tells which frames of a video changed since a revision, unless a result was removed."""
+    """
+    The catalog tells which frames of a video changed since a revision, unless a result was removed, and its snapshot
+    stays as it was.
+    """
 
     @staticmethod
     def _record(catalog: ResultCatalog, *frame_indices: int) -> None:
@@ -41,3 +44,16 @@ class TestResultCatalogChanges:
         catalog: ResultCatalog = ResultCatalog()
         self._record(catalog, 0)
         assert catalog.frames_changed_since(VIDEO, 7) is None
+
+    def test_snapshot_does_not_follow_later_changes(self) -> None:
+        catalog: ResultCatalog = ResultCatalog()
+        self._record(catalog, 0, 5)
+        snapshot: ResultCatalog = catalog.snapshot()
+        revision: int = snapshot.revision_of(VIDEO)
+        self._record(catalog, 10)
+        catalog.remove(FrameKey(VIDEO, 0))
+        assert snapshot.frame_indices_of(VIDEO) == [0, 5]
+        assert [key.frame_index for key in snapshot.keys_of(VIDEO)] == [0, 5]
+        assert len(snapshot.stored_in(VIDEO)) == len(snapshot) == 2
+        assert snapshot.revision_of(VIDEO) == revision
+        assert snapshot.frames_changed_since(VIDEO, revision) == []

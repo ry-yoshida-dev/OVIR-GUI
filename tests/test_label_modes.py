@@ -60,11 +60,13 @@ class TestLabelModes:
         review_filter: ReviewFilter = filter_of(None)
         assert [finding.index for finding in review_filter.findings_of(result)] == [1, 2, 0]
         assert review_filter.passing_indices_of(result) == frozenset({1, 2})
+        assert review_filter.finding_count_of(result) == 3
 
     def test_single_label_keeps_only_the_best_class(self) -> None:
         result: FrameResult = classification_of((0.2, 0.9, 0.6), LabelMode.MULTI_LABEL)
         review_filter: ReviewFilter = filter_of(LabelMode.SINGLE_LABEL)
         assert [finding.index for finding in review_filter.findings_of(result)] == [1]
+        assert review_filter.finding_count_of(result) == 1
         assert review_filter.passing_indices_of(result) == frozenset({1})
 
     def test_unchosen_mode_follows_softmax_scores(self) -> None:

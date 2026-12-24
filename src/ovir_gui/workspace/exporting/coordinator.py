@@ -226,11 +226,10 @@ class ExportCoordinator:
             Exported pictures, task, classes, shown picture and open media.
         """
         profile: ModelProfile = self.plan(media_kind).profile
-        items: tuple[ExportItem, ...] = (
-            tuple(self._items(profile, media_kind, listed_indices)) if profile in self._library else ()
-        )
         return ExportPreviewSource(
-            items=items,
+            select_items=(
+                self._selection(profile, media_kind, listed_indices) if profile in self._library else list[ExportItem]
+            ),
             task=profile.task,
             class_names=self._workbench.class_names,
             shown_key=self._working.current_key,
@@ -281,7 +280,9 @@ class ExportCoordinator:
         if profile not in self._library:
             self._notifier.inform("Nothing to export.")
             return
-        items: list[ExportItem] = self._items(profile, request.media_kind, request.listed_indices)
+        select_items: Callable[[], list[ExportItem]] = self._selection(
+            profile, request.media_kind, request.listed_indices
+        )
         catalog: ResultCatalog = self._library.catalog_of(profile)
         changed_count: int = sum(
             1
@@ -302,22 +303,23 @@ class ExportCoordinator:
         )
         self._notifier.changed(WorkspaceTopic.STATE)
         self._scheduler.run_blocking(
-            lambda: exporter.write(items, profile.task, request.options, class_names, progress),
+            lambda: exporter.write(select_items(), profile.task, request.options, class_names, progress),
             lambda report: self._on_written(report, request.media_kind, changed_count, on_ended),
             lambda error: self._on_failed(error, on_ended),
         )
 
-    def _items(
+    def _selection(
         self,
         profile: ModelProfile,
         media_kind: MediaKind,
         listed_indices: Mapping[FrameKey, frozenset[int]] | None,
-    ) -> list[ExportItem]:
+    ) -> Callable[[], list[ExportItem]]:
+        # Reviewing the findings of thousands of pictures takes long, so it is left to the exporting thread.
         catalog: ResultCatalog = self._library.catalog_of(profile)
         selection: ExportSelection = ExportSelection(
             review_filter=self._review.filter_of(profile.task), listed_indices=listed_indices
         )
-        items: list[ExportItem] = []
+        pictures: list[tuple[FrameKey, StoredResult, float | None]] = []
         for frame_key in self._exportable_keys(catalog):
             is_unlisted: bool = listed_indices is not None and frame_key not in listed_indices
             if frame_key.media_kind is not media_kind or is_unlisted:
@@ -325,8 +327,8 @@ class ExportCoordinator:
             stored: StoredResult | None = catalog.stored_of(frame_key)
             if stored is not None:
                 seconds: float | None = self._working.media[frame_key.path].seconds_at(frame_key)
-                items.append(selection.item_of(frame_key, stored, seconds))
-        return items
+                pictures.append((frame_key, stored, seconds))
+        return lambda: [selection.item_of(*picture) for picture in pictures]
 
     def _exportable_keys(self, catalog: ResultCatalog) -> tuple[FrameKey, ...]:
         # The findings of a replaced file are those of another picture.

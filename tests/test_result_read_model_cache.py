@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from random import Random
 
@@ -32,6 +32,7 @@ from ovir_gui.workspace import (
     WorkingState,
     WorkspaceStores,
 )
+from ovir_gui.workspace.counting.finding_tally import FindingTally
 
 
 class TestResultReadModelCache:
@@ -88,6 +89,27 @@ class TestResultReadModelCache:
             fresh: ResultReadModel = self._new_read_model()
             assert self.read_model.media_statuses() == fresh.media_statuses(), edit
             assert self.read_model.profile_summaries() == fresh.profile_summaries(), edit
+
+    @pytest.mark.parametrize("seed", range(4))
+    def test_counting_ahead_gives_the_same_counts(self, seed: int, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(FindingTally, "PROMPT_COUNT_LIMIT", 0)
+        random: Random = Random(seed)
+        counted_count: int = 0
+        late: Callable[[], None] | None = None
+        for _ in range(self.EDIT_COUNT):
+            edit: str = self._change_something(random)
+            count: Callable[[], None] | None = self.read_model.kept_count_preparation()
+            if late is not None:
+                late()  # Ends after something else changed.
+                late = None
+            if count is not None and random.random() < 0.5:
+                late = count
+            elif count is not None:
+                count()
+                counted_count += 1
+                assert self.read_model.kept_count_preparation() is None
+            assert self.read_model.media_statuses() == self._new_read_model().media_statuses(), edit
+        assert counted_count > 0
 
     @pytest.mark.parametrize("seed", range(4))
     def test_drawings_are_found_as_by_a_scan(self, seed: int) -> None:

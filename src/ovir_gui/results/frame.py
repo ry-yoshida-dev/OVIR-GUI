@@ -171,6 +171,28 @@ class FrameResult:
             case LabelMode.MULTI_LABEL:
                 return tuple(self.finding_of(index) for index in ranked)
 
+    def finding_count_of(self, label_mode: LabelMode) -> int:
+        """
+        Count the reviewable answers of the result without building them.
+
+        Parameters
+        ----------
+        label_mode : LabelMode
+            How many classes a classification lists; instances are all listed whatever the mode.
+
+        Returns
+        -------
+        int
+            Length of ``findings_of``.
+        """
+        if self.task is not RecognitionTask.CLASSIFICATION:
+            return len(self.instances)
+        match label_mode:
+            case LabelMode.SINGLE_LABEL:
+                return 1
+            case LabelMode.MULTI_LABEL:
+                return len(self.class_scores)
+
     @property
     def class_names(self) -> tuple[str, ...]:
         """

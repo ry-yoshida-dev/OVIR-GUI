@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from ...media import FrameKey
-from ...results import FrameResult
+from ...result_library import StoredResult
 
 
 @dataclass(frozen=True)
@@ -13,12 +13,9 @@ class DescribedPicture:
     ----------
     frame_key : FrameKey
         Image or video frame.
-    result : FrameResult
-        What the model recognized on it.
-    kept_indices : tuple[int, ...]
-        Instances of the result kept in the review, in order.
+    stored : StoredResult
+        What the model recognized on it, with the findings the user rejected.
     """
 
     frame_key: FrameKey
-    result: FrameResult
-    kept_indices: tuple[int, ...]
+    stored: StoredResult

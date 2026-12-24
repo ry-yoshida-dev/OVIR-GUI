@@ -11,6 +11,7 @@ from .payloads.page_state_builder import PageStateBuilder
 from .payloads.reply_builder import ReplyBuilder
 from .payloads.result_view_builder import ResultViewBuilder
 from .payloads.statistics_view_builder import StatisticsViewBuilder
+from .payloads.timeline_builder import TimelineBuilder
 from .payloads.video_revisions import VideoRevisions
 from .previews.cache import PicturePreviewCache
 from .reference_drafts.store import ReferenceDraftStore
@@ -42,6 +43,7 @@ class WebContext:
         self.preview_cache: PicturePreviewCache = PicturePreviewCache()
         video_revisions: VideoRevisions = VideoRevisions()
         self.result_views: ResultViewBuilder = ResultViewBuilder(video_revisions)
+        self.timelines: TimelineBuilder = TimelineBuilder()
         self.class_views: ClassViewBuilder = ClassViewBuilder()
         self.statistics_views: StatisticsViewBuilder = StatisticsViewBuilder()
         self.replies: ReplyBuilder = ReplyBuilder()

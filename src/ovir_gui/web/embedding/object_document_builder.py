@@ -9,6 +9,7 @@ from ...result_library import ResultCatalog, StoredResult
 from ...results import FrameResult, RecognizedInstance
 from ...review import ReviewFilter
 from ...workspace import Workspace
+from ..json_encoder import JsonEncoder
 from .described_picture import DescribedPicture
 
 
@@ -26,11 +27,11 @@ class ObjectDocumentBuilder:
     FORMAT_VERSION: ClassVar[int] = 1
     COORDINATE_SPACE: ClassVar[str] = "pixels of the upright picture (EXIF orientation applied), origin at top-left"
 
-    async def results(self, workspace: Workspace, paths: Iterable[Path] | None) -> JsonObject:
+    async def results(self, workspace: Workspace, paths: Iterable[Path] | None) -> bytes:
         """
         Kept findings of the shown model on open media files: neither rejected nor below their class minimum.
 
-        The results are gathered on the event loop and their outlines traced on another thread.
+        The results are gathered on the event loop, then reviewed and their outlines traced on another thread.
 
         Parameters
         ----------
@@ -41,8 +42,8 @@ class ObjectDocumentBuilder:
 
         Returns
         -------
-        JsonObject
-            Every recognized picture of the files with its kept detections or segmented instances; empty for a
+        bytes
+            JSON of every recognized picture of the files with its kept detections or segmented instances; empty for a
             classification.
 
         Raises
@@ -62,10 +63,12 @@ class ObjectDocumentBuilder:
                 stored: StoredResult | None = catalog.stored_of(frame_key)
                 if stored is None or stored.result.class_scores:
                     continue
-                kept: tuple[int, ...] = tuple(sorted(stored.kept_indices(review_filter)))
-                described.append(DescribedPicture(frame_key, stored.result, kept))
-        pictures: list[JsonValue] = await asyncio.to_thread(lambda: [self._picture(picture) for picture in described])
-        return self._document(profile.label, pictures)
+                described.append(DescribedPicture(frame_key, stored))
+        return await asyncio.to_thread(
+            lambda: self._document(
+                profile.label, [JsonEncoder.encode(self._picture(picture, review_filter)) for picture in described]
+            )
+        )
 
     @staticmethod
     def _paths_of(workspace: Workspace, paths: Iterable[Path] | None) -> list[Path]:
@@ -73,23 +76,24 @@ class ObjectDocumentBuilder:
             return [item.path for item in workspace.media]
         return [workspace.media_item(path).path for path in paths]
 
-    def _document(self, model_label: str | None, pictures: list[JsonValue]) -> JsonObject:
-        return {
+    def _document(self, model_label: str | None, pictures: list[bytes]) -> bytes:
+        document: JsonObject = {
             "format": self.FORMAT_NAME,
             "version": self.FORMAT_VERSION,
             "model": model_label,
             "coordinate_space": self.COORDINATE_SPACE,
-            "pictures": pictures,
         }
+        return JsonEncoder.encode_with_list(document, "pictures", pictures)
 
-    def _picture(self, picture: DescribedPicture) -> JsonObject:
-        result: FrameResult = picture.result
+    def _picture(self, picture: DescribedPicture, review_filter: ReviewFilter) -> JsonObject:
+        result: FrameResult = picture.stored.result
+        kept: list[int] = sorted(picture.stored.kept_indices(review_filter))
         return {
             "path": str(picture.frame_key.path),
             "frame": picture.frame_key.frame_index,
             "width": result.image_size.width,
             "height": result.image_size.height,
-            "objects": [self._object(index, result.instances[index]) for index in picture.kept_indices],
+            "objects": [self._object(index, result.instances[index]) for index in kept],
         }
 
     @staticmethod

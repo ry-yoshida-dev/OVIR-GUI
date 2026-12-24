@@ -68,6 +68,22 @@ class ReviewFilter:
         """
         return result.findings_of(self.label_mode_of(result))
 
+    def finding_count_of(self, result: FrameResult) -> int:
+        """
+        Count the findings of a result the review lists.
+
+        Parameters
+        ----------
+        result : FrameResult
+            Stored result.
+
+        Returns
+        -------
+        int
+            Length of ``findings_of``.
+        """
+        return result.finding_count_of(self.label_mode_of(result))
+
     def passing_indices_of(self, result: FrameResult) -> frozenset[int]:
         """
         Return the listed findings of a result passing the review.

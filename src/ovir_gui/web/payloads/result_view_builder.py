@@ -1,14 +1,16 @@
 import asyncio
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from ...data_types import JsonObject, JsonValue
 from ...inference import MaskGenerationModel, ModelProfile
-from ...media import FrameKey, MediaItem, VideoInfo
+from ...media import FrameKey, MediaItem
 from ...result_library import ProfileSummary, ResultCatalog, StoredResult
 from ...results import Finding, FrameResult, RecognizedInstance
 from ...review import ClassThresholds, ReviewFilter
 from ...vocabulary import ClassColors
 from ...workspace import ResultChange, Workspace
+from ..json_encoder import JsonEncoder
 from .frame_view import FrameView
 from .frame_view_context import FrameViewContext
 from .list_revision import ListRevision
@@ -22,18 +24,17 @@ class ResultViewBuilder:
     """
     JSON documents of the stored results.
 
-    These are the findings over a picture or a playing video, the result table, the timeline of a video and the profile
-    list.
+    These are the findings over a picture or a playing video, the result table and the profile list.
 
     Pictures are named by ``path`` and ``frame`` (``null`` for an image). Boxes and mask outlines are in pixels of the
     full upright picture.
 
-    Documents of findings are built on another thread from what is gathered on the event loop, since tracing the mask
-    outlines of a whole video or listing thousands of pictures takes long. The entry of each picture in the result
-    table is kept and sent again while its stored result, its time, its prompt change and the review filter stay the
-    same, so a table reloaded after every mini-batch of a long recognition only builds the pictures that changed, and
-    only those are sent to a browser that holds the table from before. Likewise only the changed frames of a video are
-    sent to a browser that holds the others.
+    Documents of findings are built on another thread from a copy of the results taken on the event loop, since tracing
+    the mask outlines of a whole video or listing thousands of pictures takes long. The entry of each picture in the
+    result table is kept and sent again while its stored result, its time, its prompt change and the review filter stay
+    the same, so a table reloaded after every mini-batch of a long recognition only builds the pictures that changed,
+    and only those are sent to a browser that holds the table from before. Likewise only the changed frames of a video
+    are sent to a browser that holds the others.
     """
 
     def __init__(self, video_revisions: VideoRevisions) -> None:
@@ -86,7 +87,7 @@ class ResultViewBuilder:
         after_frame: int | None = None,
         until_frame: int | None = None,
         since: str | None = None,
-    ) -> JsonObject:
+    ) -> bytes:
         """
         Describe the findings of every recognized frame of a video, drawn over the video while it plays.
 
@@ -106,9 +107,9 @@ class ResultViewBuilder:
 
         Returns
         -------
-        JsonObject
-            The payload of ``frame`` for each recognized frame, in frame order, the revision of the results and the
-            revision the frames follow (``null`` when they do not depend on the frames held).
+        bytes
+            JSON of the payload of ``frame`` for each recognized frame, in frame order, the revision of the results and
+            the revision the frames follow (``null`` when they do not depend on the frames held).
 
         Raises
         ------
@@ -130,16 +131,23 @@ class ResultViewBuilder:
             for frame_index in (recognized if changed is None else changed)
             if frame_index > first_frame and (until_frame is None or frame_index <= until_frame)
         ]
-        views: list[FrameView] = [context.view_of(item.key_at(frame_index)) for frame_index in frame_indices]
-        frames: list[JsonValue] = await asyncio.to_thread(lambda: [self._frame_of(view) for view in views])
-        return {
+        document: JsonObject = {
             "path": str(path),
             "revision": revision,
             "since": None if changed is None else since,
-            "frames": frames,
         }
+        return await asyncio.to_thread(
+            lambda: JsonEncoder.encode_with_list(
+                document,
+                "frames",
+                [
+                    JsonEncoder.encode(self._frame_of(context.view_of(item.key_at(frame_index))))
+                    for frame_index in frame_indices
+                ],
+            )
+        )
 
-    async def results(self, workspace: Workspace, since: str | None = None) -> JsonObject:
+    async def results(self, workspace: Workspace, since: str | None = None) -> bytes:
         """
         Every recognized picture of the open media with its findings, for the result table.
 
@@ -156,142 +164,84 @@ class ResultViewBuilder:
 
         Returns
         -------
-        JsonObject
-            Profile key, task, revision, the revision the pictures follow (``null`` when they are all of them), the
-            open files in list order (``null`` with only the changed pictures) and the pictures in media and frame
-            order, each with its full upright size. A classified picture carries every class score from best to worst,
-            each telling whether it reaches the minimum of its class.
+        bytes
+            JSON of the profile key, task, revision, the revision the pictures follow (``null`` when they are all of
+            them), the open files in list order (``null`` with only the changed pictures) and the pictures in media and
+            frame order, each with its full upright size. A classified picture carries every class score from best to
+            worst, each telling whether it reaches the minimum of its class.
         """
         async with self._results_lock:
             catalog: ResultCatalog | None = workspace.read_model.shown_catalog()
             profile: ModelProfile | None = workspace.shown_profile
+            media: dict[Path, MediaItem] = {item.path: item for item in workspace.media}
             review_filter: ReviewFilter = workspace.review.review_filter
-            listed: list[ListedPicture] = [] if catalog is None or profile is None else self._listed(workspace, catalog)
-            paths: tuple[Path, ...] = tuple(item.path for item in workspace.media)
-            shape: ResultTableShape = ResultTableShape(
-                None if profile is None or catalog is None else profile.key,
-                workspace.task.value if profile is None or catalog is None else profile.task.value,
-                paths,
+            if catalog is None or profile is None:
+                shape: ResultTableShape = ResultTableShape(None, workspace.task.value, tuple(media))
+                return await asyncio.to_thread(self._table, list[ListedPicture], shape, review_filter, since)
+            results: ResultCatalog = catalog.snapshot()
+            change_of: Callable[[FrameKey, StoredResult], ResultChange] = workspace.read_model.change_check(profile)
+            return await asyncio.to_thread(
+                self._table,
+                lambda: self._listed(media, results, change_of),
+                ResultTableShape(profile.key, profile.task.value, tuple(media)),
+                review_filter,
+                since,
             )
-            changed: list[ListedPicture] = [picture for picture in listed if not self._is_kept(picture, review_filter)]
-            is_any_left: bool = not self._listed_entries.keys() <= {picture.frame_key for picture in listed}
-            self._revision.advance(bool(changed), is_any_left or shape != self._shape)
-            self._shape = shape
-            built: list[JsonObject] = await asyncio.to_thread(
-                lambda: [self._listed_picture(picture, review_filter) for picture in changed]
-            )
-            entries: dict[FrameKey, ListedEntry] = {
-                picture.frame_key: entry
-                for picture in listed
-                if (entry := self._listed_entries.get(picture.frame_key)) is not None
-            }
-            entries.update(
-                (picture.frame_key, ListedEntry(picture, review_filter, document, self._revision.generation))
-                for picture, document in zip(changed, built, strict=True)
-            )
-            self._listed_entries = {picture.frame_key: entries[picture.frame_key] for picture in listed}
-            base: int | None = self._revision.base_generation(since)
-            pictures: list[JsonValue] = [
-                entry.document for entry in self._listed_entries.values() if base is None or entry.generation > base
-            ]
-            return {
-                "profile_key": shape.profile_key,
-                "task": shape.task,
-                "revision": self._revision.text,
-                "since": None if base is None else since,
-                "paths": [str(path) for path in paths] if base is None else None,
-                "pictures": pictures,
-            }
+
+    def _table(
+        self,
+        list_pictures: Callable[[], list[ListedPicture]],
+        shape: ResultTableShape,
+        review_filter: ReviewFilter,
+        since: str | None,
+    ) -> bytes:
+        listed: list[ListedPicture] = list_pictures()
+        changed: list[ListedPicture] = [picture for picture in listed if not self._is_kept(picture, review_filter)]
+        is_any_left: bool = not self._listed_entries.keys() <= {picture.frame_key for picture in listed}
+        self._revision.advance(bool(changed), is_any_left or shape != self._shape)
+        self._shape = shape
+        entries: dict[FrameKey, ListedEntry] = dict(self._listed_entries)
+        for picture in changed:
+            document: bytes = JsonEncoder.encode(self._listed_picture(picture, review_filter))
+            entries[picture.frame_key] = ListedEntry(picture, review_filter, document, self._revision.generation)
+        self._listed_entries = {picture.frame_key: entries[picture.frame_key] for picture in listed}
+        base: int | None = self._revision.base_generation(since)
+        document_head: JsonObject = {
+            "profile_key": shape.profile_key,
+            "task": shape.task,
+            "revision": self._revision.text,
+            "since": None if base is None else since,
+            "paths": [str(path) for path in shape.paths] if base is None else None,
+        }
+        return JsonEncoder.encode_with_list(
+            document_head,
+            "pictures",
+            [entry.document for entry in self._listed_entries.values() if base is None or entry.generation > base],
+        )
 
     @staticmethod
-    def _listed(workspace: Workspace, catalog: ResultCatalog) -> list[ListedPicture]:
-        profile: ModelProfile | None = workspace.shown_profile
-        assert profile is not None
-        recognized: tuple[FrameKey, ...] = workspace.read_model.recognized_keys(catalog)
-        outdated: dict[FrameKey, ResultChange] = workspace.read_model.outdated_keys(profile, recognized)
+    def _listed(
+        media: Mapping[Path, MediaItem],
+        catalog: ResultCatalog,
+        change_of: Callable[[FrameKey, StoredResult], ResultChange],
+    ) -> list[ListedPicture]:
         listed: list[ListedPicture] = []
-        for frame_key in recognized:
-            stored: StoredResult | None = catalog.stored_of(frame_key)
-            if stored is None:
-                continue
-            seconds: float | None = workspace.media_item(frame_key.path).seconds_at(frame_key)
-            listed.append(ListedPicture(frame_key, stored, seconds, outdated.get(frame_key)))
+        for item in media.values():
+            for frame_key in catalog.keys_of(item.path):
+                stored: StoredResult | None = catalog.stored_of(frame_key)
+                if stored is None:
+                    continue
+                change: ResultChange = change_of(frame_key, stored)
+                listed.append(
+                    ListedPicture(
+                        frame_key, stored, item.seconds_at(frame_key), None if change.is_unchanged else change
+                    )
+                )
         return listed
 
     def _is_kept(self, picture: ListedPicture, review_filter: ReviewFilter) -> bool:
         entry: ListedEntry | None = self._listed_entries.get(picture.frame_key)
         return entry is not None and entry.picture == picture and entry.review_filter == review_filter
-
-    @staticmethod
-    def timeline(workspace: Workspace, path: Path) -> JsonObject:
-        """
-        Kept findings of every class over the recognized frames of a video.
-
-        Parameters
-        ----------
-        workspace : Workspace
-            Workspace of the server.
-        path : Path
-            Open video.
-
-        Returns
-        -------
-        JsonObject
-            Frame count, frame rate, recognized frames and, per class, the kept finding count (or the score for
-            classification) at each recognized frame.
-
-        Raises
-        ------
-        KeyError
-            If the file is not open.
-        ValueError
-            If the file is not a video.
-        """
-        video: VideoInfo = workspace.media_item(path).video_info
-        catalog: ResultCatalog | None = workspace.read_model.shown_catalog()
-        frame_indices: list[int] = [] if catalog is None else catalog.frame_indices_of(path)
-        review_filter: ReviewFilter = workspace.review.review_filter
-        colors: dict[str, str] = workspace.workbench.class_colors()
-        names: list[str] = list(workspace.workbench.class_names)
-        values: dict[str, list[float]] = {name: [0.0] * len(frame_indices) for name in names}
-        top_classes: list[JsonValue] = []
-        for position, frame_index in enumerate(frame_indices):
-            stored: StoredResult | None = None if catalog is None else catalog.stored_of(FrameKey(path, frame_index))
-            if stored is None:
-                top_classes.append(None)
-                continue
-            result: FrameResult = stored.result
-            for name in result.class_names:
-                if name not in values:
-                    names.append(name)
-                    values[name] = [0.0] * len(frame_indices)
-            kept: frozenset[int] = stored.kept_indices(review_filter)
-            listed: tuple[Finding, ...] = review_filter.findings_of(result)
-            if result.class_scores:
-                for score in result.class_scores:
-                    values[score.class_name][position] = score.score
-                top_classes.append(next((finding.class_name for finding in listed if finding.index in kept), None))
-                continue
-            top_classes.append(None)
-            for finding in listed:
-                if finding.index in kept:
-                    values[finding.class_name][position] += 1.0
-        return {
-            "path": str(path),
-            "frame_count": video.frame_count,
-            "fps": video.fps,
-            "frame_step": workspace.sampling.frame_step,
-            "frames": list[JsonValue](frame_indices),
-            "top_classes": top_classes,
-            "classes": [
-                {
-                    "name": name,
-                    "color": colors.get(name, ClassColors.hex_of(index)),
-                    "values": list[JsonValue](values[name]),
-                }
-                for index, name in enumerate(names)
-            ],
-        }
 
     @staticmethod
     def profile(summary: ProfileSummary) -> JsonObject:

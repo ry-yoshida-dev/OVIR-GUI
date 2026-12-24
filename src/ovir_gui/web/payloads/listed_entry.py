@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 
-from ...data_types import JsonObject
 from ...review import ReviewFilter
 from .listed_picture import ListedPicture
 
@@ -16,13 +15,13 @@ class ListedEntry:
         Picture the entry describes.
     review_filter : ReviewFilter
         Criteria the entry was built with.
-    document : JsonObject
-        Entry as sent to browsers.
+    document : bytes
+        JSON of the entry as sent to browsers.
     generation : int
         Generation of the table that built the entry.
     """
 
     picture: ListedPicture
     review_filter: ReviewFilter
-    document: JsonObject
+    document: bytes
     generation: int

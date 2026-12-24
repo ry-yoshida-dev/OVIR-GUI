@@ -103,7 +103,7 @@ class RecognitionRoutes:
 
         @router.get("/timeline")
         async def timeline(path: str) -> JsonResponse:
-            return JsonResponse(context.result_views.timeline(context.workspace, Path(path)))
+            return JsonResponse(await context.timelines.timeline(context.workspace, Path(path)))
 
         @router.get("/statistics")
         async def statistics() -> JsonResponse:

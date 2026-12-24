@@ -1,7 +1,8 @@
 import csv
 import json
+import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import cast
 
@@ -16,8 +17,11 @@ from PIL import Image
 
 from ovir_gui.inference import DeviceAvailability, ModelSelector, PresetCatalog
 from ovir_gui.media import VideoSampling
+from ovir_gui.results import Finding
+from ovir_gui.review import ReviewFilter
 from ovir_gui.web import EmbeddingPolicy, WebApplication
 from ovir_gui.workspace import WorkspaceStores
+from ovir_gui.workspace.counting.finding_tally import FindingTally
 
 ACCESS_TOKEN = "test-token"
 FRAME_COUNT = 12
@@ -60,7 +64,9 @@ class TestWorkspaceFlow:
         self._assert_payloads(client, media_directory, golden, "recognized")
 
     def test_reviewed_payloads(self, client: TestClient, media_directory: Path, golden: GoldenSnapshot) -> None:
-        assert client.get("/api/results").is_success  # The table entries kept from here must follow the review.
+        # The table entries and timeline frames kept from here must follow the review.
+        assert client.get("/api/results").is_success
+        assert client.get("/api/timeline", params={"path": str(media_directory / "c_clip.mp4")}).is_success
         assert client.put(
             "/api/thresholds",
             json={"default_minimum": 0.6, "class_minimums": {"dog": 0.4}, "prompt_minimums": {}},
@@ -75,6 +81,45 @@ class TestWorkspaceFlow:
             json={"findings": [{"path": image_path, "frame": None, "indices": [1]}], "is_accepted": False},
         ).is_success
         self._assert_payloads(client, media_directory, golden, "reviewed")
+
+    def test_findings_are_reviewed_away_from_the_event_loop(
+        self, client: TestClient, media_directory: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(FindingTally, "PROMPT_COUNT_LIMIT", 0)
+        thread_names: list[str] = []
+        passing_indices: Callable[[ReviewFilter, Sequence[Finding]], frozenset[int]] = ReviewFilter.passing_indices
+
+        def recorded(review_filter: ReviewFilter, findings: Sequence[Finding]) -> frozenset[int]:
+            thread_names.append(threading.current_thread().name)
+            return passing_indices(review_filter, findings)
+
+        monkeypatch.setattr(ReviewFilter, "passing_indices", recorded)
+        assert client.put(
+            "/api/thresholds", json={"default_minimum": 0.6, "class_minimums": {}, "prompt_minimums": {}}
+        ).is_success
+        video: dict[str, str] = {"path": str(media_directory / "c_clip.mp4")}
+        export: JsonDict = {
+            "media": "video",
+            "export_format": "csv",
+            "is_confidence_included": True,
+            "crop_image_format": "png",
+            "crop_margin_percent": 0,
+            "listed_findings": None,
+        }
+        for ask in (
+            lambda: client.get("/api/state"),
+            lambda: client.get("/api/timeline", params=video),
+            lambda: client.get("/api/results"),
+            lambda: client.get("/api/video-frames", params=video),
+            lambda: client.post("/api/results/document", json={"paths": None}),
+            lambda: client.post("/api/export/preview", json=export),
+        ):
+            thread_names.clear()
+            response = ask()
+            assert response.is_success, response.text
+            assert thread_names
+            # Named by the executor of ``asyncio.to_thread``.
+            assert all(name.startswith("asyncio_") for name in thread_names), response.request.url
 
     def test_results_since_a_revision_hold_only_the_changed_pictures(
         self, client: TestClient, media_directory: Path

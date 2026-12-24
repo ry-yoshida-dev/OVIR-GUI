@@ -8,8 +8,9 @@ from held_recognizer_session import HeldRecognizerSession
 from queued_task_scheduler import QueuedTaskScheduler
 
 from ovir_gui.export import ExportFormat, ExportOptions
-from ovir_gui.inference import DeviceAvailability, ModelSelector, PresetCatalog
+from ovir_gui.inference import DeviceAvailability, ModelProfile, ModelSelector, PresetCatalog
 from ovir_gui.media import FrameKey, InferenceMode, MediaItem, MediaKind, VideoInfo
+from ovir_gui.result_library import ResultCatalog, StoredResult
 from ovir_gui.results import RecognitionTask
 from ovir_gui.workspace import (
     ExportRequest,
@@ -87,8 +88,13 @@ class TestReplacedFiles:
         status: MediaStatus = self._status("0.png")
         assert status.state is MediaState.OUTDATED
         assert status.is_file_changed
-        change: ResultChange | None = self.workspace.read_model.change_check()(FrameKey(self.directory / "0.png"))
-        assert change is not None
+        profile: ModelProfile | None = self.workspace.shown_profile
+        catalog: ResultCatalog | None = self.workspace.read_model.shown_catalog()
+        assert profile is not None and catalog is not None
+        frame_key: FrameKey = FrameKey(self.directory / "0.png")
+        stored: StoredResult | None = catalog.stored_of(frame_key)
+        assert stored is not None
+        change: ResultChange = self.workspace.read_model.change_check(profile)(frame_key, stored)
         assert change.description == "The file changed after it was inferred"
         assert self._status("1.png").state is MediaState.DONE
         recognized_count: int = self.session.recognized_count

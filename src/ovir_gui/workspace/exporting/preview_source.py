@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,8 +14,8 @@ class ExportPreviewSource:
 
     Attributes
     ----------
-    items : tuple[ExportItem, ...]
-        Exported pictures with their selected findings.
+    select_items : Callable[[], list[ExportItem]]
+        Selects the findings of the exported pictures, on any thread.
     task : RecognitionTask
         Task of the results.
     class_names : tuple[str, ...]
@@ -26,7 +26,7 @@ class ExportPreviewSource:
         Open media.
     """
 
-    items: tuple[ExportItem, ...]
+    select_items: Callable[[], list[ExportItem]]
     task: RecognitionTask
     class_names: tuple[str, ...]
     shown_key: FrameKey | None

@@ -63,14 +63,15 @@ class PageStateBuilder:
         self._video_revisions: VideoRevisions = video_revisions
         self._media_entries: RevisedEntries = RevisedEntries()
         self._file_versions: FileVersions = FileVersions()
+        self._counting_lock: asyncio.Lock = asyncio.Lock()
 
     async def state(self, workspace: Workspace, media_since: str | None = None) -> JsonObject:
         """
         Describe everything the page shows except result lists.
 
-        The workspace is read at one moment on the event loop, once the versions of the open files have been read and
-        the file of the shown picture has been inspected on other threads; a file opened meanwhile has no version until
-        the next state.
+        The workspace is read at one moment on the event loop, once the versions of the open files have been read, the
+        file of the shown picture has been inspected and the kept findings have been counted on other threads; a file
+        opened meanwhile has no version until the next state.
 
         Parameters
         ----------
@@ -89,6 +90,8 @@ class PageStateBuilder:
         versions: Mapping[Path, str | None] = await asyncio.to_thread(
             self._file_versions.versions_of, [item.path for item in workspace.media]
         )
+        # Counted first: the shown file must be the one shown when the workspace is read.
+        await self._count_kept_findings(workspace)
         shown_file: ShownFile | None = await self._inspected_shown_file(workspace)
         statuses: dict[Path, MediaStatus] = workspace.read_model.media_statuses()
         background_key: FrameKey | None = workspace.jobs.background_key
@@ -185,6 +188,12 @@ class PageStateBuilder:
             "version": version,
             "results_revision": results_revision,
         }
+
+    async def _count_kept_findings(self, workspace: Workspace) -> None:
+        # The review may change while its findings are counted; one count at a time serves every waiting browser.
+        async with self._counting_lock:
+            while (count := workspace.read_model.kept_count_preparation()) is not None:
+                await asyncio.to_thread(count)
 
     async def _inspected_shown_file(self, workspace: Workspace) -> ShownFile | None:
         # Another picture may be shown while the file is inspected; the state then needs that one.

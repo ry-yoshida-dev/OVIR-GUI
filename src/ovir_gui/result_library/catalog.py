@@ -45,6 +45,25 @@ class ResultCatalog:
         """
         return tuple(self._results)
 
+    def snapshot(self) -> "ResultCatalog":
+        """
+        Copy the catalog as it is now, to be read on another thread while results go on arriving.
+
+        Returns
+        -------
+        ResultCatalog
+            Catalog sharing the stored results, which never change, and nothing else.
+        """
+        copied: ResultCatalog = ResultCatalog()
+        copied._results = dict(self._results)
+        copied._frame_indices = {path: list(indices) for path, indices in self._frame_indices.items()}
+        copied._revisions = dict(self._revisions)
+        copied._revision = self._revision
+        copied._changed_at = dict(self._changed_at)
+        copied._removed_at = dict(self._removed_at)
+        copied._sorted_seconds = list(self._sorted_seconds)
+        return copied
+
     def record(
         self,
         frame_key: FrameKey,

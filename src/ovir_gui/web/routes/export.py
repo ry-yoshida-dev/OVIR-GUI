@@ -79,17 +79,20 @@ class ExportRoutes:
                 media_kind, self._listed(media_kind, body.listed_findings)
             )
             previewer: LabelPreviewer = LabelPreviewer(source.media)
+            export_format: ExportFormat = ExportFormat(body.export_format)
+            crop_options: CropOptions = CropOptions(
+                image_format=CropImageFormat(body.crop_image_format), margin_percent=body.crop_margin_percent
+            )
             preview: LabelPreview = await asyncio.to_thread(
-                previewer.preview,
-                source.items,
-                source.task,
-                source.shown_key,
-                ExportFormat(body.export_format),
-                body.is_confidence_included,
-                CropOptions(
-                    image_format=CropImageFormat(body.crop_image_format), margin_percent=body.crop_margin_percent
-                ),
-                source.class_names,
+                lambda: previewer.preview(
+                    source.select_items(),
+                    source.task,
+                    source.shown_key,
+                    export_format,
+                    body.is_confidence_included,
+                    crop_options,
+                    source.class_names,
+                )
             )
             return {
                 "file_name": preview.file_name,

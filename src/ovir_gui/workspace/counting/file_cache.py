@@ -27,6 +27,25 @@ class FileCache[ContextT, VersionT, ValueT]:
             self._context = context
             self._values.clear()
 
+    def is_kept(self, path: Path, version: VersionT) -> bool:
+        """
+        Whether the value of one file is kept, so that looking it up computes nothing.
+
+        Parameters
+        ----------
+        path : Path
+            File to look up.
+        version : VersionT
+            What the value of the file depends on besides the context.
+
+        Returns
+        -------
+        bool
+            True once the value was computed for this version in the context in use.
+        """
+        kept: tuple[VersionT, ValueT] | None = self._values.get(path)
+        return kept is not None and kept[0] == version
+
     def value_of(self, path: Path, version: VersionT, compute: Callable[[], ValueT]) -> ValueT:
         """
         Value of one file, computed only when the file has none of this version.

@@ -81,7 +81,7 @@ class ResultReadModel:
             lambda: FindingTally(lambda review_filter, stored: len(stored.kept_indices(review_filter)))
         )
         self._listed_tallies: defaultdict[ModelProfile, FindingTally] = defaultdict(
-            lambda: FindingTally(lambda review_filter, stored: len(review_filter.findings_of(stored.result)))
+            lambda: FindingTally(lambda review_filter, stored: review_filter.finding_count_of(stored.result))
         )
 
     def shown_catalog(self) -> ResultCatalog | None:
@@ -198,33 +198,32 @@ class ResultReadModel:
         """
         return self._working.file_stamps.get(frame_key.path, stored.media_stamp) != stored.media_stamp
 
-    def change_check(self) -> Callable[[FrameKey], ResultChange | None]:
+    def change_check(self, profile: ModelProfile) -> Callable[[FrameKey, StoredResult], ResultChange]:
         """
-        Tell what changed since pictures were recognized with the shown profile.
+        Tell what changed since pictures were recognized with a profile.
 
-        What the classes query now is read once for every picture looked up.
+        The classes, the drawings and the stamps of the files are taken as they are now, so the check can be used on
+        another thread.
+
+        Parameters
+        ----------
+        profile : ModelProfile
+            Profile of the results.
 
         Returns
         -------
-        Callable[[FrameKey], ResultChange | None]
-            Change of a picture, ``None`` when it has no result of the shown profile or no profile is shown.
+        Callable[[FrameKey, StoredResult], ResultChange]
+            Change of a picture since its given result.
         """
-        profile: ModelProfile | None = self._working.shown_profile
-        if profile is None:
-            return lambda frame_key: None
         current_of: Callable[[FrameKey], PromptSignature] = self.signature_for(profile)
+        stamps: dict[Path, MediaStamp] = dict(self._working.file_stamps)
 
-        return lambda frame_key: self._change_of(profile, frame_key, current_of)
+        def change_of(frame_key: FrameKey, stored: StoredResult) -> ResultChange:
+            current: PromptSignature = current_of(frame_key).for_query_kinds(profile.query_kinds)
+            is_file_changed: bool = stamps.get(frame_key.path, stored.media_stamp) != stored.media_stamp
+            return ResultChange(PromptChange.between(stored.signature, current), is_file_changed)
 
-    def _change_of(
-        self, profile: ModelProfile, frame_key: FrameKey, current_of: Callable[[FrameKey], PromptSignature]
-    ) -> ResultChange | None:
-        catalog: ResultCatalog | None = self.catalog_of(profile)
-        stored: StoredResult | None = None if catalog is None else catalog.stored_of(frame_key)
-        if stored is None:
-            return None
-        current: PromptSignature = current_of(frame_key).for_query_kinds(profile.query_kinds)
-        return ResultChange(PromptChange.between(stored.signature, current), self.is_file_changed(frame_key, stored))
+        return change_of
 
     def change_basis(self, item: MediaItem) -> ChangeBasis:
         """
@@ -247,6 +246,21 @@ class ResultReadModel:
             drawings=self._workbench.picture_board.prompts.of_media(item.path),
             stamp=self._working.file_stamps.get(item.path),
         )
+
+    def kept_count_preparation(self) -> Callable[[], None] | None:
+        """
+        Gather the results whose kept findings ``media_statuses`` would count one by one, as after another minimum.
+
+        Returns
+        -------
+        Callable[[], None] | None
+            Counts them, on any thread; ``None`` when few are left and ``media_statuses`` answers promptly.
+        """
+        catalog: ResultCatalog | None = self.shown_catalog()
+        profile: ModelProfile | None = self._working.shown_profile
+        if catalog is None or profile is None:
+            return None
+        return self._kept_tallies[profile].preparation(catalog, self._review.review_filter, self._working.media)
 
     def media_statuses(self) -> dict[Path, MediaStatus]:
         """
@@ -324,13 +338,15 @@ class ResultReadModel:
         dict[FrameKey, ResultChange]
             What changed for every outdated picture, in the order of ``frame_keys``.
         """
-        current_of: Callable[[FrameKey], PromptSignature] = self.signature_for(profile)
-        changes: dict[FrameKey, ResultChange] = {}
-        for frame_key in frame_keys:
-            change: ResultChange | None = self._change_of(profile, frame_key, current_of)
-            if change is not None and not change.is_unchanged:
-                changes[frame_key] = change
-        return changes
+        catalog: ResultCatalog | None = self.catalog_of(profile)
+        if catalog is None:
+            return {}
+        change_of: Callable[[FrameKey, StoredResult], ResultChange] = self.change_check(profile)
+        return {
+            frame_key: change
+            for frame_key, stored in self._stored_results(catalog, frame_keys).items()
+            if not (change := change_of(frame_key, stored)).is_unchanged
+        }
 
     def up_to_date_check(self, profile: ModelProfile | None) -> Callable[[FrameKey], bool]:
         """
