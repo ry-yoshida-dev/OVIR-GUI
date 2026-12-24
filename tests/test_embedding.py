@@ -17,6 +17,19 @@ class TestEmbeddingPolicy:
         assert policy.is_embedding_allowed
         assert policy.content_security_policy == "frame-ancestors 'self' http://localhost:3000"
 
+    @pytest.mark.parametrize(
+        ("origin", "sent_by_browsers"),
+        [
+            ("https://labels.example.com:443", "https://labels.example.com"),
+            ("http://labels.example.com:80/", "http://labels.example.com"),
+            ("http://labels.example.com:443", "http://labels.example.com:443"),
+            ("http://[::1]:80", "http://[::1]"),
+            ("http://[::1]:3000", "http://[::1]:3000"),
+        ],
+    )
+    def test_implied_port_is_left_out_as_browsers_do(self, origin: str, sent_by_browsers: str) -> None:
+        assert EmbeddingPolicy.of([origin]).parent_origins == (sent_by_browsers,)
+
     def test_without_origins_only_the_server_frames_itself(self) -> None:
         policy: EmbeddingPolicy = EmbeddingPolicy()
         assert not policy.is_embedding_allowed

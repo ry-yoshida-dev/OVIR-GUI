@@ -15,7 +15,8 @@ class EmbeddingPolicy:
     Attributes
     ----------
     parent_origins : tuple[str, ...]
-        Origins such as ``http://localhost:3000``, normalized to lower-case scheme and host without a trailing slash.
+        Origins such as ``http://localhost:3000``, normalized as browsers send them: lower-case scheme
+        and host, without a trailing slash or the port the scheme implies.
 
     Raises
     ------
@@ -23,7 +24,7 @@ class EmbeddingPolicy:
         If an origin is not ``http`` or ``https`` with a host and nothing after the port.
     """
 
-    SCHEMES: ClassVar[frozenset[str]] = frozenset({"http", "https"})
+    DEFAULT_PORTS: ClassVar[dict[str, int]] = {"http": 80, "https": 443}
 
     parent_origins: tuple[str, ...] = ()
 
@@ -86,7 +87,7 @@ class EmbeddingPolicy:
         Returns
         -------
         str
-            ``<scheme>://<host>[:<port>]`` in lower case.
+            ``<scheme>://<host>[:<port>]`` in lower case, without the port the scheme implies.
 
         Raises
         ------
@@ -94,8 +95,15 @@ class EmbeddingPolicy:
             If the origin is not ``http`` or ``https`` with a host and nothing after the port.
         """
         parts: SplitResult = urlsplit(origin.strip())
-        if parts.scheme.lower() not in cls.SCHEMES or not parts.hostname:
+        scheme: str = parts.scheme.lower()
+        if scheme not in cls.DEFAULT_PORTS or not parts.hostname:
             raise ValueError(f"an embedding origin needs an http or https scheme and a host. got {origin!r}")
         if parts.path not in {"", "/"} or parts.query or parts.fragment or parts.username or parts.password:
             raise ValueError(f"an embedding origin is only scheme, host and port. got {origin!r}")
-        return f"{parts.scheme.lower()}://{parts.netloc.lower()}"
+        try:
+            port: int | None = parts.port
+        except ValueError as error:
+            raise ValueError(f"an embedding origin needs a port from 0 to 65535. got {origin!r}") from error
+        host: str = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+        # Browsers leave out the port the scheme implies, so an origin written with it would never match theirs.
+        return f"{scheme}://{host}" if port in (None, cls.DEFAULT_PORTS[scheme]) else f"{scheme}://{host}:{port}"
