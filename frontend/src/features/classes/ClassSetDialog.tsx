@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { api, attempt, errorMessage } from "@/api/client";
 import type { ClassSetState } from "@/api/types";
 import { downloadFrom } from "@/behaviors/download";
@@ -17,6 +17,7 @@ interface ClassSetDialogProps {
 }
 
 export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSetDialogProps): ReactNode {
+  const id = useId();
   const dialogs = useDialogs();
   const [search, setSearch] = useState("");
   const [selectedName, setSelectedName] = useState<string | null>(classSet.name || null);
@@ -41,6 +42,7 @@ export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSe
       entry.name.toLowerCase().includes(needle) ||
       entry.class_names.some((name) => name.toLowerCase().includes(needle)),
   );
+  const selectedIndex = shown.findIndex((entry) => entry.name === selectedName);
   const selected = entries.find((entry) => entry.name === selectedName) ?? null;
 
   const loadClassSet = useClassSetLoader(classSet, setError);
@@ -62,8 +64,7 @@ export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSe
   };
 
   const selectBeside = (step: number) => {
-    const index = shown.findIndex((entry) => entry.name === selectedName);
-    const next = shown[clamp(index + step, 0, shown.length - 1)];
+    const next = shown[clamp(selectedIndex + step, 0, shown.length - 1)];
     if (next !== undefined) setSelectedName(next.name);
   };
 
@@ -134,6 +135,7 @@ export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSe
             tabIndex={0}
             role="listbox"
             aria-label="Class sets"
+            aria-activedescendant={selectedIndex < 0 ? undefined : `${id}-${selectedIndex}`}
             onKeyDown={(event) => {
               if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                 event.preventDefault();
@@ -151,9 +153,10 @@ export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSe
             {shown.length === 0 && (
               <div className="list-item faint">{isLoading ? "Loading class sets…" : "No class sets."}</div>
             )}
-            {shown.map((entry) => (
+            {shown.map((entry, index) => (
               <div
                 key={entry.name}
+                id={`${id}-${index}`}
                 className={`list-item class-set-entry${entry.name === selectedName ? " selected" : ""}`}
                 role="option"
                 aria-selected={entry.name === selectedName}

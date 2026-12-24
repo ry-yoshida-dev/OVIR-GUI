@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactElement, type ReactNode, useEffect, useState } from "react";
+import { type KeyboardEvent, type ReactElement, type ReactNode, useEffect, useId, useState } from "react";
 import { useDismiss } from "@/behaviors/useDismiss";
 import { useViewportPosition } from "@/behaviors/useViewportPosition";
 import "./PicturePicker.css";
@@ -55,6 +55,7 @@ export function PictureMenu<T extends string>({
   onChoose,
   onClose,
 }: PictureMenuProps<T>): ReactElement {
+  const id = useId();
   const bounds = anchor.getBoundingClientRect();
   const { element, position } = useViewportPosition<HTMLDivElement>(bounds.left, bounds.bottom + MENU_GAP, MENU_MARGINS);
   const [activeIndex, setActiveIndex] = useState(() =>
@@ -110,6 +111,7 @@ export function PictureMenu<T extends string>({
       role="listbox"
       aria-label={label}
       aria-multiselectable={isMultiple}
+      aria-activedescendant={options[activeIndex] === undefined ? undefined : `${id}-${activeIndex}`}
       tabIndex={-1}
       style={{ ...position, minWidth: bounds.width }}
       onKeyDown={onKeyDown}
@@ -131,6 +133,7 @@ export function PictureMenu<T extends string>({
       {options.map((option, index) => (
         <div
           key={option.value}
+          id={`${id}-${index}`}
           role="option"
           aria-selected={isChosen(option)}
           aria-disabled={!option.isAvailable}

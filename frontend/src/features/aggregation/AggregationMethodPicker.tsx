@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactElement, Suspense, lazy, useEffect, useState } from "react";
+import { type KeyboardEvent, type ReactElement, Suspense, lazy, useEffect, useId, useState } from "react";
 import type { AggregationMethodValue, ScoreActivationValue } from "@/api/types";
 import { useDismiss } from "@/behaviors/useDismiss";
 import { useViewportPosition } from "@/behaviors/useViewportPosition";
@@ -45,6 +45,7 @@ function describe(method: AggregationMethodValue, activation: ScoreActivationVal
 }
 
 interface MethodMenuProps {
+  readonly label: string;
   readonly anchor: HTMLElement;
   readonly value: AggregationMethodValue | null;
   readonly methods: readonly MethodChoice[];
@@ -55,6 +56,7 @@ interface MethodMenuProps {
 }
 
 function MethodMenu({
+  label,
   anchor,
   value,
   methods,
@@ -63,6 +65,7 @@ function MethodMenu({
   onPreview,
   onClose,
 }: MethodMenuProps): ReactElement {
+  const id = useId();
   const bounds = anchor.getBoundingClientRect();
   const { element, position } = useViewportPosition<HTMLDivElement>(bounds.left, bounds.bottom + 2, MENU_MARGINS);
   const [activeIndex, setActiveIndex] = useState(() => methods.findIndex((method) => method.value === value));
@@ -98,6 +101,8 @@ function MethodMenu({
       ref={element}
       className="menu aggregation-method-menu"
       role="listbox"
+      aria-label={label}
+      aria-activedescendant={methods[activeIndex] === undefined ? undefined : `${id}-${activeIndex}`}
       tabIndex={-1}
       style={position}
       onKeyDown={onKeyDown}
@@ -109,6 +114,7 @@ function MethodMenu({
       {methods.map((method, index) => (
         <div
           key={method.value}
+          id={`${id}-${index}`}
           role="option"
           aria-selected={method.value === value}
           className={`menu-item aggregation-method-option${index === activeIndex ? " active" : ""}`}
@@ -172,6 +178,7 @@ export function AggregationMethodPicker({
       {anchor !== null && (
         <Suspense fallback={null}>
           <MethodMenu
+          label={label}
             anchor={anchor}
             value={value}
             methods={methods}
