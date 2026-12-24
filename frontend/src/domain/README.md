@@ -23,6 +23,7 @@ Pure TypeScript logic without React: computations, formatting and data models us
 | [confidenceOverview.ts](confidenceOverview.ts) | Score distributions per class and prompt for the review panel. |
 | [countPaths.ts](countPaths.ts) | Lines of the count chart along a video. |
 | [countTicks.ts](countTicks.ts) | Round axis values for counts. |
+| [connectionLostError.ts](connectionLostError.ts) | Error of a request the server never answered, which may work once it is reachable again. |
 | [deepEquality.ts](deepEquality.ts) | Compares two pieces of JSON data by content. |
 | [displayOptions.ts](displayOptions.ts) | Display options for findings (labels, scores, findings below the minimum score). |
 | [draftCommitter.ts](draftCommitter.ts) | Holds an edited value until it is sent, so that fast edits build on each other. |

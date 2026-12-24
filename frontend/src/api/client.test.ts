@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError, onEdited, SHOW_URL } from "@/api/client";
+import { ConnectionLostError } from "@/domain/connectionLostError";
 import { UnexpectedDataError } from "@/domain/guards";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -58,6 +59,18 @@ describe("errors of the server", () => {
   it("fall back to the status without a readable detail", async () => {
     fetchMock.mockResolvedValue(new Response("<html>broken</html>", { status: 500, statusText: "Internal Server Error" }));
     await expect(api.statistics()).rejects.toThrow("500 Internal Server Error");
+  });
+
+  it("are told in the words of a plain text answer", async () => {
+    fetchMock.mockResolvedValue(
+      new Response("Open the address", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } }),
+    );
+    await expect(api.statistics()).rejects.toMatchObject({ message: "Open the address", status: 403 });
+  });
+
+  it("are told apart from a server that cannot be reached", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    await expect(api.statistics()).rejects.toThrow(ConnectionLostError);
   });
 
   it("include replies that do not have the types of the API", async () => {

@@ -31,7 +31,7 @@ export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSe
   const preview = useAsyncResource(
     selectedName === null ? null : JSON.stringify([selectedName, version]),
     () => api.classSetPreview(selectedName ?? ""),
-    { isStaleShown: false, onError: (caught) => setError(errorMessage(caught)) },
+    { isStaleShown: false, onLoaded: () => setError(""), onError: (caught) => setError(errorMessage(caught)) },
   );
 
   const needle = search.trim().toLowerCase();

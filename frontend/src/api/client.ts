@@ -1,5 +1,6 @@
+import { ConnectionLostError } from "@/domain/connectionLostError";
 import { errorMessage } from "@/domain/errorMessage";
-import { checked, type Guard, isRecord } from "@/domain/guards";
+import { checked, type Guard, isRecord, parsedOrNull } from "@/domain/guards";
 import {
   isActionReply,
   isBrowserLogin,
@@ -66,8 +67,17 @@ import type {
 } from "./types";
 
 export const SHOW_URL = "/api/media/show";
+export const FORBIDDEN_STATUS = 403;
 
-export class ApiError extends Error {}
+/** The server answered a request with an error. */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 /** One problem the server found in a request body, e.g. "body.frame: Input should be a valid integer". */
 function problemText(problem: unknown): string {
@@ -78,11 +88,23 @@ function problemText(problem: unknown): string {
 }
 
 async function detailOf(response: Response): Promise<string> {
-  const payload: unknown = await response.json().catch(() => null);
-  const detail = isRecord(payload) ? payload.detail : undefined;
+  const text = await response.text().catch(() => "");
+  // Requests without the access token are refused in plain text, before they reach the routes answering in JSON.
+  const isPlain = response.status === FORBIDDEN_STATUS && response.headers.get("Content-Type")?.startsWith("text/plain") === true;
+  if (isPlain && text !== "") return text;
+  const detail = parsedOrNull(isRecord, text)?.detail;
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) return detail.map(problemText).join("; ");
   return `${response.status} ${response.statusText}`;
+}
+
+/** Runs a part of a request that fails with a TypeError when the server cannot be reached or stops answering. */
+async function connected<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    throw error instanceof TypeError ? new ConnectionLostError({ cause: error }) : error;
+  }
 }
 
 async function send(
@@ -98,8 +120,8 @@ async function send(
     init.body = JSON.stringify(body);
     init.headers = { "Content-Type": "application/json" };
   }
-  const response = await fetch(url, init);
-  if (!response.ok) throw new ApiError(await detailOf(response));
+  const response = await connected(() => fetch(url, init));
+  if (!response.ok) throw new ApiError(await detailOf(response), response.status);
   if (method !== "GET" && isEditAnnounced) {
     for (const listener of editListeners) listener(url);
   }
@@ -130,7 +152,7 @@ async function request<T>(
   isEditAnnounced = true,
 ): Promise<T> {
   const response = await send(method, url, body, isEditAnnounced);
-  const payload: unknown = await response.json();
+  const payload = await connected((): Promise<unknown> => response.json());
   return checked(guard, payload, `${method} ${url.split("?", 1)[0] ?? url}`);
 }
 
@@ -141,7 +163,7 @@ async function requestBlob(
   isEditAnnounced = true,
 ): Promise<Blob> {
   const response = await send(method, url, body, isEditAnnounced);
-  return response.blob();
+  return connected(() => response.blob());
 }
 
 function singleFileForm(file: File): FormData {

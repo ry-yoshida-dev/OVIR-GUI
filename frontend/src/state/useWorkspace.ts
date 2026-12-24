@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, errorMessage, onEdited, SHOW_URL } from "@/api/client";
+import { api, ApiError, errorMessage, FORBIDDEN_STATUS, onEdited, SHOW_URL } from "@/api/client";
 import { isServerEvent } from "@/api/payloadGuards";
 import type { ResultsPayload, ResultsUpdate, StateUpdate, WorkspaceState } from "@/api/types";
 import { FollowingValue } from "@/domain/followingValue";
@@ -23,6 +23,8 @@ export interface Workspace {
   readonly connection: ConnectionState;
   /** Why the last state or results could not be loaded, until a retry succeeds. */
   readonly loadError: string | null;
+  /** Why the server no longer accepts this page, e.g. as it was started again; null while it does. */
+  readonly refusal: string | null;
   readonly classSetsVersion: number;
   readonly notices: readonly Notice[];
   readonly dismissNotice: (id: number) => void;
@@ -42,6 +44,7 @@ export function useWorkspace(): Workspace {
   const [connection, setConnection] = useState<ConnectionState>("connecting");
   const [stateError, setStateError] = useState<string | null>(null);
   const [resultsError, setResultsError] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [classSetsVersion, setClassSetsVersion] = useState(0);
   const [notices, setNotices] = useState<readonly Notice[]>([]);
   const noticeCounter = useRef(0);
@@ -116,12 +119,23 @@ export function useWorkspace(): Workspace {
       }
       setClassSetsVersion((version) => version + 1);
     };
+    // A refused connection looks like one to a stopped server; only an ordinary request is told why.
+    const askWhyRefused = async () => {
+      const reason = await api.embedding().then(
+        () => null,
+        (error: unknown) => (error instanceof ApiError && error.status === FORBIDDEN_STATUS ? error.message : null),
+      );
+      if (!isDisposed) setRefusal(reason);
+    };
     const connect = () => {
+      let isOpened = false;
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
       socket = new WebSocket(`${protocol}//${window.location.host}/api/events`);
       setConnection("connecting");
       socket.onopen = () => {
+        isOpened = true;
         setConnection("open");
+        setRefusal(null);
         loadAll();
       };
       socket.onmessage = (message: MessageEvent<unknown>) => {
@@ -152,6 +166,7 @@ export function useWorkspace(): Workspace {
       socket.onclose = () => {
         if (isDisposed) return;
         setConnection("closed");
+        if (!isOpened) void askWhyRefused();
         retryTimer = window.setTimeout(connect, RECONNECT_MILLISECONDS);
       };
     };
@@ -172,6 +187,7 @@ export function useWorkspace(): Workspace {
     resultsVersion,
     connection,
     loadError: stateError ?? resultsError,
+    refusal,
     classSetsVersion,
     notices,
     dismissNotice,

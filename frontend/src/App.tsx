@@ -209,11 +209,12 @@ export function App(): ReactElement {
   if (state === null) {
     return (
       <div className="empty-center connecting">
-        {workspace.connection === "closed"
-          ? "Cannot reach the OVIR server; retrying…"
-          : workspace.loadError === null
-            ? "Connecting…"
-            : `Cannot load the workspace; retrying… (${workspace.loadError})`}
+        {workspace.refusal ??
+          (workspace.connection === "closed"
+            ? "Cannot reach the OVIR server; retrying…"
+            : workspace.loadError === null
+              ? "Connecting…"
+              : `Cannot load the workspace; retrying… (${workspace.loadError})`)}
       </div>
     );
   }
@@ -264,6 +265,7 @@ export function App(): ReactElement {
             <ConnectionIndicator
               connection={workspace.connection}
               loadError={workspace.loadError}
+              refusal={workspace.refusal}
             />
             <button
               className="ghost small shortcuts-button"

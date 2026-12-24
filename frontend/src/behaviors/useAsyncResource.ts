@@ -1,16 +1,23 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { ConnectionLostError } from "@/domain/connectionLostError";
 
 interface AsyncResourceOptions<Value> {
   debounceMilliseconds?: number | ((previous: Value | null) => number);
   isStaleShown?: boolean;
   /** Loads naming the same queue run one at a time, the last one asked for following the one running. */
   queue?: string | null;
-  /** Delay after which a failed load is tried again while its key is still wanted; not at all when absent. */
+  /**
+   * Delay after which a failed load is tried again while its key is still wanted. Without it only a load that failed
+   * because the connection was lost is tried again.
+   */
   retryMilliseconds?: number;
   initialValue?: Value;
   onLoaded?: (value: Value) => void;
+  /** Told about every failure, but only once while the connection stays lost. */
   onError?: (error: unknown) => void;
 }
+
+const CONNECTION_RETRY_MILLISECONDS = 2000;
 
 interface AccumulatedResourceOptions<Loaded, Value>
   extends AsyncResourceOptions<Value> {
@@ -95,6 +102,7 @@ export function useAccumulatedResource<Loaded, Value>(
     }
     let isCurrent = true;
     let timer: number | undefined;
+    let isLossReported = false;
     const loadQueue = queueOf();
     const start = () => {
       if (loadQueue !== null && running.current?.queue === loadQueue) {
@@ -112,8 +120,10 @@ export function useAccumulatedResource<Loaded, Value>(
         })
         .catch((error: unknown) => {
           if (!isCurrent) return;
-          fail(error);
-          const retryDelay = retryDelayOf();
+          const isLost = error instanceof ConnectionLostError;
+          if (!isLost || !isLossReported) fail(error);
+          isLossReported = isLost;
+          const retryDelay = retryDelayOf() ?? (isLost ? CONNECTION_RETRY_MILLISECONDS : undefined);
           if (retryDelay !== undefined) timer = window.setTimeout(start, retryDelay);
         })
         .finally(() => {

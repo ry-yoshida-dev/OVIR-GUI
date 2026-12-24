@@ -213,6 +213,28 @@ describe("useWorkspace", () => {
     expect(result.current.classSetsVersion).toBe(2);
   });
 
+  it("tells why a server started again refuses the page, until it accepts it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { result } = await connected();
+    FakeSocket.last().drop();
+    expect(result.current.refusal).toBeNull();
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        new Response("Open the address printed in the terminal", {
+          status: 403,
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+        }),
+      ),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    FakeSocket.last().drop();
+    await waitFor(() => expect(result.current.refusal).toBe("Open the address printed in the terminal"));
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(result.current.refusal).not.toBeNull();
+    FakeSocket.last().open();
+    expect(result.current.refusal).toBeNull();
+  });
+
   it("closes the connection and stops connecting once unmounted", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { unmount } = await connected();
