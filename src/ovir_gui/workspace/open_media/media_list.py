@@ -78,7 +78,13 @@ class MediaList:
         self._opening_waiters: list[Callable[[], None]] = []
         self._restoring_tasks: set[RecognitionTask] = set()
 
-    def open_paths(self, paths: Iterable[Path], is_first_shown: bool = True, is_undoable: bool = True) -> None:
+    def open_paths(
+        self,
+        paths: Iterable[Path],
+        is_first_shown: bool = True,
+        is_undoable: bool = True,
+        is_permitted: Callable[[Path], bool] = lambda path: True,
+    ) -> None:
         """
         Add image and video files, or every one inside directories, to the open media.
 
@@ -92,8 +98,15 @@ class MediaList:
             Whether the first added file is shown; otherwise only when nothing was shown.
         is_undoable : bool, optional
             Whether the opening can be undone; False for files opened at start rather than by the user.
+        is_permitted : Callable[[Path], bool], optional
+            Whether a file found in the directories may be opened, given its path with every symbolic link followed;
+            called on another thread.
         """
-        self._open_in_background(tuple(paths), lambda opened: self._add_opened(opened, is_first_shown, is_undoable))
+        self._open_in_background(
+            tuple(paths),
+            lambda opened: self._add_opened(opened, is_first_shown, is_undoable),
+            is_permitted=is_permitted,
+        )
 
     def when_opened(self, callback: Callable[[], None]) -> None:
         """
@@ -264,13 +277,17 @@ class MediaList:
         )
 
     def _open_in_background(
-        self, paths: Sequence[Path], add: Callable[[OpenedMedia], None], settled: Callable[[], None] = lambda: None
+        self,
+        paths: Sequence[Path],
+        add: Callable[[OpenedMedia], None],
+        settled: Callable[[], None] = lambda: None,
+        is_permitted: Callable[[Path], bool] = lambda path: True,
     ) -> None:
         task: RecognitionTask = self._settings.task
         known_paths: frozenset[Path] = frozenset(self._working.media)
         self._opening_count += 1
         self._scheduler.run_blocking(
-            lambda: OpenedMedia.read(paths, known_paths),
+            lambda: OpenedMedia.read(paths, known_paths, is_permitted),
             lambda opened: self._finish_opening(lambda: self._add_if_task_kept(task, opened, add), settled),
             lambda error: self._finish_opening(
                 lambda: self._notifier.inform(f"Could not open the files: {error}", is_warning=True), settled
@@ -331,7 +348,7 @@ class MediaList:
 
     @staticmethod
     def _is_any_left_out(opened: OpenedMedia) -> bool:
-        return opened.missing_count > 0 or bool(opened.unreadable) or opened.collection.unnameable_count > 0
+        return opened.missing_count > 0 or bool(opened.unreadable) or opened.collection.left_out_count > 0
 
     @staticmethod
     def _unreadable_note(opened: OpenedMedia) -> str:

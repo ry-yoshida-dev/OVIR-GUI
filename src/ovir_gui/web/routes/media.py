@@ -63,7 +63,7 @@ class MediaRoutes:
         async def open_media(body: PathsBody) -> JsonObject:
             workspace: Workspace = context.workspace
             paths: list[Path] = [context.folders.resolved(path) for path in body.paths]
-            workspace.media_list.open_paths(paths)
+            workspace.media_list.open_paths(paths, is_permitted=context.folders.contains)
             await context.media_opened()
             return {}
 

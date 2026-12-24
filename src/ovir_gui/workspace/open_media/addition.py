@@ -1,4 +1,4 @@
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,7 +28,12 @@ class OpenedMedia:
     missing_count: int
 
     @classmethod
-    def read(cls, paths: Sequence[Path], known_paths: Collection[Path]) -> "OpenedMedia":
+    def read(
+        cls,
+        paths: Sequence[Path],
+        known_paths: Collection[Path],
+        is_permitted: Callable[[Path], bool] = lambda path: True,
+    ) -> "OpenedMedia":
         """
         Find and read the files of the given paths; touches only the file system, so it is safe on any thread.
 
@@ -38,6 +43,8 @@ class OpenedMedia:
             Files and directories chosen by the user.
         known_paths : Collection[Path]
             Resolved files that are already open.
+        is_permitted : Callable[[Path], bool], optional
+            Whether a file may be opened, given its resolved path; every file by default.
 
         Returns
         -------
@@ -45,7 +52,7 @@ class OpenedMedia:
             Files read and the paths that added nothing.
         """
         existing_paths: list[Path] = [path for path in paths if path.exists()]
-        collection: MediaCollection = MediaCollection.gather(existing_paths, known_paths)
+        collection: MediaCollection = MediaCollection.gather(existing_paths, known_paths, is_permitted)
         items: list[MediaItem] = []
         unreadable: list[str] = []
         for path in collection.media_paths:

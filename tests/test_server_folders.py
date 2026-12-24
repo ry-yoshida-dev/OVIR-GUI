@@ -126,6 +126,23 @@ class TestRootFolderRequests:
         assert [shortcut["name"] for shortcut in listing["shortcuts"]] == ["Root folder", "Uploads"]
         assert client.post("/api/media/open", json={"paths": [str(root / "inside.png")]}).is_success
 
+    def test_links_leading_outside_the_root_are_neither_listed_nor_opened(
+        self, client: TestClient, tmp_path: Path, root: Path
+    ) -> None:
+        try:
+            (root / "link.png").symlink_to(tmp_path / "private" / "outside.png")
+            (root / "folder").symlink_to(tmp_path / "private", target_is_directory=True)
+            (root / "within.png").symlink_to(root / "inside.png")
+        except OSError:
+            pytest.skip("links need a privilege here")
+        listing: JsonObject = client.get("/api/files").json()
+        assert listing["directories"] == []
+        assert [file["name"] for file in listing["files"]] == ["inside.png", "within.png"]
+        assert client.post("/api/media/open", json={"paths": [str(root)]}).is_success
+        state: JsonObject = client.get("/api/state").json()
+        assert [item["name"] for item in state["media"]] == ["inside.png"]
+        assert "1 link leading outside the folders this server lets you use skipped" in str(state["warning"])
+
     def test_exports_are_proposed_inside_the_root(self, client: TestClient, root: Path) -> None:
         plan: JsonObject = client.get("/api/export/plan", params={"media": "image"}).json()
         assert Path(plan["default_directory"]).is_relative_to(root.resolve())

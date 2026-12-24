@@ -11,8 +11,9 @@ class DirectoryBrowser:
     Folders, images and videos on the server, listed so that the browser can choose what to open.
 
     The browser cannot see the file system of the server, e.g. of a remote machine reached over SSH, so the user
-    picks server paths from these listings. Hidden entries are left out, and so are the parent and the shortcuts outside
-    the folders the browser may use. Entries whose name is not valid Unicode cannot be sent and are only counted.
+    picks server paths from these listings. Hidden entries are left out, and so are the parent, the links and the
+    shortcuts leading outside the folders the browser may use. Entries whose name is not valid Unicode cannot be sent
+    and are only counted.
     """
 
     HIDDEN_PREFIX: ClassVar[str] = "."
@@ -64,6 +65,8 @@ class DirectoryBrowser:
         unnameable_count: int = 0
         for entry in resolved.iterdir():
             if entry.name.startswith(self.HIDDEN_PREFIX):
+                continue
+            if entry.is_symlink() and not self._folders.contains(entry.resolve()):
                 continue
             if entry.is_dir():
                 if MediaCollection.is_nameable(entry):
