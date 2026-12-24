@@ -93,6 +93,27 @@ describe("buildPictureGroups", () => {
     expect(dog?.groupRows.map((row) => row.finding.confidence)).toEqual([0.4, 0.9]);
   });
 
+  it("shows every picture once in one group without a heading when not grouped by class", () => {
+    const first = { path: "/a.png" };
+    const second = { path: "/b.png" };
+    const rows = [
+      findingRow(first, 0, "dog", 0.9),
+      findingRow(first, 1, "cat", 0.6),
+      findingRow(first, 2, "bird", 0.1, { isPassing: false }),
+      findingRow(second, 0, "cat", 0.8),
+      statusRow({ path: "/c.png" }, EMPTY_TEXT),
+    ];
+    const groups = buildPictureGroups(rows, { cat: "#00ff00", dog: "#ff0000" }, EMPTY_TEXT, "name", false, "none");
+    expect(groups.map((group) => [group.key, group.title, group.className, group.color, group.isStatus])).toEqual([
+      ["pictures", null, null, null, false],
+      [`status:${EMPTY_TEXT}`, EMPTY_TEXT, null, null, true],
+    ]);
+    expect(tileKeysOf(groups)).toEqual([["/a.png@|pictures", "/b.png@|pictures"], [`/c.png@|status:${EMPTY_TEXT}`]]);
+    const tile = groups[0]?.tiles[0];
+    expect(tile?.groupRows.map((row) => row.finding.confidence)).toEqual([0.6, 0.9]);
+    expect(tile?.lowestConfidence).toBe(0.6);
+  });
+
   it("leads with the least confident kept finding and marks it uncertain below the low score", () => {
     const picture = { path: "/a.png" };
     const rows = [

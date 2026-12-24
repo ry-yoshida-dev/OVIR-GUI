@@ -4,7 +4,8 @@ import { type GalleryLayout, galleryGridHeightOf, galleryRowCountOf } from "@/do
 
 export interface GallerySectionGroup<Tile> {
   readonly key: string;
-  readonly title: string;
+  // Null for a group shown without a heading.
+  readonly title: string | null;
   readonly color: string | null;
   readonly isStatus: boolean;
   readonly tiles: readonly Tile[];
@@ -22,7 +23,7 @@ interface GallerySectionProps<Tile> {
 const OVERSCAN_ROWS = 3;
 
 /**
- * One group of a gallery under its heading, drawing only the rows of tiles near the part in view.
+ * One group of a gallery under its heading, if it has one, drawing only the rows of tiles near the part in view.
  */
 export function GallerySection<Tile>({
   group,
@@ -43,15 +44,17 @@ export function GallerySection<Tile>({
   const rowCount = galleryRowCountOf(group.tiles.length, layout);
   const { first, last } = useVisibleRows(scroller, grid, layout.rowPitch, rowCount, OVERSCAN_ROWS);
   return (
-    <section className={group.isStatus ? "gallery-group status" : "gallery-group"}>
-      <header className="gallery-group-header">
-        {group.color !== null && <span className="gallery-dot" style={{ background: group.color }} />}
-        <span className="gallery-group-title">{group.title}</span>
-        <span className="gallery-group-count">{group.tiles.length}</span>
-        {averageConfidence !== null && (
-          <span className="gallery-group-average">avg {averageConfidence.toFixed(3)}</span>
-        )}
-      </header>
+    <section className={`gallery-group${group.isStatus ? " status" : ""}${group.title === null ? " untitled" : ""}`}>
+      {group.title !== null && (
+        <header className="gallery-group-header">
+          {group.color !== null && <span className="gallery-dot" style={{ background: group.color }} />}
+          <span className="gallery-group-title">{group.title}</span>
+          <span className="gallery-group-count">{group.tiles.length}</span>
+          {averageConfidence !== null && (
+            <span className="gallery-group-average">avg {averageConfidence.toFixed(3)}</span>
+          )}
+        </header>
+      )}
       <div
         className="gallery-grid"
         ref={mountGrid}

@@ -59,9 +59,21 @@ export interface GalleryTile {
   readonly isUncertain: boolean;
 }
 
+/** Whether a gallery puts its pictures under the classes found on them, or shows each picture once. */
+export type GalleryGrouping = "class" | "none";
+
+export const GALLERY_GROUPING_OPTIONS: readonly { readonly value: GalleryGrouping; readonly label: string }[] = [
+  { value: "class", label: "Class" },
+  { value: "none", label: "None" },
+];
+
+/** Key and heading of the group holding every picture with a finding when pictures are not grouped by class. */
+export const UNGROUPED_KEY = "pictures";
+
 export interface GalleryGroup {
   readonly key: string;
-  readonly title: string;
+  // Null for the group of every picture when they are not grouped by class, which has no heading.
+  readonly title: string | null;
   readonly color: string | null;
   readonly isStatus: boolean;
   readonly tiles: readonly GalleryTile[];
@@ -145,11 +157,29 @@ function compareTiles(
   }
 }
 
+// Keeps the class a picture is best shown under once it has a single tile: a passing one, then the most confident.
+function replaceIfBetter(tiles: GalleryTile[] | undefined, pictureKey: string, row: FindingRow): void {
+  if (tiles === undefined) return;
+  const index = tiles.findIndex((tile) => tile.pictureKey === pictureKey);
+  const current = tiles[index]?.finding;
+  if (current === undefined || current === null) return;
+  const isBetter =
+    row.finding.is_passing === current.is_passing
+      ? row.finding.confidence > current.confidence
+      : row.finding.is_passing;
+  if (isBetter) tiles[index] = findingTileOf(row);
+}
+
+/**
+ * Groups classified pictures under the classes they were given, or, when not grouped, puts every picture once in one
+ * group without a heading; pictures without a class stay under their status.
+ */
 export function buildGalleryGroups(
   rows: readonly TableRow[],
   classColors: ClassColors,
   sort: GallerySortValue,
   isDescending = false,
+  grouping: GalleryGrouping = "class",
 ): GalleryGroup[] {
   const classOrder: string[] = Object.keys(classColors);
   const classGroups = new Map<string, GalleryTile[]>();
@@ -163,9 +193,13 @@ export function buildGalleryGroups(
     )
       continue;
     if (row.kind === "status" && row.isBelowMinimum) continue;
-    const groupKey = row.kind === "finding" ? row.finding.class_name : row.text;
+    const groupKey =
+      row.kind === "status" ? row.text : grouping === "class" ? row.finding.class_name : UNGROUPED_KEY;
     const tileKey = `${pictureKeyOf(row.path, row.frame)}|${groupKey}`;
-    if (seenTileKeys.has(tileKey)) continue;
+    if (seenTileKeys.has(tileKey)) {
+      if (row.kind === "finding" && grouping === "none") replaceIfBetter(classGroups.get(groupKey), pictureKeyOf(row.path, row.frame), row);
+      continue;
+    }
     seenTileKeys.add(tileKey);
     const target = row.kind === "finding" ? classGroups : statusGroups;
     const tile =
@@ -183,9 +217,9 @@ export function buildGalleryGroups(
       rankOf(left) - rankOf(right) || collator.compare(left, right),
   );
   const groups: GalleryGroup[] = classNames.map((name) => ({
-    key: `class:${name}`,
-    title: name,
-    color: classColors[name] ?? null,
+    key: grouping === "class" ? `class:${name}` : UNGROUPED_KEY,
+    title: grouping === "class" ? name : null,
+    color: grouping === "class" ? (classColors[name] ?? null) : null,
     isStatus: false,
     tiles: (classGroups.get(name) ?? []).sort((left, right) =>
       compareTiles(left, right, sort, isDescending),

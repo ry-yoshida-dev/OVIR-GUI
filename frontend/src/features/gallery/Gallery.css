@@ -46,6 +46,10 @@
   padding-top: 6px;
 }
 
+.gallery-group.untitled {
+  padding-top: 14px;
+}
+
 .gallery-group-header {
   position: sticky;
   top: 0;

@@ -118,6 +118,20 @@ describe("buildGalleryGroups", () => {
     ]);
   });
 
+  it("shows every picture once under its most confident passing class when not grouped by class", () => {
+    const dog = findingRow({ path: "/a.png" }, "dog", 0.7, { index: 0 });
+    const cat = findingRow({ path: "/a.png" }, "cat", 0.9, { index: 1 });
+    const failing = findingRow({ path: "/a.png" }, "bird", 0.95, { index: 2, isPassing: false });
+    const other = findingRow({ path: "/b.png" }, "cat", 0.8);
+    const status = statusRow({ path: "/s.png" }, "Low confidence");
+    const groups = buildGalleryGroups([dog, cat, failing, other, status], { dog: "#ff0000" }, "name", false, "none");
+    expect(groups.map((group) => [group.key, group.title, group.color, group.isStatus])).toEqual([
+      ["pictures", null, null, false],
+      ["status:Low confidence", "Low confidence", null, true],
+    ]);
+    expect(tileKeysOf(groups)).toEqual([[cat.key, other.key], [status.key]]);
+  });
+
   it("leaves out a failing finding unless it is the top class of the picture", () => {
     const top = findingRow({ path: "/a.png", scores: [score("dog", 0.3)] }, "dog", 0.3, { isPassing: false });
     const other = findingRow({ path: "/b.png", scores: [score("cat", 0.4)] }, "dog", 0.2, { isPassing: false });

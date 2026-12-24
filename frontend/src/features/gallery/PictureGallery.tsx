@@ -22,6 +22,7 @@ import { GalleryShell } from "./GalleryShell";
 import { panelSourceOf, tileSourceOf } from "./pictureSource";
 import { PictureGalleryInspector } from "./PictureGalleryInspector";
 import { PictureTileView } from "./PictureTileView";
+import { useGalleryGrouping } from "./useGalleryGrouping";
 import { useGalleryRows } from "./useGalleryRows";
 
 interface PictureGalleryProps {
@@ -56,13 +57,14 @@ export function PictureGallery({
   onOpenPicture,
   onSetAccepted,
 }: PictureGalleryProps): ReactNode {
+  const [grouping, setGrouping] = useGalleryGrouping();
   const [sort, setSort] = useState<GallerySortOrder<PictureGallerySortValue>>({ value: "uncertain", isDescending: false });
   const [outlineCache] = useState(() => new MaskOutlineCache(api.frame));
   const isMaskTask = taskView.findingShape === "mask";
   const { shownRows, mediaByPath } = useGalleryRows(rows, options.isRejectedShown, media);
   const groups: PictureGroup[] = useMemo(
-    () => buildPictureGroups(shownRows, classColors, taskView.emptyPictureText, sort.value, sort.isDescending),
-    [shownRows, classColors, taskView.emptyPictureText, sort],
+    () => buildPictureGroups(shownRows, classColors, taskView.emptyPictureText, sort.value, sort.isDescending, grouping),
+    [shownRows, classColors, taskView.emptyPictureText, sort, grouping],
   );
   const selectedPosition = useMemo(() => pictureTilePositionOf(groups, selectedKey), [groups, selectedKey]);
   const selectedTile: PictureTile | null = tileAt(groups, selectedPosition);
@@ -89,6 +91,8 @@ export function PictureGallery({
       sortOptions={PICTURE_GALLERY_SORT_OPTIONS}
       sort={sort}
       onSortChange={setSort}
+      grouping={grouping}
+      onGroupingChange={setGrouping}
       averageConfidenceOf={options.isConfidenceShown ? averageConfidenceOf : null}
       selectedPosition={selectedPosition}
       selectedTileKey={selectedTileKey}

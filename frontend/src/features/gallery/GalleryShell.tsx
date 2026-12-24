@@ -7,7 +7,12 @@ import { useStoredState } from "@/behaviors/useStoredState";
 import { useMenu } from "@/components/Menu";
 import { Splitter } from "@/components/Splitter";
 import { SortDirectionGlyph } from "@/components/glyphs/SortDirectionGlyph";
-import type { GallerySortOption, GallerySortOrder } from "@/domain/galleryGroups";
+import {
+  GALLERY_GROUPING_OPTIONS,
+  type GalleryGrouping,
+  type GallerySortOption,
+  type GallerySortOrder,
+} from "@/domain/galleryGroups";
 import { isNumber } from "@/domain/guards";
 import { clamp } from "@/domain/numbers";
 import { countedNoun } from "@/domain/statisticsFormat";
@@ -32,6 +37,8 @@ interface GalleryShellProps<Tile, Group extends GallerySectionGroup<Tile>, Sort 
   readonly sortOptions: readonly GallerySortOption<Sort>[];
   readonly sort: GallerySortOrder<Sort>;
   readonly onSortChange: (sort: GallerySortOrder<Sort>) => void;
+  readonly grouping: GalleryGrouping;
+  readonly onGroupingChange: (grouping: GalleryGrouping) => void;
   // Null while confidences are hidden.
   readonly averageConfidenceOf: ((group: Group) => number | null) | null;
   readonly selectedPosition: GalleryPosition | null;
@@ -44,7 +51,7 @@ interface GalleryShellProps<Tile, Group extends GallerySectionGroup<Tile>, Sort 
 }
 
 /**
- * Frame shared by the galleries: the picture count and sort button in the pane header, the groups of tiles with keyboard selection, and the panel beside them, whose width is dragged and remembered.
+ * Frame shared by the galleries: the picture count and the grouping and sort buttons in the pane header, the groups of tiles with keyboard selection, and the panel beside them, whose width is dragged and remembered.
  */
 export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort extends string>({
   className,
@@ -53,6 +60,8 @@ export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort
   sortOptions,
   sort,
   onSortChange,
+  grouping,
+  onGroupingChange,
   averageConfidenceOf,
   selectedPosition,
   selectedTileKey,
@@ -71,6 +80,8 @@ export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort
     { width: isNumber },
   );
   const sortMenu = useMenu();
+  const groupingMenu = useMenu();
+  const groupingLabel = GALLERY_GROUPING_OPTIONS.find((option) => option.value === grouping)?.label ?? "";
   const headerSlots = useContext(GalleryHeaderSlotsContext);
   const sortLabel = sortOptions.find((option) => option.value === sort.value)?.label ?? "";
   const directionName = sort.isDescending ? "Descending" : "Ascending";
@@ -153,6 +164,27 @@ export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort
       {headerSlots.sort !== null &&
         createPortal(
           <>
+            <button
+              type="button"
+              className="sheet-button"
+              aria-haspopup="menu"
+              aria-label={`Group pictures: ${groupingLabel}`}
+              title="Show the pictures under the classes found on them, or each picture once"
+              onClick={(event) =>
+                groupingMenu.openBelowEnd(
+                  event.currentTarget,
+                  GALLERY_GROUPING_OPTIONS.map((option) => ({
+                    label: option.label,
+                    isChecked: option.value === grouping,
+                    onSelect: () => onGroupingChange(option.value),
+                  })),
+                )
+              }
+            >
+              <span className="gallery-sort-prefix">Group:</span>
+              {groupingLabel}
+            </button>
+            {groupingMenu.element}
             <button
               type="button"
               className="sheet-button"

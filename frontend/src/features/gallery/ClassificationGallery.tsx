@@ -18,6 +18,7 @@ import { GalleryInspector } from "./GalleryInspector";
 import { GalleryShell } from "./GalleryShell";
 import { GalleryTileView } from "./GalleryTileView";
 import { panelSourceOf, tileSourceOf } from "./pictureSource";
+import { useGalleryGrouping } from "./useGalleryGrouping";
 import { useGalleryRows } from "./useGalleryRows";
 
 interface ClassificationGalleryProps {
@@ -50,11 +51,12 @@ export function ClassificationGallery({
   onOpenPicture,
   onSetAccepted,
 }: ClassificationGalleryProps): ReactNode {
+  const [grouping, setGrouping] = useGalleryGrouping();
   const [sort, setSort] = useState<GallerySortOrder<GallerySortValue>>({ value: "uncertain", isDescending: false });
   const { shownRows, mediaByPath } = useGalleryRows(rows, options.isRejectedShown, media);
   const groups: GalleryGroup[] = useMemo(
-    () => buildGalleryGroups(shownRows, classColors, sort.value, sort.isDescending),
-    [shownRows, classColors, sort],
+    () => buildGalleryGroups(shownRows, classColors, sort.value, sort.isDescending, grouping),
+    [shownRows, classColors, sort, grouping],
   );
   const selectedPosition = useMemo(() => positionOf(groups, selectedKey), [groups, selectedKey]);
   const selectedTile: GalleryTile | null = tileAt(groups, selectedPosition);
@@ -75,6 +77,8 @@ export function ClassificationGallery({
       sortOptions={GALLERY_SORT_OPTIONS}
       sort={sort}
       onSortChange={setSort}
+      grouping={grouping}
+      onGroupingChange={setGrouping}
       averageConfidenceOf={options.isConfidenceShown ? averageConfidenceOf : null}
       selectedPosition={selectedPosition}
       selectedTileKey={selectedTileKey}

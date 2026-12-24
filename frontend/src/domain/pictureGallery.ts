@@ -1,9 +1,11 @@
 import type { ClassColors } from "./frameView";
 import {
   compareSortValues,
+  type GalleryGrouping,
   type GallerySortOption,
   LOW_SCORE,
   pictureKeyOfRowKey,
+  UNGROUPED_KEY,
 } from "./galleryGroups";
 import type { GalleryPosition } from "./galleryNavigation";
 import {
@@ -21,7 +23,8 @@ export const PICTURE_GALLERY_SORT_OPTIONS: readonly GallerySortOption<PictureGal
 ];
 
 /**
- * One picture under one group: a class it contains, or the status of a picture where nothing was found.
+ * One picture under one group: a class it contains, every finding of it when not grouped by class, or the status of a
+ * picture where nothing was found.
  */
 export interface PictureTile {
   readonly key: string;
@@ -36,7 +39,8 @@ export interface PictureTile {
 
 export interface PictureGroup {
   readonly key: string;
-  readonly title: string;
+  // Null for the group of every picture when they are not grouped by class, which has no heading.
+  readonly title: string | null;
   readonly className: string | null;
   readonly color: string | null;
   readonly isStatus: boolean;
@@ -102,9 +106,9 @@ function picturesOf(rows: readonly TableRow[]): PictureEntry[] {
   return [...entries.values()];
 }
 
-function classTileOf(
+function findingTileOf(
   pictureKey: string,
-  className: string,
+  groupKey: string,
   pictureRows: readonly FindingRow[],
   groupRows: readonly FindingRow[],
 ): PictureTile {
@@ -113,9 +117,9 @@ function classTileOf(
   );
   const kept = ordered.filter((row) => row.finding.is_accepted);
   const lead = kept[0] ?? ordered[0];
-  if (lead === undefined) throw new RangeError(`No ${className} in ${pictureKey}`);
+  if (lead === undefined) throw new RangeError(`No ${groupKey} in ${pictureKey}`);
   return {
-    key: `${pictureKey}|class:${className}`,
+    key: `${pictureKey}|${groupKey}`,
     pictureKey,
     leadRow: lead,
     pictureRows,
@@ -145,8 +149,9 @@ function statusTileOf(
 }
 
 /**
- * Groups the pictures by the classes found on them, a picture appearing once under every class it contains, and
- * puts pictures where nothing reaches the minimum confidence under their status.
+ * Groups the pictures by the classes found on them, a picture appearing once under every class it contains, or, when
+ * not grouped, puts every picture once in one group without a heading; pictures where nothing reaches the minimum
+ * confidence go under their status.
  */
 export function buildPictureGroups(
   rows: readonly TableRow[],
@@ -154,6 +159,7 @@ export function buildPictureGroups(
   emptyText: string,
   sort: PictureGallerySortValue,
   isDescending = false,
+  grouping: GalleryGrouping = "class",
 ): PictureGroup[] {
   const classTiles = new Map<string, PictureTile[]>();
   const statusTiles = new Map<string, PictureTile[]>();
@@ -172,6 +178,13 @@ export function buildPictureGroups(
       else tiles.push(tile);
       continue;
     }
+    if (grouping === "none") {
+      const tile = findingTileOf(pictureKey, UNGROUPED_KEY, findingRows, passingRows);
+      const tiles = classTiles.get(UNGROUPED_KEY);
+      if (tiles === undefined) classTiles.set(UNGROUPED_KEY, [tile]);
+      else tiles.push(tile);
+      continue;
+    }
     const rowsByClass = new Map<string, FindingRow[]>();
     for (const row of passingRows) {
       const classRows = rowsByClass.get(row.finding.class_name);
@@ -179,7 +192,7 @@ export function buildPictureGroups(
       else classRows.push(row);
     }
     for (const [className, groupRows] of rowsByClass) {
-      const tile = classTileOf(pictureKey, className, findingRows, groupRows);
+      const tile = findingTileOf(pictureKey, `class:${className}`, findingRows, groupRows);
       const tiles = classTiles.get(className);
       if (tiles === undefined) classTiles.set(className, [tile]);
       else tiles.push(tile);
@@ -195,10 +208,10 @@ export function buildPictureGroups(
       rankOf(left) - rankOf(right) || collator.compare(left, right),
   );
   const groups: PictureGroup[] = classNames.map((name) => ({
-    key: `class:${name}`,
-    title: name,
-    className: name,
-    color: classColors[name] ?? null,
+    key: grouping === "class" ? `class:${name}` : UNGROUPED_KEY,
+    title: grouping === "class" ? name : null,
+    className: grouping === "class" ? name : null,
+    color: grouping === "class" ? (classColors[name] ?? null) : null,
     isStatus: false,
     tiles: (classTiles.get(name) ?? []).sort((left, right) =>
       compareTiles(left, right, sort, isDescending),
