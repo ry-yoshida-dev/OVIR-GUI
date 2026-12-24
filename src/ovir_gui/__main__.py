@@ -12,7 +12,8 @@ def main() -> None:
 
     The web interface opens the media given as arguments at start, otherwise those of the last session. FFmpeg is made
     available before the web server, and with it torchcodec, is imported; the batch run makes no browser-playable
-    copies of videos, so it neither needs FFmpeg nor asks to download it.
+    copies of videos, so it neither needs FFmpeg nor asks to download it. Both cap the memory of an Apple Silicon GPU
+    before any model is loaded, so a batch too large is retried with fewer pictures instead of swapping out the system.
     """
     options: LaunchOptions | RunOptions = CommandLine().parse(sys.argv[1:])
     match options:
@@ -34,7 +35,10 @@ def launch_web(options: LaunchOptions) -> None:
     FFmpegStartupCheck.of_current_process(FFMPEG_STARTUP_MESSAGES, installation=FFMPEG_INSTALLATION).run(
         options.is_ffmpeg_download_requested
     )
+    from .inference import AppleGpuMemoryLimit
     from .web import LaunchError, WebLauncher
+
+    AppleGpuMemoryLimit.apply()
 
     try:
         WebLauncher(
@@ -60,7 +64,9 @@ def run_batch(options: RunOptions) -> None:
         What to recognize and export.
     """
     from .batch import BatchError, BatchRunner
+    from .inference import AppleGpuMemoryLimit
 
+    AppleGpuMemoryLimit.apply()
     try:
         _ = BatchRunner(options).run()
     except BatchError as error:

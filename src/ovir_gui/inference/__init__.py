@@ -1,6 +1,7 @@
 from .benchmarks.catalog import BenchmarkCatalog
 from .benchmarks.lvis_split import LvisSplit
 from .benchmarks.model import ModelBenchmark
+from .compute.apple_gpu_memory_limit import AppleGpuMemoryLimit
 from .compute.device import ComputeDevice
 from .compute.device_availability import DeviceAvailability
 from .compute.device_memory_error import DeviceMemoryError
@@ -52,6 +53,7 @@ from .weights.stored import StoredWeights
 
 __all__ = [
     "AccessRequest",
+    "AppleGpuMemoryLimit",
     "BackendTraits",
     "BenchmarkCatalog",
     "BrowserLogin",
