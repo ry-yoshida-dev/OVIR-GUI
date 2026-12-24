@@ -8,12 +8,13 @@ from fastapi.responses import FileResponse
 
 from ...data_types import JsonObject
 from ...media import InferenceMode, MediaItem
-from ...workspace import ClosedUploads, UploadSelection, Workspace
+from ...workspace import ClosedUploads, MissingFileResults, MissingFileSelection, UploadSelection, Workspace
 from ..context import WebContext
 from ..previews.cache import PicturePreviewCache
 from ..previews.image import ImagePreview
 from ..previews.key import PreviewKey
 from ..request_bodies.media.inference import InferenceBody
+from ..request_bodies.media.missing_files import MissingFilesBody
 from ..request_bodies.media.paths import PathsBody
 from ..request_bodies.media.sampling import SamplingBody
 from ..request_bodies.media.show import ShowBody
@@ -28,12 +29,13 @@ class MediaRoutes:
     """
     Requests about images and videos.
 
-    They open, close, show and upload media, delete the uploads no task has open, serve previews, the video files
-    played in the browser and their playable copies, and set video sampling, background recognition and server folder
-    listings.
+    They open, close, show and upload media, delete the uploads no task has open and the results of missing files, serve
+    previews, the video files played in the browser and their playable copies, and set video sampling, background
+    recognition and server folder listings.
     """
 
     VIDEO_CACHE_CONTROL: ClassVar[str] = "private, no-cache"
+    SHOWN_FOLDER_COUNT: ClassVar[int] = 3
     FALLBACK_VIDEO_MEDIA_TYPE: ClassVar[str] = "application/octet-stream"
 
     def __init__(self, context: WebContext) -> None:
@@ -140,6 +142,27 @@ class MediaRoutes:
                 deleted: UploadSelection = uploads.forget(selection)
                 await asyncio.to_thread(uploads.delete, deleted)
             uploads.report(deleted)
+            return {}
+
+        @router.get("/results/missing")
+        async def missing_file_results() -> JsonObject:
+            await context.media_opened()
+            missing: MissingFileResults = context.workspace.missing_file_results
+            found: MissingFileSelection = await asyncio.to_thread(missing.find, missing.open_paths())
+            return {
+                "serial": found.serial,
+                "file_count": len(found.paths),
+                "size_bytes": found.byte_count,
+                "folders": [str(folder) for folder in found.folders[: self.SHOWN_FOLDER_COUNT]],
+                "folder_count": len(found.folders),
+            }
+
+        @router.post("/results/missing/delete")
+        async def delete_missing_file_results(body: MissingFilesBody) -> JsonObject:
+            missing: MissingFileResults = context.workspace.missing_file_results
+            paths: tuple[Path, ...] = await asyncio.to_thread(missing.still_missing, missing.found(body.serial))
+            await context.media_opened()
+            missing.forget(paths)
             return {}
 
         @router.get("/media/image")

@@ -77,6 +77,31 @@ class ResultsArchive:
             lambda archive, manifest: reader(manifest, self._mask_bits_of(archive))
         )
 
+    def read_manifest_with[ContentT](self, reader: Callable[[dict[str, JsonValue]], ContentT]) -> ContentT:
+        """
+        Read the manifest alone, leaving the mask bits unread.
+
+        Parameters
+        ----------
+        reader : Callable[[dict[str, JsonValue]], ContentT]
+            Converts the parsed manifest; a field of another type may raise ``TypeError``.
+
+        Returns
+        -------
+        ContentT
+            What ``reader`` returned.
+
+        Raises
+        ------
+        OSError
+            If the file cannot be read.
+        ValueError
+            If the file is not a valid results archive; the message names the file.
+        """
+        return ZipManifest(self._path, self.MANIFEST_NAME, "results archive").read_with(
+            lambda archive, manifest: reader(manifest)
+        )
+
     def write(self, manifest: dict[str, JsonValue], mask_bits: Sequence[UInt8Array]) -> None:
         """
         Write a manifest and the mask bits it indexes, replacing the file.

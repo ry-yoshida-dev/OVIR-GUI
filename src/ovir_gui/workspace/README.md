@@ -21,6 +21,7 @@ User-interface-independent application core. `Workspace` is the facade the web r
 | [scheduling/](./scheduling/README.md) | Scheduling on the owning thread and deferred saving of changed state. |
 | [facade.py](./facade.py) | `Workspace` is the facade over the open media, classes, settings and the collaborators handling results, jobs and exports. |
 | [result_read_model.py](./result_read_model.py) | `ResultReadModel` answers what the stored results say about the open media: statuses, freshness, pending pictures, statistics and comparison. |
+| [saved_results.py](./saved_results.py) | `SavedResults` reads the saved results of a media file when it is opened, and has those of forgotten files and profiles deleted. |
 | [session_mapper.py](./session_mapper.py) | `SessionMapper` restores the valid choices of the remembered session, hands out the remembered media of each task when it is first shown, and saves the current session. |
 | [step.py](./step.py) | `Step` is a change that can be undone, with a description of what it did. |
 | [step_history.py](./step_history.py) | `StepHistory` keeps the changes of one owner, such as the open media of a task, to undo and redo them one at a time. |

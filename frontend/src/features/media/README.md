@@ -8,7 +8,7 @@ Media list, upload and navigation.
 
 | Component | Responsibility |
 |---|---|
-| [AddMediaMenu.tsx](AddMediaMenu.tsx) | Menu adding media and deleting the closed uploads. |
+| [AddMediaMenu.tsx](AddMediaMenu.tsx) | Menu adding media and deleting the closed uploads and the findings of missing files. |
 | [Media.css](Media.css) | Styles of the media list. |
 | [MediaFilePickers.tsx](MediaFilePickers.tsx) | Hidden pickers of files and of a folder to upload. |
 | [MediaGroupRows.tsx](MediaGroupRows.tsx) | Files of one group of the media list, drawing only those in view. |

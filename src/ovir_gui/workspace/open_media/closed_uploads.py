@@ -2,13 +2,11 @@ from collections.abc import Callable, Iterable
 from dataclasses import replace
 from pathlib import Path
 
-from ...media import FrameKey
-from ...result_library import ResultCatalog, ResultLibrary
-from ...storage import PlaybackStore, ResultsSnapshot, UploadStore
+from ...storage import PlaybackStore, UploadStore
 from ...wording import CountedNoun
 from ..messages.status_notifier import StatusNotifier
 from ..messages.topic import WorkspaceTopic
-from ..scheduling.deferred_save import DeferredSave
+from ..saved_results import SavedResults
 from .upload_selection import UploadSelection
 
 
@@ -26,8 +24,7 @@ class ClosedUploads:
         self,
         uploads: UploadStore,
         playback: PlaybackStore,
-        library: ResultLibrary,
-        results_save: DeferredSave[ResultsSnapshot],
+        saved_results: SavedResults,
         notifier: StatusNotifier,
         kept_paths: Callable[[], frozenset[Path]],
         restorable_paths: Callable[[], frozenset[Path]],
@@ -42,10 +39,8 @@ class ClosedUploads:
             Folder of the uploaded files.
         playback : PlaybackStore
             Folder of the playable copies, deleted with their videos.
-        library : ResultLibrary
-            Results, forgotten for the deleted files.
-        results_save : DeferredSave[ResultsSnapshot]
-            Writes the results once some were forgotten.
+        saved_results : SavedResults
+            Forgets the results of the deleted files.
         notifier : StatusNotifier
             Views told about the deletion.
         kept_paths : Callable[[], frozenset[Path]]
@@ -57,8 +52,7 @@ class ClosedUploads:
         """
         self._uploads: UploadStore = uploads
         self._playback: PlaybackStore = playback
-        self._library: ResultLibrary = library
-        self._results_save: DeferredSave[ResultsSnapshot] = results_save
+        self._saved_results: SavedResults = saved_results
         self._notifier: StatusNotifier = notifier
         self._kept_paths: Callable[[], frozenset[Path]] = kept_paths
         self._restorable_paths: Callable[[], frozenset[Path]] = restorable_paths
@@ -120,16 +114,7 @@ class ClosedUploads:
         kept_paths: frozenset[Path] = self._kept_paths()
         selection = replace(selection, paths=tuple(path for path in selection.paths if path not in kept_paths))
         self._forget_steps_on(selection.paths)
-        is_changed: bool = False
-        for profile in self._library.profiles:
-            catalog: ResultCatalog = self._library.catalog_of(profile)
-            for path in selection.paths:
-                keys: tuple[FrameKey, ...] = catalog.keys_of(path)
-                for key in keys:
-                    catalog.remove(key)
-                is_changed = is_changed or bool(keys)
-        if is_changed:
-            self._results_save.schedule()
+        if self._saved_results.forget_media(selection.paths):
             self._notifier.changed(WorkspaceTopic.RESULTS)
         return selection
 

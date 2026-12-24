@@ -140,6 +140,34 @@ class ResultsManifestReader:
         return RestoredPart(stored=stored, is_complete=len(stored) == len(read))
 
     @staticmethod
+    def media_paths_of(manifest: dict[str, JsonValue]) -> tuple[Path, ...]:
+        """
+        Media files listed in the manifest of a part.
+
+        Parameters
+        ----------
+        manifest : dict[str, JsonValue]
+            Parsed part manifest.
+
+        Returns
+        -------
+        tuple[Path, ...]
+            Paths in the order of the manifest.
+
+        Raises
+        ------
+        ValueError
+            If the manifest is not one of results.
+        TypeError
+            If a field has the wrong type.
+        """
+        _ = ResultsManifestReader._version_of(manifest)
+        return tuple(
+            Path(JsonFields.string_of(JsonFields.object_of(entry, "media").get("path"), "media path"))
+            for entry in JsonFields.list_of(manifest.get("media", []), "media")
+        )
+
+    @staticmethod
     def _version_of(manifest: dict[str, JsonValue]) -> int:
         if manifest.get("format") != ResultsManifestWriter.FORMAT_NAME:
             raise ValueError("the file is not an OVIR results archive.")

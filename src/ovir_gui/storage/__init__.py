@@ -11,6 +11,8 @@ from .model_unloading import ModelUnloadingStore
 from .picture_prompts.codec import PicturePromptCodec
 from .picture_prompts.store import PicturePromptStore
 from .results.archive import ResultsArchive
+from .results.restored_media import RestoredMedia
+from .results.saved_media import SavedMedia
 from .results.set_aside_parts import SetAsideParts
 from .results.snapshot import ResultsSnapshot
 from .results.store import ResultsStore
@@ -38,9 +40,11 @@ __all__ = [
     "PicturePromptCodec",
     "PicturePromptStore",
     "PlaybackStore",
+    "RestoredMedia",
     "ResultsArchive",
     "ResultsSnapshot",
     "ResultsStore",
+    "SavedMedia",
     "Session",
     "SessionMedia",
     "SessionStore",

@@ -32,6 +32,7 @@ from .messages.topic import WorkspaceTopic
 from .open_media.closed_uploads import ClosedUploads
 from .open_media.file_watch import OpenFileWatch
 from .open_media.media_list import MediaList
+from .open_media.missing_file_results import MissingFileResults
 from .playback.preparer import PlaybackPreparer
 from .recognition.model_choice import ModelChoice
 from .recognition.settings import RecognitionSettings
@@ -57,8 +58,8 @@ class Workspace:
     there, and the worker hands its outcomes back through the ``TaskScheduler``. Views follow it through its
     ``notifier``, told which parts changed and which notices to show. The workspace coordinates its parts: the
     ``read_model`` answering what the results say, the ``review`` settings, the ``playback`` copies of videos, the
-    ``closed_uploads``, the ``saved_class_sets`` and the ``exports``. Views and the batch run go through these parts and
-    the workspace's own methods, never through its stores or its stored results.
+    ``closed_uploads``, the ``missing_file_results``, the ``saved_class_sets`` and the ``exports``. Views and the batch
+    run go through these parts and the workspace's own methods, never through its stores or its stored results.
 
     An image is recognized once; a video on its sampled frames (every ``VideoSampling.frame_step``-th frame), and any
     other frame on request. Results are kept per model profile, so switching tasks or models keeps every result.
@@ -130,12 +131,14 @@ class Workspace:
         self._closed_uploads: ClosedUploads = ClosedUploads(
             stores.upload_store,
             stores.playback_store,
-            self._library,
-            self._results_save,
+            parts.saved_results,
             self._notifier,
             self._session.media_paths,
             lambda: self._media_list.restorable_paths,
             lambda paths: self._media_list.forget_steps_on(paths),
+        )
+        self._missing_file_results: MissingFileResults = MissingFileResults(
+            stores.results_store, parts.saved_results, self._notifier, self._session.media_paths
         )
         self._saved_class_sets: SavedClassSets = SavedClassSets(stores.class_set_store, self._workbench, self._notifier)
         self._session.apply_stored()
@@ -274,6 +277,18 @@ class Workspace:
             Closed uploads of the workspace.
         """
         return self._closed_uploads
+
+    @property
+    def missing_file_results(self) -> MissingFileResults:
+        """
+        Saved results of media files that no longer exist and their deletion.
+
+        Returns
+        -------
+        MissingFileResults
+            Results of missing files of the data directory.
+        """
+        return self._missing_file_results
 
     @property
     def picture_prompts(self) -> PicturePromptEditor:

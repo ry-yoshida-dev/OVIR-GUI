@@ -380,6 +380,25 @@ class ResultCatalog:
         if not indices:
             self._frame_indices.pop(frame_key.path, None)
 
+    def remove_media(self, path: Path) -> bool:
+        """
+        Forget every result of one media file.
+
+        Parameters
+        ----------
+        path : Path
+            Image or video file.
+
+        Returns
+        -------
+        bool
+            Whether the file had a result.
+        """
+        keys: tuple[FrameKey, ...] = self.keys_of(path)
+        for frame_key in keys:
+            self.remove(frame_key)
+        return bool(keys)
+
     def _forget_seconds(self, stored: StoredResult | None) -> None:
         if stored is not None and stored.inference_seconds is not None:
             self._sorted_seconds.pop(bisect.bisect_left(self._sorted_seconds, stored.inference_seconds))

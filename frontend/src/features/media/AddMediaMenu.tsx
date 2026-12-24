@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { api } from "@/api/client";
-import type { ClosedUploadsPayload } from "@/api/types";
+import type { ClosedUploadsPayload, MissingFilesPayload } from "@/api/types";
 import type { Call } from "@/behaviors/useActionRunner";
 import { useDialogs } from "@/components/DialogHost";
 import { PlusGlyph } from "@/components/glyphs/PlusGlyph";
@@ -18,7 +18,8 @@ interface AddMediaMenuProps {
 }
 
 /**
- * Adds images and videos, and deletes the uploaded files no task has open, whose size is read as the menu opens.
+ * Adds images and videos, and deletes the uploaded files no task has open and the findings on files that no longer
+ * exist, whose sizes are read as the menu opens.
  */
 export function AddMediaMenu({ call, onUploadFiles, onUploadFolder, onOpenFromServer, onOpenMenu }: AddMediaMenuProps): ReactElement {
   const dialogs = useDialogs();
@@ -58,8 +59,42 @@ export function AddMediaMenu({ call, onUploadFiles, onUploadFolder, onOpenFromSe
     };
   };
 
+  const deleteMissingFileResults = async (missing: MissingFilesPayload) => {
+    const otherCount = missing.folder_count - missing.folders.length;
+    const isConfirmed = await dialogs.confirm({
+      title: "Delete Findings of Missing Files",
+      message:
+        `Delete the findings on ${countedNoun(missing.file_count, "file")} that no longer ` +
+        `${missing.file_count === 1 ? "exists" : "exist"} (${formattedByteSize(missing.size_bytes)})? ` +
+        `This cannot be undone.\n\nThe files were in:\n${missing.folders.join("\n")}` +
+        `${otherCount > 0 ? `\nand ${countedNoun(otherCount, "other folder")}` : ""}\n\n` +
+        "Files on a drive that is not connected now are missing too. Connect it first to keep their findings.",
+      confirmLabel: "Delete",
+      isDanger: true,
+    });
+    if (isConfirmed) void call(() => api.deleteMissingFileResults(missing.serial));
+  };
+
+  const missingFilesEntry = (missing: MissingFilesPayload | null): MenuEntry => {
+    if (missing === null || missing.file_count === 0) {
+      const reason = missing === null ? "The saved findings could not be read" : "Every file with findings exists";
+      return { label: <span title={reason}>Delete Findings of Missing Files…</span>, isDisabled: true };
+    }
+    return {
+      label: (
+        <span title="Delete the findings on files that were moved, renamed or deleted">
+          Delete Findings of Missing Files ({formattedByteSize(missing.size_bytes)})…
+        </span>
+      ),
+      onSelect: () => void deleteMissingFileResults(missing),
+    };
+  };
+
   const openMenu = async (target: HTMLElement) => {
-    const closed = await api.closedUploads().catch(() => null);
+    const [closed, missing] = await Promise.all([
+      api.closedUploads().catch(() => null),
+      api.missingFiles().catch(() => null),
+    ]);
     onOpenMenu(target, [
       {
         label: <span title="Upload images and videos from this computer">Upload Files…</span>,
@@ -76,6 +111,7 @@ export function AddMediaMenu({ call, onUploadFiles, onUploadFolder, onOpenFromSe
       },
       { isSeparator: true, label: "" },
       closedUploadsEntry(closed),
+      missingFilesEntry(missing),
     ]);
   };
 

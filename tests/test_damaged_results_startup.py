@@ -3,6 +3,7 @@ from pathlib import Path
 from fake_recognizer_session import FakeRecognizerSession
 from fastapi.testclient import TestClient
 from httpx2 import Response
+from PIL import Image
 
 from ovir_gui.data_types import ImageSize
 from ovir_gui.inference import DeviceAvailability, ModelProfile, ModelSelector, PresetCatalog
@@ -17,7 +18,7 @@ from ovir_gui.workspace import WorkspaceStores
 
 class TestDamagedResultsStartup:
     """
-    Damaged saved results never keep the application from starting.
+    Damaged saved results keep neither the application from starting nor their files from being opened.
     """
 
     def test_damaged_archive_is_set_aside(self, tmp_path: Path) -> None:
@@ -31,6 +32,7 @@ class TestDamagedResultsStartup:
         profile: ModelProfile = ModelProfile(RecognitionTask.DETECTION, "owlv2", "base", "weights", "cpu", "fp32", ())
         library: ResultLibrary = ResultLibrary()
         for name in ("first.png", "second.png"):
+            Image.new("RGB", (24, 16)).save(tmp_path / name)
             library.record(
                 profile,
                 FrameKey(tmp_path / name),
@@ -40,7 +42,7 @@ class TestDamagedResultsStartup:
                     instances=(RecognizedInstance("car", "car", 0.8, PixelBox(3.0, 2.0, 9.0, 8.0), None),),
                 ),
                 PromptSignature(()),
-                MediaStamp(mtime_ns=1, size=2),
+                MediaStamp.of(tmp_path / name),
             )
         store: ResultsStore = ResultsStore(tmp_path / "data")
         store.write(store.snapshot(library))
@@ -69,6 +71,9 @@ class TestDamagedResultsStartup:
         )
         with TestClient(application.build()) as client:
             _ = client.get("/?token=test-token")
+            assert client.put("/api/inference", json={"mode": "all", "is_auto": False}).is_success
+            for path in sorted(tmp_path.glob("*.png")):
+                assert client.post("/api/media/open", json={"paths": [str(path)]}).is_success
             response: Response = client.get("/api/state")
             assert response.is_success
             return str(response.json()["warning"]["message"])

@@ -33,6 +33,8 @@ from .messages.topic import WorkspaceTopic
 from .open_media.addition import OpenedMedia
 from .open_media.closed_uploads import ClosedUploads
 from .open_media.media_list import MediaList
+from .open_media.missing_file_results import MissingFileResults
+from .open_media.missing_selection import MissingFileSelection
 from .open_media.upload_selection import UploadSelection
 from .playback.preparer import PlaybackPreparer
 from .playback.state import PlaybackState
@@ -45,6 +47,7 @@ from .recognition.text_templates import TextTemplateLibrary
 from .result_read_model import ResultReadModel
 from .review.profiles import ResultProfiles
 from .review.settings import ReviewSettings
+from .saved_results import SavedResults
 from .scheduling.deferred_save import DeferredSave
 from .scheduling.scheduled_call import ScheduledCall
 from .scheduling.task_scheduler import TaskScheduler
@@ -78,6 +81,8 @@ __all__ = [
     "MediaList",
     "MediaState",
     "MediaStatus",
+    "MissingFileResults",
+    "MissingFileSelection",
     "ModelChoice",
     "Notice",
     "NoticeLevel",
@@ -94,6 +99,7 @@ __all__ = [
     "ReviewSettings",
     "RunProgress",
     "SavedClassSets",
+    "SavedResults",
     "ScheduledCall",
     "SessionMapper",
     "StatusMessage",

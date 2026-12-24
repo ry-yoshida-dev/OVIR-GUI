@@ -11,6 +11,7 @@ from ..messages.status_notifier import StatusNotifier
 from ..messages.topic import WorkspaceTopic
 from ..recognition.settings import RecognitionSettings
 from ..result_read_model import ResultReadModel
+from ..saved_results import SavedResults
 from ..scheduling.deferred_save import DeferredSave
 from ..step_history import StepHistory
 from ..working_state import WorkingState
@@ -36,6 +37,7 @@ class ResultProfiles:
         planner: BackgroundPlanner,
         notifier: StatusNotifier,
         results_save: DeferredSave[ResultsSnapshot],
+        saved_results: SavedResults,
         current_model: Callable[[], RecognitionModel],
         interrupt_background: Callable[[], None],
         resume_background: Callable[[], None],
@@ -59,6 +61,8 @@ class ResultProfiles:
             Views told about changes.
         results_save : DeferredSave[ResultsSnapshot]
             Save of the results after every change.
+        saved_results : SavedResults
+            Forgets the results of removed profiles, saved ones included.
         current_model : Callable[[], RecognitionModel]
             Model chosen for the current task.
         interrupt_background : Callable[[], None]
@@ -73,6 +77,7 @@ class ResultProfiles:
         self._planner: BackgroundPlanner = planner
         self._notifier: StatusNotifier = notifier
         self._results_save: DeferredSave[ResultsSnapshot] = results_save
+        self._saved_results: SavedResults = saved_results
         self._current_model: Callable[[], RecognitionModel] = current_model
         self._interrupt_background: Callable[[], None] = interrupt_background
         self._resume_background: Callable[[], None] = resume_background
@@ -116,9 +121,7 @@ class ResultProfiles:
         """
         if not profiles:
             return
-        for profile in profiles:
-            self._library.remove(profile)
-        self._results_save.schedule()
+        self._saved_results.forget_profiles(profiles)
         if self._working.compared_profile in profiles:
             self._working.compared_profile = None
         if self._working.shown_profile in profiles:

@@ -8,10 +8,14 @@ from manual_task_scheduler import ManualTaskScheduler
 
 from ovir_gui.inference import DeviceAvailability, LicenseConsent, ModelSelector, PresetCatalog
 from ovir_gui.media import MediaCollection
+from ovir_gui.result_library import ResultLibrary
 from ovir_gui.results import RecognitionTask
+from ovir_gui.storage import ResultsSnapshot
 from ovir_gui.workspace import (
+    DeferredSave,
     MediaList,
     RecognitionSettings,
+    SavedResults,
     SessionMapper,
     StatusNotifier,
     WorkingState,
@@ -41,10 +45,18 @@ class TestMediaList:
         self.resume_count: int = 0
         self.changed_count: int = 0
         self.released: list[dict[RecognitionTask, frozenset[Path]]] = []
+        stores: WorkspaceStores = WorkspaceStores.in_directory(tmp_path / "data")
+        results_save: DeferredSave[ResultsSnapshot] = DeferredSave(
+            self.scheduler,
+            0.0,
+            lambda: stores.results_store.snapshot(ResultLibrary()),
+            stores.results_store.write,
+            lambda error: None,
+        )
         session: SessionMapper = SessionMapper(
             ModelSelector(PresetCatalog.from_packages(), DeviceAvailability.detect()),
             LicenseConsent(),
-            WorkspaceStores.in_directory(tmp_path / "data").session_store,
+            stores.session_store,
             self.notifier,
             self.working,
             self.settings,
@@ -55,6 +67,7 @@ class TestMediaList:
             self.settings,
             session,
             self.notifier,
+            SavedResults(stores.results_store, ResultLibrary(), results_save, self.notifier),
             lambda path, frame_index: self.shown.append((path, frame_index)),
             self._resume,
             self._changed,

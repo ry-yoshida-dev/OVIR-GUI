@@ -19,6 +19,7 @@ import {
   isShowReply,
   isStatistics,
   isClosedUploads,
+  isMissingFiles,
   isStoredWeights,
   isTimeline,
   isVideoFrames,
@@ -44,6 +45,7 @@ import type {
   LabelPreview,
   MarkEntry,
   MediaKindValue,
+  MissingFilesPayload,
   ModelSelection,
   ObjectDocument,
   PictureFindings,
@@ -235,6 +237,8 @@ export const api = {
   },
   closedUploads: (): Promise<ClosedUploadsPayload> => get("/api/uploads/closed", isClosedUploads),
   deleteClosedUploads: (): Promise<void> => post("/api/uploads/closed/delete"),
+  missingFiles: (): Promise<MissingFilesPayload> => get("/api/results/missing", isMissingFiles),
+  deleteMissingFileResults: (serial: number): Promise<void> => post("/api/results/missing/delete", { serial }),
   files: (path?: string): Promise<DirectoryListing> =>
     get(
       `/api/files${path === undefined ? "" : `?${query({ path })}`}`,

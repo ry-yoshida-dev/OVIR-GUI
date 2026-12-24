@@ -84,6 +84,17 @@ export interface ClosedUploadsPayload {
   readonly is_closing_undoable: boolean;
 }
 
+/** Saved results of media files that no longer exist. */
+export interface MissingFilesPayload {
+  /** Names this search when the results it found are deleted. */
+  readonly serial: number;
+  readonly file_count: number;
+  readonly size_bytes: number;
+  /** The folders most of the files were in. */
+  readonly folders: readonly string[];
+  readonly folder_count: number;
+}
+
 export interface StoredWeightsPayload {
   readonly stored: readonly StoredWeights[];
 }

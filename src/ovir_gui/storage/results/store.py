@@ -1,11 +1,15 @@
+from collections.abc import Iterable
 from pathlib import Path
 from typing import ClassVar
 
+from ...inference import ModelProfile
 from ...result_library import ResultLibrary
 from .archive import ResultsArchive
 from .capture import ResultsCapture
 from .folder import ResultsFolder
 from .manifest_reader import ResultsManifestReader
+from .restored_media import RestoredMedia
+from .saved_media import SavedMedia
 from .set_aside_parts import SetAsideParts
 from .snapshot import ResultsSnapshot
 
@@ -62,7 +66,7 @@ class ResultsStore:
 
     def load(self) -> ResultLibrary:
         """
-        Read the saved results, leaving out damaged files of single pictures or runs of video frames.
+        Read all of the saved results at once, leaving out damaged files of single pictures or runs of video frames.
 
         Returns
         -------
@@ -83,6 +87,79 @@ class ResultsStore:
                 lambda manifest, mask_bits: ResultsManifestReader().read(manifest, mask_bits)
             )
         return ResultLibrary()
+
+    def load_profiles(self) -> ResultLibrary:
+        """
+        Read the profiles of the saved results; ``read_media`` reads the results as their media files are opened.
+
+        Returns
+        -------
+        ResultLibrary
+            Profiles without results, an empty library when nothing is saved, or every result of an archive of an
+            earlier version, which cannot be read in parts.
+
+        Raises
+        ------
+        OSError
+            If the profiles cannot be read.
+        ValueError
+            If the profiles are invalid.
+        """
+        return self._folder.load_profiles() if self._folder.is_saved else self.load()
+
+    def read_media(self, paths: Iterable[Path]) -> RestoredMedia:
+        """
+        Read the saved results of media files being opened, once per file taken over; safe on any thread.
+
+        Parameters
+        ----------
+        paths : Iterable[Path]
+            Media files being opened.
+
+        Returns
+        -------
+        RestoredMedia
+            Results of the files unchanged since, and the damaged files left out.
+
+        Raises
+        ------
+        OSError
+            If a damaged file cannot be moved aside.
+        """
+        return self._folder.read_media(paths)
+
+    def forget_profiles(self, profiles: Iterable[ModelProfile]) -> None:
+        """
+        Have the next save delete the results of profiles that no opened file needed; call before scheduling it.
+
+        Parameters
+        ----------
+        profiles : Iterable[ModelProfile]
+            Profiles removed from the live results.
+        """
+        self._folder.forget_profiles(profiles)
+
+    def forget_media(self, paths: Iterable[Path]) -> None:
+        """
+        Have the next save delete the results of media files that were not opened; call before scheduling it.
+
+        Parameters
+        ----------
+        paths : Iterable[Path]
+            Media files removed from the live results.
+        """
+        self._folder.forget_media(paths)
+
+    def saved_media(self) -> tuple[SavedMedia, ...]:
+        """
+        List the media files with saved results; reads the disk, so it is called off the owning thread.
+
+        Returns
+        -------
+        tuple[SavedMedia, ...]
+            Media files, existing or not, with the room their results take.
+        """
+        return self._folder.saved_media()
 
     def set_aside(self) -> Path:
         """

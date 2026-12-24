@@ -3,11 +3,12 @@ from pathlib import Path
 
 from ...media import FrameKey, MediaCollection, MediaItem
 from ...results import RecognitionTask
-from ...storage import SessionMedia
+from ...storage import RestoredMedia, SessionMedia
 from ...wording import CountedNoun
 from ..messages.status_notifier import StatusNotifier
 from ..messages.topic import WorkspaceTopic
 from ..recognition.settings import RecognitionSettings
+from ..saved_results import SavedResults
 from ..scheduling.task_scheduler import TaskScheduler
 from ..session_mapper import SessionMapper
 from ..step_history import StepHistory
@@ -33,6 +34,7 @@ class MediaList:
         settings: RecognitionSettings,
         session: SessionMapper,
         notifier: StatusNotifier,
+        saved_results: SavedResults,
         show: Callable[[Path, int | None], None],
         resume_background: Callable[[], None],
         media_changed: Callable[[], None],
@@ -53,6 +55,8 @@ class MediaList:
             Remembered media of each task, saved after every change.
         notifier : StatusNotifier
             Views told about added and closed files.
+        saved_results : SavedResults
+            Saved results, read together with the files.
         show : Callable[[Path, int | None], None]
             Shows an open file at a frame, as ``Workspace.show`` does.
         resume_background : Callable[[], None]
@@ -69,6 +73,7 @@ class MediaList:
         self._settings: RecognitionSettings = settings
         self._session: SessionMapper = session
         self._notifier: StatusNotifier = notifier
+        self._saved_results: SavedResults = saved_results
         self._show: Callable[[Path, int | None], None] = show
         self._resume_background: Callable[[], None] = resume_background
         self._media_changed: Callable[[], None] = media_changed
@@ -287,19 +292,28 @@ class MediaList:
         known_paths: frozenset[Path] = frozenset(self._working.media)
         self._opening_count += 1
         self._scheduler.run_blocking(
-            lambda: OpenedMedia.read(paths, known_paths, is_permitted),
-            lambda opened: self._finish_opening(lambda: self._add_if_task_kept(task, opened, add), settled),
+            lambda: self._read(paths, known_paths, is_permitted),
+            lambda read: self._finish_opening(lambda: self._add_if_task_kept(task, *read, add), settled),
             lambda error: self._finish_opening(
                 lambda: self._notifier.inform(f"Could not open the files: {error}", is_warning=True), settled
             ),
         )
 
-    def _add_if_task_kept(self, task: RecognitionTask, opened: OpenedMedia, add: Callable[[OpenedMedia], None]) -> None:
+    def _read(
+        self, paths: Sequence[Path], known_paths: frozenset[Path], is_permitted: Callable[[Path], bool]
+    ) -> tuple[OpenedMedia, RestoredMedia]:
+        opened: OpenedMedia = OpenedMedia.read(paths, known_paths, is_permitted)
+        return opened, self._saved_results.read(item.path for item in opened.items)
+
+    def _add_if_task_kept(
+        self, task: RecognitionTask, opened: OpenedMedia, restored: RestoredMedia, add: Callable[[OpenedMedia], None]
+    ) -> None:
         if task is not self._settings.task:
             self._notifier.inform(
                 f"Files opened for {task.value} were not added, as the task changed meanwhile.", is_warning=True
             )
             return
+        self._saved_results.restore(restored, [item.path for item in opened.items])
         add(opened)
 
     def _finish_opening(self, apply: Callable[[], None], settled: Callable[[], None]) -> None:

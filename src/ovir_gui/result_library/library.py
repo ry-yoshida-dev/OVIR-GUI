@@ -1,3 +1,5 @@
+from collections.abc import Iterable
+from dataclasses import replace
 from functools import partial
 
 from open_vocabulary_classification import AggregationTiming, PromptAggregation, ScoreActivation
@@ -7,6 +9,7 @@ from ..media import FrameKey, MediaStamp
 from ..prompting import PromptSignature
 from ..results import FrameResult, RecognitionTask
 from .catalog import ResultCatalog
+from .stored import StoredResult
 
 
 class ResultLibrary:
@@ -170,6 +173,27 @@ class ResultLibrary:
             Time the model spent on the picture; ``None`` when it was not measured.
         """
         self.add(profile).record(frame_key, self._scored(profile, result), signature, media_stamp, inference_seconds)
+
+    def restore(self, profile: ModelProfile, pictures: Iterable[tuple[FrameKey, StoredResult]]) -> None:
+        """
+        Store results read from the saved ones, scored with the current aggregation.
+
+        Parameters
+        ----------
+        profile : ModelProfile
+            Stored profile they belong to.
+        pictures : Iterable[tuple[FrameKey, StoredResult]]
+            Recognized pictures with their results and rejections.
+
+        Raises
+        ------
+        KeyError
+            If the profile is not stored.
+        """
+        catalog: ResultCatalog = self.catalog_of(profile)
+        for frame_key, stored in pictures:
+            result: FrameResult = self._scored(profile, stored.result)
+            catalog.restore(frame_key, stored if result is stored.result else replace(stored, result=result))
 
     def remove(self, profile: ModelProfile) -> None:
         """

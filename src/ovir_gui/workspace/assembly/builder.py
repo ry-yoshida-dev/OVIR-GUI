@@ -7,7 +7,7 @@ from ...inference import LicenseConsent, ModelSelector, RecognizerSession, Weigh
 from ...prompting import PicturePrompts
 from ...result_library import ResultLibrary
 from ...results import RecognitionTask
-from ...storage import ClassSet, ResultsSnapshot, SetAsideParts
+from ...storage import ClassSet, ResultsSnapshot
 from ...vocabulary import ClassDefinition
 from ..classes.picture_prompt_editor import PicturePromptEditor
 from ..classes.prompt_assembler import PromptAssembler
@@ -28,6 +28,7 @@ from ..recognition.text_templates import TextTemplateLibrary
 from ..result_read_model import ResultReadModel
 from ..review.profiles import ResultProfiles
 from ..review.settings import ReviewSettings
+from ..saved_results import SavedResults
 from ..scheduling.deferred_save import DeferredSave
 from ..scheduling.task_scheduler import TaskScheduler
 from ..session_mapper import SessionMapper
@@ -117,6 +118,7 @@ class WorkspaceBuilder:
             stores.results_store.write,
             "Could not save the results",
         )
+        saved_results: SavedResults = SavedResults(stores.results_store, library, results_save, self._notifier)
         review: ReviewSettings = ReviewSettings(
             stores.class_threshold_store,
             stores.duplicate_suppression_store,
@@ -167,6 +169,7 @@ class WorkspaceBuilder:
             self._planner,
             self._notifier,
             results_save,
+            saved_results,
             models.current_model,
             lambda: jobs.interrupt_background(),
             lambda: jobs.resume_background(),
@@ -204,6 +207,7 @@ class WorkspaceBuilder:
             settings=self._settings,
             library=library,
             results_save=results_save,
+            saved_results=saved_results,
             class_saves={task: self._class_save(workbench, task) for task in RecognitionTask},
             review=review,
             text_templates=TextTemplateLibrary(stores.text_template_store, self._model_selector, self._notifier),
@@ -224,6 +228,7 @@ class WorkspaceBuilder:
                 self._settings,
                 session,
                 self._notifier,
+                saved_results,
                 self._show,
                 jobs.resume_background,
                 self._settings_changed,
@@ -251,7 +256,7 @@ class WorkspaceBuilder:
 
     def _load_results(self) -> ResultLibrary:
         try:
-            library: ResultLibrary = self._stores.results_store.load()
+            library: ResultLibrary = self._stores.results_store.load_profiles()
         except (OSError, ValueError) as error:
             try:
                 kept_path: Path = self._stores.results_store.set_aside()
@@ -264,15 +269,6 @@ class WorkspaceBuilder:
                 f"Could not restore the saved results: {error}. They were kept as {kept_path.name}.", is_warning=True
             )
             return ResultLibrary()
-        damaged: SetAsideParts | None = self._stores.results_store.set_aside_parts
-        if damaged is not None:
-            count: int = len(damaged.part_paths)
-            self._notifier.inform(
-                f"{count} damaged {'file' if count == 1 else 'files'} of saved results could not be restored; "
-                + "infer the pictures without results again. "
-                + f"The damaged files were moved to {damaged.directory.name}.",
-                is_warning=True,
-            )
         return library
 
     def _restored_workbench(self, review: ReviewSettings) -> ClassWorkbench:

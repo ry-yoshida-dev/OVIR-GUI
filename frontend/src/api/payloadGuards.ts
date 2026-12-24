@@ -559,6 +559,14 @@ export const isClosedUploads = objectOf<Api.ClosedUploadsPayload>({
   is_closing_undoable: isBoolean,
 });
 
+export const isMissingFiles = objectOf<Api.MissingFilesPayload>({
+  serial: isNumber,
+  file_count: isNumber,
+  size_bytes: isNumber,
+  folders: isStrings,
+  folder_count: isNumber,
+});
+
 export const isStoredWeights = objectOf<Api.StoredWeightsPayload>({
   stored: arrayOf(objectOf<Api.StoredWeights>({ weights_path: isString, size_bytes: isNumber, is_in_use: isBoolean })),
 });

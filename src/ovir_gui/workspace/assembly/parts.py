@@ -18,6 +18,7 @@ from ..recognition.text_templates import TextTemplateLibrary
 from ..result_read_model import ResultReadModel
 from ..review.profiles import ResultProfiles
 from ..review.settings import ReviewSettings
+from ..saved_results import SavedResults
 from ..scheduling.deferred_save import DeferredSave
 from ..session_mapper import SessionMapper
 from ..working_state import WorkingState
@@ -40,6 +41,8 @@ class WorkspaceParts:
         Stored results.
     results_save : DeferredSave[ResultsSnapshot]
         Save of the results.
+    saved_results : SavedResults
+        Saved results of the media files, read as the files are opened.
     class_saves : dict[RecognitionTask, DeferredSave[ClassSet]]
         Save of the classes of each task with their reference images.
     review : ReviewSettings
@@ -77,6 +80,7 @@ class WorkspaceParts:
     settings: RecognitionSettings
     library: ResultLibrary
     results_save: DeferredSave[ResultsSnapshot]
+    saved_results: SavedResults
     class_saves: dict[RecognitionTask, DeferredSave[ClassSet]]
     review: ReviewSettings
     text_templates: TextTemplateLibrary
