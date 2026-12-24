@@ -39,7 +39,8 @@ dependencies = [
     "time-series-iterator @ git+https://github.com/ry-yoshida-dev/TimeSeriesIterator.git",
     "open-vocabulary-classification @ git+https://github.com/ry-yoshida-dev/OpenVocabularyClassification.git",
     "open-vocabulary-detector @ git+https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git",
-    "open-vocabulary-segmentation @ git+https://github.com/ry-yoshida-dev/OpenVocabularySegmentation.git",
+    # EdgeTAM presets are listed with the others, so the timm their backbone needs is installed with them.
+    "open-vocabulary-segmentation[edgetam] @ git+https://github.com/ry-yoshida-dev/OpenVocabularySegmentation.git",
     "edit-history @ git+https://github.com/ry-yoshida-dev/PythonEditHistory.git",
     "file-handler @ git+https://github.com/ry-yoshida-dev/FileHandler.git",
     "ffmpeg-installer @ git+https://github.com/ry-yoshida-dev/FFmpegInstaller.git",
