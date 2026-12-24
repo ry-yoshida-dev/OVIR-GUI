@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from golden_snapshot import GoldenSnapshot
 from PIL import Image
 
+from ovir_gui.export.placed_copies import PlacedCopies
 from ovir_gui.inference import DeviceAvailability, ModelSelector, PresetCatalog
 from ovir_gui.media import VideoSampling
 from ovir_gui.results import Finding
@@ -544,7 +545,8 @@ class TestWorkspaceFlow:
             time.sleep(0.05)
         files: dict[str, object] = {}
         for path in sorted(directory.rglob("*")):
-            if not path.is_file():
+            # The list of the copies carries their modification times.
+            if not path.is_file() or path.name == PlacedCopies.FILE_NAME:
                 continue
             relative: str = path.relative_to(directory).as_posix()
             match path.suffix:
