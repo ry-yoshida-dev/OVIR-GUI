@@ -10,11 +10,18 @@ from held_recognizer_session import HeldRecognizerSession
 from queued_task_scheduler import QueuedTaskScheduler
 from recording_inference_listener import RecordingInferenceListener
 
-from ovir_gui.inference import DeviceAvailability, ModelSelector, ModelSetup, PresetCatalog, RecognitionModel
+from ovir_gui.inference import (
+    DeviceAvailability,
+    DeviceMemoryError,
+    ModelSelector,
+    ModelSetup,
+    PresetCatalog,
+    RecognitionModel,
+)
 from ovir_gui.media import FrameKey, LoadedPicture, MediaItem, PictureLoader
 from ovir_gui.prompting import LabeledPrompt, PromptSignature
 from ovir_gui.results import RecognitionTask
-from ovir_gui.workspace import InferenceEngine, InferenceJob, JobPurpose
+from ovir_gui.workspace import FailedPicture, InferenceEngine, InferenceJob, JobPurpose, JobSummary
 
 BATCH_SIZE: int = 2
 FRAME_COUNT: int = 6
@@ -30,7 +37,8 @@ class TestInferenceEngine:
     Pictures read ahead of the recognition keep their order and their per-picture errors, a reading failure fails the
     job as before, and a cancelled job stops reading without leaving the reading thread behind. When the GPU runs out of
     memory, the same pictures are recognized again in halved mini-batches, the size that fits is reported once and kept
-    for later jobs of the model, and only a single picture that does not fit fails the job.
+    for later jobs of the model. A picture the model fails on is left out, and only failures in a row or a model that
+    does not load fail the job.
     """
 
     @pytest.fixture(autouse=True)
@@ -52,10 +60,10 @@ class TestInferenceEngine:
     def _model_of(self, batch_size: int) -> RecognitionModel:
         return self.selector.model_of(replace(self.setup, overrides=self.setup.overrides.with_batch_size(batch_size)))
 
-    def _run(self, frame_keys: Sequence[FrameKey]) -> None:
+    def _run(self, frame_keys: Sequence[FrameKey], purpose: JobPurpose = JobPurpose.RUN_ALL) -> None:
         self.listener.summaries.clear()
         self.listener.failures.clear()
-        self.engine.submit(self._job(frame_keys))
+        self.engine.submit(self._job(frame_keys, purpose))
         self.scheduler.run_until(lambda: self.listener.is_ended)
 
     def _image(self, name: str) -> Path:
@@ -71,13 +79,13 @@ class TestInferenceEngine:
         writer.release()
         return path
 
-    def _job(self, frame_keys: Sequence[FrameKey]) -> InferenceJob:
+    def _job(self, frame_keys: Sequence[FrameKey], purpose: JobPurpose = JobPurpose.RUN_ALL) -> InferenceJob:
         paths: set[Path] = {frame_key.path for frame_key in frame_keys}
         prompt: LabeledPrompt = LabeledPrompt(
             classes=(), class_signature=PromptSignature(()), query_kinds=self.model.supported_query_kinds
         )
         return InferenceJob(
-            purpose=JobPurpose.RUN_ALL,
+            purpose=purpose,
             model=self.model,
             prompt=prompt,
             frame_keys=tuple(frame_keys),
@@ -185,13 +193,73 @@ class TestInferenceEngine:
         assert self.listener.recognized_keys == frame_keys
         assert self.listener.reduced_batch_sizes == [1]
 
-    def test_single_picture_out_of_gpu_memory_fails_the_job(self) -> None:
+    def test_picture_the_model_fails_on_is_left_out(self) -> None:
         self.model = self._model_of(4)
-        self.session.memory_limit = 0
-        frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(4)]
+        frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(6)]
+        self.session.failing_names["1.png"] = RuntimeError("shapes do not match")
         self._run(frame_keys)
-        assert self.session.batch_sizes == [4, 2, 1]
+        assert self.session.batch_sizes == [4, 1, 1, 1, 1, 2]
+        assert self.listener.failures == []
+        assert self.listener.recognized_keys == [key for key in frame_keys if key.path.name != "1.png"]
+        summary: JobSummary = self.listener.summaries[0]
+        assert summary.failed_pictures == (FailedPicture(frame_keys[1], "RuntimeError: shapes do not match"),)
+        assert summary.recognized_count == len(frame_keys) - 1
+
+    def test_failures_apart_from_each_other_do_not_fail_the_job(self) -> None:
+        frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(9)]
+        for name in ("0.png", "1.png", "3.png", "4.png", "6.png", "8.png"):
+            self.session.failing_names[name] = RuntimeError("broken")
+        self._run(frame_keys)
+        assert self.listener.failures == []
+        assert [key.path.name for key in self.listener.recognized_keys] == ["2.png", "5.png", "7.png"]
+        assert len(self.listener.summaries[0].failed_pictures) == 6
+
+    def test_failures_in_a_row_fail_the_job_keeping_earlier_results(self) -> None:
+        frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(8)]
+        for index in range(2, 8):
+            self.session.failing_names[f"{index}.png"] = RuntimeError("broken")
+        self._run(frame_keys)
+        assert self.listener.recognized_keys == frame_keys[:2]
+        assert self.listener.failures == [f"{frame_keys[4].label}: RuntimeError: broken"]
+        assert [picture.frame_key for picture in self.listener.failed_pictures] == frame_keys[2:5]
+        assert self.engine.is_idle
+
+    def test_failures_in_a_row_are_counted_across_background_jobs(self) -> None:
+        frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(3)]
+        for frame_key in frame_keys:
+            self.session.failing_names[frame_key.path.name] = RuntimeError("broken")
+        for frame_key in frame_keys[:2]:
+            self._run([frame_key], JobPurpose.BACKGROUND)
+            assert self.listener.failures == []
+        self._run(frame_keys[2:], JobPurpose.BACKGROUND)
+        assert len(self.listener.failures) == 1
+
+    def test_model_that_does_not_load_fails_the_job_at_once(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        def failing_load(_: RecognitionModel) -> None:
+            raise OSError("no such weights")
+
+        monkeypatch.setattr(self.session, "is_loaded_for", lambda _: False)
+        monkeypatch.setattr(self.session, "load", failing_load)
+        self._run([FrameKey(self._image(f"{index}.png"), None) for index in range(4)])
+        assert self.listener.failures == ["OSError: no such weights"]
+        assert self.listener.failed_pictures == ()
+        assert self.session.batch_sizes == []
+
+    def test_picture_too_large_for_the_gpu_is_left_out_and_does_not_shrink_later_mini_batches(self) -> None:
+        self.model = self._model_of(4)
+        frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(8)]
+        self.session.failing_names["0.png"] = DeviceMemoryError("CUDA out of memory")
+        self._run(frame_keys)
+        assert self.session.batch_sizes == [4, 2, 1, 3, 4]
+        assert self.listener.recognized_keys == frame_keys[1:]
+        assert self.listener.reduced_batch_sizes == []
+        assert [picture.frame_key for picture in self.listener.summaries[0].failed_pictures] == frame_keys[:1]
+
+    def test_gpu_too_small_for_any_picture_fails_the_job(self) -> None:
+        self.session.memory_limit = 0
+        frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(6)]
+        self._run(frame_keys)
         assert self.listener.recognized_keys == []
         assert len(self.listener.failures) == 1
-        assert self.listener.failures[0].startswith(f"{frame_keys[0].label}: DeviceMemoryError: MPS backend out of")
+        assert self.listener.failures[0].startswith(f"{frame_keys[2].label}: DeviceMemoryError: MPS backend out of")
         assert self.listener.reduced_batch_sizes == []

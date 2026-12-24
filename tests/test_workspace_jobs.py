@@ -114,6 +114,27 @@ class TestWorkspaceJobs:
         assert self.workspace.jobs.background_pause_reason is None
         assert self.workspace.jobs.access_repository is None
 
+    def test_background_goes_on_past_a_picture_the_model_fails_on(self) -> None:
+        self.session.failing_names["1.png"] = RuntimeError("broken")
+        self.workspace.set_inference(InferenceMode.ALL, True)
+        self.scheduler.run_until(lambda: self.session.recognized_count == self.PICTURE_COUNT - 1)
+        self.scheduler.run_until(lambda: self.workspace.jobs.is_worker_idle)
+        assert self.workspace.jobs.background_pause_reason is None
+        states: dict[str, MediaState] = {
+            path.name: status.state for path, status in self.workspace.read_model.media_statuses().items()
+        }
+        assert states.pop("1.png") is MediaState.FAILED
+        assert set(states.values()) == {MediaState.DONE}
+        assert "1.png: RuntimeError: broken" in self.workspace.notifier.status_message
+
+    def test_run_failing_on_its_only_picture_is_reported_without_pausing(self) -> None:
+        self.session.failing_names["0.png"] = RuntimeError("broken")
+        _ = self.workspace.jobs.run_current(True)
+        self.scheduler.run_until(lambda: not self.workspace.is_busy)
+        assert self.workspace.notifier.status_message == "Infer failed."
+        assert [picture.frame_key.path.name for picture in self.workspace.jobs.failed_pictures] == ["0.png"]
+        assert self.workspace.jobs.background_pause_reason is None
+
     def test_gpu_out_of_memory_is_told_in_the_status(self) -> None:
         setup: ModelSetup = self.workspace.models.setup
         self.workspace.models.select_model(replace(setup, overrides=setup.overrides.with_batch_size(4)))

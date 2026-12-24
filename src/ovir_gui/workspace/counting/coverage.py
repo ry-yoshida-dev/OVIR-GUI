@@ -15,7 +15,7 @@ class FileCoverage:
     outdated_count : int
         Expected pictures recognized with other classes or drawings.
     failed_count : int
-        Expected pictures without a result that could not be read.
+        Expected pictures without a result that could not be read or that the model failed on.
     """
 
     expected_count: int

@@ -2,6 +2,7 @@ from typing import Protocol
 
 from ...inference import RecognitionOutcome, WeightsAccessError
 from ...media import FrameKey, MediaStamp
+from .failed_picture import FailedPicture
 from .inference import InferenceJob
 from .summary import JobSummary
 
@@ -91,16 +92,18 @@ class InferenceListener(Protocol):
         """
         ...
 
-    def on_failed(self, job: InferenceJob, message: str) -> None:
+    def on_failed(self, job: InferenceJob, message: str, failed_pictures: tuple[FailedPicture, ...]) -> None:
         """
-        Receive the model error that stopped a job.
+        Receive the error that stopped a job.
 
         Parameters
         ----------
         job : InferenceJob
             Failed job.
         message : str
-            Error with the picture it happened on.
+            Error, with the picture it happened on if any.
+        failed_pictures : tuple[FailedPicture, ...]
+            Pictures the model failed on until then.
         """
         ...
 

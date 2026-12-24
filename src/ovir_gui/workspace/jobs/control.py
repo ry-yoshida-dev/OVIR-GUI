@@ -46,7 +46,7 @@ class JobControl:
         Returns
         -------
         int
-            Recognized and unreadable pictures.
+            Recognized, unreadable and failed pictures.
         """
         return self._processed_count
 

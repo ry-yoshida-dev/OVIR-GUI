@@ -13,6 +13,7 @@ from .facade import Workspace
 from .jobs.background_planner import BackgroundPlanner
 from .jobs.control import JobControl
 from .jobs.engine import InferenceEngine
+from .jobs.failed_picture import FailedPicture
 from .jobs.inference import InferenceJob
 from .jobs.listener import InferenceListener
 from .jobs.outcome_handler import InferenceOutcomeHandler
@@ -62,6 +63,7 @@ __all__ = [
     "ExportPlan",
     "ExportPreviewSource",
     "ExportRequest",
+    "FailedPicture",
     "InferenceEngine",
     "InferenceJob",
     "InferenceListener",

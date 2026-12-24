@@ -11,6 +11,7 @@ from PIL import Image
 from ...inference import DeviceMemoryError, RecognitionModel, RecognitionOutcome, RecognizerSession, WeightsAccessError
 from ...media import FrameKey, KeyedPicture, MediaStamp, PictureLoader, PictureReadAhead
 from ..scheduling.task_scheduler import TaskScheduler
+from .failed_picture import FailedPicture
 from .inference import InferenceJob
 from .listener import InferenceListener
 from .summary import JobSummary
@@ -36,15 +37,21 @@ class InferenceEngine:
     again.
 
     When the GPU runs out of memory, the same pictures are recognized again in mini-batches half as large, down to one
-    picture; only a single picture that does not fit fails the job. The size that fits is reported once and kept, with
-    the read-ahead shrunk to match, for the rest of the job and for later jobs of the same model and batch size, so
-    background jobs do not run out of memory again one after another.
+    picture. The size that fits is reported once and kept, with the read-ahead shrunk to match, for the rest of the job
+    and for later jobs of the same model and batch size, so background jobs do not run out of memory again one after
+    another.
+
+    A picture the model fails on, or that does not fit the GPU even alone, is left out and reported with the end of the
+    job; the pictures of a failed mini-batch are recognized again one by one to find it. ``FAILURE_LIMIT`` failures in
+    a row are taken as a problem of the model and fail the job, as does a model that does not load. Failures in a row
+    are counted across background jobs of the same model, which may hold a single picture each.
 
     Call ``stop`` and then ``join`` before the application quits.
     """
 
     STALL_WARNING_SECONDS: ClassVar[float] = 30.0
     READ_AHEAD_BATCH_COUNT: ClassVar[int] = 2
+    FAILURE_LIMIT: ClassVar[int] = 3
 
     def __init__(
         self, scheduler: TaskScheduler, listener: InferenceListener, session: RecognizerSession | None = None
@@ -71,6 +78,8 @@ class InferenceEngine:
         self._inbox: SimpleQueue[InferenceJob | WorkerSignal | None] = SimpleQueue()
         # Used by the worker thread only.
         self._fitting_batch_sizes: dict[tuple[tuple[str, ...], int], int] = {}
+        self._failing_model: tuple[str, ...] | None = None
+        self._failures_in_a_row: int = 0
         self._thread: Thread = Thread(target=self._work, name="inference-worker", daemon=True)
         self._thread.start()
 
@@ -271,9 +280,9 @@ class InferenceEngine:
         self._end(job)
         self._listener.on_finished(job, summary)
 
-    def _on_failed(self, job: InferenceJob, message: str) -> None:
+    def _on_failed(self, job: InferenceJob, message: str, failed_pictures: tuple[FailedPicture, ...]) -> None:
         self._end(job)
-        self._listener.on_failed(job, message)
+        self._listener.on_failed(job, message, failed_pictures)
 
     def _on_access_needed(self, job: InferenceJob, error: WeightsAccessError) -> None:
         self._end(job)
@@ -315,10 +324,14 @@ class InferenceEngine:
     def _run(self, job: InferenceJob) -> None:
         total_count: int = len(job.frame_keys)
         unreadable_keys: list[FrameKey] = []
+        failed_pictures: list[FailedPicture] = []
         batch_keys: list[FrameKey] = []
         batch_images: list[Image.Image] = []
         batch_stamps: list[MediaStamp] = []
         batch_size: int = self._fitting_batch_sizes.get(self._batch_key(job.model), job.model.batch_size)
+        if job.purpose.is_foreground or self._failing_model != job.model.loading_signature():
+            self._failing_model = job.model.loading_signature()
+            self._failures_in_a_row = 0
         loader: PictureLoader = PictureLoader(dict(job.media))
         pictures: PictureReadAhead = PictureReadAhead(
             loader.load(job.frame_keys), batch_size * self.READ_AHEAD_BATCH_COUNT
@@ -337,7 +350,7 @@ class InferenceEngine:
                 batch_stamps.append(loaded.media_stamp)
                 if len(batch_images) >= batch_size:
                     fitting_size: int | None = self._recognize(
-                        job, batch_keys, batch_images, batch_stamps, total_count, batch_size
+                        job, batch_keys, batch_images, batch_stamps, failed_pictures, batch_size
                     )
                     if fitting_size is None:
                         return
@@ -348,18 +361,19 @@ class InferenceEngine:
             if (
                 batch_images
                 and not job.control.is_stop_requested
-                and self._recognize(job, batch_keys, batch_images, batch_stamps, total_count, batch_size) is None
+                and self._recognize(job, batch_keys, batch_images, batch_stamps, failed_pictures, batch_size) is None
             ):
                 return
         except Exception as error:
             LOGGER.exception("Reading the pictures of %s failed.", job.purpose.title)
-            self._scheduler.dispatch(partial(self._on_failed, job, f"{type(error).__name__}: {error}"))
+            self._fail(job, self._reason_of(error), failed_pictures)
             return
         finally:
             pictures.close()
         summary: JobSummary = JobSummary(
-            recognized_count=job.control.processed_count - len(unreadable_keys),
+            recognized_count=job.control.processed_count - len(unreadable_keys) - len(failed_pictures),
             unreadable_keys=tuple(unreadable_keys),
+            failed_pictures=tuple(failed_pictures),
             is_cancelled=job.control.is_cancelled and job.control.processed_count < total_count,
         )
         self._scheduler.dispatch(partial(self._on_finished, job, summary))
@@ -370,52 +384,95 @@ class InferenceEngine:
         frame_keys: list[FrameKey],
         images: list[Image.Image],
         media_stamps: list[MediaStamp],
-        total_count: int,
+        failed_pictures: list[FailedPicture],
         batch_size: int,
     ) -> int | None:
         """
         Recognize gathered pictures in mini-batches of ``batch_size``, halving it whenever the GPU runs out of memory.
 
-        A stop request takes effect after the mini-batch running. Returns the mini-batch size that fit, or ``None``
-        once the job has ended with a reported failure.
+        Pictures the model fails on are added to ``failed_pictures``. A stop request takes effect after the mini-batch
+        running. Returns the mini-batch size that fit, or ``None`` once the job has ended with a reported failure.
         """
+        if not self._load(job, failed_pictures):
+            return None
+        given_batch_size: int = batch_size
         start: int = 0
+        single_until: int = 0
         is_reduction_unreported: bool = False
         while start < len(frame_keys) and not job.control.is_stop_requested:
-            end: int = min(start + batch_size, len(frame_keys))
+            end: int = min(start + (1 if start < single_until else batch_size), len(frame_keys))
+            part_count: int = end - start
             try:
-                self._recognize_part(
-                    job, frame_keys[start:end], images[start:end], media_stamps[start:end], total_count
-                )
-            except DeviceMemoryError as error:
-                part_count: int = end - start
-                if part_count == 1:
-                    LOGGER.exception("Recognizing %s failed.", frame_keys[start].label)
-                    self._fail(job, frame_keys[start], error)
-                    return None
-                LOGGER.warning("The GPU ran out of memory recognizing %s pictures at a time.", part_count)
-                batch_size //= 2
-                while batch_size >= part_count:
-                    batch_size //= 2
-                self._fitting_batch_sizes[self._batch_key(job.model)] = batch_size
-                is_reduction_unreported = True
-                continue
+                self._recognize_part(job, frame_keys[start:end], images[start:end], media_stamps[start:end])
             except WeightsAccessError as error:
                 self._scheduler.dispatch(partial(self._on_access_needed, job, error))
                 return None
             except Exception as error:
-                LOGGER.exception("Recognizing %s failed.", frame_keys[start].label)
-                self._fail(job, frame_keys[start], error)
-                return None
+                is_out_of_memory: bool = isinstance(error, DeviceMemoryError)
+                if part_count == 1:
+                    LOGGER.exception("Recognizing %s failed.", frame_keys[start].label)
+                    if not self._leave_out(job, frame_keys[start], error, failed_pictures):
+                        return None
+                    if is_out_of_memory:
+                        # The picture does not fit at all, which tells nothing about how many of the others do.
+                        batch_size = given_batch_size
+                        self._fitting_batch_sizes[self._batch_key(job.model)] = batch_size
+                        is_reduction_unreported = False
+                    start = end
+                elif is_out_of_memory:
+                    LOGGER.warning("The GPU ran out of memory recognizing %s pictures at a time.", part_count)
+                    batch_size //= 2
+                    while batch_size >= part_count:
+                        batch_size //= 2
+                    self._fitting_batch_sizes[self._batch_key(job.model)] = batch_size
+                    is_reduction_unreported = True
+                else:
+                    LOGGER.warning("Recognizing %s pictures together failed; trying them one by one.", part_count)
+                    single_until = end
+                continue
+            self._failures_in_a_row = 0
             if is_reduction_unreported:
                 self._scheduler.dispatch(partial(self._on_batch_reduced, job, batch_size))
                 is_reduction_unreported = False
             start = end
         return batch_size
 
-    def _fail(self, job: InferenceJob, frame_key: FrameKey, error: Exception) -> None:
-        message: str = f"{frame_key.label}: {type(error).__name__}: {error}"
-        self._scheduler.dispatch(partial(self._on_failed, job, message))
+    def _load(self, job: InferenceJob, failed_pictures: list[FailedPicture]) -> bool:
+        if self._session.is_loaded_for(job.model):
+            return True
+        self._dispatch_activity(f"Loading {job.model.weights_path} ...")
+        try:
+            self._session.load(job.model)
+        except WeightsAccessError as error:
+            self._scheduler.dispatch(partial(self._on_access_needed, job, error))
+            return False
+        except Exception as error:
+            LOGGER.exception("Loading %s failed.", job.model.weights_path)
+            self._fail(job, self._reason_of(error), failed_pictures)
+            return False
+        return True
+
+    def _leave_out(
+        self, job: InferenceJob, frame_key: FrameKey, error: Exception, failed_pictures: list[FailedPicture]
+    ) -> bool:
+        """Go on without a picture the model failed on; False once too many failed in a row, which fails the job."""
+        failed_picture: FailedPicture = FailedPicture(frame_key, self._reason_of(error))
+        failed_pictures.append(failed_picture)
+        job.control.advance(1)
+        self._failures_in_a_row += 1
+        if self._failures_in_a_row >= self.FAILURE_LIMIT:
+            self._failures_in_a_row = 0
+            self._fail(job, failed_picture.text, failed_pictures)
+            return False
+        self._scheduler.dispatch(partial(self._on_progressed, job))
+        return True
+
+    def _fail(self, job: InferenceJob, message: str, failed_pictures: list[FailedPicture]) -> None:
+        self._scheduler.dispatch(partial(self._on_failed, job, message, tuple(failed_pictures)))
+
+    @staticmethod
+    def _reason_of(error: Exception) -> str:
+        return f"{type(error).__name__}: {error}"
 
     def _recognize_part(
         self,
@@ -423,15 +480,11 @@ class InferenceEngine:
         frame_keys: list[FrameKey],
         images: list[Image.Image],
         media_stamps: list[MediaStamp],
-        total_count: int,
     ) -> None:
         first_number: int = job.control.processed_count + 1
         last_number: int = job.control.processed_count + len(frame_keys)
         span: str = frame_keys[0].label if len(frame_keys) == 1 else f"{frame_keys[0].label} … {frame_keys[-1].label}"
-        if not self._session.is_loaded_for(job.model):
-            self._dispatch_activity(f"Loading {job.model.weights_path} ...")
-            self._session.load(job.model)
-        self._dispatch_activity(f"Inferring {span} ({first_number}-{last_number}/{total_count}) ...")
+        self._dispatch_activity(f"Inferring {span} ({first_number}-{last_number}/{len(job.frame_keys)}) ...")
         pictures: list[KeyedPicture] = [
             KeyedPicture(frame_key=frame_key, image=image) for frame_key, image in zip(frame_keys, images, strict=True)
         ]

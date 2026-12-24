@@ -22,6 +22,7 @@ from ..working_state import WorkingState
 from .access_wait import WeightsAccessWait
 from .background_planner import BackgroundPlanner
 from .engine import InferenceEngine
+from .failed_picture import FailedPicture
 from .inference import InferenceJob
 from .progress import RunProgress
 from .purpose import JobPurpose
@@ -220,6 +221,18 @@ class InferenceRunner:
             Message of the model error until the user acts; None while not paused.
         """
         return self._planner.pause_reason
+
+    @property
+    def failed_pictures(self) -> tuple[FailedPicture, ...]:
+        """
+        Pictures the model failed on in the last job the user asked for.
+
+        Returns
+        -------
+        tuple[FailedPicture, ...]
+            Empty while such a job runs and when it recognized every readable picture.
+        """
+        return self._working.failed_pictures
 
     @property
     def access_repository(self) -> str | None:
@@ -425,6 +438,7 @@ class InferenceRunner:
         self._planner.unpin()
         self._planner.resume()
         self._profiles.switch_to(job.profile)
+        self._working.failed_pictures = ()
         self._working.progress = RunProgress(title=purpose.title, processed_count=0, total_count=len(frame_keys))
         self._engine.submit(job)
         return ActionReply.done()

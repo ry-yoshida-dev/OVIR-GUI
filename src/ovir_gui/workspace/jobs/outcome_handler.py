@@ -10,6 +10,7 @@ from ..scheduling.deferred_save import DeferredSave
 from ..working_state import WorkingState
 from .access_wait import WeightsAccessWait
 from .background_planner import BackgroundPlanner
+from .failed_picture import FailedPicture
 from .inference import InferenceJob
 from .progress import RunProgress
 from .purpose import JobPurpose
@@ -164,6 +165,9 @@ class InferenceOutcomeHandler:
         """
         Report an ended job and continue in the background.
 
+        A foreground job that recognized nothing because the model failed is reported as failed. Failures of a
+        background job asked to stop are not told, as the user has moved on, e.g. to another model.
+
         Parameters
         ----------
         job : InferenceJob
@@ -173,30 +177,39 @@ class InferenceOutcomeHandler:
         """
         if summary.unreadable_keys:
             self._planner.record_failures(job.profile, summary.unreadable_keys)
-        unreadable_note: str = (
-            f" ({len(summary.unreadable_keys)} unreadable skipped)" if summary.unreadable_keys else ""
-        )
+        self._record_failed(job, summary.failed_pictures)
+        notes: list[str] = []
+        if summary.unreadable_keys:
+            notes.append(f"{len(summary.unreadable_keys)} unreadable skipped")
+        if summary.failed_pictures:
+            notes.append(self._failed_note(summary.failed_pictures))
+        note: str = f" ({'; '.join(notes)})" if notes else ""
         match job.purpose:
             case JobPurpose.BACKGROUND:
-                pass
+                if summary.failed_pictures and not job.control.is_stop_requested:
+                    self._notifier.inform(
+                        f"{job.purpose.title}: {self._failed_note(summary.failed_pictures)}.", is_warning=True
+                    )
+            case _ if summary.failed_pictures and not summary.recognized_count:
+                self._notifier.alert(f"{job.purpose.title} failed", summary.failed_pictures[0].text)
             case JobPurpose.RUN_CURRENT:
                 self._notifier.inform(
-                    f"Done{unreadable_note}." if summary.recognized_count else f"Nothing inferred{unreadable_note}.",
-                    is_warning=bool(summary.unreadable_keys),
+                    f"Done{note}." if summary.recognized_count else f"Nothing inferred{note}.",
+                    is_warning=bool(notes),
                 )
             case JobPurpose.RUN_ALL | JobPurpose.UPDATE_OUTDATED:
                 verb: str = "stopped after" if summary.is_cancelled else "inferred"
                 self._notifier.inform(
-                    f"{job.purpose.title} {verb} {summary.recognized_count} pictures{unreadable_note}.",
-                    is_warning=bool(summary.unreadable_keys),
+                    f"{job.purpose.title} {verb} {summary.recognized_count} pictures{note}.",
+                    is_warning=bool(notes),
                 )
         self._clear_activity_when_idle()
         self._notifier.changed(WorkspaceTopic.STATE)
         self._continue_background()
 
-    def on_failed(self, job: InferenceJob, message: str) -> None:
+    def on_failed(self, job: InferenceJob, message: str, failed_pictures: tuple[FailedPicture, ...]) -> None:
         """
-        Report a job stopped by a model error and pause the background, which would fail likewise.
+        Report a job stopped by an error and pause the background, which would fail likewise.
 
         The failure of a background job asked to stop is left out: the user has moved on, e.g. to another model, whose
         recognition goes on.
@@ -207,7 +220,10 @@ class InferenceOutcomeHandler:
             Failed job.
         message : str
             Error message.
+        failed_pictures : tuple[FailedPicture, ...]
+            Pictures the model failed on until then.
         """
+        self._record_failed(job, failed_pictures)
         self._clear_activity_when_idle()
         if job.purpose.is_foreground:
             self._planner.pause(message)
@@ -238,6 +254,19 @@ class InferenceOutcomeHandler:
             self._planner.pause(str(error))
             self._access_wait.hold(error.repository, job.purpose if job.purpose.is_foreground else None)
         self._notifier.changed(WorkspaceTopic.STATE)
+
+    def _record_failed(self, job: InferenceJob, failed_pictures: tuple[FailedPicture, ...]) -> None:
+        if failed_pictures:
+            self._planner.record_failures(job.profile, [picture.frame_key for picture in failed_pictures])
+        if job.purpose.is_foreground:
+            self._working.failed_pictures = failed_pictures
+
+    @staticmethod
+    def _failed_note(failed_pictures: tuple[FailedPicture, ...]) -> str:
+        first: FailedPicture = failed_pictures[0]
+        if len(failed_pictures) == 1:
+            return f"the model failed on {first.text}"
+        return f"the model failed on {len(failed_pictures)} pictures, first {first.text}"
 
     def _clear_activity_when_idle(self) -> None:
         if self._is_worker_idle():

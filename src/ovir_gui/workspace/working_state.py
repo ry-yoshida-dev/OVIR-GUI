@@ -3,6 +3,7 @@ from pathlib import Path
 from ..inference import ModelProfile
 from ..media import FrameKey, MediaItem
 from ..results import RecognitionTask
+from .jobs.failed_picture import FailedPicture
 from .jobs.progress import RunProgress
 from .open_media.task import TaskMedia
 
@@ -12,7 +13,7 @@ class WorkingState:
     What the user works on right now, shared by the parts of the workspace.
 
     It holds the open media and shown picture of the current task, the media and compared profiles left in the other
-    tasks, and the shown and compared result profiles.
+    tasks, the shown and compared result profiles, and the progress and failed pictures of the foreground job.
 
     The state is owned by the thread of the workspace and changed only by its parts; it holds no rules of its own.
     """
@@ -25,6 +26,7 @@ class WorkingState:
         self.compared_profile: ModelProfile | None = None
         self.requested_key: FrameKey | None = None
         self.progress: RunProgress | None = None
+        self.failed_pictures: tuple[FailedPicture, ...] = ()
         self.parked_media: dict[RecognitionTask, TaskMedia] = {}
         self.parked_compared_profiles: dict[RecognitionTask, ModelProfile] = {}
 

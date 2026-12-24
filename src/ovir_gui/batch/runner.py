@@ -76,7 +76,8 @@ class BatchRunner:
         Raises
         ------
         BatchError
-            If an option does not fit the others, nothing can be recognized, or recognition or export fails.
+            If an option does not fit the others, nothing can be recognized, or recognition or export fails. When the
+            model failed on some pictures only, or stopped the recognition halfway, the others are exported first.
         """
         started_time: float = time.monotonic()
         with tempfile.TemporaryDirectory(prefix="ovir-gui-run-") as scratch:
@@ -94,7 +95,7 @@ class BatchRunner:
                 try:
                     export_format: ExportFormat = self._configure(workspace)
                     self._open(workspace, scheduler)
-                    self._recognize(workspace, scheduler, reporter)
+                    failure: str | None = self._recognize(workspace, scheduler, reporter)
                     reports: tuple[ExportReport, ...] = self._export(workspace, scheduler, reporter, export_format)
                 finally:
                     workspace.stop()
@@ -107,6 +108,8 @@ class BatchRunner:
             f"Done in {time.monotonic() - started_time:.1f} s: {picture_count} pictures, {finding_count} findings "
             + f"exported to {self._options.output_directory}"
         )
+        if failure is not None:
+            raise BatchError(f"Not every picture was recognized; the others were exported. {failure}")
         return reports
 
     def _copy_settings(self, stores: WorkspaceStores) -> str:
@@ -207,8 +210,11 @@ class BatchRunner:
         if not workspace.media:
             raise BatchError("No images or videos were found in the given paths.")
 
-    @staticmethod
-    def _recognize(workspace: Workspace, scheduler: CallingThreadScheduler, reporter: ProgressReporter) -> None:
+    @classmethod
+    def _recognize(
+        cls, workspace: Workspace, scheduler: CallingThreadScheduler, reporter: ProgressReporter
+    ) -> str | None:
+        """Recognize every picture; returns what failed when there are results to export all the same."""
         reply: ActionReply = workspace.jobs.run_all(False)
         match reply.status:
             case ActionStatus.DONE:
@@ -223,14 +229,29 @@ class BatchRunner:
                 raise BatchError(reply.message)
         scheduler.run_until(lambda: not workspace.is_busy)
         if reporter.errors:
-            failure: Notice = reporter.errors[-1]
-            raise BatchError(f"{failure.title}: {failure.message}")
+            error: Notice = reporter.errors[-1]
+            message: str = f"{error.title}: {error.message}"
+            if not cls._is_anything_recognized(workspace):
+                raise BatchError(message)
+            return message + cls._failed_list(workspace)
         repository: str | None = workspace.jobs.access_repository
         if repository is not None:
             raise BatchError(
                 f"The weights of {repository} need a Hugging Face login allowed to download them; log in with "
                 + "'hf auth login' and run again."
             )
+        if workspace.jobs.failed_pictures:
+            return f"The model failed on {len(workspace.jobs.failed_pictures)} of them:{cls._failed_list(workspace)}"
+        return None
+
+    @staticmethod
+    def _failed_list(workspace: Workspace) -> str:
+        return "".join(f"\n  {picture.text}" for picture in workspace.jobs.failed_pictures)
+
+    @staticmethod
+    def _is_anything_recognized(workspace: Workspace) -> bool:
+        catalog: ResultCatalog | None = workspace.read_model.catalog_of(workspace.models.current_model().profile())
+        return catalog is not None and bool(workspace.read_model.recognized_keys(catalog))
 
     def _export(
         self,

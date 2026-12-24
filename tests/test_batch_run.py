@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 import pytest
 from fake_recognizer_session import FakeRecognizerSession
+from held_recognizer_session import HeldRecognizerSession
 
 from ovir_gui.batch import BatchError, BatchRunner, CallingThreadScheduler
 from ovir_gui.cli import CommandLine, LaunchOptions, RunCommandLine, RunOptions
@@ -233,13 +234,61 @@ class TestBatchRun:
             _ = self._run(tmp_path, [str(media_directory), *arguments, "--out", str(tmp_path / "out")])
         assert not (tmp_path / "out").exists()
 
+    def test_pictures_the_model_fails_on_are_listed_after_exporting_the_others(
+        self, tmp_path: Path, media_directory: Path
+    ) -> None:
+        session: HeldRecognizerSession = HeldRecognizerSession()
+        session.failing_names["a_first.png"] = RuntimeError("shapes do not match")
+        output: Path = tmp_path / "out"
+        with pytest.raises(BatchError, match=r"a_first\.png: RuntimeError: shapes do not match"):
+            _ = self._run(tmp_path, [*self._image_arguments(media_directory), "--out", str(output)], session=session)
+        assert {Path(row["media"]).name for row in self._rows_of(output / "results.csv")} == {"b_second.png"}
+
+    def test_recognition_stopped_halfway_exports_what_was_recognized(
+        self, tmp_path: Path, media_directory: Path
+    ) -> None:
+        session: HeldRecognizerSession = HeldRecognizerSession()
+        for index in range(4):
+            name: str = f"d_{index}.png"
+            _ = cv2.imwrite(str(media_directory / name), np.full((40, 80, 3), 90, dtype=np.uint8))
+            session.failing_names[name] = RuntimeError("broken")
+        output: Path = tmp_path / "out"
+        with pytest.raises(BatchError, match="Infer All failed") as raised:
+            _ = self._run(tmp_path, [*self._image_arguments(media_directory), "--out", str(output)], session=session)
+        assert "d_2.png: RuntimeError: broken" in str(raised.value)
+        assert {Path(row["media"]).name for row in self._rows_of(output / "results.csv")} == {
+            "a_first.png",
+            "b_second.png",
+        }
+
+    def test_nothing_is_exported_when_the_model_fails_on_every_picture(
+        self, tmp_path: Path, media_directory: Path
+    ) -> None:
+        session: HeldRecognizerSession = HeldRecognizerSession()
+        session.memory_limit = 0
+        with pytest.raises(BatchError, match="Infer All failed: a_first"):
+            _ = self._run(
+                tmp_path, [*self._image_arguments(media_directory), "--out", str(tmp_path / "out")], session=session
+            )
+        assert not (tmp_path / "out").exists()
+
     @staticmethod
-    def _run(tmp_path: Path, arguments: list[str], stream: io.StringIO | None = None) -> tuple[ExportReport, ...]:
+    def _image_arguments(media_directory: Path) -> list[str]:
+        images: list[str] = [str(path) for path in sorted(media_directory.glob("*.png"))]
+        return [*images, "--task", "detection", "--classes", "cat,dog"]
+
+    @staticmethod
+    def _run(
+        tmp_path: Path,
+        arguments: list[str],
+        stream: io.StringIO | None = None,
+        session: FakeRecognizerSession | None = None,
+    ) -> tuple[ExportReport, ...]:
         options: LaunchOptions | RunOptions = CommandLine().parse(
             ["run", *arguments, "--data-dir", str(tmp_path / "data")], {}
         )
         assert isinstance(options, RunOptions)
-        return BatchRunner(options, FakeRecognizerSession(), stream or io.StringIO()).run()
+        return BatchRunner(options, session or FakeRecognizerSession(), stream or io.StringIO()).run()
 
     @staticmethod
     def _rows_of(path: Path) -> list[dict[str, str]]:

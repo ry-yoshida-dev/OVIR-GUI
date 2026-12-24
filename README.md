@@ -55,11 +55,12 @@ Open the address printed in the terminal. On a remote machine, keep the default 
 (`ssh -L 8000:localhost:8000 host`); a server reachable from other computers (`--host 0.0.0.0`) warns at start, and
 `--root <folder>` limits the folders the browser may list, open and export into. `ovir-gui --help` lists every option.
 
-To recognize and export without the web server, for example overnight on a server, use `ovir-gui run`. Options left
-out take the settings last used in the GUI with the same data directory (task, model and its options, classes, frame
-step, class minimums and duplicate suppression), so a setup decided in the GUI can be run again; the run only reads
-the data directory and leaves the GUI's open media, results and session as they are. `ovir-gui run --help` lists the
-options and export formats.
+To recognize and export without the web server, for example overnight on a server, use `ovir-gui run`. Options left out
+take the settings last used in the GUI with the same data directory (task, model and its options, classes, frame step,
+class minimums and duplicate suppression), so a setup decided in the GUI can be run again; the run only reads the data
+directory and leaves the GUI's open media, results and session as they are. A picture the model fails on is left out:
+the others are exported, and the run ends with the list of failed pictures and a non-zero exit status.
+`ovir-gui run --help` lists the options and export formats.
 
 ```bash
 ovir-gui run ~/images --task detection --classes "cat,dog" --export coco --out ./export

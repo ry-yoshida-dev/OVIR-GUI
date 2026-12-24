@@ -13,7 +13,8 @@ class HeldRecognizerSession(FakeRecognizerSession):
     Fake session whose recognitions wait while ``gate`` is cleared, and fail for the model presets given an error.
 
     With a ``memory_limit``, a GPU holding only that many pictures is faked: more pictures at a time raise
-    ``DeviceMemoryError``. ``batch_sizes`` keeps the number of pictures of every call, failed or not.
+    ``DeviceMemoryError``. A picture whose file name is in ``failing_names`` fails with the error given for it, alone or
+    among others. ``batch_sizes`` keeps the number of pictures of every call, failed or not.
     """
 
     def __init__(self) -> None:
@@ -23,6 +24,7 @@ class HeldRecognizerSession(FakeRecognizerSession):
         self.started: Event = Event()
         self.errors: dict[str, Exception] = {}
         self.memory_limit: int | None = None
+        self.failing_names: dict[str, Exception] = {}
         self.batch_sizes: list[int] = []
 
     def recognize(
@@ -53,4 +55,7 @@ class HeldRecognizerSession(FakeRecognizerSession):
             raise error
         if self.memory_limit is not None and len(pictures) > self.memory_limit:
             raise DeviceMemoryError(f"MPS backend out of memory recognizing {len(pictures)} pictures")
+        for picture in pictures:
+            if picture.frame_key.path.name in self.failing_names:
+                raise self.failing_names[picture.frame_key.path.name]
         return super().recognize(model, pictures, prompt)

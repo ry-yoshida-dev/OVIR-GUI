@@ -17,9 +17,9 @@ class BackgroundPlanner:
     order, so results arrive just ahead of playback. Videos are left to the user with sequential (tracking) models,
     which must run a whole video in frame order.
 
-    Pictures that could not be read are skipped for the profile they failed with; a model error pauses background
-    recognition until the user does something that may fix it. While the user pins a stored profile other than the
-    selected model, nothing runs, so the shown results are not replaced.
+    Pictures that could not be read or that the model failed on are skipped for the profile they failed with; a job that
+    failed as a whole pauses background recognition until the user does something that may fix it. While the user pins a
+    stored profile other than the selected model, nothing runs, so the shown results are not replaced.
     """
 
     GATHERED_IMAGE_COUNT: ClassVar[int] = 32
@@ -90,14 +90,14 @@ class BackgroundPlanner:
 
     def record_failures(self, profile: ModelProfile, frame_keys: Sequence[FrameKey]) -> None:
         """
-        Skip pictures that could not be read with a profile.
+        Skip pictures that failed with a profile.
 
         Parameters
         ----------
         profile : ModelProfile
             Profile the pictures failed with.
         frame_keys : Sequence[FrameKey]
-            Unreadable pictures.
+            Pictures that could not be read or that the model failed on.
         """
         self._failed_keys[profile] = self.failures_of(profile).union(frame_keys)
 
@@ -117,7 +117,7 @@ class BackgroundPlanner:
         Returns
         -------
         frozenset[FrameKey]
-            Pictures that could not be read.
+            Pictures that could not be read or that the model failed on.
         """
         return self._failed_keys.get(profile, frozenset())
 

@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 
 from ovir_gui.inference import RecognitionOutcome, WeightsAccessError
 from ovir_gui.media import FrameKey, MediaStamp
-from ovir_gui.workspace import InferenceJob, JobSummary
+from ovir_gui.workspace import FailedPicture, InferenceJob, JobSummary
 
 
 @dataclass
@@ -18,6 +18,8 @@ class RecordingInferenceListener:
         Summaries of the jobs that finished.
     failures : list[str]
         Messages of the jobs that failed.
+    failed_pictures : tuple[FailedPicture, ...]
+        Pictures the model failed on in the job that failed last.
     reduced_batch_sizes : list[int]
         Mini-batch sizes the jobs went on with after the GPU ran out of memory, in the order they were reported.
     """
@@ -25,6 +27,7 @@ class RecordingInferenceListener:
     recognized_keys: list[FrameKey] = field(default_factory=list[FrameKey])
     summaries: list[JobSummary] = field(default_factory=list[JobSummary])
     failures: list[str] = field(default_factory=list[str])
+    failed_pictures: tuple[FailedPicture, ...] = ()
     reduced_batch_sizes: list[int] = field(default_factory=list[int])
 
     @property
@@ -118,7 +121,7 @@ class RecordingInferenceListener:
         """
         self.summaries.append(summary)
 
-    def on_failed(self, job: InferenceJob, message: str) -> None:
+    def on_failed(self, job: InferenceJob, message: str, failed_pictures: tuple[FailedPicture, ...]) -> None:
         """
         Keep the failure message.
 
@@ -128,8 +131,11 @@ class RecordingInferenceListener:
             Job that failed.
         message : str
             What went wrong.
+        failed_pictures : tuple[FailedPicture, ...]
+            Pictures the model failed on until then.
         """
         self.failures.append(message)
+        self.failed_pictures = failed_pictures
 
     def on_access_needed(self, job: InferenceJob, error: WeightsAccessError) -> None:
         """
