@@ -2,10 +2,10 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import ClassVar
 
-import cv2
 import numpy as np
+from segmentation_format import MaskPolygonizer
 
-from ..data_types import BoolArray, Int32Array, UInt8Array
+from ..data_types import BoolArray, UInt8Array
 from .pixel_box import PixelBox
 
 
@@ -38,7 +38,7 @@ class InstanceMask:
         If the crop is empty, the bits do not cover it, or the area does not fit the crop.
     """
 
-    POLYGON_TOLERANCE_PIXELS: ClassVar[float] = 0.75
+    POLYGON_TOLERANCE_PIXELS: ClassVar[float] = 1.0
 
     left: int
     top: int
@@ -189,14 +189,15 @@ class InstanceMask:
 
     def polygons(self) -> list[list[tuple[float, float]]]:
         """
-        Outer outline of every connected region, simplified to within a pixel.
+        Outer outline of every connected region along the outer edges of its pixels, simplified to within a pixel.
 
         The outline depends only on the pixels, so it is traced once and kept for every later call.
 
         Returns
         -------
         list[list[tuple[float, float]]]
-            Vertices ``(x, y)`` in pixels of the source image, one list per region with at least three vertices.
+            Vertices ``(x, y)`` in pixels of the source image, one list of at least three per region, the
+            largest region first.
         """
         return [list(outline) for outline in self._outlines]
 
@@ -208,15 +209,11 @@ class InstanceMask:
         Returns
         -------
         tuple[tuple[tuple[float, float], ...], ...]
-            Vertices ``(x, y)`` in pixels of the source image, one tuple per region with at least three vertices.
+            Vertices ``(x, y)`` in pixels of the source image, one tuple of at least three per region, the
+            largest region first.
         """
-        padded: UInt8Array = np.pad(self.crop.astype(np.uint8), 1)
-        contours, _ = cv2.findContours(padded, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        outlines: list[tuple[tuple[float, float], ...]] = []
-        for contour in contours:
-            simplified: Int32Array = cv2.approxPolyDP(contour, self.POLYGON_TOLERANCE_PIXELS, True).astype(np.int32)
-            points: Int32Array = simplified.reshape(-1, 2)
-            if len(points) < 3:
-                continue
-            outlines.append(tuple((float(x + self.left - 1), float(y + self.top - 1)) for x, y in points.tolist()))
-        return tuple(outlines)
+        polygonizer: MaskPolygonizer = MaskPolygonizer(simplification_tolerance=self.POLYGON_TOLERANCE_PIXELS)
+        return tuple(
+            tuple((float(x + self.left), float(y + self.top)) for x, y in polygon.points.tolist())
+            for polygon in polygonizer.polygons(self.crop)
+        )
