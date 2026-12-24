@@ -1,6 +1,10 @@
-from dataclasses import dataclass, replace
+import itertools
+from collections.abc import Iterator
+from dataclasses import dataclass, field, replace
 
 from ...media import FrameKey
+
+_NEXT_IDS: Iterator[int] = itertools.count(1)
 
 
 @dataclass(frozen=True)
@@ -27,6 +31,9 @@ class ExemplarBox:
         Bottom edge in image pixels.
     is_positive : bool
         Whether the box shows an instance of the class rather than a look-alike to exclude.
+    exemplar_id : int, optional
+        Tells the box from every other one drawn since the start, also after it was renamed or brought back by an undo;
+        given by itself and neither saved nor compared.
 
     Raises
     ------
@@ -41,6 +48,7 @@ class ExemplarBox:
     right: float
     bottom: float
     is_positive: bool = True
+    exemplar_id: int = field(default_factory=lambda: next(_NEXT_IDS), compare=False)
 
     def __post_init__(self) -> None:
         if not self.class_name.strip():

@@ -195,7 +195,7 @@ const isClassDrawing = variantOf<Api.ClassDrawing>("kind", {
     path: isString,
     frame: isNullableNumber,
     label: isString,
-    boxes: arrayOf(objectOf<Api.ClassExemplarBox>({ index: isNumber, box: isBox, is_positive: isBoolean })),
+    boxes: arrayOf(objectOf<Api.ClassExemplarBox>({ exemplar_id: isNumber, box: isBox, is_positive: isBoolean })),
   }),
   mark: objectOf<MarkDrawing>({
     kind: oneOf("mark"),
@@ -231,7 +231,7 @@ const isPicturePrompt = objectOf<Api.PicturePrompt>({
   path: isString,
   frame: isNullableNumber,
   exemplars: arrayOf(
-    objectOf<Api.ExemplarEntry>({ index: isNumber, class_name: isString, box: isBox, is_positive: isBoolean }),
+    objectOf<Api.ExemplarEntry>({ exemplar_id: isNumber, index: isNumber, class_name: isString, box: isBox, is_positive: isBoolean }),
   ),
   marks: arrayOf(
     objectOf<Api.MarkEntry>({

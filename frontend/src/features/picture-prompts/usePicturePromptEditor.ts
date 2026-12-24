@@ -174,32 +174,33 @@ export function usePicturePromptEditor({ state, call }: PicturePromptEditorOptio
     const isPresent =
       item.kind === "object"
         ? prompt.marks.some((mark) => mark.object_id === item.objectId)
-        : item.index < prompt.exemplars.length;
+        : prompt.exemplars.some((exemplar) => exemplar.exemplar_id === item.exemplarId);
     return isPresent ? item : null;
   };
   const chosenExemplarItem = itemOnPicture(chosenExemplar);
-  const selectedExemplarIndex = activeObjectId === null && chosenExemplarItem?.kind === "exemplar" ? chosenExemplarItem.index : null;
+  const selectedExemplarId =
+    activeObjectId === null && chosenExemplarItem?.kind === "exemplar" ? chosenExemplarItem.exemplarId : null;
   const selectedExemplar: ExemplarEntry | null =
-    selectedExemplarIndex === null ? null : (prompt?.exemplars[selectedExemplarIndex] ?? null);
+    prompt?.exemplars.find((exemplar) => exemplar.exemplar_id === selectedExemplarId) ?? null;
   const selected: PromptItem | null = useMemo(
     () =>
       activeObjectId !== null
         ? { kind: "object", objectId: activeObjectId }
-        : selectedExemplarIndex !== null
-          ? { kind: "exemplar", index: selectedExemplarIndex }
+        : selectedExemplarId !== null
+          ? { kind: "exemplar", exemplarId: selectedExemplarId }
           : null,
-    [activeObjectId, selectedExemplarIndex],
+    [activeObjectId, selectedExemplarId],
   );
   const hoveredItem = itemOnPicture(hoveredEntry);
   const hoveredKind = hoveredItem?.kind ?? null;
-  const hoveredId = hoveredItem === null ? null : hoveredItem.kind === "object" ? hoveredItem.objectId : hoveredItem.index;
+  const hoveredId = hoveredItem === null ? null : hoveredItem.kind === "object" ? hoveredItem.objectId : hoveredItem.exemplarId;
   const hovered: PromptItem | null = useMemo(
     () =>
       hoveredKind === null || hoveredId === null
         ? null
         : hoveredKind === "object"
           ? { kind: "object", objectId: hoveredId }
-          : { kind: "exemplar", index: hoveredId },
+          : { kind: "exemplar", exemplarId: hoveredId },
     [hoveredKind, hoveredId],
   );
 
@@ -348,7 +349,7 @@ export function usePicturePromptEditor({ state, call }: PicturePromptEditorOptio
         return;
       }
       setChosenExemplar(null);
-      void edits.add(() => call(() => api.removeExemplar(picture, item.index)));
+      void edits.add(() => call(() => api.removeExemplar(picture, item.exemplarId)));
     },
     [picture, activeObjectId, edits, call],
   );
@@ -365,8 +366,8 @@ export function usePicturePromptEditor({ state, call }: PicturePromptEditorOptio
   }, [picture, activeObjectId, edits, call]);
 
   const removeSelectedExemplar = useCallback(() => {
-    if (selectedExemplarIndex !== null) removeItem({ kind: "exemplar", index: selectedExemplarIndex });
-  }, [selectedExemplarIndex, removeItem]);
+    if (selectedExemplarId !== null) removeItem({ kind: "exemplar", exemplarId: selectedExemplarId });
+  }, [selectedExemplarId, removeItem]);
 
   const deselectExemplar = useCallback(() => setChosenExemplar(null), []);
 
@@ -473,10 +474,10 @@ export function usePicturePromptEditor({ state, call }: PicturePromptEditorOptio
     removeObjectEverywhere,
     removeUnused: () => {
       if (picture === null || prompt === null) return;
-      const exemplarIndices = unused.exemplarCount > 0 ? prompt.exemplars.map((entry) => entry.index) : [];
+      const exemplarIds = unused.exemplarCount > 0 ? prompt.exemplars.map((entry) => entry.exemplar_id) : [];
       const markIds = unused.markCount > 0 ? prompt.marks.map((entry) => entry.object_id) : [];
       setChosenExemplar(null);
-      void edits.add(() => call(() => api.removeDrawings(picture, exemplarIndices, markIds)));
+      void edits.add(() => call(() => api.removeDrawings(picture, exemplarIds, markIds)));
     },
     clearPicture: () => {
       if (picture === null) return;

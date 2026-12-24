@@ -280,6 +280,7 @@ class PageStateBuilder:
             "frame": frame_key.frame_index,
             "exemplars": [
                 {
+                    "exemplar_id": box.exemplar_id,
                     "index": index,
                     "class_name": box.class_name,
                     "box": list[JsonValue](box.xyxy),

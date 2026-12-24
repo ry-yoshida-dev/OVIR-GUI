@@ -351,9 +351,9 @@ export const api = {
   renamePhrase: (classIndex: number, phraseIndex: number, text: string): Promise<void> =>
     put(`/api/classes/${classIndex}/phrases/${phraseIndex}`, { text }),
   removeClassRows: (body: {
-    class_indices: readonly number[];
-    phrases: { class_index: number; phrase_index: number }[];
-    references: { class_index: number; name: string; digest: string }[];
+    class_names: readonly string[];
+    phrases: readonly { class_name: string; phrase: string }[];
+    references: readonly { class_name: string; name: string; digest: string }[];
   }): Promise<void> => post("/api/classes/remove", body),
   movePhrase: (
     classIndex: number,
@@ -428,8 +428,8 @@ export const api = {
       box,
       is_positive: isPositive,
     }),
-  removeExemplar: (picture: PictureKey, index: number): Promise<void> =>
-    post("/api/prompts/exemplars/remove", { ...picture, index }),
+  removeExemplar: (picture: PictureKey, exemplarId: number): Promise<void> =>
+    post("/api/prompts/exemplars/remove", { ...picture, exemplar_id: exemplarId }),
   setMark: (
     picture: PictureKey,
     mark: Omit<MarkEntry, "object_id"> & { object_id: number | null },
@@ -445,8 +445,8 @@ export const api = {
     }),
   clearPicturePrompts: (picture: PictureKey): Promise<void> =>
     post("/api/prompts/clear", picture),
-  removeDrawings: (picture: PictureKey, exemplarIndices: readonly number[], objectIds: readonly number[]): Promise<void> =>
-    post("/api/prompts/remove", { ...picture, exemplar_indices: exemplarIndices, object_ids: objectIds }),
+  removeDrawings: (picture: PictureKey, exemplarIds: readonly number[], objectIds: readonly number[]): Promise<void> =>
+    post("/api/prompts/remove", { ...picture, exemplar_ids: exemplarIds, object_ids: objectIds }),
   undoPicturePrompts: (path: string): Promise<void> => post("/api/prompts/undo", { path }),
   redoPicturePrompts: (path: string): Promise<void> => post("/api/prompts/redo", { path }),
 

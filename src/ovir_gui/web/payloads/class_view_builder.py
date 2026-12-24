@@ -1,6 +1,6 @@
 from ...data_types import JsonObject, JsonValue
 from ...media import FrameKey
-from ...prompting import ExemplarBox, ObjectMark, PicturePrompts, ReferenceBoard
+from ...prompting import ObjectMark, PicturePrompts, ReferenceBoard
 from ...review import ClassThresholds, DuplicateSuppression
 from ...storage import ClassSet, ClassSetEntry
 from ...vocabulary import ClassColors
@@ -209,7 +209,7 @@ class ClassViewBuilder:
         -------
         list[JsonValue]
             Per picture in picture order, its exemplar boxes of the class as one entry, then every object mark of
-            the class in object order. Exemplar indices count every box of the picture, as removal takes them.
+            the class in object order.
         """
         keys: set[FrameKey] = {box.frame_key for box in prompts.exemplars if box.class_name == name} | {
             mark.frame_key for mark in prompts.marks if mark.class_name == name
@@ -221,10 +221,9 @@ class ClassViewBuilder:
                 "frame": frame_key.frame_index,
                 "label": frame_key.label,
             }
-            on_picture: tuple[ExemplarBox, ...] = prompts.of(frame_key).exemplars
             boxes: list[JsonValue] = [
-                {"index": index, "box": list[JsonValue](box.xyxy), "is_positive": box.is_positive}
-                for index, box in enumerate(on_picture)
+                {"exemplar_id": box.exemplar_id, "box": list[JsonValue](box.xyxy), "is_positive": box.is_positive}
+                for box in prompts.of(frame_key).exemplars
                 if box.class_name == name
             ]
             if boxes:

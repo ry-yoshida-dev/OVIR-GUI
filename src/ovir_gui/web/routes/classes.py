@@ -85,14 +85,12 @@ class ClassRoutes:
 
         @router.post("/classes/remove")
         async def remove(body: RemoveClassesBody) -> JsonObject:
-            phrase_indices: dict[int, list[int]] = {}
-            for phrase in body.phrases:
-                phrase_indices.setdefault(phrase.class_index, []).append(phrase.phrase_index)
-            references: list[tuple[int, ReferenceImage]] = [
-                (reference.class_index, ReferenceImage(name=reference.name, digest=reference.digest))
+            phrases: list[tuple[str, str]] = [(phrase.class_name, phrase.phrase) for phrase in body.phrases]
+            references: list[tuple[str, ReferenceImage]] = [
+                (reference.class_name, ReferenceImage(name=reference.name, digest=reference.digest))
                 for reference in body.references
             ]
-            context.workspace.edit_classes(lambda bench: bench.remove(body.class_indices, phrase_indices, references))
+            context.workspace.edit_classes(lambda bench: bench.remove(body.class_names, phrases, references))
             return {}
 
         @router.post("/classes/move-phrase")

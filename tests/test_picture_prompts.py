@@ -59,17 +59,32 @@ class TestPicturePromptBoard:
         assert [box.class_name for box in prompts.exemplars] == ["vehicle"]
         assert prompts.marks == ()
 
-    def test_exemplar_is_removed_by_its_position_on_the_picture(self) -> None:
+    def test_exemplars_removed_one_after_another_are_the_ones_chosen(self) -> None:
         board: PicturePromptBoard = PicturePromptBoard()
         first: FrameKey = FrameKey(Path("/media/a.jpg"))
         second: FrameKey = FrameKey(Path("/media/b.jpg"))
         board.add_exemplar(ExemplarBox(first, "car", 0.0, 0.0, 5.0, 5.0))
         board.add_exemplar(ExemplarBox(second, "car", 0.0, 0.0, 6.0, 6.0))
         board.add_exemplar(ExemplarBox(first, "car", 1.0, 1.0, 7.0, 7.0, is_positive=False))
-        board.remove_exemplar(first, 1)
-        assert [box.xyxy for box in board.prompts.of(first).exemplars] == [(0.0, 0.0, 5.0, 5.0)]
-        with pytest.raises(IndexError):
-            board.remove_exemplar(second, 1)
+        board.add_exemplar(ExemplarBox(first, "car", 2.0, 2.0, 8.0, 8.0))
+        oldest, middle, _ = board.prompts.of(first).exemplars
+        # Both were chosen while all three were listed, so the second removal must not go by what is left.
+        board.remove_exemplar(first, oldest.exemplar_id)
+        board.remove_exemplar(first, middle.exemplar_id)
+        assert [box.xyxy for box in board.prompts.of(first).exemplars] == [(2.0, 2.0, 8.0, 8.0)]
+        board.remove_exemplar(first, middle.exemplar_id)
+        assert len(board.prompts.of(first).exemplars) == 1
+        assert len(board.prompts.of(second).exemplars) == 1
+
+    def test_exemplar_keeps_its_id_through_renaming_and_undoing(self) -> None:
+        board: PicturePromptBoard = PicturePromptBoard()
+        image: FrameKey = FrameKey(Path("/media/a.jpg"))
+        board.edit(image.path, lambda drawn: drawn.add_exemplar(ExemplarBox(image, "car", 0.0, 0.0, 5.0, 5.0)))
+        [box] = board.prompts.of(image).exemplars
+        board.edit(image.path, lambda drawn: drawn.clear_picture(image))
+        board.rename_class("car", "vehicle")
+        board.undo(image.path)
+        assert [kept.exemplar_id for kept in board.prompts.of(image).exemplars] == [box.exemplar_id]
 
     def test_edits_are_undone_and_redone_per_file(self) -> None:
         board: PicturePromptBoard = PicturePromptBoard()
@@ -135,14 +150,13 @@ class TestPicturePromptBoard:
         for left in (0.0, 1.0, 2.0):
             board.add_exemplar(ExemplarBox(image, "car", left, 0.0, 9.0, 9.0))
         board.set_mark(ObjectMark(image, 1, "car", positive_points=((1.0, 1.0),)))
-        board.edit(image.path, lambda drawn: drawn.remove_drawings(image, [0, 2], [1]))
+        first, _, last = [box.exemplar_id for box in board.prompts.of(image).exemplars]
+        board.edit(image.path, lambda drawn: drawn.remove_drawings(image, [first, last], [1]))
         assert [box.xyxy[0] for box in board.prompts.of(image).exemplars] == [1.0]
         assert board.prompts.of(image).marks == ()
         board.undo(image.path)
         assert len(board.prompts.of(image).exemplars) == 3
         assert len(board.prompts.of(image).marks) == 1
-        with pytest.raises(IndexError):
-            board.remove_drawings(image, [3], [])
 
     def test_mark_needs_a_positive_point_or_a_box(self) -> None:
         with pytest.raises(ValueError):

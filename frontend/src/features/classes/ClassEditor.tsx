@@ -143,7 +143,7 @@ export function ClassEditor({
     const picture = { path: drawing.path, frame: drawing.frame };
     return drawing.kind === "mark"
       ? run(() => api.removeMark(picture, drawing.object_id))
-      : run(() => api.removeDrawings(picture, drawing.boxes.map((entry) => entry.index), []));
+      : run(() => api.removeDrawings(picture, drawing.boxes.map((entry) => entry.exemplar_id), []));
   };
 
   /** Selects a row as a click does, which also shows the picture of a drawing. */
@@ -155,15 +155,25 @@ export function ClassEditor({
     if (entry !== undefined && drawing !== undefined) onShowDrawing(drawing, entry.name);
   };
 
+  /**
+   * Removes a row, letting go of it first: once it is gone the next row takes its place, which a Delete key held down
+   * would remove as well.
+   */
+  const removeRow = async (row: TreeRow, remove: () => Promise<boolean>) => {
+    select(null);
+    if (!(await remove())) setSelected((current) => current ?? row);
+  };
+
   const removeSelection = async () => {
     if (selected === null) return;
     if (selected.kind === "drawing") {
       const key = selected.drawingKey;
       const drawing = classes[selected.classIndex]?.drawings.find((entry) => drawingKeyOf(entry) === key);
-      if (drawing !== undefined && (await removeDrawing(drawing))) select(null);
+      if (drawing !== undefined) await removeRow(selected, () => removeDrawing(drawing));
       return;
     }
-    const body = removalOf(selected);
+    const body = removalOf(selected, classes);
+    if (body === null) return;
     const origin = takeOrigin();
     const entry = selected.kind === "class" ? classes[selected.classIndex] : undefined;
     const contents = entry === undefined ? null : contentsTextOf(entry);
@@ -176,7 +186,7 @@ export function ClassEditor({
       });
       if (!isConfirmed) return;
     }
-    if (await run(() => api.removeClassRows(body), origin)) select(null);
+    await removeRow(selected, () => run(() => api.removeClassRows(body), origin));
   };
 
   const commitEditing = async (value: string): Promise<boolean> => {

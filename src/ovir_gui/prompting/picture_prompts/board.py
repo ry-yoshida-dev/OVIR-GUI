@@ -174,7 +174,7 @@ class PicturePromptBoard:
         """
         self._prompts = replace(self._prompts, exemplars=(*self._prompts.exemplars, box))
 
-    def remove_exemplar(self, frame_key: FrameKey, index: int) -> None:
+    def remove_exemplar(self, frame_key: FrameKey, exemplar_id: int) -> None:
         """
         Remove one exemplar box of a picture.
 
@@ -182,17 +182,12 @@ class PicturePromptBoard:
         ----------
         frame_key : FrameKey
             Picture of the box.
-        index : int
-            Position of the box among the boxes of the picture.
-
-        Raises
-        ------
-        IndexError
-            If the picture has no such box.
+        exemplar_id : int
+            Id of the box; nothing happens when the picture has no such box.
         """
-        self.remove_drawings(frame_key, (index,), ())
+        self.remove_drawings(frame_key, (exemplar_id,), ())
 
-    def remove_drawings(self, frame_key: FrameKey, exemplar_indices: Sequence[int], object_ids: Sequence[int]) -> None:
+    def remove_drawings(self, frame_key: FrameKey, exemplar_ids: Sequence[int], object_ids: Sequence[int]) -> None:
         """
         Remove several exemplar boxes and object marks of one picture at once.
 
@@ -200,23 +195,17 @@ class PicturePromptBoard:
         ----------
         frame_key : FrameKey
             Picture of the drawings.
-        exemplar_indices : Sequence[int]
-            Positions of the boxes among the boxes of the picture.
+        exemplar_ids : Sequence[int]
+            Ids of the boxes; those not drawn there are skipped.
         object_ids : Sequence[int]
             Objects to unmark; those not marked there are skipped.
-
-        Raises
-        ------
-        IndexError
-            If the picture has no box at one of the positions; nothing is removed then.
         """
-        on_picture: tuple[ExemplarBox, ...] = self._prompts.of(frame_key).exemplars
-        for index in exemplar_indices:
-            if not 0 <= index < len(on_picture):
-                raise IndexError(f"exemplar index must be in [0, {len(on_picture)}). got {index}")
-        removed: set[int] = {id(on_picture[index]) for index in exemplar_indices}
         self._prompts = PicturePrompts(
-            exemplars=tuple(box for box in self._prompts.exemplars if id(box) not in removed),
+            exemplars=tuple(
+                box
+                for box in self._prompts.exemplars
+                if not (box.frame_key == frame_key and box.exemplar_id in exemplar_ids)
+            ),
             marks=tuple(
                 mark
                 for mark in self._prompts.marks

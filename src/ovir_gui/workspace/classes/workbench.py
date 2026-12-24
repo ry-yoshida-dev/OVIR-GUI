@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 
 from PIL import Image
@@ -339,30 +339,35 @@ class ClassWorkbench:
 
     def remove(
         self,
-        class_indices: Iterable[int],
-        phrase_indices: Mapping[int, Iterable[int]],
-        reference_images: Sequence[tuple[int, ReferenceImage]],
+        class_names: Collection[str],
+        phrases: Sequence[tuple[str, str]],
+        reference_images: Sequence[tuple[str, ReferenceImage]],
     ) -> None:
         """
-        Remove classes, phrases and reference images at once.
+        Remove classes, phrases and reference images at once, skipping those that are gone already.
 
         Parameters
         ----------
-        class_indices : Iterable[int]
-            Class ids of the classes to remove.
-        phrase_indices : Mapping[int, Iterable[int]]
-            Positions of the phrases to remove, per class id.
-        reference_images : Sequence[tuple[int, ReferenceImage]]
-            Class id and reference image of each visual query to remove.
+        class_names : Collection[str]
+            Names of the classes to remove.
+        phrases : Sequence[tuple[str, str]]
+            Class name and text of each phrase to remove.
+        reference_images : Sequence[tuple[str, ReferenceImage]]
+            Class name and reference image of each visual query to remove.
         """
-        class_names: tuple[str, ...] = self.class_names
-        for class_index, reference_image in reference_images:
-            if 0 <= class_index < len(class_names):
-                self._current.reference_board.remove_reference_image(class_names[class_index], reference_image)
-        for class_index, positions in phrase_indices.items():
-            if 0 <= class_index < len(class_names):
+        for class_name, reference_image in reference_images:
+            self._current.reference_board.remove_reference_image(class_name, reference_image)
+        for class_index, definition in enumerate(self.classes):
+            positions: list[int] = [
+                position
+                for position, phrase in enumerate(definition.text_queries)
+                if (definition.name, phrase) in phrases
+            ]
+            if positions:
                 self._current.vocabulary.remove_phrases(class_index, positions)
-        self._current.vocabulary.remove_classes(class_indices)
+        self._current.vocabulary.remove_classes(
+            [index for index, name in enumerate(self.class_names) if name in class_names]
+        )
         self._current.reference_board.retain_classes(self._current.vocabulary.class_names)
         self._current.picture_board.retain_classes(self._current.vocabulary.class_names)
         self._current.is_edited = True

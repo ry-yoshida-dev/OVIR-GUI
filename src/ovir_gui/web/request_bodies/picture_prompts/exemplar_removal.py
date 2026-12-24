@@ -11,10 +11,10 @@ class ExemplarRemovalBody(BaseModel):
         Open image or video.
     frame : int | None
         Frame of a video; ``None`` for an image.
-    index : int
-        Position of the box among the exemplar boxes of the picture.
+    exemplar_id : int
+        Id of the box.
     """
 
     path: str
     frame: int | None = None
-    index: int
+    exemplar_id: int

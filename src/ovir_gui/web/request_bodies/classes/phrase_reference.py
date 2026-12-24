@@ -7,11 +7,11 @@ class PhraseReference(BaseModel):
 
     Attributes
     ----------
-    class_index : int
-        Class id.
-    phrase_index : int
-        Position of the phrase in the class.
+    class_name : str
+        Name of the class.
+    phrase : str
+        Phrase as listed.
     """
 
-    class_index: int
-    phrase_index: int
+    class_name: str
+    phrase: str

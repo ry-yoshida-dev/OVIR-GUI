@@ -63,7 +63,7 @@ export function DrawingThumbnail({ drawing, color }: DrawingThumbnailProps): Rea
       <image href={url} width={size.width} height={size.height} />
       {drawing.kind === "exemplar" ? (
         drawing.boxes.map((entry) =>
-          boxOf(entry.box, entry.is_positive ? POSITIVE_COLOR : NEGATIVE_COLOR, `box-${entry.index}`),
+          boxOf(entry.box, entry.is_positive ? POSITIVE_COLOR : NEGATIVE_COLOR, `box-${entry.exemplar_id}`),
         )
       ) : (
         <>

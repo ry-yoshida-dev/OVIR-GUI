@@ -8,9 +8,11 @@ class RemoveClassesBody(BaseModel):
     """
     Classes, phrases and reference images removed at once.
 
+    They are told by name, as their positions move when a removal sent just before is carried out.
+
     Attributes
     ----------
-    class_indices : list[int]
+    class_names : list[str]
         Classes to remove.
     phrases : list[PhraseReference]
         Phrases to remove.
@@ -18,6 +20,6 @@ class RemoveClassesBody(BaseModel):
         Reference images to remove.
     """
 
-    class_indices: list[int]
+    class_names: list[str]
     phrases: list[PhraseReference]
     references: list[ImagePromptReference]

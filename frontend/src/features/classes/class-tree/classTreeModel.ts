@@ -63,9 +63,9 @@ export type DropTarget =
   | { readonly kind: "end" };
 
 export interface RemovalBody {
-  readonly class_indices: readonly number[];
-  readonly phrases: { class_index: number; phrase_index: number }[];
-  readonly references: { class_index: number; name: string; digest: string }[];
+  readonly class_names: readonly string[];
+  readonly phrases: readonly { class_name: string; phrase: string }[];
+  readonly references: readonly { class_name: string; name: string; digest: string }[];
 }
 
 export function isSameRow(left: TreeRow | null, right: TreeRow): boolean {
@@ -151,22 +151,20 @@ export function contentsTextOf(entry: ClassEntry): string | null {
   return parts.length === 0 ? last : `${parts.join(", ")} and ${last}`;
 }
 
-export function removalOf(row: TreeRow): RemovalBody {
-  return {
-    class_indices: row.kind === "class" ? [row.classIndex] : [],
-    phrases:
-      row.kind === "phrase"
-        ? [{ class_index: row.classIndex, phrase_index: row.phraseIndex }]
-        : [],
-    references:
-      row.kind === "reference"
-        ? [
-            {
-              class_index: row.classIndex,
-              name: row.name,
-              digest: row.digest,
-            },
-          ]
-        : [],
-  };
+/** What removes a row, told by name so that it stays right when another removal moves the rows; null when it is gone. */
+export function removalOf(row: Exclude<TreeRow, { kind: "drawing" }>, classes: readonly ClassEntry[]): RemovalBody | null {
+  const entry = classes[row.classIndex];
+  if (entry === undefined) return null;
+  const { name: class_name } = entry;
+  const nothing: RemovalBody = { class_names: [], phrases: [], references: [] };
+  switch (row.kind) {
+    case "class":
+      return { ...nothing, class_names: [class_name] };
+    case "phrase": {
+      const phrase = entry.phrases[row.phraseIndex];
+      return phrase === undefined ? null : { ...nothing, phrases: [{ class_name, phrase }] };
+    }
+    case "reference":
+      return { ...nothing, references: [{ class_name, name: row.name, digest: row.digest }] };
+  }
 }

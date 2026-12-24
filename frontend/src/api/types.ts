@@ -304,7 +304,7 @@ interface DrawnPicture {
 }
 
 export interface ClassExemplarBox {
-  readonly index: number;
+  readonly exemplar_id: number;
   readonly box: Box;
   readonly is_positive: boolean;
 }
@@ -385,6 +385,8 @@ export interface InferenceState {
 }
 
 export interface ExemplarEntry {
+  readonly exemplar_id: number;
+  /** Position among the boxes of the picture, for the name shown; it changes as others are removed. */
   readonly index: number;
   readonly class_name: string;
   readonly box: Box;

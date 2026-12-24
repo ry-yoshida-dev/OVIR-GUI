@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClassEntry } from "@/api/types";
 import { parsedOrNull } from "@/domain/guards";
-import { contentsTextOf, isDragPayload, rowStepsAway, shownRowsOf, type TreeRow } from "./classTreeModel";
+import { contentsTextOf, isDragPayload, removalOf, rowStepsAway, shownRowsOf, type TreeRow } from "./classTreeModel";
 
 function classOf(name: string, phrases: readonly string[]): ClassEntry {
   return { name, color: "#ffffff", phrases, references: [], exemplar_count: 0, object_count: 0, drawings: [] };
@@ -45,6 +45,16 @@ describe("isDragPayload", () => {
     expect(parsedOrNull(isDragPayload, '{"kind":"phrase","classIndex":0,"phraseIndex":1}')).not.toBeNull();
     expect(parsedOrNull(isDragPayload, '{"kind":"phrase","classIndex":"0"}')).toBeNull();
     expect(parsedOrNull(isDragPayload, "")).toBeNull();
+  });
+});
+
+describe("removalOf", () => {
+  it("names what is removed, so an earlier removal cannot move it onto the next row", () => {
+    expect(removalOf({ kind: "class", classIndex: 1 }, CLASSES)?.class_names).toEqual(["dog"]);
+    expect(removalOf({ kind: "phrase", classIndex: 0, phraseIndex: 1 }, CLASSES)?.phrases).toEqual([
+      { class_name: "cat", phrase: "kitten" },
+    ]);
+    expect(removalOf({ kind: "class", classIndex: 2 }, CLASSES)).toBeNull();
   });
 });
 

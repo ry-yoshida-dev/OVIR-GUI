@@ -105,7 +105,9 @@ class TestPicturePromptRoutes:
             )
             assert response.status_code == 200
         assert [entry["is_positive"] for entry in self.exemplars(client)] == [True, False]
-        assert client.post("/api/prompts/exemplars/remove", json={**picture, "index": 0}).status_code == 200
+        removed: JsonDict = {**picture, "exemplar_id": self.exemplars(client)[0]["exemplar_id"]}
+        for _ in range(2):
+            assert client.post("/api/prompts/exemplars/remove", json=removed).status_code == 200
         assert [entry["is_positive"] for entry in self.exemplars(client)] == [False]
 
     def test_clearing_is_undone_and_redone(self, client: TestClient, media_directory: Path) -> None:
@@ -302,7 +304,8 @@ class TestPicturePromptRoutes:
             ("first.png", "mark"),
             ("second.png", "mark"),
         ]
-        assert drawings[0]["boxes"] == [{"index": 0, "box": [2, 2, 8, 8], "is_positive": False}]
+        [exemplar] = drawings[0]["boxes"]
+        assert (exemplar["box"], exemplar["is_positive"]) == ([2, 2, 8, 8], False)
         assert drawings[1]["box"] == [1, 1, 9, 9]
         assert drawings[2]["positive_points"] == [[4, 5]]
 

@@ -68,7 +68,7 @@ class PicturePromptRoutes:
         async def remove_exemplar(body: ExemplarRemovalBody) -> JsonObject:
             workspace: Workspace = context.workspace
             frame_key: FrameKey = self._frame_key_of(workspace, body.path, body.frame)
-            workspace.picture_prompts.edit(frame_key, lambda board: board.remove_exemplar(frame_key, body.index))
+            workspace.picture_prompts.edit(frame_key, lambda board: board.remove_exemplar(frame_key, body.exemplar_id))
             return {}
 
         @router.put("/prompts/marks")
@@ -107,7 +107,7 @@ class PicturePromptRoutes:
             workspace: Workspace = context.workspace
             frame_key: FrameKey = self._frame_key_of(workspace, body.path, body.frame)
             workspace.picture_prompts.edit(
-                frame_key, lambda board: board.remove_drawings(frame_key, body.exemplar_indices, body.object_ids)
+                frame_key, lambda board: board.remove_drawings(frame_key, body.exemplar_ids, body.object_ids)
             )
             return {}
 

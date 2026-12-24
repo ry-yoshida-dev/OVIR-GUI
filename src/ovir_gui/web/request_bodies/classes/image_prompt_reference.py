@@ -7,14 +7,14 @@ class ImagePromptReference(BaseModel):
 
     Attributes
     ----------
-    class_index : int
-        Class id.
+    class_name : str
+        Name of the class.
     name : str
         Name of the reference image.
     digest : str
         Pixel digest of the reference image.
     """
 
-    class_index: int
+    class_name: str
     name: str
     digest: str

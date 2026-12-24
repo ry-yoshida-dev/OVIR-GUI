@@ -125,6 +125,19 @@ class TestClassSetRoutes:
         assert (state["name"], state["is_edited"]) == ("street", True)
         assert self._names(client) == ["tree"]
 
+    def test_row_removed_twice_leaves_its_neighbors(self, client: TestClient) -> None:
+        assert client.put("/api/classes/text", json={"text": "cat: kitten, tomcat\ndog\nbird"}).is_success
+        kitten: dict[str, object] = {
+            "class_names": [],
+            "phrases": [{"class_name": "cat", "phrase": "kitten"}],
+            "references": [],
+        }
+        dog: dict[str, object] = {"class_names": ["dog"], "phrases": [], "references": []}
+        for body in (kitten, kitten, dog, dog):
+            assert client.post("/api/classes/remove", json=body).is_success
+        assert self._names(client) == ["cat", "bird"]
+        assert client.get("/api/state").json()["classes"][0]["phrases"] == ["tomcat"]
+
     def test_class_list_file_replaces_the_classes(self, client: TestClient) -> None:
         files: dict[str, tuple[str, bytes]] = {"file": ("classes.txt", b"tree\nhouse: home, cabin\n")}
         assert client.post("/api/classes/file", files=files).is_success

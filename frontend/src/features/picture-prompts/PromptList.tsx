@@ -41,7 +41,7 @@ export function PromptList({ editor, isMarkShown, isExemplarShown, colorOf }: Pr
     ...(isExemplarShown
       ? prompt.exemplars.map(
           (exemplar): Row => ({
-            item: { kind: "exemplar", index: exemplar.index },
+            item: { kind: "exemplar", exemplarId: exemplar.exemplar_id },
             name: `Exemplar ${exemplar.index + 1}`,
             className: exemplar.class_name,
             detail: exemplar.is_positive ? "Match" : "Not this",

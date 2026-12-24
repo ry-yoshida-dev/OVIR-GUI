@@ -171,7 +171,7 @@ function PickTargets({
   };
   const edges: EdgeTarget[] = [
     ...(isExemplarShown
-      ? prompt.exemplars.map((exemplar): EdgeTarget => ({ item: { kind: "exemplar", index: exemplar.index }, box: exemplar.box }))
+      ? prompt.exemplars.map((exemplar): EdgeTarget => ({ item: { kind: "exemplar", exemplarId: exemplar.exemplar_id }, box: exemplar.box }))
       : []),
     ...(isMarkShown
       ? prompt.marks.flatMap((mark): EdgeTarget[] =>
@@ -183,7 +183,7 @@ function PickTargets({
     <g className="prompt-pick-targets">
       {edges.map(({ item, box: [left, top, right, bottom] }) => (
         <rect
-          key={item.kind === "exemplar" ? `exemplar-${item.index}` : `object-${item.objectId}`}
+          key={item.kind === "exemplar" ? `exemplar-${item.exemplarId}` : `object-${item.objectId}`}
           x={left}
           y={top}
           width={right - left}
@@ -237,9 +237,9 @@ export function PromptOverlay({
         {isExemplarShown &&
           prompt.exemplars.map((exemplar) => {
             const [left, top] = exemplar.box;
-            const emphasis = emphasisOf({ kind: "exemplar", index: exemplar.index });
+            const emphasis = emphasisOf({ kind: "exemplar", exemplarId: exemplar.exemplar_id });
             return (
-              <g key={`exemplar-${exemplar.index}`}>
+              <g key={`exemplar-${exemplar.exemplar_id}`}>
                 {emphasis !== null && <EmphasizedBox box={exemplar.box} isStrong={emphasis === "strong"} />}
                 <OutlinedBox box={exemplar.box} isDashed={!exemplar.is_positive} stroke={exemplar.is_positive ? INK : NEGATIVE_COLOR} />
                 <Chip
