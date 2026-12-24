@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { api, errorMessage } from "@/api/client";
 import type { ClassEntry } from "@/api/types";
+import { isConvertingText } from "@/behaviors/textConversion";
 import { Dialog } from "@/components/Dialog";
 
 interface ClassTextDialogProps {
@@ -50,7 +51,9 @@ export function ClassTextDialog({ classes, onClose }: ClassTextDialogProps): Rea
         spellCheck={false}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void apply();
+          if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || isConvertingText(event)) return;
+          event.preventDefault();
+          void apply();
         }}
       />
       {error !== "" && <div className="error-text">{error}</div>}

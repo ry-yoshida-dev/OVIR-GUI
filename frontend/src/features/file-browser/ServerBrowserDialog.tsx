@@ -5,6 +5,7 @@ import { hasSuffixIn } from "@/domain/droppedFiles";
 import { toggledMembership } from "@/domain/sets";
 import { useAsyncResource } from "@/behaviors/useAsyncResource";
 import { onPressKeys } from "@/behaviors/pressKeys";
+import { isConvertingText } from "@/behaviors/textConversion";
 import { Dialog } from "@/components/Dialog";
 import { commandKeyText } from "@/domain/shortcutText";
 import "./FileBrowser.css";
@@ -130,7 +131,12 @@ export function ServerBrowserDialog({
             aria-label="Path on the server"
             value={pathText}
             onChange={(event) => setPathText(event.target.value)}
-            onKeyDown={(event) => event.key === "Enter" && chooseTypedPath()}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || isConvertingText(event)) return;
+              // Kept from also pressing the button that gets the focus once this dialog closes.
+              event.preventDefault();
+              chooseTypedPath();
+            }}
             placeholder="Path on the server"
           />
           <button onClick={chooseTypedPath}>Go</button>

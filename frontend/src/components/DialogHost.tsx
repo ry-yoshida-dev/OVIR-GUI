@@ -1,4 +1,5 @@
 import { createContext, Fragment, type ReactElement, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import { isConvertingText } from "@/behaviors/textConversion";
 import { Dialog } from "./Dialog";
 
 interface ConfirmOptions {
@@ -69,7 +70,10 @@ function PromptDialog({ options, onDone }: PromptDialogProps): ReactElement {
           value={value}
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && value.trim() !== "") onDone(value.trim());
+            if (event.key !== "Enter" || isConvertingText(event)) return;
+            // Kept from also pressing the button that gets the focus once this dialog closes.
+            event.preventDefault();
+            if (value.trim() !== "") onDone(value.trim());
           }}
         />
       </label>
@@ -135,10 +139,12 @@ export function DialogHost({ children }: DialogHostProps): ReactElement {
         width={440}
         footer={
           <>
-            <button onClick={() => done(false)}>Cancel</button>
+            <button autoFocus={pending.options.isDanger === true} onClick={() => done(false)}>
+              Cancel
+            </button>
             <button
               className={pending.options.isDanger ? "primary danger" : "primary"}
-              autoFocus
+              autoFocus={pending.options.isDanger !== true}
               onClick={() => done(true)}
             >
               {pending.options.confirmLabel ?? "OK"}

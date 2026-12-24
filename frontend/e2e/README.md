@@ -11,3 +11,4 @@ from [tests/end_to_end_server.py](../../tests/end_to_end_server.py) with the fak
 |---|---|
 | [endToEndServer.ts](endToEndServer.ts) | Port and access token of the server the tests start. |
 | [smoke.spec.ts](smoke.spec.ts) | Opens media, adds a class, infers, rejects a finding and exports through the interface. |
+| [textEntry.spec.ts](textEntry.spec.ts) | Keys converting a text do not end its entry, and Enter opening or closing a dialog presses no button besides. |

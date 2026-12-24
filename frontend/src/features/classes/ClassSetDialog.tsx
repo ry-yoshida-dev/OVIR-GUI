@@ -141,7 +141,11 @@ export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSe
               }
               if (event.key === "Delete" || event.key === "Backspace") void remove();
               if (event.key === "F2") void rename();
-              if (event.key === "Enter") void load();
+              if (event.key === "Enter") {
+                // Kept from also pressing the button focused in the confirmation this may open.
+                event.preventDefault();
+                void load();
+              }
             }}
           >
             {shown.length === 0 && (

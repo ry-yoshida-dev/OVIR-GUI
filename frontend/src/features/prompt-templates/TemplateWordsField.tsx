@@ -1,4 +1,5 @@
 import { type ReactElement, useRef, useState } from "react";
+import { isConvertingText } from "@/behaviors/textConversion";
 import { filledWith, templateOf, type TemplateWords, wordsOf } from "@/domain/textTemplate";
 
 interface TemplateWordsFieldProps {
@@ -54,6 +55,7 @@ export function TemplateWordsField({
         commit();
       }}
       onKeyDown={(event) => {
+        if (isConvertingText(event)) return;
         if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.target.blur();
         if (event.key === "Escape") {
           if (template === null) onCommit(null);

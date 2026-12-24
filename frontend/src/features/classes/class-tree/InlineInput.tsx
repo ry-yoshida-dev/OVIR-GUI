@@ -1,5 +1,6 @@
 import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
 import { shownError, subscribeToErrors } from "@/behaviors/errorReports";
+import { isConvertingText } from "@/behaviors/textConversion";
 import { useEditableText } from "@/behaviors/useEditableText";
 import { INLINE_ERROR_ATTRIBUTE } from "@/components/ErrorLayer";
 
@@ -57,6 +58,7 @@ export function InlineInput({ initialValue, placeholder, onCommit, onCancel }: I
         onDoubleClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
           event.stopPropagation();
+          if (isConvertingText(event)) return;
           if (event.key === "Enter") void commit();
           if (event.key === "Escape") cancel();
         }}
