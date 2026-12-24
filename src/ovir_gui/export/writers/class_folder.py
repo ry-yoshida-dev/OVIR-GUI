@@ -15,7 +15,8 @@ class ClassFolderWriter:
     Copies every classified picture into a folder named after each of its exported classes.
 
     A picture without one goes to ``_unlabeled``. A multi-label picture is copied once per class. Copies an earlier
-    export left under the same names are replaced; the sources are never touched.
+    export left under the same names are replaced, those in the folders of other classes are left to ``PlacedCopies``;
+    the sources are never touched.
     """
 
     UNLABELED_DIRECTORY_NAME: ClassVar[str] = "_unlabeled"
@@ -69,5 +70,6 @@ class ClassFolderWriter:
                 target: Path = pictures.targets.claim(directory / folder_name / source.name)
                 with pictures.targets.writing(target) as partial:
                     shutil.copyfile(source, partial)
+                pictures.place(item.frame_key, target)
                 written.append(target)
         return tuple(written)

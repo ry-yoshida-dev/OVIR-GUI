@@ -18,6 +18,7 @@ from .overlay_renderer import OverlayRenderer
 from .pictures.files import PictureFiles
 from .pictures.item import ExportItem
 from .pictures.names import PictureNames
+from .placed_copies import PlacedCopies
 from .progress import ExportProgress
 from .report import ExportReport
 from .writers.annotated_image import AnnotatedImageWriter
@@ -68,7 +69,8 @@ class ResultExporter:
         Export the pictures.
 
         A cancelled or failed export removes the files it created; files that were there before are kept, though those
-        it had already replaced keep their new contents. Each is replaced only once the new one is complete.
+        it had already replaced keep their new contents. Each is replaced only once the new one is complete. A finished
+        export sorting pictures by class removes the copies earlier ones left of them in the folders of other classes.
 
         Parameters
         ----------
@@ -161,6 +163,11 @@ class ResultExporter:
             annotated_count = (annotated_count or 0) + len(video_paths)
         # A cancel arriving while the last file was written must not end as a finished export.
         progress.check()
+        outdated_counts: tuple[int, int] = (0, 0)
+        if export_format in PlacedCopies.FORMATS:
+            outdated_counts = PlacedCopies(directory, export_format).update(
+                pictures.placed_paths, [item.frame_key for item in exported], pictures.targets
+            )
         return ExportReport(
             format_name=export_format.label,
             output_directory=directory,
@@ -172,6 +179,8 @@ class ResultExporter:
             ),
             written_paths=tuple(written),
             annotated_count=annotated_count,
+            outdated_removed_count=outdated_counts[0],
+            outdated_kept_count=outdated_counts[1],
         )
 
     def write_labels(

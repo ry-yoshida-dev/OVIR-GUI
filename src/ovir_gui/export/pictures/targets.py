@@ -65,6 +65,22 @@ class ExportTargets:
         self._claimed_paths.append(candidate)
         return candidate
 
+    def is_taken(self, path: Path) -> bool:
+        """
+        Whether a file is reserved by this export or an open media file.
+
+        Parameters
+        ----------
+        path : Path
+            File to look up.
+
+        Returns
+        -------
+        bool
+            Whether the file must stay as it is.
+        """
+        return self._identity_of(path) in self._occupied
+
     @contextmanager
     def writing(self, target: Path) -> Generator[Path]:
         """

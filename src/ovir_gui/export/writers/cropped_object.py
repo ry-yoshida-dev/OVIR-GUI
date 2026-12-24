@@ -88,6 +88,7 @@ class CroppedObjectWriter:
                 target: Path = pictures.targets.claim(folder / f"{name}_{index + 1:03d}{suffix}")
                 with pictures.targets.writing(target) as partial:
                     self._crop_options.image_format.save(picture.crop(region.xyxy), partial)
+                pictures.place(item.frame_key, target)
                 written.append(target)
                 rows.append(self._row(target.relative_to(directory), item, index, region))
         table_path: Path = directory / self.TABLE_FILE_NAME

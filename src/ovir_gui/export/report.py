@@ -23,6 +23,10 @@ class ExportReport:
         Every file written.
     annotated_count : int | None
         Pictures and videos saved with findings drawn; ``None`` when not asked for.
+    outdated_removed_count : int
+        Files of earlier exports removed because their picture is now sorted into another class.
+    outdated_kept_count : int
+        Such files kept because they were changed since or could not be removed.
     """
 
     format_name: str
@@ -32,6 +36,8 @@ class ExportReport:
     finding_count: int
     written_paths: tuple[Path, ...]
     annotated_count: int | None
+    outdated_removed_count: int
+    outdated_kept_count: int
 
     @property
     def file_count(self) -> int:

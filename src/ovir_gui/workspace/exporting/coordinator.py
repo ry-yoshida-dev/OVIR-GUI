@@ -361,10 +361,18 @@ class ExportCoordinator:
             skipped.append(f"{report.skipped_count} unreadable skipped")
         if changed_count:
             skipped.append(f"{changed_count} left out as their files changed after they were inferred")
+        if report.outdated_kept_count:
+            copies: str = CountedNoun("outdated copy", "outdated copies").of(report.outdated_kept_count)
+            skipped.append(f"kept {copies} in the folders of other classes, changed since they were exported")
+        removed_note: str = (
+            f", removed {CountedNoun('outdated copy', 'outdated copies').of(report.outdated_removed_count)}"
+            if report.outdated_removed_count
+            else ""
+        )
         skipped_note: str = f" ({'; '.join(skipped)})" if skipped else ""
         self._notifier.inform(
             f"Exported {report.format_name}: {report.picture_count} pictures{skipped_note}, "
-            + f"{report.finding_count} findings, {report.file_count} files{annotated_note} "
+            + f"{report.finding_count} findings, {report.file_count} files{annotated_note}{removed_note} "
             + f"to {report.output_directory}.",
             is_warning=bool(skipped),
         )

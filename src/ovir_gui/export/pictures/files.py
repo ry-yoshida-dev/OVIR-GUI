@@ -49,6 +49,7 @@ class PictureFiles:
         self._paths: dict[FrameKey, Path] = {}
         self._written_paths: list[Path] = []
         self._skipped_keys: dict[FrameKey, None] = {}
+        self._placed_paths: dict[FrameKey, list[Path]] = {}
 
     @property
     def names(self) -> PictureNames:
@@ -97,6 +98,31 @@ class PictureFiles:
             Unreadable pictures.
         """
         return frozenset(self._skipped_keys)
+
+    @property
+    def placed_paths(self) -> Mapping[FrameKey, Sequence[Path]]:
+        """
+        Files noted by ``place``.
+
+        Returns
+        -------
+        Mapping[FrameKey, Sequence[Path]]
+            Files of every picture that has one, in writing order.
+        """
+        return self._placed_paths
+
+    def place(self, frame_key: FrameKey, path: Path) -> None:
+        """
+        Note a file written of a picture into the folder of a class.
+
+        Parameters
+        ----------
+        frame_key : FrameKey
+            Exported picture.
+        path : Path
+            Written file.
+        """
+        self._placed_paths.setdefault(frame_key, []).append(path)
 
     def skip(self, frame_key: FrameKey) -> None:
         """

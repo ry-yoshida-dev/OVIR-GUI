@@ -83,6 +83,7 @@ Pytest suite of `ovir_gui`. It runs without model weights: `FakeRecognizerSessio
 | [test_class_sets.py](./test_class_sets.py) | `TestClassSetStore`: class sets keep their prompts, boxes and pixels, one reference image is read alone, hidden and damaged files are handled, and names are checked. |
 | [test_class_set_routes.py](./test_class_set_routes.py) | `TestClassSetRoutes`: class sets are written and read while the server answers other requests, edits made meanwhile are not lost, and a reference image sent twice is added once. |
 | [test_picture_previews.py](./test_picture_previews.py) | `TestPicturePreviews`: pictures are sent in the size asked for, again only when they changed, and one that cannot be read breaks nothing but itself. |
+| [test_placed_copies.py](./test_placed_copies.py) | `TestPlacedCopies`: exporting again after a class changed removes the copies and crops in the folder of the earlier class, and keeps files changed since, foreign files and pictures not exported again. |
 | [test_playback_proxy_writer.py](./test_playback_proxy_writer.py) | `TestPlaybackProxyWriter`: videos of any size get a copy the browser plays. |
 | [test_request_paths.py](./test_request_paths.py) | `TestRequestPaths`: a file is found by the path it was opened with, and result documents cover the files asked for. |
 | [test_web_launcher.py](./test_web_launcher.py) | `TestWebLauncher`: one server runs on a data directory, its address opens with any token, and it stops although a browser is still receiving a response. |

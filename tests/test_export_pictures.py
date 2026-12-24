@@ -27,6 +27,7 @@ from ovir_gui.export import (
 )
 from ovir_gui.export.pictures.files import PictureFiles
 from ovir_gui.export.pictures.names import PictureNames
+from ovir_gui.export.placed_copies import PlacedCopies
 from ovir_gui.media import FrameKey, MediaItem
 from ovir_gui.results import (
     ClassScore,
@@ -121,7 +122,9 @@ class TestExportPictures:
     @staticmethod
     def _contents(directory: Path) -> dict[str, bytes]:
         return {
-            path.relative_to(directory).as_posix(): path.read_bytes() for path in directory.rglob("*") if path.is_file()
+            path.relative_to(directory).as_posix(): path.read_bytes()
+            for path in directory.rglob("*")
+            if path.is_file() and path.name != PlacedCopies.FILE_NAME
         }
 
     @pytest.mark.parametrize(
