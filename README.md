@@ -60,6 +60,8 @@ take the settings last used in the GUI with the same data directory (task, model
 class minimums and duplicate suppression), so a setup decided in the GUI can be run again; the run only reads the data
 directory and leaves the GUI's open media, results and session as they are. A picture the model fails on is left out:
 the others are exported, and the run ends with the list of failed pictures and a non-zero exit status.
+The output folder is checked before the model is loaded. If an export fails all the same, for example on a full disk,
+the results are kept in a temporary folder and the run prints the command opening them in the GUI.
 `ovir-gui run --help` lists the options and export formats.
 
 ```bash

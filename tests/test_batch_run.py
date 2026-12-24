@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import tempfile
 import threading
 from pathlib import Path
 
@@ -13,13 +14,13 @@ from held_recognizer_session import HeldRecognizerSession
 from ovir_gui.batch import BatchError, BatchRunner, CallingThreadScheduler
 from ovir_gui.cli import CommandLine, LaunchOptions, RunCommandLine, RunOptions
 from ovir_gui.export import ExportFormat, ExportReport
-from ovir_gui.inference import ComputeDevice
-from ovir_gui.media import InferenceMode
+from ovir_gui.inference import ComputeDevice, DeviceAvailability, ModelSelector, PresetCatalog
+from ovir_gui.media import InferenceMode, MediaKind
 from ovir_gui.results import RecognitionTask
 from ovir_gui.review import ClassThresholds
 from ovir_gui.storage import ClassSet, Session, SessionMedia, SessionTaskSettings
 from ovir_gui.vocabulary import ClassDefinition
-from ovir_gui.workspace import ScheduledCall, WorkspaceStores
+from ovir_gui.workspace import ExportPlan, ScheduledCall, Workspace, WorkspaceStores
 
 FRAME_COUNT = 12
 FRAME_STEP = 4
@@ -271,6 +272,77 @@ class TestBatchRun:
                 tmp_path, [*self._image_arguments(media_directory), "--out", str(tmp_path / "out")], session=session
             )
         assert not (tmp_path / "out").exists()
+
+    @pytest.mark.parametrize("blocked", ["out", "out/images", "out/videos"])
+    def test_output_that_cannot_be_written_is_refused_before_recognizing(
+        self, tmp_path: Path, media_directory: Path, run_directories: Path, blocked: str
+    ) -> None:
+        obstacle: Path = tmp_path / blocked
+        obstacle.parent.mkdir(exist_ok=True)
+        _ = obstacle.write_text("a file, not a folder", "utf-8")
+        session: HeldRecognizerSession = HeldRecognizerSession()
+        with pytest.raises(BatchError, match="Cannot write to the output folder"):
+            _ = self._run(
+                tmp_path,
+                [
+                    str(media_directory),
+                    *("--task", "detection", "--classes", "cat,dog", "--out", str(tmp_path / "out")),
+                ],
+                session=session,
+            )
+        assert session.batch_sizes == []
+        assert obstacle.read_text("utf-8") == "a file, not a folder"
+        assert list(run_directories.iterdir()) == []
+
+    def test_results_are_kept_for_the_gui_when_an_export_fails(
+        self, tmp_path: Path, media_directory: Path, run_directories: Path
+    ) -> None:
+        output: Path = tmp_path / "out"
+        (output / "images" / "results.csv").mkdir(parents=True)
+        with pytest.raises(BatchError, match="The images were not exported") as raised:
+            _ = self._run(
+                tmp_path,
+                [
+                    str(media_directory),
+                    *("--task", "detection", "--classes", "cat,dog", "--min-confidence", "0.8"),
+                    *("--frame-step", str(FRAME_STEP), "--out", str(output)),
+                ],
+            )
+        assert self._rows_of(output / "videos" / "results.csv")
+        [kept] = list(run_directories.iterdir())
+        assert f'ovir-gui --data-dir "{kept}"' in str(raised.value)
+        scheduler: CallingThreadScheduler = CallingThreadScheduler()
+        workspace: Workspace = Workspace(
+            ModelSelector(PresetCatalog.from_packages(), DeviceAvailability.detect()),
+            WorkspaceStores.in_directory(kept),
+            scheduler,
+            FakeRecognizerSession(),
+        )
+        try:
+            workspace.media_list.restore_session()
+            scheduler.run_until(lambda: len(workspace.media) == 3)
+            assert {item.path.name for item in workspace.media} == {"a_first.png", "b_second.png", "c_clip.mp4"}
+            plan: ExportPlan = workspace.exports.plan(MediaKind.IMAGE)
+            assert (plan.picture_count, plan.pending_count, plan.issue) == (2, 0, "")
+            assert workspace.exports.plan(MediaKind.VIDEO).picture_count == FRAME_COUNT // FRAME_STEP
+            assert workspace.review.class_thresholds == ClassThresholds(0.8)
+        finally:
+            workspace.stop()
+            _ = workspace.wait_until_stopped(10.0)
+            scheduler.close()
+
+    def test_data_directory_of_a_finished_run_is_deleted(
+        self, tmp_path: Path, media_directory: Path, run_directories: Path
+    ) -> None:
+        _ = self._run(tmp_path, [*self._image_arguments(media_directory), "--out", str(tmp_path / "out")])
+        assert list(run_directories.iterdir()) == []
+
+    @pytest.fixture
+    def run_directories(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+        directory: Path = tmp_path / "temporary"
+        directory.mkdir()
+        monkeypatch.setattr(tempfile, "tempdir", str(directory))
+        return directory
 
     @staticmethod
     def _image_arguments(media_directory: Path) -> list[str]:

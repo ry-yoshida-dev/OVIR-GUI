@@ -1,3 +1,4 @@
+import shutil
 import sys
 import tempfile
 import time
@@ -28,6 +29,7 @@ from ..workspace import (
 )
 from .calling_thread_scheduler import CallingThreadScheduler
 from .error import BatchError
+from .output_folder_check import OutputFolderCheck
 from .progress_reporter import ProgressReporter
 from .settings_transfer import SettingsTransfer
 
@@ -36,11 +38,12 @@ class BatchRunner:
     """
     Recognizes media and exports the results through a ``Workspace`` without the web server, for ``ovir-gui run``.
 
-    The run works in a data directory of its own, deleted at the end, into which the settings the GUI saved are copied
-    first. Options of the command line replace the copied settings, so a run reproduces what the GUI would recognize
-    with the same choices, and the GUI's data directory, with its open media, results and session, is never written.
-    Every picture of the given media is recognized with the chosen model, and every finding the review keeps (its
-    minimums, or the one minimum of the command line, and duplicate suppression) is exported.
+    The run works in a data directory of its own, into which the settings the GUI saved are copied first. It is deleted
+    at the end, unless an export failed: then it is kept with the results, so the GUI can open and export them. Options
+    of the command line replace the copied settings, so a run reproduces what the GUI would recognize with the same
+    choices, and the GUI's data directory, with its open media, results and session, is never written. Every picture of
+    the given media is recognized with the chosen model, and every finding the review keeps (its minimums, or the one
+    minimum of the command line, and duplicate suppression) is exported.
     """
 
     WORKER_STOP_SECONDS: ClassVar[float] = 10.0
@@ -63,6 +66,7 @@ class BatchRunner:
         self._options: RunOptions = options
         self._session: RecognizerSession | None = session
         self._stream: TextIO = stream
+        self._is_run_kept: bool = False
 
     def run(self) -> tuple[ExportReport, ...]:
         """
@@ -76,41 +80,74 @@ class BatchRunner:
         Raises
         ------
         BatchError
-            If an option does not fit the others, nothing can be recognized, or recognition or export fails. When the
-            model failed on some pictures only, or stopped the recognition halfway, the others are exported first.
+            If an option does not fit the others, the output folder cannot be written, nothing can be recognized, or
+            recognition or export fails. When the model failed on some pictures only, or stopped the recognition
+            halfway, the others are exported first. When an export fails, the other media kind is exported all the
+            same and the message names the data directory kept with the results.
         """
+        self._is_run_kept = False
+        run_directory: Path = Path(tempfile.mkdtemp(prefix="ovir-gui-run-"))
+        try:
+            return self._run_in(run_directory)
+        finally:
+            if not self._is_run_kept:
+                shutil.rmtree(run_directory, ignore_errors=True)
+
+    def _run_in(self, run_directory: Path) -> tuple[ExportReport, ...]:
         started_time: float = time.monotonic()
-        with tempfile.TemporaryDirectory(prefix="ovir-gui-run-") as scratch:
-            stores: WorkspaceStores = WorkspaceStores.in_directory(Path(scratch))
-            self._print(self._copy_settings(stores))
-            self._print("Probing devices and model presets ...")
-            model_selector: ModelSelector = ModelSelector(PresetCatalog.from_packages(), DeviceAvailability.detect())
-            scheduler: CallingThreadScheduler = CallingThreadScheduler()
+        stores: WorkspaceStores = WorkspaceStores.in_directory(run_directory)
+        self._print(self._copy_settings(stores))
+        self._print("Probing devices and model presets ...")
+        model_selector: ModelSelector = ModelSelector(PresetCatalog.from_packages(), DeviceAvailability.detect())
+        scheduler: CallingThreadScheduler = CallingThreadScheduler()
+        export_failures: list[str] = []
+        try:
+            workspace: Workspace = Workspace(model_selector, stores, scheduler, self._session)
+            reporter: ProgressReporter = ProgressReporter(workspace.notifier, lambda: workspace.progress, self._print)
+            workspace.notifier.add_observer(reporter)
             try:
-                workspace: Workspace = Workspace(model_selector, stores, scheduler, self._session)
-                reporter: ProgressReporter = ProgressReporter(
-                    workspace.notifier, lambda: workspace.progress, self._print
+                export_format: ExportFormat = self._configure(workspace)
+                self._open(workspace, scheduler)
+                self._require_writable_output(workspace)
+                failure: str | None = self._recognize(workspace, scheduler, reporter)
+                reports: tuple[ExportReport, ...] = self._export(
+                    workspace, scheduler, reporter, export_format, export_failures
                 )
-                workspace.notifier.add_observer(reporter)
-                try:
-                    export_format: ExportFormat = self._configure(workspace)
-                    self._open(workspace, scheduler)
-                    failure: str | None = self._recognize(workspace, scheduler, reporter)
-                    reports: tuple[ExportReport, ...] = self._export(workspace, scheduler, reporter, export_format)
-                finally:
-                    workspace.stop()
-                    _ = workspace.wait_until_stopped(self.WORKER_STOP_SECONDS)
+                if export_failures:
+                    export_failures.append(self._keep_results(workspace, reporter, run_directory))
             finally:
-                scheduler.close()
-        finding_count: int = sum(report.finding_count for report in reports)
-        picture_count: int = sum(report.picture_count for report in reports)
-        self._print(
-            f"Done in {time.monotonic() - started_time:.1f} s: {picture_count} pictures, {finding_count} findings "
-            + f"exported to {self._options.output_directory}"
-        )
+                workspace.stop()
+                _ = workspace.wait_until_stopped(self.WORKER_STOP_SECONDS)
+        finally:
+            scheduler.close()
+        if reports:
+            self._print_summary(reports, time.monotonic() - started_time)
+        if export_failures:
+            unrecognized: list[str] = [] if failure is None else [f"Not every picture was recognized. {failure}"]
+            raise BatchError("\n".join([*export_failures, *unrecognized]))
         if failure is not None:
             raise BatchError(f"Not every picture was recognized; the others were exported. {failure}")
         return reports
+
+    def _print_summary(self, reports: tuple[ExportReport, ...], seconds: float) -> None:
+        finding_count: int = sum(report.finding_count for report in reports)
+        picture_count: int = sum(report.picture_count for report in reports)
+        self._print(
+            f"Done in {seconds:.1f} s: {picture_count} pictures, {finding_count} findings exported to "
+            + ", ".join(str(report.output_directory) for report in reports)
+        )
+
+    def _keep_results(self, workspace: Workspace, reporter: ProgressReporter, run_directory: Path) -> str:
+        """Save the results in the data directory of the run and keep it; returns how to export them from there."""
+        self._is_run_kept = True
+        error_count: int = len(reporter.errors)
+        workspace.save_now()
+        advice: str = (
+            f"The results are kept in {run_directory}, a temporary folder. To export them without recognizing again, "
+            + f'open them in the GUI: ovir-gui --data-dir "{run_directory}"'
+        )
+        unsaved: str = "".join(f"\n{error.title}: {error.message}" for error in reporter.errors[error_count:])
+        return f"{advice}\nNot everything could be kept:{unsaved}" if unsaved else advice
 
     def _copy_settings(self, stores: WorkspaceStores) -> str:
         source: Path = self._options.data_directory
@@ -210,6 +247,20 @@ class BatchRunner:
         if not workspace.media:
             raise BatchError("No images or videos were found in the given paths.")
 
+    def _require_writable_output(self, workspace: Workspace) -> None:
+        kinds: tuple[MediaKind, ...] = tuple(
+            kind for kind in MediaKind if any(item.kind is kind for item in workspace.media)
+        )
+        for directory in self._output_directories_of(kinds).values():
+            try:
+                OutputFolderCheck(directory).require_writable()
+            except OSError as error:
+                raise BatchError(f"Cannot write to the output folder {directory}: {error}") from error
+
+    def _output_directories_of(self, kinds: tuple[MediaKind, ...]) -> dict[MediaKind, Path]:
+        output: Path = self._options.output_directory
+        return {kind: output if len(kinds) == 1 else output / self._folder_name_of(kind) for kind in kinds}
+
     @classmethod
     def _recognize(
         cls, workspace: Workspace, scheduler: CallingThreadScheduler, reporter: ProgressReporter
@@ -259,7 +310,9 @@ class BatchRunner:
         scheduler: CallingThreadScheduler,
         reporter: ProgressReporter,
         export_format: ExportFormat,
+        failures: list[str],
     ) -> tuple[ExportReport, ...]:
+        """Export every media kind, adding to ``failures`` what went wrong with one while still exporting the other."""
         profile: ModelProfile = workspace.shown_profile or workspace.models.current_model().profile()
         catalog: ResultCatalog | None = workspace.read_model.catalog_of(profile)
         if catalog is None:
@@ -271,12 +324,7 @@ class BatchRunner:
         if not kinds:
             raise BatchError("Nothing was recognized.")
         reports: list[ExportReport] = []
-        for kind in kinds:
-            directory: Path = (
-                self._options.output_directory
-                if len(kinds) == 1
-                else self._options.output_directory / self._folder_name_of(kind)
-            )
+        for kind, directory in self._output_directories_of(kinds).items():
             request: ExportRequest = ExportRequest(
                 options=ExportOptions(
                     export_format=export_format,
@@ -288,7 +336,10 @@ class BatchRunner:
                 media_kind=kind,
                 listed_indices=self._every_finding_of(catalog, recognized) if kind is MediaKind.IMAGE else None,
             )
-            reports.append(self._write(workspace, scheduler, reporter, profile, request))
+            try:
+                reports.append(self._write(workspace, scheduler, reporter, profile, request))
+            except BatchError as error:
+                failures.append(f"The {self._folder_name_of(kind)} were not exported to {directory}. {error}")
         return tuple(reports)
 
     @staticmethod
