@@ -3,7 +3,6 @@ from collections.abc import Callable
 from ...inference import ModelProfile, RecognitionOutcome, WeightsAccessError
 from ...media import FrameKey, MediaStamp
 from ...result_library import ResultLibrary
-from ...results import FrameResult
 from ...storage import ResultsSnapshot
 from ..messages.status_notifier import StatusNotifier
 from ..messages.topic import WorkspaceTopic
@@ -115,11 +114,12 @@ class InferenceOutcomeHandler:
             Results and timing.
         """
         profile: ModelProfile = job.profile
+        seconds_per_picture: float = outcome.inference_seconds / max(1, len(frame_keys))
         for frame_key, result, media_stamp in zip(frame_keys, outcome.results, media_stamps, strict=True):
-            self._library.record(profile, frame_key, result, job.prompt.signature_of(frame_key), media_stamp)
+            self._library.record(
+                profile, frame_key, result, job.prompt.signature_of(frame_key), media_stamp, seconds_per_picture
+            )
         self._results_save.schedule()
-        if self._working.current_key in frame_keys:
-            self._summarize(job, outcome, frame_keys)
         if profile == self._working.shown_profile and any(key.path in self._working.media for key in frame_keys):
             self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
         else:
@@ -156,7 +156,8 @@ class InferenceOutcomeHandler:
         """
         noun: str = "picture" if batch_size == 1 else "pictures"
         self._notifier.inform(
-            f"GPU memory ran out; recognizing {batch_size} {noun} at a time instead of {job.model.batch_size}."
+            f"GPU memory ran out; recognizing {batch_size} {noun} at a time instead of {job.model.batch_size}.",
+            is_warning=True,
         )
 
     def on_finished(self, job: InferenceJob, summary: JobSummary) -> None:
@@ -180,12 +181,14 @@ class InferenceOutcomeHandler:
                 pass
             case JobPurpose.RUN_CURRENT:
                 self._notifier.inform(
-                    f"Done{unreadable_note}." if summary.recognized_count else f"Nothing inferred{unreadable_note}."
+                    f"Done{unreadable_note}." if summary.recognized_count else f"Nothing inferred{unreadable_note}.",
+                    is_warning=bool(summary.unreadable_keys),
                 )
             case JobPurpose.RUN_ALL | JobPurpose.UPDATE_OUTDATED:
                 verb: str = "stopped after" if summary.is_cancelled else "inferred"
                 self._notifier.inform(
-                    f"{job.purpose.title} {verb} {summary.recognized_count} pictures{unreadable_note}."
+                    f"{job.purpose.title} {verb} {summary.recognized_count} pictures{unreadable_note}.",
+                    is_warning=bool(summary.unreadable_keys),
                 )
         self._clear_activity_when_idle()
         self._notifier.changed(WorkspaceTopic.STATE)
@@ -211,7 +214,7 @@ class InferenceOutcomeHandler:
             self._notifier.alert(f"{job.purpose.title} failed", message)
         elif not job.control.is_stop_requested:
             self._planner.pause(message)
-            self._notifier.inform(f"Background inference paused: {message}")
+            self._notifier.inform(f"Background inference paused: {message}", is_warning=True)
         self._notifier.changed(WorkspaceTopic.STATE)
         self._continue_background()
 
@@ -239,15 +242,3 @@ class InferenceOutcomeHandler:
     def _clear_activity_when_idle(self) -> None:
         if self._is_worker_idle():
             self._notifier.clear_activity()
-
-    def _summarize(self, job: InferenceJob, outcome: RecognitionOutcome, frame_keys: tuple[FrameKey, ...]) -> None:
-        if self._working.current_key is None:
-            return
-        result: FrameResult = outcome.results[frame_keys.index(self._working.current_key)]
-        load_note: str = " (model loaded)" if outcome.is_model_reloaded else ""
-        per_picture_ms: float = outcome.inference_seconds * 1000 / max(1, len(frame_keys))
-        finding_count: int = len(result.findings_of(result.native_label_mode))
-        self._working.summary = (
-            f"{job.model.preset.label} | {job.model.weights_path} | {job.prompt.description} | "
-            + f"{finding_count} {job.model.task.finding_noun}s | {per_picture_ms:.0f} ms/picture{load_note}"
-        )

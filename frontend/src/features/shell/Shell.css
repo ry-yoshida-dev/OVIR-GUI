@@ -1,6 +1,6 @@
 .app {
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: 1fr;
   height: 100%;
   background: var(--binder-bg);
 }
@@ -403,46 +403,48 @@
   color: var(--text);
 }
 
-.statusbar {
-  position: relative;
-  z-index: 1;
+.app-messages {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 12px;
-  padding: 4px 10px;
-  background: var(--sheet-detection);
+  margin-right: 8px;
+  color: var(--text);
   font-size: var(--font-size-small);
-  min-height: 28px;
+  white-space: nowrap;
 }
 
-.app:has(.binder[data-task="classification"]) .statusbar {
-  background: var(--sheet-classification);
-}
-
-.app:has(.binder[data-task="segmentation"]) .statusbar {
-  background: var(--sheet-segmentation);
-}
-
-.statusbar .message {
-  flex: 1;
+.passing-message,
+.app-warning-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.statusbar .summary {
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 45%;
+.upload-progress {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.progress {
+.app-warning {
+  min-width: 0;
+  height: 28px;
   display: flex;
   align-items: center;
   gap: 6px;
+  padding: 0 2px 0 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--danger);
+  border-radius: var(--radius-large);
+}
+
+.app-warning button {
+  flex: none;
 }
 
 .notices {

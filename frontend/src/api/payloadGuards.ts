@@ -176,7 +176,10 @@ const isProfile = objectOf<Api.Profile>({
   recognized_frame_count: isNumber,
   outdated_count: isNumber,
   finding_count: isNumber,
+  median_inference_seconds: isNullableNumber,
 });
+
+const isStatusMessage = objectOf<Api.StatusMessage>({ message: isString, serial: isNumber, is_warning: isBoolean });
 
 type ExemplarDrawing = Extract<Api.ClassDrawing, { kind: "exemplar" }>;
 type MarkDrawing = Extract<Api.ClassDrawing, { kind: "mark" }>;
@@ -284,7 +287,8 @@ export const isWorkspaceState = objectOf<Api.StateUpdate>({
   ),
   standard_minimum: isNumber,
   standard_overlap_threshold: isNumber,
-  status: objectOf({ message: isString, serial: isNumber }),
+  status: isStatusMessage,
+  warning: nullable(isStatusMessage),
   activity: isString,
   export_progress: nullable(
     objectOf<Api.ExportActivity>({
@@ -295,7 +299,6 @@ export const isWorkspaceState = objectOf<Api.StateUpdate>({
       is_cancelling: isBoolean,
     }),
   ),
-  summary: isString,
   progress: nullable(isProgress),
   background_progress: nullable(isProgress),
   is_busy: isBoolean,
@@ -312,6 +315,7 @@ export const isWorkspaceState = objectOf<Api.StateUpdate>({
   sampling: objectOf({ frame_step: isNumber }),
   last_export: nullable(
     objectOf<Api.ExportSummary>({
+      media: isMediaKind,
       format_name: isString,
       output_directory: isString,
       picture_count: isNumber,

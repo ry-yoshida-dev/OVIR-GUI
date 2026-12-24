@@ -3,6 +3,7 @@ from typing import ClassVar
 
 from .notice import Notice
 from .observer import WorkspaceObserver
+from .status_message import StatusMessage
 from .topic import WorkspaceTopic
 
 
@@ -10,16 +11,41 @@ class StatusNotifier:
     """
     Tells the views following the workspace what changed, and keeps the status and activity messages they show.
 
-    Every status message is numbered, so a view can tell a repeated message from the previous one.
+    Every status message is numbered, so a view can tell a repeated message from the previous one. The latest warning is
+    kept beside the status until the user dismisses it, so later messages do not hide it.
     """
 
     INITIAL_STATUS: ClassVar[str] = "Open images or videos to start."
 
     def __init__(self) -> None:
         self._observers: list[WorkspaceObserver] = []
-        self._status_message: str = self.INITIAL_STATUS
-        self._status_serial: int = 0
+        self._status: StatusMessage = StatusMessage(self.INITIAL_STATUS, 0)
+        self._warning: StatusMessage | None = None
         self._activity_message: str = ""
+
+    @property
+    def status(self) -> StatusMessage:
+        """
+        Latest status with its number.
+
+        Returns
+        -------
+        StatusMessage
+            Status, whether or not it is a warning.
+        """
+        return self._status
+
+    @property
+    def warning(self) -> StatusMessage | None:
+        """
+        Latest warning the user has not dismissed.
+
+        Returns
+        -------
+        StatusMessage | None
+            ``None`` while there is nothing to warn about.
+        """
+        return self._warning
 
     @property
     def status_message(self) -> str:
@@ -31,7 +57,7 @@ class StatusNotifier:
         str
             Message, possibly empty.
         """
-        return self._status_message
+        return self._status.text
 
     @property
     def status_serial(self) -> int:
@@ -43,7 +69,7 @@ class StatusNotifier:
         int
             Counter telling a repeated message from the previous one.
         """
-        return self._status_serial
+        return self._status.serial
 
     @property
     def activity_message(self) -> str:
@@ -93,7 +119,7 @@ class StatusNotifier:
         for observer in tuple(self._observers):
             observer.on_changed(changed_topics)
 
-    def inform(self, message: str) -> None:
+    def inform(self, message: str, is_warning: bool = False) -> None:
         """
         Post a status message.
 
@@ -101,9 +127,26 @@ class StatusNotifier:
         ----------
         message : str
             Message for the user.
+        is_warning : bool, optional
+            Whether the message tells about a problem and stays until the user dismisses it.
         """
-        self._status_message = message
-        self._status_serial += 1
+        self._status = StatusMessage(message, self._status.serial + 1, is_warning)
+        if is_warning:
+            self._warning = self._status
+        self.changed(WorkspaceTopic.STATE)
+
+    def dismiss_warning(self, serial: int) -> None:
+        """
+        Stop showing a warning the user has read.
+
+        Parameters
+        ----------
+        serial : int
+            Number of the warning; nothing happens when a newer one took its place.
+        """
+        if self._warning is None or self._warning.serial != serial:
+            return
+        self._warning = None
         self.changed(WorkspaceTopic.STATE)
 
     def alert(self, title: str, message: str) -> None:
@@ -121,17 +164,6 @@ class StatusNotifier:
         notice: Notice = Notice.error(title, message)
         for observer in tuple(self._observers):
             observer.on_notice(notice)
-
-    def replace_status(self, message: str) -> None:
-        """
-        Replace the status without telling the views, e.g. while the workspace starts.
-
-        Parameters
-        ----------
-        message : str
-            Message for the user.
-        """
-        self._status_message = message
 
     def show_activity(self, message: str) -> None:
         """

@@ -940,6 +940,7 @@
       "file_count": 3,
       "finding_count": 20,
       "key": "327359f3cf1ca3e8",
+      "median_inference_seconds": 0.0,
       "model_name": "original_tiny",
       "options": [
         {
@@ -962,6 +963,7 @@
       "file_count": 3,
       "finding_count": 15,
       "key": "e9469a03233e629f",
+      "median_inference_seconds": 0.0,
       "model_name": "v2_base_patch16",
       "options": [
         {
@@ -985,10 +987,10 @@
   "standard_minimum": 0.25,
   "standard_overlap_threshold": 0.5,
   "status": {
+    "is_warning": false,
     "message": "Added 2 images and 1 video.",
     "serial": 1
   },
-  "summary": "owl_vit/v2_base_patch16 | google/owlv2-base-patch16 | 2 text prompts | 3 detections | <ms> ms/picture",
   "suppression": {
     "class_overlap_thresholds": {},
     "is_enabled": false,
@@ -1016,5 +1018,6 @@
     "default_minimum": 0.25,
     "prompt_minimums": {}
   },
-  "upload_directory": "<tmp>/data/uploads"
+  "upload_directory": "<tmp>/data/uploads",
+  "warning": null
 }

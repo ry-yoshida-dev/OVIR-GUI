@@ -506,19 +506,6 @@ class Workspace:
         return self._working.compared_profile
 
     @property
-    def summary(self) -> str:
-        """
-        Model, prompt, finding count and time of the latest recognition of the shown picture.
-
-        Returns
-        -------
-        str
-            One line; empty when the shown picture was not recognized since it was shown, except while a video plays,
-            when it tells the latest recognition of the playing video.
-        """
-        return self._working.summary
-
-    @property
     def progress(self) -> RunProgress | None:
         """
         Progress of the foreground job.
@@ -572,8 +559,6 @@ class Workspace:
         self._working.is_playing = is_playing
         if key != current:
             self._working.current_key = key
-            if current is None or current.path != path or not is_playing:
-                self._working.summary = ""
             self._session.save()
         self._notifier.changed(WorkspaceTopic.STATE)
         if is_playing_changed:

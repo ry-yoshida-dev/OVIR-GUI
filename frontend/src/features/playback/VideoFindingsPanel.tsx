@@ -32,6 +32,8 @@ interface VideoFindingsPanelProps {
   readonly exportDisabledReason: string | null;
   /** Shown in place of the Export button while the videos are exported. */
   readonly exportProgress: ReactNode;
+  /** Download of the last export of these media; null while there is none. */
+  readonly lastExportLink: ReactNode;
   readonly onExport: () => void;
 }
 
@@ -52,6 +54,7 @@ export function VideoFindingsPanel({
   exportCount,
   exportDisabledReason,
   exportProgress,
+  lastExportLink,
   onExport,
 }: VideoFindingsPanelProps): ReactNode {
   const [allowedMissCount, setAllowedMissCount] = useState(1);
@@ -106,6 +109,7 @@ export function VideoFindingsPanel({
         <span className="muted small">
           {summary.events.length} events · {summary.recognizedCount} sampled frames
         </span>
+        {lastExportLink}
         {exportProgress ?? (
           <button
             className="export-button"

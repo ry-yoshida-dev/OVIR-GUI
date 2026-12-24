@@ -16,6 +16,7 @@
     "file_count": 1,
     "finding_count": 8,
     "format_name": "CSV",
+    "media": "image",
     "output_directory": "<tmp>/export_csv",
     "picture_count": 2
   }

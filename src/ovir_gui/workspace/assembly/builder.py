@@ -251,8 +251,8 @@ class WorkspaceBuilder:
                     f"The saved results {self._stores.results_store.path} cannot be read ({error}) "
                     + f"nor set aside ({rename_error}); move the file away and start again."
                 ) from error
-            self._notifier.replace_status(
-                f"Could not restore the saved results: {error}. They were kept as {kept_path.name}."
+            self._notifier.inform(
+                f"Could not restore the saved results: {error}. They were kept as {kept_path.name}.", is_warning=True
             )
             return ResultLibrary()
 

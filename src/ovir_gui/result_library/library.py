@@ -150,6 +150,7 @@ class ResultLibrary:
         result: FrameResult,
         signature: PromptSignature,
         media_stamp: MediaStamp,
+        inference_seconds: float | None = None,
     ) -> None:
         """
         Store one result, adding the profile when new.
@@ -166,8 +167,10 @@ class ResultLibrary:
             What the classes queried, narrowed to the query kinds of the model.
         media_stamp : MediaStamp
             Stamp the media file had when the picture was read.
+        inference_seconds : float | None, optional
+            Time the model spent on the picture; ``None`` when it was not measured.
         """
-        self.add(profile).record(frame_key, self._scored(profile, result), signature, media_stamp)
+        self.add(profile).record(frame_key, self._scored(profile, result), signature, media_stamp, inference_seconds)
 
     def prompt_change_of(
         self, profile: ModelProfile, frame_key: FrameKey, current: PromptSignature

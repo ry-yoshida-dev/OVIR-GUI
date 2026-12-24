@@ -63,7 +63,7 @@ function nextChunk(files: readonly DroppedFile[], start: number): DroppedFile[] 
  * open, in chunks.
  */
 export function useMediaUpload(
-  report: (text: string) => void,
+  warn: (text: string) => void,
   acceptedSuffixes: readonly string[],
 ): MediaUpload {
   const [progress, setProgress] = useState<UploadProgress | null>(null);
@@ -112,9 +112,9 @@ export function useMediaUpload(
       const selection = await droppedFilesOf(transfer, acceptedSuffixes);
       const note = unreadableNoteOf(selection);
       if (selection.files.length > 0 || note === null) await uploadFiles(selection.files);
-      if (note !== null) report(note);
+      if (note !== null) warn(note);
     },
-    [uploadFiles, report, acceptedSuffixes],
+    [uploadFiles, warn, acceptedSuffixes],
   );
 
   useEffect(() => {

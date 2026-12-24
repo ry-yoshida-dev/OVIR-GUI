@@ -35,6 +35,8 @@ test("opens media, adds a class, infers, rejects a finding and exports", async (
     await expect(page.getByText("2/2 inferred")).toBeVisible();
     // The fake recognizer finds each of the 4 classes once and the first one twice on each picture.
     await expect(page.getByText("10 kept")).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "Speed" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "0 ms" })).toBeVisible();
   });
 
   await test.step("reject a finding", async () => {

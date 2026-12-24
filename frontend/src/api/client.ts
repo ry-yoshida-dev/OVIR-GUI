@@ -301,6 +301,7 @@ export const api = {
     post("/api/findings/acceptance", { findings, is_accepted: isAccepted }),
   undoAcceptance: (): Promise<void> => post("/api/findings/acceptance/undo"),
   redoAcceptance: (): Promise<void> => post("/api/findings/acceptance/redo"),
+  dismissWarning: (serial: number): Promise<void> => post("/api/warning/dismiss", { serial }),
   setThresholds: (thresholds: Thresholds): Promise<void> => put("/api/thresholds", thresholds),
   setSuppression: (suppression: DuplicateSuppression): Promise<void> =>
     put("/api/suppression", suppression),

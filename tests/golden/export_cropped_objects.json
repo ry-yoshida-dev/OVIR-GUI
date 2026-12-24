@@ -24,6 +24,7 @@
     "file_count": 9,
     "finding_count": 8,
     "format_name": "Cropped objects per class",
+    "media": "image",
     "output_directory": "<tmp>/export_crops",
     "picture_count": 2
   }

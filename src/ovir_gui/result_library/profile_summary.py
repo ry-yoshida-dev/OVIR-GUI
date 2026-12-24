@@ -24,6 +24,8 @@ class ProfileSummary:
         Recognized pictures whose classes have changed since.
     finding_count : int
         Findings of the recognized pictures of the open media.
+    median_inference_seconds : float | None
+        Typical time the model spent on a picture; ``None`` when no stored result tells it.
     """
 
     profile: ModelProfile
@@ -33,3 +35,4 @@ class ProfileSummary:
     recognized_frame_count: int
     outdated_count: int
     finding_count: int
+    median_inference_seconds: float | None

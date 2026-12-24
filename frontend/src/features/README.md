@@ -23,5 +23,5 @@ UI grouped by feature. Each sub-directory holds the components and hooks of one 
 | [playback/](playback/README.md) | Video playback with findings, timeline and video findings panel. |
 | [prompt-templates/](prompt-templates/README.md) | Prompt template editing. |
 | [review/](review/README.md) | Review panel: score thresholds and distributions. |
-| [shell/](shell/README.md) | App frame: task tabs, the three panes, status bar, notices and app dialogs. |
+| [shell/](shell/README.md) | App frame: task tabs with the messages beside them, the three panes, notices and app dialogs. |
 | [statistics/](statistics/README.md) | Statistics dialog. |

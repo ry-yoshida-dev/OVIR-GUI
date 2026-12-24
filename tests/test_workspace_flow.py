@@ -345,6 +345,17 @@ class TestWorkspaceFlow:
             ).is_success
             golden.assert_matches("changed_event", events.receive_json())
 
+    def test_dismissed_warning_is_gone(self, client: TestClient, tmp_path: Path) -> None:
+        broken_path: Path = tmp_path / "broken.mp4"
+        _ = broken_path.write_bytes(b"no video")
+        assert client.post("/api/media/open", json={"paths": [str(broken_path)]}).is_success
+        self._wait_idle(client)
+        warning: object = self._state(client)["warning"]
+        assert isinstance(warning, dict)
+        assert "could not open broken.mp4" in str(warning["message"])
+        assert client.post("/api/warning/dismiss", json={"serial": warning["serial"]}).is_success
+        assert self._state(client)["warning"] is None
+
     def test_closing_media(self, client: TestClient, media_directory: Path, golden: GoldenSnapshot) -> None:
         assert client.post("/api/media/close", json={"paths": [str(media_directory / "a_first.png")]}).is_success
         golden.assert_matches("closed_state", self._state(client))

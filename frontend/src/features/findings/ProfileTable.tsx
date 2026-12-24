@@ -56,6 +56,11 @@ function progressTooltip(profile: Profile): string {
   );
 }
 
+function speedText(profile: Profile): string {
+  const seconds = profile.median_inference_seconds;
+  return seconds === null ? "–" : `${Math.round(seconds * 1000).toLocaleString("en-US")} ms`;
+}
+
 function rowTooltip(profile: Profile): string {
   const options = profile.options.map((option) => `\n${option.name}: ${option.value}`).join("");
   return `${profile.weights_path}\nDevice: ${profile.device}\nPrecision: ${profile.precision}${options}`;
@@ -153,6 +158,7 @@ export function ProfileTable({
               ))}
               <th title="How much of the open media this model has recognized">Progress</th>
               <th title="Objects found across the recognized pictures">Findings</th>
+              <th title="Typical time the model takes per picture (median)">Speed</th>
               <th />
               <th className="filler" />
             </tr>
@@ -160,7 +166,7 @@ export function ProfileTable({
           <tbody>
             {profiles.length === 0 && (
               <tr className="status">
-                <td colSpan={7 + differingDetails.length}>No results yet. Open images or videos to fill this table.</td>
+                <td colSpan={8 + differingDetails.length}>No results yet. Open images or videos to fill this table.</td>
               </tr>
             )}
             {profiles.map((profile) => (
@@ -192,6 +198,7 @@ export function ProfileTable({
                   {progressText(profile)}
                 </td>
                 <td className="number">{profile.finding_count}</td>
+                <td className="number">{speedText(profile)}</td>
                 <td>
                   {profile.outdated_count > 0 &&
                     (profile.key === shownKey ? (

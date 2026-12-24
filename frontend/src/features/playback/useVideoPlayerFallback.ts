@@ -16,7 +16,7 @@ export function useVideoPlayerFallback(
   current: CurrentPicture | null,
   isDrawing: boolean,
   call: Call,
-  report: (text: string) => void,
+  warn: (text: string) => void,
 ): VideoPlayerFallback {
   const [unplayableSources, setUnplayableSources] = useState<
     ReadonlySet<string>
@@ -39,7 +39,7 @@ export function useVideoPlayerFallback(
         void call(() => api.preparePlayback(path));
         return;
       }
-      report(
+      warn(
         `The browser cannot play ${current?.name ?? path} (${error.message}); showing frames decoded by the server.`,
       );
     },

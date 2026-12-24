@@ -249,7 +249,9 @@ class MediaList:
     def _add_remembered(self, task: RecognitionTask, remembered: SessionMedia, opened: OpenedMedia) -> None:
         self._session.forget_unopened_media(task)
         if opened.missing_count == len(remembered.paths):
-            self._notifier.inform(f"None of the {opened.missing_count} files of the last session exist any more.")
+            self._notifier.inform(
+                f"None of the {opened.missing_count} files of the last session exist any more.", is_warning=True
+            )
             return
         added: list[MediaItem] = self._add(opened.items, True)
         if remembered.current_path is not None and remembered.current_path in self._working.media:
@@ -257,7 +259,8 @@ class MediaList:
         missing_note: str = f" ({opened.missing_count} missing skipped)" if opened.missing_count else ""
         self._notifier.inform(
             f"Restored {CountedNoun('file').of(len(added))} of the last session{missing_note}"
-            + f"{self._unreadable_note(opened)}."
+            + f"{self._unreadable_note(opened)}.",
+            is_warning=self._is_any_left_out(opened),
         )
 
     def _open_in_background(
@@ -270,13 +273,15 @@ class MediaList:
             lambda: OpenedMedia.read(paths, known_paths),
             lambda opened: self._finish_opening(lambda: self._add_if_task_kept(task, opened, add), settled),
             lambda error: self._finish_opening(
-                lambda: self._notifier.inform(f"Could not open the files: {error}"), settled
+                lambda: self._notifier.inform(f"Could not open the files: {error}", is_warning=True), settled
             ),
         )
 
     def _add_if_task_kept(self, task: RecognitionTask, opened: OpenedMedia, add: Callable[[OpenedMedia], None]) -> None:
         if task is not self._settings.task:
-            self._notifier.inform(f"Files opened for {task.value} were not added, as the task changed meanwhile.")
+            self._notifier.inform(
+                f"Files opened for {task.value} were not added, as the task changed meanwhile.", is_warning=True
+            )
             return
         add(opened)
 
@@ -297,10 +302,13 @@ class MediaList:
         missing_note: str = f" ({opened.missing_count} not found)" if opened.missing_count else ""
         added: list[MediaItem] = self._add(opened.items, is_first_shown, is_undoable)
         if not added and not opened.unreadable:
-            self._notifier.inform(collection.describe(f"No new images or videos found{missing_note}"))
+            self._notifier.inform(
+                collection.describe(f"No new images or videos found{missing_note}"),
+                is_warning=self._is_any_left_out(opened),
+            )
             return
         headline: str = f"{self._headline(added)}{self._unreadable_note(opened)}{missing_note}"
-        self._notifier.inform(collection.describe(headline))
+        self._notifier.inform(collection.describe(headline), is_warning=self._is_any_left_out(opened))
 
     def _add(self, items: Sequence[MediaItem], is_first_shown: bool, is_recorded: bool = False) -> list[MediaItem]:
         added: list[MediaItem] = [item for item in items if item.path not in self._working.media]
@@ -320,6 +328,10 @@ class MediaList:
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
         self._resume_background()
         return added
+
+    @staticmethod
+    def _is_any_left_out(opened: OpenedMedia) -> bool:
+        return opened.missing_count > 0 or bool(opened.unreadable)
 
     @staticmethod
     def _unreadable_note(opened: OpenedMedia) -> str:

@@ -12,7 +12,7 @@ class WorkingState:
     What the user works on right now, shared by the parts of the workspace.
 
     It holds the open media and shown picture of the current task, the media and compared profiles left in the other
-    tasks, the shown and compared result profiles, and the latest run of the shown picture.
+    tasks, and the shown and compared result profiles.
 
     The state is owned by the thread of the workspace and changed only by its parts; it holds no rules of its own.
     """
@@ -24,7 +24,6 @@ class WorkingState:
         self.shown_profile: ModelProfile | None = None
         self.compared_profile: ModelProfile | None = None
         self.requested_key: FrameKey | None = None
-        self.summary: str = ""
         self.progress: RunProgress | None = None
         self.parked_media: dict[RecognitionTask, TaskMedia] = {}
         self.parked_compared_profiles: dict[RecognitionTask, ModelProfile] = {}
@@ -66,7 +65,7 @@ class WorkingState:
 
     def show_key(self, frame_key: FrameKey | None) -> None:
         """
-        Show another picture from a stop, forgetting the summary of the previous one.
+        Show another picture from a stop.
 
         Parameters
         ----------
@@ -75,7 +74,6 @@ class WorkingState:
         """
         self.current_key = frame_key
         self.is_playing = False
-        self.summary = ""
 
     def switch_media(self, leaving: RecognitionTask, entering: RecognitionTask) -> None:
         """

@@ -951,6 +951,7 @@
       "file_count": 3,
       "finding_count": 20,
       "key": "327359f3cf1ca3e8",
+      "median_inference_seconds": 0.0,
       "model_name": "original_tiny",
       "options": [
         {
@@ -974,10 +975,10 @@
   "standard_minimum": 0.25,
   "standard_overlap_threshold": 0.5,
   "status": {
+    "is_warning": false,
     "message": "Added 2 images and 1 video.",
     "serial": 1
   },
-  "summary": "grounding_dino/original_tiny | IDEA-Research/grounding-dino-tiny | 3 text prompts | 4 detections | <ms> ms/picture",
   "suppression": {
     "class_overlap_thresholds": {},
     "is_enabled": true,
@@ -1007,5 +1008,6 @@
     "default_minimum": 0.6,
     "prompt_minimums": {}
   },
-  "upload_directory": "<tmp>/data/uploads"
+  "upload_directory": "<tmp>/data/uploads",
+  "warning": null
 }

@@ -92,6 +92,7 @@ class ExportCoordinator:
         self._progress: ExportProgress | None = None
         self._activity: ExportActivity | None = None
         self._last_export: ExportReport | None = None
+        self._last_export_media_kind: MediaKind | None = None
 
     @property
     def is_exporting(self) -> bool:
@@ -128,6 +129,18 @@ class ExportCoordinator:
             ``None`` before the first export.
         """
         return self._last_export
+
+    @property
+    def last_export_media_kind(self) -> MediaKind | None:
+        """
+        Kind of the media the last finished export wrote.
+
+        Returns
+        -------
+        MediaKind | None
+            ``None`` before the first export.
+        """
+        return self._last_export_media_kind
 
     @staticmethod
     def default_directory(working_directory: Path) -> Path:
@@ -278,7 +291,7 @@ class ExportCoordinator:
         self._notifier.changed(WorkspaceTopic.STATE)
         self._scheduler.run_blocking(
             lambda: exporter.write(items, profile.task, request.options, class_names, progress),
-            lambda report: self._on_written(report, on_ended),
+            lambda report: self._on_written(report, request.media_kind, on_ended),
             lambda error: self._on_failed(error, on_ended),
         )
 
@@ -313,15 +326,17 @@ class ExportCoordinator:
         self._progress = None
         self._activity = None
 
-    def _on_written(self, report: ExportReport, on_ended: Callable[[], None]) -> None:
+    def _on_written(self, report: ExportReport, media_kind: MediaKind, on_ended: Callable[[], None]) -> None:
         self._ended()
         self._last_export = report
+        self._last_export_media_kind = media_kind
         annotated_note: str = "" if report.annotated_count is None else f", {report.annotated_count} annotated"
         skipped_note: str = f" ({report.skipped_count} unreadable skipped)" if report.skipped_count else ""
         self._notifier.inform(
             f"Exported {report.format_name}: {report.picture_count} pictures{skipped_note}, "
             + f"{report.finding_count} findings, {report.file_count} files{annotated_note} "
-            + f"to {report.output_directory}."
+            + f"to {report.output_directory}.",
+            is_warning=report.skipped_count > 0,
         )
         on_ended()
 

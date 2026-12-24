@@ -3,6 +3,7 @@ import { api } from "@/api/client";
 import "@/features/shell/Shell.css";
 import type { ClassDrawing, DrawingKindValue, TaskValue } from "@/api/types";
 import { type AppDialog, AppDialogs } from "@/features/shell/AppDialogs";
+import { AppMessageBand } from "@/features/shell/AppMessageBand";
 import { BinderShape } from "@/features/shell/BinderShape";
 import { BinderTabs } from "@/features/shell/BinderTabs";
 import { CanvasPane } from "@/features/shell/CanvasPane";
@@ -18,9 +19,9 @@ import { ResultsPane } from "@/features/shell/ResultsPane";
 import { SetupPane } from "@/features/shell/SetupPane";
 import { Splitter } from "@/components/Splitter";
 import { StatisticsDialog } from "@/features/statistics/StatisticsDialog";
-import { StatusBar } from "@/features/shell/StatusBar";
 import type { VideoPlayback } from "@/features/playback/VideoResultPlayer";
 import { onUnplacedError, reportError } from "@/behaviors/errorReports";
+import { useAppMessages } from "@/state/useAppMessages";
 import { useActionRunner } from "@/behaviors/useActionRunner";
 import { useEmbedding } from "@/features/embedding/useEmbedding";
 import { useGlobalShortcuts } from "@/features/shell/useGlobalShortcuts";
@@ -36,7 +37,6 @@ import { usePlaybackSync } from "@/features/playback/usePlaybackSync";
 import { useResultRows } from "@/state/useResultRows";
 import { useReviewDraft } from "@/features/review/useReviewDraft";
 import { useShownResults } from "@/state/useShownResults";
-import { useStatusMessage } from "@/state/useStatusMessage";
 import { useStoredState } from "@/behaviors/useStoredState";
 import { useTaskDisplayOptions } from "@/state/useTaskDisplayOptions";
 import { useVideoPlayerFallback } from "@/features/playback/useVideoPlayerFallback";
@@ -76,8 +76,6 @@ export function App(): ReactElement {
   const [openDialog, setOpenDialog] = useState<AppDialog | null>(null);
   const [isStatisticsOpen, setIsStatisticsOpen] = useState(false);
 
-  const statusMessage = useStatusMessage(state?.status.serial ?? null);
-  const { report } = statusMessage;
   const dialogs = useDialogs();
   const approveSkippingClasses = useCallback(
     (message: string) =>
@@ -89,7 +87,10 @@ export function App(): ReactElement {
     [dialogs],
   );
   const { call, runAction } = useActionRunner(approveSkippingClasses);
-  const upload = useMediaUpload(report, state?.accepted_suffixes ?? NO_SUFFIXES);
+  const dismissServerWarning = useCallback((serial: number) => void call(() => api.dismissWarning(serial)), [call]);
+  const messages = useAppMessages(state?.status ?? null, state?.warning ?? null, dismissServerWarning);
+  const { report, warn } = messages;
+  const upload = useMediaUpload(warn, state?.accepted_suffixes ?? NO_SUFFIXES);
   const promptEditor = usePicturePromptEditor({ state, call });
   const modelSelector = useModelSelection(state, call);
   useWeightsAccessRequest(state?.inference.access_repository ?? null);
@@ -147,7 +148,7 @@ export function App(): ReactElement {
     current,
     promptEditor.isDrawing,
     call,
-    report,
+    warn,
   );
 
   const clearSelection = useCallback(
@@ -259,6 +260,7 @@ export function App(): ReactElement {
             onSelect={selectTask}
           />
           <div className="binder-controls">
+            <AppMessageBand messages={messages} upload={upload.progress} />
             <ConnectionIndicator
               connection={workspace.connection}
               loadError={workspace.loadError}
@@ -394,12 +396,6 @@ export function App(): ReactElement {
           </div>
         </div>
       </div>
-
-      <StatusBar
-        state={state}
-        localMessage={statusMessage.text}
-        upload={upload.progress}
-      />
 
       <Notices
         notices={workspace.notices}

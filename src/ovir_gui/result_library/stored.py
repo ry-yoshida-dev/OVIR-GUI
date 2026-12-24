@@ -21,12 +21,16 @@ class StoredResult:
         Stamp the media file had when the picture was read, telling later whether the result still applies to the file.
     rejected_indices : frozenset[int]
         Findings the user rejected; they stay stored but are left out of exports and statistics of kept findings.
+    inference_seconds : float | None
+        Time the model spent on the picture, its share of the mini-batch; ``None`` for results stored before it was
+        recorded.
     """
 
     result: FrameResult
     signature: PromptSignature
     media_stamp: MediaStamp
     rejected_indices: frozenset[int] = frozenset()
+    inference_seconds: float | None = None
 
     def is_accepted(self, index: int) -> bool:
         """

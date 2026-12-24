@@ -54,6 +54,8 @@ interface ResultTableProps {
   readonly exportDisabledReason: string | null;
   /** Shown in place of the Export button while the images are exported. */
   readonly exportProgress: ReactNode;
+  /** Download of the last export of these media; null while there is none. */
+  readonly lastExportLink: ReactNode;
   readonly onExport: () => void;
 }
 
@@ -95,6 +97,7 @@ export function ResultTable({
   exportCount,
   exportDisabledReason,
   exportProgress,
+  lastExportLink,
   onExport,
 }: ResultTableProps): ReactElement | null {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
@@ -269,6 +272,7 @@ export function ResultTable({
           {filteredCount > 0 ? `${findingRows.length} of ${totalFindingCount}` : findingRows.length} listed
         </span>
         <span className="grow" />
+        {lastExportLink}
         {exportProgress ?? (
           <button
             className="export-button"

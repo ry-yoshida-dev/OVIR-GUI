@@ -30,6 +30,7 @@ import { Section } from "@/components/Section";
 import { Splitter } from "@/components/Splitter";
 import { VideoFindingsPanel } from "@/features/playback/VideoFindingsPanel";
 import { ExportProgress } from "@/features/export/ExportProgress";
+import { LastExportLink } from "@/features/export/LastExportLink";
 
 interface ResultsPaneProps {
   readonly state: WorkspaceState;
@@ -92,6 +93,10 @@ export function ResultsPane({
   const exportProgressOf = (media: MediaKindValue) =>
     state.export_progress?.media === media ? (
       <ExportProgress activity={state.export_progress} onCancel={() => void call(() => api.cancelExport())} />
+    ) : null;
+  const lastExportLinkOf = (media: MediaKindValue) =>
+    state.last_export?.media === media && state.export_progress === null ? (
+      <LastExportLink lastExport={state.last_export} />
     ) : null;
   return (
     <div className="pane" style={{ width: layout.rightWidth, flex: "none" }}>
@@ -215,6 +220,7 @@ export function ResultsPane({
                 exportCount={resultRows.imageExportRows.length}
                 exportDisabledReason={busyReason}
                 exportProgress={exportProgressOf("image")}
+                lastExportLink={lastExportLinkOf("image")}
                 onExport={() => onOpenExport("image")}
               />
             </div>
@@ -255,6 +261,7 @@ export function ResultsPane({
                   exportCount={resultRows.videoExportRows.length}
                   exportDisabledReason={busyReason}
                   exportProgress={exportProgressOf("video")}
+                  lastExportLink={lastExportLinkOf("video")}
                   onExport={() => onOpenExport("video")}
                 />
               )}

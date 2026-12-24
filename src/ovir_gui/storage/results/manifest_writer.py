@@ -33,10 +33,12 @@ class ResultsManifestWriter:
           "layouts": [{"classes": ["dog"], "scale": 100.0, "bias": 0.0, "prompts": ["dog"],
                        "embeddings": [[0, 0, "{}"]]}],
           "frames": [
-            {"media": 0, "frame": 30, "size": [1280, 720], "signature": 0, "rejected": [1],
+            {"media": 0, "frame": 30, "size": [1280, 720], "signature": 0, "rejected": [1], "seconds": 0.18,
              "instances": [["car", "car", 0.8, [10, 20, 200, 120], -1]]}
           ]
         }
+
+    ``"seconds"`` is the time the model spent on the picture, left out for results stored before it was recorded.
 
     Versions up to 4 kept every result in one manifest, each profile entry holding its ``"frames"``.
 
@@ -136,6 +138,8 @@ class ResultsManifestWriter:
             "signature": self._signature_index_of(stored.signature),
             "rejected": list[JsonValue](sorted(stored.rejected_indices)),
         }
+        if stored.inference_seconds is not None:
+            entry["seconds"] = stored.inference_seconds
         if result.class_scores:
             entry["scores"] = [
                 [

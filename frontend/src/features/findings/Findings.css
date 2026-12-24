@@ -162,6 +162,23 @@ td.ellipsis {
   filter: brightness(1.08);
 }
 
+.last-export-link {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: 6px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--font-size-small);
+  text-decoration: underline;
+  text-overflow: ellipsis;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.last-export-link:hover {
+  color: var(--text);
+}
+
 /* Stands where the Export button was, as tall as it, so that the heading keeps its height while an export runs. */
 .results-heading .export-progress {
   display: inline-flex;

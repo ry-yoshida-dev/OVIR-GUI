@@ -3,7 +3,6 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 
 from ..media import FrameKey
-from ..wording import CountedNoun
 from .picture_prompts.frame import FramePrompt
 from .picture_prompts.snapshot import PicturePrompts
 from .prompt_class import PromptClass
@@ -80,37 +79,6 @@ class LabeledPrompt:
             True when the model takes exemplars and some are drawn.
         """
         return QueryKind.EXEMPLAR in self.query_kinds and bool(self.picture_prompts.exemplars)
-
-    @property
-    def description(self) -> str:
-        """
-        Count of the queries by kind.
-
-        Returns
-        -------
-        str
-            E.g. ``"5 text + 2 image prompts"``, ``"3 object marks"`` or ``"automatic"``.
-        """
-        text_count: int = sum(len(prompt_class.phrases) for prompt_class in self.classes)
-        visual_count: int = sum(len(prompt_class.visual_examples) for prompt_class in self.classes)
-        exemplar_count: int = len(self.picture_prompts.exemplars) if QueryKind.EXEMPLAR in self.query_kinds else 0
-        mark_count: int = len(self.picture_prompts.marks) if QueryKind.MARK in self.query_kinds else 0
-        parts: list[str] = [
-            f"{count} {noun}"
-            for count, noun in (
-                (text_count, "text"),
-                (visual_count, "image"),
-                (exemplar_count, "exemplar"),
-            )
-            if count
-        ]
-        descriptions: list[str] = []
-        if parts:
-            total: int = text_count + visual_count + exemplar_count
-            descriptions.append(f"{' + '.join(parts)} {CountedNoun('prompt').form_for(total)}")
-        if mark_count:
-            descriptions.append(CountedNoun("object mark").of(mark_count))
-        return " + ".join(descriptions) if descriptions else "automatic"
 
     def frame_prompt_of(self, frame_key: FrameKey) -> FramePrompt:
         """

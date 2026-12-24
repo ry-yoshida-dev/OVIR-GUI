@@ -300,6 +300,7 @@ class ResultViewBuilder:
             "recognized_frame_count": summary.recognized_frame_count,
             "outdated_count": summary.outdated_count,
             "finding_count": summary.finding_count,
+            "median_inference_seconds": summary.median_inference_seconds,
         }
 
     @classmethod

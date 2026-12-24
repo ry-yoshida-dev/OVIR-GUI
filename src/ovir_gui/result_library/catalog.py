@@ -23,6 +23,7 @@ class ResultCatalog:
         self._frame_indices: dict[Path, list[int]] = {}
         self._revisions: dict[Path, int] = {}
         self._revision: int = 0
+        self._sorted_seconds: list[float] = []
 
     def __len__(self) -> int:
         return len(self._results)
@@ -43,7 +44,12 @@ class ResultCatalog:
         return tuple(self._results)
 
     def record(
-        self, frame_key: FrameKey, result: FrameResult, signature: PromptSignature, media_stamp: MediaStamp
+        self,
+        frame_key: FrameKey,
+        result: FrameResult,
+        signature: PromptSignature,
+        media_stamp: MediaStamp,
+        inference_seconds: float | None = None,
     ) -> None:
         """
         Store the result of one picture, replacing an earlier one.
@@ -58,8 +64,15 @@ class ResultCatalog:
             What the classes queried, narrowed to the query kinds of the model.
         media_stamp : MediaStamp
             Stamp the media file had when the picture was read.
+        inference_seconds : float | None, optional
+            Time the model spent on the picture; ``None`` when it was not measured.
         """
-        self.restore(frame_key, StoredResult(result=result, signature=signature, media_stamp=media_stamp))
+        self.restore(
+            frame_key,
+            StoredResult(
+                result=result, signature=signature, media_stamp=media_stamp, inference_seconds=inference_seconds
+            ),
+        )
 
     def restore(self, frame_key: FrameKey, stored: StoredResult) -> None:
         """
@@ -75,7 +88,25 @@ class ResultCatalog:
         if frame_key not in self._results and frame_key.frame_index is not None:
             bisect.insort(self._frame_indices.setdefault(frame_key.path, []), frame_key.frame_index)
         self._mark_changed(frame_key.path)
+        self._forget_seconds(self._results.get(frame_key))
         self._results[frame_key] = stored
+        if stored.inference_seconds is not None:
+            bisect.insort(self._sorted_seconds, stored.inference_seconds)
+
+    @property
+    def median_inference_seconds(self) -> float | None:
+        """
+        Typical time the model spent on a picture, which the slow first pictures after loading do not distort.
+
+        Returns
+        -------
+        float | None
+            Median over the stored pictures whose time was recorded; ``None`` when there is none.
+        """
+        count: int = len(self._sorted_seconds)
+        if count == 0:
+            return None
+        return (self._sorted_seconds[(count - 1) // 2] + self._sorted_seconds[count // 2]) / 2
 
     def revision_of(self, path: Path) -> int:
         """
@@ -288,8 +319,10 @@ class ResultCatalog:
         frame_key : FrameKey
             Picture to forget; nothing happens if it is not stored.
         """
-        if self._results.pop(frame_key, None) is None:
+        removed: StoredResult | None = self._results.pop(frame_key, None)
+        if removed is None:
             return
+        self._forget_seconds(removed)
         self._mark_changed(frame_key.path)
         if frame_key.frame_index is None:
             return
@@ -299,6 +332,10 @@ class ResultCatalog:
             indices.pop(position)
         if not indices:
             self._frame_indices.pop(frame_key.path, None)
+
+    def _forget_seconds(self, stored: StoredResult | None) -> None:
+        if stored is not None and stored.inference_seconds is not None:
+            self._sorted_seconds.pop(bisect.bisect_left(self._sorted_seconds, stored.inference_seconds))
 
     def _mark_changed(self, path: Path) -> None:
         self._revisions[path] = self._revisions.get(path, 0) + 1

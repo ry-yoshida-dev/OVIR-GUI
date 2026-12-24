@@ -79,6 +79,13 @@ class TestMediaList:
         assert self.working.current_key.path.name == "a.png"
         assert self.resume_count == 1
         assert self.notifier.status_message.startswith("Added 3 images")
+        assert self.notifier.warning is None
+
+    def test_unreadable_file_is_warned_about(self) -> None:
+        _ = (self.media_directory / "broken.mp4").write_bytes(b"no video")
+        self._open_all()
+        assert self.notifier.warning is not None
+        assert "could not open broken.mp4" in self.notifier.warning.text
 
     def test_waiter_runs_at_once_when_nothing_is_opening(self) -> None:
         calls: list[str] = []
@@ -104,6 +111,7 @@ class TestMediaList:
         assert self.working.media == {}
         assert calls == ["done"]
         assert "task changed" in self.notifier.status_message
+        assert self.notifier.warning is self.notifier.status
 
     def test_already_open_files_are_not_added_again(self) -> None:
         self._open_all()

@@ -209,11 +209,13 @@ class TestStoreRoundTrips:
             (QueriedClass(name="car", phrases=frozenset({"car", "suv"}), reference_boxes=frozenset()),)
         )
         library: ResultLibrary = ResultLibrary()
-        library.record(profile, FrameKey(image_path), result, signature, MediaStamp.of(image_path))
+        library.record(profile, FrameKey(image_path), result, signature, MediaStamp.of(image_path), 0.25)
         library.catalog_of(profile).set_accepted(FrameKey(image_path), [1], False)
         store: ResultsStore = ResultsStore(tmp_path / "data")
         store.write(store.snapshot(library))
-        assert self._converted(ResultsStore(tmp_path / "data").load()) == self._converted(library)
+        loaded: ResultLibrary = ResultsStore(tmp_path / "data").load()
+        assert self._converted(loaded) == self._converted(library)
+        assert loaded.catalog_of(profile).median_inference_seconds == 0.25
         assert not any(path.name.endswith(".partial") for path in store.path.rglob("*"))
 
     def test_results_of_unreachable_media_survive_a_save(self, tmp_path: Path) -> None:

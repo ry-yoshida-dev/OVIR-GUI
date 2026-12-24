@@ -424,6 +424,7 @@ class ResultReadModel:
             recognized_frame_count=sum(coverage.stored_count for coverage in coverages),
             outdated_count=sum(coverage.outdated_count for coverage in coverages),
             finding_count=sum(map(finding_count_of, self._working.media)),
+            median_inference_seconds=catalog.median_inference_seconds,
         )
 
     def _coverage_counter(self, profile: ModelProfile, catalog: ResultCatalog) -> Callable[[MediaItem], FileCoverage]:

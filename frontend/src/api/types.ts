@@ -254,6 +254,8 @@ export interface Profile {
   readonly recognized_frame_count: number;
   readonly outdated_count: number;
   readonly finding_count: number;
+  /** Typical time the model spent on a picture; null when no stored result tells it. */
+  readonly median_inference_seconds: number | null;
 }
 
 export interface ReferenceEntry {
@@ -334,7 +336,15 @@ export interface ExportActivity {
   readonly is_cancelling: boolean;
 }
 
+/** Numbered message of the server; a warning stays until the user dismisses it. */
+export interface StatusMessage {
+  readonly message: string;
+  readonly serial: number;
+  readonly is_warning: boolean;
+}
+
 export interface ExportSummary {
+  readonly media: MediaKindValue;
   readonly format_name: string;
   readonly output_directory: string;
   readonly picture_count: number;
@@ -412,10 +422,11 @@ export interface WorkspaceState {
   readonly label_mode: LabelModeState | null;
   readonly standard_minimum: number;
   readonly standard_overlap_threshold: number;
-  readonly status: { readonly message: string; readonly serial: number };
+  readonly status: StatusMessage;
+  /** Latest warning the user has not dismissed. */
+  readonly warning: StatusMessage | null;
   readonly activity: string;
   readonly export_progress: ExportActivity | null;
-  readonly summary: string;
   readonly progress: Progress | null;
   readonly background_progress: Progress | null;
   readonly is_busy: boolean;

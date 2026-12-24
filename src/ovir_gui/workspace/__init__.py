@@ -25,6 +25,7 @@ from .messages.action_status import ActionStatus
 from .messages.notice import Notice
 from .messages.notice_level import NoticeLevel
 from .messages.observer import WorkspaceObserver
+from .messages.status_message import StatusMessage
 from .messages.status_notifier import StatusNotifier
 from .messages.topic import WorkspaceTopic
 from .open_media.addition import OpenedMedia
@@ -89,6 +90,7 @@ __all__ = [
     "SavedClassSets",
     "ScheduledCall",
     "SessionMapper",
+    "StatusMessage",
     "StatusNotifier",
     "TaskScheduler",
     "TextTemplateLibrary",

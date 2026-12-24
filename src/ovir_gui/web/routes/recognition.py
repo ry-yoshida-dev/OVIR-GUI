@@ -40,6 +40,7 @@ from ..request_bodies.recognition.review.suppression import SuppressionBody
 from ..request_bodies.recognition.review.table import TableBody
 from ..request_bodies.recognition.review.thresholds import ThresholdsBody
 from ..request_bodies.recognition.run_all import RunAllBody
+from ..request_bodies.recognition.warning import WarningBody
 
 
 class RecognitionRoutes:
@@ -78,6 +79,11 @@ class RecognitionRoutes:
         @router.get("/state")
         async def state(media_since: str | None = None) -> JsonResponse:
             return JsonResponse(await context.page_state.state(context.workspace, media_since))
+
+        @router.post("/warning/dismiss")
+        async def dismiss_warning(body: WarningBody) -> JsonObject:
+            context.workspace.notifier.dismiss_warning(body.serial)
+            return {}
 
         @router.get("/results")
         async def results(since: str | None = None) -> JsonResponse:

@@ -394,7 +394,7 @@ export function ExportDialog({
                 />
                 <button onClick={() => setIsBrowsing(true)}>Browse…</button>
                 <InfoTip label="Where files are written">
-                  Files are written on the server; download them as a ZIP from the status bar afterwards. Formats
+                  Files are written on the server; download them as a ZIP beside the Export button afterwards. Formats
                   that refer to image files save video frames as JPEG under <span className="snippet">frames/</span>.
                 </InfoTip>
               </div>

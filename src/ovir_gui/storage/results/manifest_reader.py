@@ -202,6 +202,7 @@ class ResultsManifestReader:
             )
             if result.class_scores and version < self.CLASS_INDEXED_VERSION:
                 rejected = self._class_indexed(result, rejected)
+            seconds: JsonValue = frame_entry.get("seconds")
             read.append(
                 (
                     frame_key,
@@ -210,6 +211,7 @@ class ResultsManifestReader:
                         signature=signatures[signature_index],
                         media_stamp=recorded.stamp,
                         rejected_indices=rejected,
+                        inference_seconds=None if seconds is None else JsonFields.number_of(seconds, "seconds"),
                     ),
                 )
             )

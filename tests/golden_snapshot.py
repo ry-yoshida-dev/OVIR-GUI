@@ -1,6 +1,5 @@
 import json
 import os
-import re
 from pathlib import Path
 from typing import ClassVar
 
@@ -11,7 +10,7 @@ class GoldenSnapshot:
     """
     JSON documents compared with files recorded from a known-good run, under ``tests/golden``.
 
-    Temporary paths, preview versions, export timestamps, machine-dependent device support and timings are replaced
+    Temporary paths, preview versions, export timestamps, and machine-dependent device support are replaced
     by placeholders before comparing, and Windows separators in temporary paths by ``/``. Set
     ``OVIR_GUI_UPDATE_GOLDEN=1`` to record the documents again.
     """
@@ -21,7 +20,6 @@ class GoldenSnapshot:
     VOLATILE_KEYS: ClassVar[frozenset[str]] = frozenset(
         {"version", "revision", "media_revision", "default_directory", "devices", "precisions", "is_installed"}
     )
-    TIMING_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r"\d+ ms/picture")
 
     def __init__(self, temporary_directory: Path) -> None:
         """
@@ -60,7 +58,7 @@ class GoldenSnapshot:
                 replaced: str = document.replace(self._temporary_text, "<tmp>")
                 if replaced != document:
                     replaced = replaced.replace("\\", "/")
-                return self.TIMING_PATTERN.sub("<ms> ms/picture", replaced)
+                return replaced
             case _:
                 return document
 

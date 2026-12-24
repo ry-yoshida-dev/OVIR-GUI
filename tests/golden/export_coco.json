@@ -160,6 +160,7 @@
     "file_count": 1,
     "finding_count": 8,
     "format_name": "MS COCO boxes (JSON)",
+    "media": "image",
     "output_directory": "<tmp>/export_coco",
     "picture_count": 2
   }

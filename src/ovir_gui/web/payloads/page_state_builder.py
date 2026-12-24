@@ -10,7 +10,7 @@ from ...prompting import FramePrompt, ObjectMark, PicturePrompts
 from ...results import LabelMode, RecognitionTask
 from ...review import DuplicateSuppression
 from ...storage import ClassThresholdStore
-from ...workspace import ExportActivity, MediaStatus, RunProgress, Workspace
+from ...workspace import ExportActivity, ExportCoordinator, MediaStatus, RunProgress, StatusMessage, Workspace
 from ..previews.cache import PicturePreviewCache
 from ..previews.file_versions import FileVersions
 from ..previews.picture_info import PictureInfo
@@ -89,6 +89,7 @@ class PageStateBuilder:
         background_key: FrameKey | None = workspace.jobs.background_key
         compared: ModelProfile | None = workspace.compared_profile
         shown: ModelProfile | None = workspace.shown_profile
+        warning: StatusMessage | None = workspace.notifier.warning
         self._media_entries.update(
             [
                 (str(item.path), self._media_entry(item, statuses[item.path], versions.get(item.path)))
@@ -117,10 +118,10 @@ class PageStateBuilder:
             "standard_minimum": ClassThresholdStore.default_minimum_of(workspace.task),
             "standard_overlap_threshold": DuplicateSuppression.DEFAULT_OVERLAP_THRESHOLD,
             "label_mode": self._label_mode(workspace),
-            "status": {"message": workspace.notifier.status_message, "serial": workspace.notifier.status_serial},
+            "status": self._status_message(workspace.notifier.status),
+            "warning": None if warning is None else self._status_message(warning),
             "activity": workspace.notifier.activity_message,
             "export_progress": self._export_activity(workspace.exports.activity),
-            "summary": workspace.summary,
             "progress": self._progress(workspace.progress),
             "background_progress": self._progress(workspace.jobs.background_progress),
             "is_busy": workspace.is_busy,
@@ -141,7 +142,7 @@ class PageStateBuilder:
                 "access_repository": workspace.jobs.access_repository,
             },
             "sampling": {"frame_step": workspace.sampling.frame_step},
-            "last_export": self._export_report(workspace.exports.last_export),
+            "last_export": self._export_report(workspace.exports),
             "upload_directory": str(workspace.upload_directory),
             "accepted_suffixes": list(MediaKind.accepted_suffixes()),
             "image_suffixes": [*sorted(MediaKind.IMAGE.suffixes)],
@@ -297,10 +298,17 @@ class PageStateBuilder:
         }
 
     @staticmethod
-    def _export_report(report: ExportReport | None) -> JsonValue:
-        if report is None:
+    def _status_message(message: StatusMessage) -> JsonObject:
+        return {"message": message.text, "serial": message.serial, "is_warning": message.is_warning}
+
+    @staticmethod
+    def _export_report(exports: ExportCoordinator) -> JsonValue:
+        report: ExportReport | None = exports.last_export
+        media_kind: MediaKind | None = exports.last_export_media_kind
+        if report is None or media_kind is None:
             return None
         return {
+            "media": media_kind.value,
             "format_name": report.format_name,
             "output_directory": str(report.output_directory),
             "picture_count": report.picture_count,

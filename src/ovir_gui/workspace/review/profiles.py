@@ -290,5 +290,4 @@ class ResultProfiles:
         self._working.shown_profile = profile
         if self._working.compared_profile == profile:
             self._working.compared_profile = None
-        self._working.summary = ""
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)

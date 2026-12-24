@@ -36,21 +36,3 @@ class RecognitionTask(Enum):
                 return "Detection"
             case RecognitionTask.SEGMENTATION:
                 return "Segmentation"
-
-    @property
-    def finding_noun(self) -> str:
-        """
-        What one finding of the task is called.
-
-        Returns
-        -------
-        str
-            ``"prediction"``, ``"detection"`` or ``"instance"``.
-        """
-        match self:
-            case RecognitionTask.CLASSIFICATION:
-                return "prediction"
-            case RecognitionTask.DETECTION:
-                return "detection"
-            case RecognitionTask.SEGMENTATION:
-                return "instance"
