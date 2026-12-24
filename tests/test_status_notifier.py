@@ -13,6 +13,11 @@ class TestStatusNotifier:
         assert notifier.warning is not None
         assert notifier.warning.text == "GPU memory ran out."
 
+    def test_value_a_file_cannot_hold_is_reported_like_a_failed_write(self) -> None:
+        notifier: StatusNotifier = StatusNotifier()
+        notifier.save_reporting_failure(lambda: self._encode("\udc89"), "Could not save the session")
+        assert notifier.status_message == "Could not save the session."
+
     def test_only_the_named_warning_is_dismissed(self) -> None:
         notifier: StatusNotifier = StatusNotifier()
         notifier.inform("First.", is_warning=True)
@@ -23,3 +28,7 @@ class TestStatusNotifier:
         assert notifier.warning.text == "Second."
         notifier.dismiss_warning(notifier.warning.serial)
         assert notifier.warning is None
+
+    @staticmethod
+    def _encode(text: str) -> None:
+        _ = text.encode("utf-8")

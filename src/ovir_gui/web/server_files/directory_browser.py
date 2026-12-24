@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from ...data_types import JsonObject, JsonValue
-from ...media import MediaKind
+from ...media import MediaCollection, MediaKind
 from .server_folders import ServerFolders
 
 
@@ -12,7 +12,7 @@ class DirectoryBrowser:
 
     The browser cannot see the file system of the server, e.g. of a remote machine reached over SSH, so the user
     picks server paths from these listings. Hidden entries are left out, and so are the parent and the shortcuts outside
-    the folders the browser may use.
+    the folders the browser may use. Entries whose name is not valid Unicode cannot be sent and are only counted.
     """
 
     HIDDEN_PREFIX: ClassVar[str] = "."
@@ -43,7 +43,8 @@ class DirectoryBrowser:
         Returns
         -------
         JsonObject
-            Absolute path, parent, sorted directory names, sorted files with their kind, and the shortcuts.
+            Absolute path, parent, sorted directory names, sorted files with their kind, the number of folders and
+            files left out as their name is not valid Unicode, and the shortcuts.
 
         Raises
         ------
@@ -60,15 +61,23 @@ class DirectoryBrowser:
             raise NotADirectoryError(f"Not a directory: {resolved}")
         directory_names: list[str] = []
         files: list[tuple[str, MediaKind]] = []
+        unnameable_count: int = 0
         for entry in resolved.iterdir():
             if entry.name.startswith(self.HIDDEN_PREFIX):
                 continue
             if entry.is_dir():
-                directory_names.append(entry.name)
+                if MediaCollection.is_nameable(entry):
+                    directory_names.append(entry.name)
+                else:
+                    unnameable_count += 1
             elif entry.is_file():
                 kind: MediaKind | None = MediaKind.of_path(entry)
-                if kind is not None:
+                if kind is None:
+                    continue
+                if MediaCollection.is_nameable(entry):
                     files.append((entry.name, kind))
+                else:
+                    unnameable_count += 1
         shortcuts: list[JsonValue] = [
             {"name": name, "path": str(path.resolve())}
             for name, path in self._shortcuts.items()
@@ -88,5 +97,6 @@ class DirectoryBrowser:
             ),
             "directories": sorted_directory_names,
             "files": sorted_files,
+            "unnameable_count": unnameable_count,
             "shortcuts": shortcuts,
         }

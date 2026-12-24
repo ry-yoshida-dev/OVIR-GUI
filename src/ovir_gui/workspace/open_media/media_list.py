@@ -331,7 +331,7 @@ class MediaList:
 
     @staticmethod
     def _is_any_left_out(opened: OpenedMedia) -> bool:
-        return opened.missing_count > 0 or bool(opened.unreadable)
+        return opened.missing_count > 0 or bool(opened.unreadable) or opened.collection.unnameable_count > 0
 
     @staticmethod
     def _unreadable_note(opened: OpenedMedia) -> str:

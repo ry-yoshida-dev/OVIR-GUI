@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import cv2
@@ -6,6 +7,7 @@ import pytest
 from manual_task_scheduler import ManualTaskScheduler
 
 from ovir_gui.inference import DeviceAvailability, LicenseConsent, ModelSelector, PresetCatalog
+from ovir_gui.media import MediaCollection
 from ovir_gui.results import RecognitionTask
 from ovir_gui.workspace import (
     MediaList,
@@ -86,6 +88,17 @@ class TestMediaList:
         self._open_all()
         assert self.notifier.warning is not None
         assert "could not open broken.mp4" in self.notifier.warning.text
+
+    def test_file_whose_name_is_not_unicode_is_left_out_with_a_warning(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        assert not MediaCollection.is_nameable(self.media_directory / os.fsdecode(b"\x89\xe6.png"))
+        assert MediaCollection.is_nameable(self.media_directory / "道.png")
+        # Only Linux lets such a file be created, so another one is declared to be one.
+        _ = cv2.imwrite(str(self.media_directory / "refused.png"), np.zeros((8, 8, 3), dtype=np.uint8))
+        monkeypatch.setattr(MediaCollection, "is_nameable", lambda path: path.name != "refused.png")
+        self._open_all()
+        assert [path.name for path in self.working.media] == ["a.png", "b.png", "c.png"]
+        assert self.notifier.warning is not None
+        assert "1 file skipped, as the name is not valid UTF-8" in self.notifier.warning.text
 
     def test_waiter_runs_at_once_when_nothing_is_opening(self) -> None:
         calls: list[str] = []

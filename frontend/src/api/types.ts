@@ -726,6 +726,8 @@ export interface DirectoryListing {
   readonly parent: string | null;
   readonly directories: readonly string[];
   readonly files: readonly { readonly name: string; readonly kind: MediaKindValue }[];
+  /** Folders and files left out, as their names are not valid Unicode. */
+  readonly unnameable_count: number;
   readonly shortcuts: readonly { readonly name: string; readonly path: string }[];
 }
 

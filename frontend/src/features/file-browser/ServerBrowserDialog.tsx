@@ -192,6 +192,12 @@ export function ServerBrowserDialog({
             <div className="list-item faint">Empty folder</div>
           )}
         </div>
+        {listing !== null && listing.unnameable_count > 0 && (
+          <div className="hint">
+            {listing.unnameable_count === 1 ? "1 entry is" : `${listing.unnameable_count} entries are`} left out, as the name is not valid UTF-8.
+            Rename to open.
+          </div>
+        )}
         <div className="hint">
           {isMultiple
             ? `Browse the server's file system. Open a whole folder, or select ${mode === "media" ? "images and videos" : "images"} (${commandKeyText()}-click for several).`

@@ -10,6 +10,7 @@ from PIL import Image
 from ovir_gui.cli import CommandLine, LaunchOptions, RunOptions
 from ovir_gui.data_types import JsonObject
 from ovir_gui.inference import DeviceAvailability, ModelSelector, PresetCatalog
+from ovir_gui.media import MediaCollection
 from ovir_gui.web import EmbeddingPolicy, WebApplication, WebLauncher
 from ovir_gui.web.server_files.directory_browser import DirectoryBrowser
 from ovir_gui.web.server_files.server_folders import ServerFolders
@@ -60,6 +61,19 @@ class TestServerFolders:
         assert browser.listing_of(root / "field")["parent"] == str(root.resolve())
         with pytest.raises(PermissionError):
             _ = browser.listing_of(tmp_path / "private")
+
+    def test_entries_whose_name_is_not_unicode_are_only_counted(
+        self, tmp_path: Path, root: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        for name in ("good.png", "refused.png", "refused.txt"):
+            _ = (root / name).write_bytes(b"")
+        (root / "refused").mkdir()
+        # Only Linux lets names that are not Unicode be created, so some are declared to be such.
+        monkeypatch.setattr(MediaCollection, "is_nameable", lambda path: not path.name.startswith("refused"))
+        listing: JsonObject = DirectoryBrowser(ServerFolders(tmp_path), {}).listing_of(root)
+        assert listing["directories"] == ["field"]
+        assert listing["files"] == [{"name": "good.png", "kind": "image"}]
+        assert listing["unnameable_count"] == 2
 
 
 class TestRootFolderRequests:

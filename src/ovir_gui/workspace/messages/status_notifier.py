@@ -187,11 +187,11 @@ class StatusNotifier:
         Parameters
         ----------
         save : Callable[[], None]
-            Writes the file; may raise ``OSError``.
+            Writes the file; may raise ``OSError``, or ``ValueError`` for a value the file cannot hold.
         failure_text : str
             Title of the notice posted on failure, whose message is the error.
         """
         try:
             save()
-        except OSError as error:
+        except (OSError, ValueError) as error:
             self.alert(failure_text, str(error))

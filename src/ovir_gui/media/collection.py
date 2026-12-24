@@ -21,12 +21,15 @@ class MediaCollection:
         Given paths that are neither directories nor supported files.
     unreadable_folder_count : int
         Given directories whose contents could not be listed, e.g. for lack of permission.
+    unnameable_count : int
+        Files left out because their path is not valid Unicode, so it can be neither shown nor saved.
     """
 
     media_paths: tuple[Path, ...]
     duplicate_count: int
     unsupported_count: int
     unreadable_folder_count: int = 0
+    unnameable_count: int = 0
 
     @classmethod
     def gather(cls, candidate_paths: Iterable[Path], known_paths: Collection[Path]) -> "MediaCollection":
@@ -52,6 +55,7 @@ class MediaCollection:
         duplicate_count: int = 0
         unsupported_count: int = 0
         unreadable_folder_count: int = 0
+        unnameable_count: int = 0
         for candidate_path in candidate_paths:
             found_paths: list[Path]
             if candidate_path.is_dir():
@@ -70,6 +74,9 @@ class MediaCollection:
                 continue
             for found_path in found_paths:
                 resolved_path: Path = found_path.resolve()
+                if not cls.is_nameable(resolved_path):
+                    unnameable_count += 1
+                    continue
                 if resolved_path in seen_paths:
                     duplicate_count += 1
                     continue
@@ -80,7 +87,32 @@ class MediaCollection:
             duplicate_count=duplicate_count,
             unsupported_count=unsupported_count,
             unreadable_folder_count=unreadable_folder_count,
+            unnameable_count=unnameable_count,
         )
+
+    @staticmethod
+    def is_nameable(path: Path) -> bool:
+        """
+        Whether a path is valid Unicode, so that it can be sent to the browser and saved.
+
+        File systems of Linux allow any bytes in names, e.g. those of files unpacked from an old Windows archive; Python
+        keeps bytes that are not UTF-8 as lone surrogates, which no JSON document can hold.
+
+        Parameters
+        ----------
+        path : Path
+            Path as read from the file system.
+
+        Returns
+        -------
+        bool
+            False when the path holds a lone surrogate.
+        """
+        try:
+            _ = str(path).encode("utf-8")
+        except UnicodeEncodeError:
+            return False
+        return True
 
     def describe(self, headline: str) -> str:
         """
@@ -94,7 +126,7 @@ class MediaCollection:
         Returns
         -------
         str
-            ``headline`` followed by the duplicate, unsupported and unreadable folder counts in parentheses, if any.
+            ``headline`` followed by the counts of the paths that added nothing in parentheses, if any.
         """
         notes: list[str] = []
         if self.duplicate_count:
@@ -103,4 +135,7 @@ class MediaCollection:
             notes.append(f"{self.unsupported_count} unsupported skipped")
         if self.unreadable_folder_count:
             notes.append(f"{CountedNoun('folder').of(self.unreadable_folder_count)} could not be read")
+        if self.unnameable_count:
+            files: str = CountedNoun("file").of(self.unnameable_count)
+            notes.append(f"{files} skipped, as the name is not valid UTF-8")
         return f"{headline} ({', '.join(notes)})." if notes else f"{headline}."

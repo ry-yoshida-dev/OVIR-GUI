@@ -607,6 +607,7 @@ export const isDirectoryListing = objectOf<Api.DirectoryListing>({
   parent: isNullableString,
   directories: isStrings,
   files: arrayOf(objectOf({ name: isString, kind: isMediaKind })),
+  unnameable_count: isNumber,
   shortcuts: arrayOf(objectOf({ name: isString, path: isString })),
 });
 
