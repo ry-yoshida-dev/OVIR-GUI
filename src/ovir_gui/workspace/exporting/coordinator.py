@@ -5,6 +5,7 @@ from pathlib import Path
 
 from ...export import (
     ExportCancelled,
+    ExportFailed,
     ExportItem,
     ExportProgress,
     ExportReport,
@@ -374,8 +375,15 @@ class ExportCoordinator:
         if isinstance(error, ExportCancelled):
             self._notifier.inform(self._cancelled_message(error))
         else:
-            self._notifier.alert("Export failed", str(error))
+            self._notifier.alert("Export failed", self._failed_message(error))
         on_ended()
+
+    @staticmethod
+    def _failed_message(error: Exception) -> str:
+        if not isinstance(error, ExportFailed) or error.replaced_count == 0:
+            return str(error)
+        files: str = CountedNoun("file").of(error.replaced_count)
+        return f"{error}\n{files} of an earlier export had already been replaced and cannot be restored."
 
     @staticmethod
     def _cancelled_message(cancelled: ExportCancelled) -> str:

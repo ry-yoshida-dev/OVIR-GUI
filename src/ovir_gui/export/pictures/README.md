@@ -13,4 +13,4 @@ The pictures an export writes: each exported picture, which of its findings are 
 | [item.py](./item.py) | `ExportItem` describes one picture as it is exported. |
 | [names.py](./names.py) | `PictureNames` gives every exported picture a name unique in the export. |
 | [selection.py](./selection.py) | `ExportSelection` holds which stored findings of a picture are exported. |
-| [targets.py](./targets.py) | `ExportTargets` reserves the files an export writes, never the same twice and never an open media file. |
+| [targets.py](./targets.py) | `ExportTargets` reserves the files an export writes, never the same twice and never an open media file, and replaces an earlier file only once the new one is complete. |

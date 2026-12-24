@@ -91,7 +91,7 @@ class MaskAnnotationWriter:
         directory.mkdir(parents=True, exist_ok=True)
         match self._annotation_format:
             case AnnotationFormat.COCO:
-                return self._write_coco(located, all_class_names, directory)
+                return self._write_coco(located, all_class_names, pictures.targets, directory)
             case AnnotationFormat.YOLO:
                 return self._write_yolo(located, all_class_names, pictures.targets, directory)
             case AnnotationFormat.LABELME:
@@ -109,20 +109,27 @@ class MaskAnnotationWriter:
         writer: YoloWriter = YoloWriter(
             is_confidence_included=self._is_confidence_included, polygonizer=CroppedMaskPolygonizer()
         )
-        written: dict[Path, None] = {}
+        class_path: Path = writer.class_list_file.path(directory)
+        written: list[Path] = []
         for picture_path, item in located:
             self._progress.check()
             image: ImageAnnotation = self._image(picture_path, item)
             dataset: AnnotationDataset = AnnotationDataset(images=(image,), class_names=class_names)
-            label_path: Path = targets.announce(writer.label_path(image, directory))
-            _ = targets.announce(writer.class_list_file.path(directory))
-            # Checks the names and writes the class list; the lines of the instances follow one by one.
-            written.update(dict.fromkeys(writer.write(dataset, directory)))
-            with label_path.open("w", encoding="utf-8", newline="\n") as label_file:
+            label_path: Path = writer.label_path(image, directory)
+            if label_path.name.casefold() == class_path.name.casefold():
+                raise ValueError(f"the labels of {picture_path.name} would replace {class_path.name}.")
+            with (
+                targets.writing(label_path) as partial,
+                partial.open("w", encoding="utf-8", newline="\n") as label_file,
+            ):
                 for instance in self._instances(item):
                     single: ImageAnnotation = replace(image, instances=(instance,))
                     label_file.writelines(f"{line}\n" for line in writer.build_lines(single, dataset))
-        return tuple(written)
+            written.append(label_path)
+        class_paths: tuple[Path, ...] = targets.write_together(
+            directory, lambda folder: (writer.class_list_file.write(class_names, folder),)
+        )
+        return (*written, *class_paths)
 
     def _write_labelme(
         self, located: Sequence[tuple[Path, ExportItem]], targets: ExportTargets, directory: Path
@@ -141,13 +148,18 @@ class MaskAnnotationWriter:
                         shape["group_id"] = index
                     shapes.append(shape)
             document["shapes"] = shapes
-            target: Path = targets.announce(writer.label_path(image, directory))
-            target.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+            target: Path = writer.label_path(image, directory)
+            with targets.writing(target) as partial:
+                partial.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
             written[target] = None
         return tuple(written)
 
     def _write_coco(
-        self, located: Sequence[tuple[Path, ExportItem]], class_names: tuple[str, ...], directory: Path
+        self,
+        located: Sequence[tuple[Path, ExportItem]],
+        class_names: tuple[str, ...],
+        targets: ExportTargets,
+        directory: Path,
     ) -> tuple[Path, ...]:
         writer: CocoWriter = CocoWriter(
             is_confidence_included=self._is_confidence_included, polygonizer=CroppedMaskPolygonizer()
@@ -175,7 +187,8 @@ class MaskAnnotationWriter:
                     annotations.append(annotation)
         merged: dict[str, JsonValue] = {"images": images, "annotations": annotations, "categories": categories}
         target: Path = directory / writer.file_name
-        target.write_text(json.dumps(merged, ensure_ascii=False), encoding="utf-8")
+        with targets.writing(target) as partial:
+            partial.write_text(json.dumps(merged, ensure_ascii=False), encoding="utf-8")
         return (target,)
 
     @staticmethod

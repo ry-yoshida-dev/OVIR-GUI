@@ -143,16 +143,16 @@ class PictureFiles:
         self._progress.begin("Copying", len(copied) + len(frames))
         for frame_key, target in copied:
             if frame_key.path.is_file():
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(frame_key.path, target)
+                with self._targets.writing(target) as partial:
+                    shutil.copyfile(frame_key.path, partial)
                 self._written_paths.append(target)
             else:
                 self.skip(frame_key)
             self._progress.advance()
         for frame_key, picture in self._loaded(frames):
             frame_target: Path = self._paths[frame_key]
-            frame_target.parent.mkdir(parents=True, exist_ok=True)
-            picture.save(frame_target, quality=self.JPEG_QUALITY)
+            with self._targets.writing(frame_target) as partial:
+                picture.save(partial, quality=self.JPEG_QUALITY)
             self._written_paths.append(frame_target)
 
     def skip_missing(self) -> None:

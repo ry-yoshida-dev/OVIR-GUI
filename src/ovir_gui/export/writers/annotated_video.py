@@ -3,6 +3,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import ClassVar
 
+import cv2
 import numpy as np
 from PIL import Image
 from video_handler import OpenCVVideoWriter, OpenCVWriteOptions, VideoCodec, VideoWriteParameters
@@ -66,6 +67,8 @@ class AnnotatedVideoWriter:
 
         Raises
         ------
+        OSError
+            If a video cannot be written.
         ExportCancelled
             If the export was cancelled meanwhile.
         """
@@ -87,12 +90,13 @@ class AnnotatedVideoWriter:
                 for item in frame_items.values():
                     pictures.skip(item.frame_key)
                 continue
-            target_directory.mkdir(parents=True, exist_ok=True)
             target: Path = pictures.targets.claim(target_directory / f"{pictures.names.stem_of(path)}_annotated.mp4")
-            written.append(self._write_video(media_item, frame_items, target))
+            with pictures.targets.writing(target) as partial:
+                self._write_video(media_item, frame_items, partial)
+            written.append(target)
         return tuple(written)
 
-    def _write_video(self, media_item: MediaItem, frame_items: dict[int, ExportItem], target: Path) -> Path:
+    def _write_video(self, media_item: MediaItem, frame_items: dict[int, ExportItem], target: Path) -> None:
         frame_indices: list[int] = sorted(frame_items)
         reader: VideoFrameReader = VideoFrameReader(media_item.path, media_item.video_info)
         with OpenCVVideoWriter(
@@ -108,4 +112,13 @@ class AnnotatedVideoWriter:
                     annotated = self._renderer.render(picture, item.result, item.labels)
                 writer.write(np.ascontiguousarray(np.asarray(annotated, dtype=np.uint8)[:, :, ::-1]))
                 self._progress.advance()
-        return target
+        # OpenCV reports no failed write, such as one on a full disk; the finished file then lacks its frames.
+        capture: cv2.VideoCapture = cv2.VideoCapture(str(target))
+        try:
+            readable_count: int = int(capture.get(cv2.CAP_PROP_FRAME_COUNT)) if capture.isOpened() else 0
+        finally:
+            capture.release()
+        if readable_count < max(1, writer.written_frame_count):
+            raise OSError(
+                f"The annotated video of {media_item.path.name} could not be written completely; the disk may be full."
+            )

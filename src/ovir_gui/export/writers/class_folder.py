@@ -67,7 +67,7 @@ class ClassFolderWriter:
             for folder_name in dict.fromkeys(folder_names):
                 self._progress.check()
                 target: Path = pictures.targets.claim(directory / folder_name / source.name)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source, target)
+                with pictures.targets.writing(target) as partial:
+                    shutil.copyfile(source, partial)
                 written.append(target)
         return tuple(written)

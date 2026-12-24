@@ -95,10 +95,13 @@ class MaskImageWriter:
             name: str = pictures.names.name_of(item.frame_key)
             class_path: Path = pictures.targets.claim(mask_directory / f"{name}_classes.png")
             instance_path: Path = pictures.targets.claim(mask_directory / f"{name}_instances.png")
-            Image.fromarray(class_map, mode="L").save(class_path)
-            Image.fromarray(instance_map).save(instance_path)
+            with pictures.targets.writing(class_path) as partial:
+                Image.fromarray(class_map, mode="L").save(partial)
+            with pictures.targets.writing(instance_path) as partial:
+                Image.fromarray(instance_map).save(partial)
             written.extend((class_path, instance_path))
         classes_path: Path = directory / self.CLASSES_FILE_NAME
-        classes_path.write_text("".join(f"{name}\n" for name in names), encoding="utf-8")
+        with pictures.targets.writing(classes_path) as partial:
+            partial.write_text("".join(f"{name}\n" for name in names), encoding="utf-8")
         written.append(classes_path)
         return tuple(written)

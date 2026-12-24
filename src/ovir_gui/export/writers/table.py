@@ -8,6 +8,7 @@ from ...data_types import JsonValue
 from ...results import RecognitionTask
 from ..finding_cells import FindingCells
 from ..pictures.item import ExportItem
+from ..pictures.targets import ExportTargets
 from ..progress import ExportProgress
 
 
@@ -39,7 +40,12 @@ class TableExportWriter:
         self._progress: ExportProgress = progress or ExportProgress()
 
     def write_csv(
-        self, items: Sequence[ExportItem], task: RecognitionTask, class_names: Sequence[str], directory: Path
+        self,
+        items: Sequence[ExportItem],
+        task: RecognitionTask,
+        class_names: Sequence[str],
+        targets: ExportTargets,
+        directory: Path,
     ) -> Path:
         """
         Write the table.
@@ -52,6 +58,8 @@ class TableExportWriter:
             Task of the results.
         class_names : Sequence[str]
             Classes in column order for classification; classes only the results report follow.
+        targets : ExportTargets
+            Files of the export.
         directory : Path
             Output directory.
 
@@ -72,12 +80,17 @@ class TableExportWriter:
             else self._instance_rows(items)
         )
         target: Path = directory / self.CSV_NAME
-        with target.open("w", newline="", encoding="utf-8") as file:
+        with targets.writing(target) as partial, partial.open("w", newline="", encoding="utf-8") as file:
             csv.writer(file).writerows(rows)
         return target
 
     def write_json(
-        self, items: Sequence[ExportItem], task: RecognitionTask, class_names: Sequence[str], directory: Path
+        self,
+        items: Sequence[ExportItem],
+        task: RecognitionTask,
+        class_names: Sequence[str],
+        targets: ExportTargets,
+        directory: Path,
     ) -> Path:
         """
         Write the document.
@@ -90,6 +103,8 @@ class TableExportWriter:
             Task of the results.
         class_names : Sequence[str]
             Classes in id order; classes only the results report follow.
+        targets : ExportTargets
+            Files of the export.
         directory : Path
             Output directory.
 
@@ -149,7 +164,8 @@ class TableExportWriter:
             pictures.append(entry)
         document: dict[str, JsonValue] = {"task": task.value, "classes": list(classes), "pictures": pictures}
         target: Path = directory / self.JSON_NAME
-        target.write_text(self._indented(document), encoding="utf-8")
+        with targets.writing(target) as partial:
+            partial.write_text(self._indented(document), encoding="utf-8")
         return target
 
     def _indented(self, document: dict[str, JsonValue]) -> str:

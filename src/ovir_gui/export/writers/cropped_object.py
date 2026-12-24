@@ -86,11 +86,15 @@ class CroppedObjectWriter:
                 folder.mkdir(parents=True, exist_ok=True)
                 suffix: str = self._crop_options.image_format.suffix
                 target: Path = pictures.targets.claim(folder / f"{name}_{index + 1:03d}{suffix}")
-                self._crop_options.image_format.save(picture.crop(region.xyxy), target)
+                with pictures.targets.writing(target) as partial:
+                    self._crop_options.image_format.save(picture.crop(region.xyxy), partial)
                 written.append(target)
                 rows.append(self._row(target.relative_to(directory), item, index, region))
         table_path: Path = directory / self.TABLE_FILE_NAME
-        with table_path.open("w", encoding="utf-8", newline="") as table_file:
+        with (
+            pictures.targets.writing(table_path) as partial,
+            partial.open("w", encoding="utf-8", newline="") as table_file,
+        ):
             csv.writer(table_file).writerows([self.HEADER, *rows])
         written.append(table_path)
         return tuple(written)

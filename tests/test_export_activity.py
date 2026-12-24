@@ -6,6 +6,7 @@ from manual_task_scheduler import ManualTaskScheduler
 
 from ovir_gui.export import (
     ExportCancelled,
+    ExportFailed,
     ExportFormat,
     ExportOptions,
     ExportProgress,
@@ -114,6 +115,28 @@ class TestExportActivity:
         assert exports.activity is None
         assert notifier.status_message == (
             "Export cancelled; removed the 3 files it had written; 1 file it had already replaced cannot be restored."
+        )
+
+    def test_failure_tells_how_many_earlier_files_were_replaced(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def failed_write(exporter: ResultExporter, *arguments: object) -> ExportReport:
+            raise ExportFailed("No space left on device", replaced_count=2)
+
+        monkeypatch.setattr(ResultExporter, "write", failed_write)
+        observer: MagicMock = MagicMock()
+        notifier: StatusNotifier = StatusNotifier()
+        notifier.add_observer(observer)
+        scheduler: ManualTaskScheduler = ManualTaskScheduler()
+        self._coordinator(scheduler, notifier).write(
+            self.PROFILE,
+            ExportRequest(ExportOptions(ExportFormat.CSV, tmp_path), MediaKind.IMAGE, listed_indices={}),
+            lambda: None,
+        )
+        scheduler.run_blocking_work()
+        [call] = observer.on_notice.call_args_list
+        assert call.args[0].message == (
+            "No space left on device\n2 files of an earlier export had already been replaced and cannot be restored."
         )
 
     def test_steps_reach_the_views_while_writing(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

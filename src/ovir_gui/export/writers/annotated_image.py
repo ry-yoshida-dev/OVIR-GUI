@@ -47,6 +47,7 @@ class AnnotatedImageWriter:
         written: list[Path] = []
         for item, picture in pictures.loaded(items):
             target: Path = pictures.targets.claim(target_directory / f"{pictures.names.name_of(item.frame_key)}.jpg")
-            self._renderer.render(picture, item.result, item.labels).save(target, quality=self.JPEG_QUALITY)
+            with pictures.targets.writing(target) as partial:
+                self._renderer.render(picture, item.result, item.labels).save(partial, quality=self.JPEG_QUALITY)
             written.append(target)
         return tuple(written)

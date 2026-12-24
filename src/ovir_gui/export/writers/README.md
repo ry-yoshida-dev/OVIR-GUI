@@ -2,7 +2,7 @@
 
 ## Overview
 
-One writer per kind of output an export produces: annotation files in box, mask and classification formats, mask images, cropped objects, class folders, tables and annotated images and videos. `ResultExporter` picks the writers for the chosen format. A cancelled export stops them at the next picture; every file is announced to `ExportTargets` before it is written picture by picture, so it can be removed again.
+One writer per kind of output an export produces: annotation files in box, mask and classification formats, mask images, cropped objects, class folders, tables and annotated images and videos. `ResultExporter` picks the writers for the chosen format. A cancelled export stops them at the next picture; every file is written through `ExportTargets`, so an earlier one stays until the new one is complete and a stopped export can remove its own.
 
 ## Components
 

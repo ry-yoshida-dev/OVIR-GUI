@@ -1,5 +1,7 @@
+import errno
 import json
-from collections.abc import Sequence
+import os
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import cv2
@@ -7,11 +9,13 @@ import numpy as np
 import pytest
 from counted_cancel_progress import CountedCancelProgress
 from PIL import Image
+from video_handler import OpenCVVideoWriter
 
 from ovir_gui.data_types import ImageSize
 from ovir_gui.export import (
     CropOptions,
     ExportCancelled,
+    ExportFailed,
     ExportFormat,
     ExportItem,
     ExportOptions,
@@ -199,6 +203,66 @@ class TestExportPictures:
                 break
         # The start of the stage, every picture and the end of the export.
         assert cancelled_count >= len(keys) + 1
+
+    @pytest.mark.parametrize("export_format", list(ExportFormat))
+    def test_failed_export_removes_its_files_and_keeps_the_file_it_could_not_replace(
+        self, export_format: ExportFormat, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        keys: list[FrameKey] = [FrameKey(self._image(tmp_path / f"{index}.jpg")) for index in range(3)]
+        task: RecognitionTask = sorted(export_format.tasks, key=str)[-1]
+        complete: Path = tmp_path / "complete"
+        written: tuple[Path, ...] = self._export(keys, export_format, task, complete, is_annotated=True).written_paths
+        replace: Callable[[Path, Path], Path] = Path.replace
+        for number, failing in enumerate((written[0], written[len(written) // 2], written[-1])):
+            relative: Path = failing.relative_to(complete)
+            output: Path = tmp_path / f"out{number}"
+            earlier: Path = output / relative
+            earlier.parent.mkdir(parents=True)
+            _ = earlier.write_bytes(b"earlier export")
+
+            def replace_unless_full(source: Path, target: Path, failing: Path = earlier) -> Path:
+                if Path(target) == Path(os.path.realpath(failing)):
+                    raise OSError(errno.ENOSPC, "No space left on device", str(source))
+                return replace(source, target)
+
+            with monkeypatch.context() as patched:
+                patched.setattr(Path, "replace", replace_unless_full)
+                with pytest.raises(ExportFailed, match="No space left on device") as failed:
+                    _ = self._export(keys, export_format, task, output, is_annotated=True)
+            assert str(earlier) in str(failed.value)
+            assert failed.value.replaced_count == 0
+            assert self._contents(output) == {relative.as_posix(): b"earlier export"}
+
+    def test_symbolic_link_stays_while_its_file_is_replaced(self, tmp_path: Path) -> None:
+        output: Path = tmp_path / "out"
+        output.mkdir()
+        shared: Path = tmp_path / "shared.csv"
+        _ = shared.write_text("earlier", "utf-8")
+        link: Path = output / "results.csv"
+        try:
+            link.symlink_to(shared)
+        except OSError:
+            pytest.skip("links need a privilege here")
+        key: FrameKey = FrameKey(self._image(tmp_path / "a.jpg"))
+        _ = self._export([key], ExportFormat.CSV, RecognitionTask.DETECTION, output)
+        assert link.is_symlink()
+        assert "a.jpg" in shared.read_text("utf-8")
+
+    def test_annotated_video_cut_off_by_a_full_disk_is_reported(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        release: Callable[[OpenCVVideoWriter], None] = OpenCVVideoWriter.release
+
+        def release_cut_off(writer: OpenCVVideoWriter) -> None:
+            release(writer)
+            path: Path = Path(writer.output_path)
+            _ = path.write_bytes(path.read_bytes()[:100])
+
+        monkeypatch.setattr(OpenCVVideoWriter, "release", release_cut_off)
+        key: FrameKey = FrameKey(self._video(tmp_path / "clip.mp4"), 0)
+        with pytest.raises(ExportFailed, match=r"clip\.mp4 could not be written completely"):
+            _ = self._export([key], ExportFormat.CSV, RecognitionTask.DETECTION, tmp_path / "out", is_annotated=True)
+        assert not (tmp_path / "out").exists()
 
     def test_names_avoid_every_other_picture(self) -> None:
         keys: list[FrameKey] = [

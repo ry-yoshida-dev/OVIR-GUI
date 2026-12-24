@@ -1,3 +1,4 @@
+import csv
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -114,13 +115,24 @@ class LabelAnnotationWriter:
                 )
             )
         dataset: AnnotationDataset = AnnotationDataset.from_images(annotations, class_names=class_names)
-        return self._writer(pictures.targets).write(dataset, directory)
-
-    def _writer(self, targets: ExportTargets) -> AnnotationWriter:
         match self._annotation_format:
             case AnnotationFormat.CSV if self._csv_layout is not None:
-                return CsvWriter(self._csv_layout)
+                return self._write_table(CsvWriter(self._csv_layout), dataset, pictures.targets, directory)
             case AnnotationFormat.HUGGING_FACE:
-                return CancellableHuggingFaceWriter(self._is_confidence_included, targets, self._progress)
+                return CancellableHuggingFaceWriter(
+                    self._is_confidence_included, pictures.targets, self._progress
+                ).write(dataset, directory)
             case _:
-                return self._annotation_format.create_writer()
+                writer: AnnotationWriter = self._annotation_format.create_writer()
+                return pictures.targets.write_together(directory, lambda folder: writer.write(dataset, folder))
+
+    @staticmethod
+    def _write_table(
+        writer: CsvWriter, dataset: AnnotationDataset, targets: ExportTargets, directory: Path
+    ) -> tuple[Path, ...]:
+        # The table refers to the pictures relative to its directory, so its rows are built for the final one.
+        rows: list[list[str]] = writer.build_rows(dataset, directory)
+        target: Path = directory / writer.file_name
+        with targets.writing(target) as partial, partial.open("w", encoding="utf-8", newline="") as table_file:
+            csv.writer(table_file, lineterminator="\n").writerows(rows)
+        return (target,)

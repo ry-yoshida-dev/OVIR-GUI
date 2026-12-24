@@ -7,7 +7,9 @@ from pathlib import Path
 @dataclass(frozen=True)
 class OutputSnapshot:
     """
-    Files and folders an output directory held before an export, so that a cancelled export can remove its own files.
+    Files and folders an output directory held before an export.
+
+    A cancelled or failed export removes its own files with it.
 
     Attributes
     ----------

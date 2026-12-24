@@ -1,3 +1,4 @@
+import contextlib
 import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -10,6 +11,7 @@ from ..media import FrameKey, MediaItem
 from ..results import RecognitionTask
 from .cancelled import ExportCancelled
 from .choices.format import ExportFormat
+from .failed import ExportFailed
 from .options import ExportOptions
 from .output_snapshot import OutputSnapshot
 from .overlay_renderer import OverlayRenderer
@@ -65,8 +67,8 @@ class ResultExporter:
         """
         Export the pictures.
 
-        A cancelled export removes the files it created; files that were there before are kept, though the ones it had
-        already replaced keep their new contents.
+        A cancelled or failed export removes the files it created; files that were there before are kept, though those
+        it had already replaced keep their new contents. Each is replaced only once the new one is complete.
 
         Parameters
         ----------
@@ -90,8 +92,8 @@ class ResultExporter:
         ------
         ValueError
             If nothing is exported or the format does not fit the task.
-        OSError
-            If a file cannot be written.
+        ExportFailed
+            If a file cannot be written or anything else stops the export, with the files already replaced.
         ExportCancelled
             If the export was cancelled, with the files removed and the ones already replaced.
         """
@@ -105,10 +107,18 @@ class ResultExporter:
         try:
             return self._write(items, task, options, class_names, stage_progress, pictures, written)
         except ExportCancelled:
-            removed_count, replaced_count = snapshot.remove_new_files(
-                {*written, *pictures.written_paths, *pictures.targets.claimed_paths}
-            )
+            removed_count, replaced_count = snapshot.remove_new_files(self._files_of(pictures, written))
             raise ExportCancelled(removed_count, replaced_count) from None
+        except Exception as error:
+            failed: ExportFailed = ExportFailed(str(error))
+            # What stopped the export, such as a drive that is gone, may stop the cleaning as well.
+            with contextlib.suppress(OSError):
+                _, failed.replaced_count = snapshot.remove_new_files(self._files_of(pictures, written))
+            raise failed from error
+
+    @staticmethod
+    def _files_of(pictures: PictureFiles, written: list[Path]) -> set[Path]:
+        return {*written, *pictures.written_paths, *pictures.targets.claimed_paths}
 
     def _write(
         self,
@@ -234,11 +244,15 @@ class ResultExporter:
         match options.export_format:
             case ExportFormat.CSV:
                 return (
-                    TableExportWriter(is_confidence_included, progress).write_csv(items, task, class_names, directory),
+                    TableExportWriter(is_confidence_included, progress).write_csv(
+                        items, task, class_names, pictures.targets, directory
+                    ),
                 )
             case ExportFormat.JSON:
                 return (
-                    TableExportWriter(is_confidence_included, progress).write_json(items, task, class_names, directory),
+                    TableExportWriter(is_confidence_included, progress).write_json(
+                        items, task, class_names, pictures.targets, directory
+                    ),
                 )
             case (
                 ExportFormat.COCO

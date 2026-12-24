@@ -19,7 +19,7 @@ class CancellableHuggingFaceWriter(HuggingFaceWriter):
         is_confidence_included : bool
             Whether the confidence of every class is written.
         targets : ExportTargets
-            Told every file before it is written, so a cancelled export removes it.
+            Writes every file, so an earlier one stays until the new one is complete.
         progress : ExportProgress
             Progress of the export, stopping it once cancelled.
         """
@@ -61,7 +61,9 @@ class CancellableHuggingFaceWriter(HuggingFaceWriter):
         lines: list[str] = []
         for image, destination in zip(dataset.images, destinations, strict=True):
             self._progress.check()
-            self.image_transfer.apply(image.image_path, self._targets.announce(destination))
+            with self._targets.writing(destination) as partial:
+                self.image_transfer.apply(image.image_path, partial)
             lines.append(json.dumps(self.build_record(image, dataset), ensure_ascii=False) + "\n")
-        self._targets.announce(metadata_path).write_text("".join(lines), encoding="utf-8", newline="\n")
+        with self._targets.writing(metadata_path) as partial:
+            partial.write_text("".join(lines), encoding="utf-8", newline="\n")
         return (*destinations, metadata_path)

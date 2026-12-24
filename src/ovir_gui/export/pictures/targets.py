@@ -1,6 +1,10 @@
 import os
-from collections.abc import Iterable
+import stat
+import tempfile
+from collections.abc import Callable, Generator, Iterable
+from contextlib import contextmanager
 from pathlib import Path
+from uuid import uuid4
 
 from .names import PictureNames
 
@@ -9,7 +13,8 @@ class ExportTargets:
     """
     Files one export writes: never the same file twice and never over an open media file.
 
-    Files left by an earlier export are replaced; whatever else the directory holds is not touched.
+    Files left by an earlier export are replaced, each in one step, so a failed write leaves it intact; whatever else
+    the directory holds is not touched.
     """
 
     def __init__(self, media_paths: Iterable[Path]) -> None:
@@ -28,12 +33,12 @@ class ExportTargets:
     @property
     def claimed_paths(self) -> tuple[Path, ...]:
         """
-        Files reserved or announced so far, written or about to be.
+        Files reserved or written so far, written or about to be.
 
         Returns
         -------
         tuple[Path, ...]
-            Files in the order they were claimed or announced.
+            Files in the order they were claimed or written.
         """
         return tuple(self._claimed_paths)
 
@@ -60,22 +65,77 @@ class ExportTargets:
         self._claimed_paths.append(candidate)
         return candidate
 
-    def announce(self, target: Path) -> Path:
+    @contextmanager
+    def writing(self, target: Path) -> Generator[Path]:
         """
-        Note a file about to be written under exactly this name, such as a label file, without reserving it.
+        Write a file under exactly this name, replacing an earlier one only once the new one is complete.
+
+        The file is noted for ``claimed_paths``, whether it was claimed or, as label files, not. An error naming the
+        partial file is made to name the target.
 
         Parameters
         ----------
         target : Path
-            File about to be written, so a cancelled export removes it even when it is only partly written.
+            File to write; its directory is created when missing.
+
+        Yields
+        ------
+        Path
+            Hidden file next to the target with its suffix, not created yet, taking its place when the block ends
+            without an error and removed otherwise.
+
+        Raises
+        ------
+        OSError
+            If the directory or the file cannot be written.
+        """
+        self._claimed_paths.append(target)
+        # A symbolic link stays while the file it points to is replaced.
+        real_target: Path = Path(os.path.realpath(target))
+        partial: Path = real_target.with_name(f".{uuid4().hex}.partial{real_target.suffix}")
+        try:
+            real_target.parent.mkdir(parents=True, exist_ok=True)
+            yield partial
+            if real_target.is_file():
+                partial.chmod(stat.S_IMODE(real_target.stat().st_mode))
+            partial.replace(real_target)
+        except OSError as error:
+            if error.filename is not None and Path(os.fsdecode(error.filename)) == partial:
+                error.filename = str(target)
+                error.filename2 = None
+            raise
+        finally:
+            partial.unlink(missing_ok=True)
+
+    def write_together(self, directory: Path, write: Callable[[Path], Iterable[Path]]) -> tuple[Path, ...]:
+        """
+        Write several files through a function writing to a directory, moving them into place once all are complete.
+
+        Parameters
+        ----------
+        directory : Path
+            Existing directory the files belong to.
+        write : Callable[[Path], Iterable[Path]]
+            Writes the files below the directory it is given and returns them.
 
         Returns
         -------
-        Path
-            ``target``.
+        tuple[Path, ...]
+            Files in place, in the order returned.
+
+        Raises
+        ------
+        OSError
+            If a file cannot be written.
         """
-        self._claimed_paths.append(target)
-        return target
+        written: list[Path] = []
+        with tempfile.TemporaryDirectory(prefix=".ovir_export_", dir=directory) as temporary:
+            for complete in write(Path(temporary)):
+                target: Path = directory / complete.relative_to(temporary)
+                with self.writing(target) as partial:
+                    complete.replace(partial)
+                written.append(target)
+        return tuple(written)
 
     def _identity_of(self, path: Path) -> str:
         directory: Path = path.parent

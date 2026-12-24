@@ -98,7 +98,8 @@ class BoxAnnotationWriter:
         dataset: AnnotationDataset = AnnotationDataset.from_images(annotations, class_names=class_names)
         match self._annotation_format:
             case AnnotationFormat.COCO:
-                return CocoWriter(is_confidence_included=self._is_confidence_included).write(dataset, directory)
+                coco: CocoWriter = CocoWriter(is_confidence_included=self._is_confidence_included)
+                return pictures.targets.write_together(directory, lambda folder: coco.write(dataset, folder))
             case AnnotationFormat.YOLO:
                 return self._write_yolo(dataset, pictures.targets, directory)
             case AnnotationFormat.LABELME:
@@ -106,7 +107,9 @@ class BoxAnnotationWriter:
             case AnnotationFormat.PASCAL_VOC:
                 return self._write_per_picture(PascalVocWriter(), dataset, pictures.targets, directory)
             case AnnotationFormat.CREATEML:
-                return CreateMlWriter().write(dataset, directory)
+                return pictures.targets.write_together(
+                    directory, lambda folder: CreateMlWriter().write(dataset, folder)
+                )
 
     def _write_per_picture(
         self,
@@ -118,8 +121,9 @@ class BoxAnnotationWriter:
         written: list[Path] = []
         for image in dataset.images:
             self._progress.check()
-            label_path: Path = targets.announce(writer.label_path(image, directory))
-            writer.write_label(image, dataset, label_path)
+            label_path: Path = writer.label_path(image, directory)
+            with targets.writing(label_path) as partial:
+                writer.write_label(image, dataset, partial)
             written.append(label_path)
         return tuple(written)
 
@@ -133,9 +137,11 @@ class BoxAnnotationWriter:
             label_path: Path = writer.label_path(image, directory)
             if label_path.name.casefold() == writer.class_file_name.casefold():
                 raise ValueError(f"the labels of {image.image_path.name} would replace {writer.class_file_name}.")
-            self._write_lines(writer.build_lines(image, dataset), targets.announce(label_path))
+            with targets.writing(label_path) as partial:
+                self._write_lines(writer.build_lines(image, dataset), partial)
             written.append(label_path)
-        self._write_lines(dataset.class_names, targets.announce(class_path))
+        with targets.writing(class_path) as partial:
+            self._write_lines(dataset.class_names, partial)
         return (*written, class_path)
 
     @staticmethod

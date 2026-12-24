@@ -3,6 +3,7 @@ from .choices.crop import CropOptions
 from .choices.crop_image_format import CropImageFormat
 from .choices.format import ExportFormat
 from .choices.purpose import ExportPurpose
+from .failed import ExportFailed
 from .listed_findings import ListedFindingsWriter
 from .options import ExportOptions
 from .overlay_renderer import OverlayRenderer
@@ -19,6 +20,7 @@ __all__ = [
     "CropImageFormat",
     "CropOptions",
     "ExportCancelled",
+    "ExportFailed",
     "ExportFormat",
     "ExportItem",
     "ExportOptions",
