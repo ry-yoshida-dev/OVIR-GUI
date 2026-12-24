@@ -374,7 +374,7 @@
 
 .pane-footer {
   flex: none;
-  padding: 10px 16px 8px;
+  padding: 0 16px 8px;
 }
 
 .pane-region {
