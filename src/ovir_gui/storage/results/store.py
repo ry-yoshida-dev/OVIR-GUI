@@ -6,6 +6,7 @@ from .archive import ResultsArchive
 from .capture import ResultsCapture
 from .folder import ResultsFolder
 from .manifest_reader import ResultsManifestReader
+from .set_aside_parts import SetAsideParts
 from .snapshot import ResultsSnapshot
 
 
@@ -47,9 +48,21 @@ class ResultsStore:
         """
         return self._folder.directory
 
+    @property
+    def set_aside_parts(self) -> SetAsideParts | None:
+        """
+        Damaged files the last ``load`` left out, keeping them beside the results.
+
+        Returns
+        -------
+        SetAsideParts | None
+            ``None`` when everything saved was read.
+        """
+        return self._folder.set_aside_parts
+
     def load(self) -> ResultLibrary:
         """
-        Read the saved results.
+        Read the saved results, leaving out damaged files of single pictures or runs of video frames.
 
         Returns
         -------
@@ -59,7 +72,7 @@ class ResultsStore:
         Raises
         ------
         OSError
-            If the results cannot be read.
+            If the results cannot be read as a whole.
         ValueError
             If the results are invalid.
         """

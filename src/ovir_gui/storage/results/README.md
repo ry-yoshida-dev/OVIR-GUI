@@ -11,11 +11,12 @@ Saves the results that the [`result_library`](../../result_library/README.md) pa
 | [archive.py](./archive.py) | `ResultsArchive` is a ZIP file of results with `manifest.json` and the packed mask bits: each part of the folder, and the single archive of earlier versions. |
 | [capture.py](./capture.py) | `ResultsCapture` captures the results for writing, taking again only the catalogs and media files whose revision changed. |
 | [captured_catalog.py](./captured_catalog.py) | `CapturedCatalog` holds the results of one profile captured for writing, by media file. |
-| [folder.py](./folder.py) | `ResultsFolder` loads the index and the parts of the results folder and writes only the parts whose pictures changed, deleting those whose pictures are gone. |
+| [folder.py](./folder.py) | `ResultsFolder` loads the index and the parts of the results folder and moves damaged parts out, and writes only the parts whose pictures changed, deleting those whose pictures are gone. |
 | [manifest_reader.py](./manifest_reader.py) | `ResultsManifestReader` rebuilds results from the index, the parts and the archive of earlier versions. |
 | [manifest_writer.py](./manifest_writer.py) | `ResultsManifestWriter` converts the profiles into the index and the pictures of one part into its manifest and packed mask bits. |
 | [recorded_media.py](./recorded_media.py) | `RecordedMedia` is a media file listed in a manifest, compared with the file as it is now. |
 | [restored_part.py](./restored_part.py) | `RestoredPart` holds the pictures read back from one part and whether any were dropped. |
+| [set_aside_parts.py](./set_aside_parts.py) | `SetAsideParts` names the damaged parts moved out of the folder while loading. |
 | [snapshot.py](./snapshot.py) | `ResultsSnapshot` holds every stored result captured for writing, detached from the live results. |
 | [store.py](./store.py) | `ResultsStore` loads and saves the results of a data directory, moving the archive of earlier versions into the folder and setting unreadable results aside. |
 | [written_media.py](./written_media.py) | `WrittenMedia` records what the folder holds for one media file of one profile. |

@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 import os
 from collections.abc import Mapping
 from datetime import datetime
@@ -17,8 +18,11 @@ from .captured_catalog import CapturedCatalog
 from .manifest_reader import ResultsManifestReader
 from .manifest_writer import ResultsManifestWriter
 from .restored_part import RestoredPart
+from .set_aside_parts import SetAsideParts
 from .snapshot import ResultsSnapshot
 from .written_media import WrittenMedia
+
+LOGGER: logging.Logger = logging.getLogger(__name__)
 
 type StoredPictures = tuple[tuple[FrameKey, StoredResult], ...]
 
@@ -35,7 +39,8 @@ class ResultsFolder:
     Writing compares the captured pictures with those last written by identity, since stored results are never changed
     in place, and writes only the parts whose pictures changed, deleting those whose pictures are gone and any file
     the folder does not account for. Loading remembers what each part holds, so the first write after a start writes
-    only what changed since. Reads happen at start; writes run on any thread, one at a time.
+    only what changed since. A part that cannot be read is moved out of the folder, so it costs only its own
+    pictures and is neither read again nor deleted. Reads happen at start; writes run on any thread, one at a time.
     """
 
     INDEX_NAME: ClassVar[str] = "profiles.json"
@@ -59,6 +64,7 @@ class ResultsFolder:
         self._written_media: dict[tuple[str, Path], WrittenMedia] = {}
         self._stray_paths: set[Path] = set()
         self._is_listed: bool = False
+        self._set_aside_parts: SetAsideParts | None = None
 
     @property
     def directory(self) -> Path:
@@ -84,9 +90,21 @@ class ResultsFolder:
         """
         return (self._directory / self.INDEX_NAME).is_file()
 
+    @property
+    def set_aside_parts(self) -> SetAsideParts | None:
+        """
+        Damaged parts the last ``load`` left out.
+
+        Returns
+        -------
+        SetAsideParts | None
+            Where they are kept; ``None`` when every part was read.
+        """
+        return self._set_aside_parts
+
     def load(self) -> ResultLibrary:
         """
-        Read every saved result and remember what each part holds.
+        Read every saved result and remember what each part holds, moving damaged parts out of the folder.
 
         Returns
         -------
@@ -96,15 +114,16 @@ class ResultsFolder:
         Raises
         ------
         OSError
-            If a file cannot be read.
+            If the index cannot be read or a damaged part cannot be moved.
         ValueError
-            If the index or a part is invalid; the message names the file.
+            If the index is invalid; the message names the file.
         """
         with self._lock:
             reader: ResultsManifestReader = ResultsManifestReader()
             library: ResultLibrary = self._read_index(reader)
             written: dict[tuple[str, Path], dict[Path, StoredPictures]] = {}
             accounted: set[Path] = {Path(self.INDEX_NAME)}
+            damaged_paths: list[Path] = []
             for profile in library.profiles:
                 catalog: ResultCatalog = library.catalog_of(profile)
                 profile_directory: Path = self._directory / profile.key
@@ -112,11 +131,17 @@ class ResultsFolder:
                     continue
                 for part_file in sorted(profile_directory.glob(f"*{self.PART_SUFFIX}")):
                     part_path: Path = Path(profile.key) / part_file.name
-                    part: RestoredPart = self._read_part(reader, part_path, profile)
+                    try:
+                        part: RestoredPart = self._read_part(reader, part_path, profile)
+                    except (OSError, ValueError) as error:
+                        LOGGER.warning("Leaving out damaged results: %s", error)
+                        damaged_paths.append(part_path)
+                        continue
                     for frame_key, stored in part.stored:
                         catalog.restore(frame_key, stored)
                     if self._remember_part(written, profile.key, part_path, part):
                         accounted.add(part_path)
+            self._set_aside_parts = self._move_out(damaged_paths) if damaged_paths else None
             self._written_profiles = library.profiles
             self._written_media = {
                 media_key: WrittenMedia(stored=(), parts=parts) for media_key, parts in written.items()
@@ -199,6 +224,13 @@ class ResultsFolder:
             ``<name>.unreadable-<time>`` in the same folder.
         """
         return path.with_name(f"{path.name}.unreadable-{datetime.now().strftime(cls.UNREADABLE_TIME_FORMAT)}")
+
+    def _move_out(self, part_paths: list[Path]) -> SetAsideParts:
+        directory: Path = self.unreadable_path_of(self._directory)
+        for part_path in part_paths:
+            (directory / part_path).parent.mkdir(parents=True, exist_ok=True)
+            _ = (self._directory / part_path).replace(directory / part_path)
+        return SetAsideParts(directory, tuple(part_paths))
 
     def _read_index(self, reader: ResultsManifestReader) -> ResultLibrary:
         index_path: Path = self._directory / self.INDEX_NAME

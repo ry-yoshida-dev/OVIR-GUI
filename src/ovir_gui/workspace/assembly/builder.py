@@ -7,7 +7,7 @@ from ...inference import LicenseConsent, ModelSelector, RecognizerSession, Weigh
 from ...prompting import PicturePrompts
 from ...result_library import ResultLibrary
 from ...results import RecognitionTask
-from ...storage import ClassSet, ResultsSnapshot
+from ...storage import ClassSet, ResultsSnapshot, SetAsideParts
 from ...vocabulary import ClassDefinition
 from ..classes.picture_prompt_editor import PicturePromptEditor
 from ..classes.prompt_assembler import PromptAssembler
@@ -242,7 +242,7 @@ class WorkspaceBuilder:
 
     def _load_results(self) -> ResultLibrary:
         try:
-            return self._stores.results_store.load()
+            library: ResultLibrary = self._stores.results_store.load()
         except (OSError, ValueError) as error:
             try:
                 kept_path: Path = self._stores.results_store.set_aside()
@@ -255,6 +255,16 @@ class WorkspaceBuilder:
                 f"Could not restore the saved results: {error}. They were kept as {kept_path.name}.", is_warning=True
             )
             return ResultLibrary()
+        damaged: SetAsideParts | None = self._stores.results_store.set_aside_parts
+        if damaged is not None:
+            count: int = len(damaged.part_paths)
+            self._notifier.inform(
+                f"{count} damaged {'file' if count == 1 else 'files'} of saved results could not be restored; "
+                + "infer the pictures without results again. "
+                + f"The damaged files were moved to {damaged.directory.name}.",
+                is_warning=True,
+            )
+        return library
 
     def _restored_workbench(self, review: ReviewSettings) -> ClassWorkbench:
         workbench: ClassWorkbench = ClassWorkbench(self._stores.class_set_store, self._settings, review.rename_class)

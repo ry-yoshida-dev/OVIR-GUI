@@ -11,6 +11,7 @@ from .model_unloading import ModelUnloadingStore
 from .picture_prompts.codec import PicturePromptCodec
 from .picture_prompts.store import PicturePromptStore
 from .results.archive import ResultsArchive
+from .results.set_aside_parts import SetAsideParts
 from .results.snapshot import ResultsSnapshot
 from .results.store import ResultsStore
 from .review.class_thresholds import ClassThresholdStore
@@ -44,6 +45,7 @@ __all__ = [
     "SessionMedia",
     "SessionStore",
     "SessionTaskSettings",
+    "SetAsideParts",
     "TextTemplateStore",
     "UploadStore",
 ]

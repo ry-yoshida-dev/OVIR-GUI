@@ -284,7 +284,7 @@ class TestStoreRoundTrips:
         store.write(store.snapshot(restored))
         assert FrameKey(image_path) in ResultsStore(tmp_path / "data").load().catalog_of(profile)
 
-    def test_damaged_archive_is_reported_as_invalid(self, tmp_path: Path) -> None:
+    def test_damaged_part_is_left_out(self, tmp_path: Path) -> None:
         image_path: Path = tmp_path / "picture.png"
         _ = cv2.imwrite(str(image_path), np.zeros((16, 24, 3), dtype=np.uint8))
         library: ResultLibrary = ResultLibrary()
@@ -300,14 +300,15 @@ class TestStoreRoundTrips:
             damaged: bytearray = bytearray(intact)
             damaged[position] ^= 0xFF
             _ = part_path.write_bytes(damaged)
-            try:
-                restored: ResultLibrary = ResultsStore(tmp_path / "data").load()
-            except ValueError as error:
-                assert part_path.name in str(error)
-                reported_count += 1
-            else:
+            damaged_store: ResultsStore = ResultsStore(tmp_path / "data")
+            restored: ResultLibrary = damaged_store.load()
+            if damaged_store.set_aside_parts is None:
                 # Damage behind the last compressed character leaves the content whole.
                 assert FrameKey(image_path) in restored.catalog_of(profile)
+            else:
+                assert FrameKey(image_path) not in restored.catalog_of(profile)
+                assert not part_path.exists()
+                reported_count += 1
         assert reported_count > 0
 
     def test_unreadable_results_archive_is_set_aside(self, tmp_path: Path) -> None:
