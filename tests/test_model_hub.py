@@ -227,6 +227,22 @@ class TestModelHubAccount:
             _ = account.start_browser_login()
         assert hub.stored_token == "hf_environment"
 
+    def test_login_is_refused_when_the_environment_holds_the_stored_token(
+        self, hub: FakeHub, account: ModelHubAccount, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        token_path: Path = tmp_path / "token"
+        _ = token_path.write_text("hf_same", "utf-8")
+        monkeypatch.setattr("ovir_gui.inference.model_hub.account.HF_TOKEN_PATH", str(token_path))
+        hub.stored_token = "hf_same"
+        monkeypatch.setenv("HF_TOKEN", "hf_same")
+        with pytest.raises(PermissionError, match="HF_TOKEN"):
+            _ = account.log_in_with_token(VALID_TOKEN)
+        with pytest.raises(PermissionError, match="HF_TOKEN"):
+            account.log_out()
+        assert token_path.is_file()
+        monkeypatch.delenv("HF_TOKEN")
+        assert account.log_in_with_token(VALID_TOKEN) == ACCOUNT_NAME
+
     def test_login_forgets_downloadable_repositories(self, hub: FakeHub, account: ModelHubAccount) -> None:
         _ = account.access_to(OPEN_REPOSITORY)
         _ = account.log_in_with_token(VALID_TOKEN)

@@ -1,3 +1,4 @@
+import os
 from collections.abc import Sequence
 from pathlib import Path
 from time import monotonic
@@ -47,6 +48,7 @@ class ModelHubAccount:
         ("rejected", AccessRequest.DECLINED),
         ("not in the authorized list", AccessRequest.NOT_SENT),
     )
+    TOKEN_VARIABLES: ClassVar[tuple[str, ...]] = ("HF_TOKEN", "HUGGING_FACE_HUB_TOKEN")
     MANUAL_REVIEW: ClassVar[str] = "manual"
     UNREACHABLE_RETRY_SECONDS: ClassVar[float] = 60.0
     REQUEST_TIMEOUT_SECONDS: ClassVar[float] = 10.0
@@ -378,8 +380,11 @@ class ModelHubAccount:
             Path(HF_TOKEN_PATH).unlink()
         self._granted_repositories.clear()
 
-    @staticmethod
-    def _is_given_by_environment(token: str) -> bool:
+    @classmethod
+    def _is_given_by_environment(cls, token: str) -> bool:
+        # The stored login may hold the same token, which the variable overrides all the same.
+        if any(os.environ.get(name, "").strip() == token for name in cls.TOKEN_VARIABLES):
+            return True
         token_file: Path = Path(HF_TOKEN_PATH)
         return not token_file.is_file() or token_file.read_text(encoding="utf-8").strip() != token
 
