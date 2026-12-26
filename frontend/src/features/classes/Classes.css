@@ -18,6 +18,10 @@
   border-bottom: 2px solid transparent;
 }
 
+.collapsed-classes {
+  flex: none;
+}
+
 .tree-row:hover {
   background: var(--row-hover);
 }

@@ -300,6 +300,8 @@ class ResultReadModel:
         """
         Take what the statistics of the shown results and their comparison are computed from, as it is now.
 
+        Results of files replaced since are left out, as they are from exports.
+
         Returns
         -------
         AnalysisSnapshot | None
@@ -315,8 +317,8 @@ class ResultReadModel:
         }
         return AnalysisSnapshot(
             task=self._settings.task,
-            shown=self._stored_results(shown, frame_keys),
-            compared=None if compared is None else self._stored_results(compared, frame_keys),
+            shown=self._unreplaced_results(shown, frame_keys),
+            compared=None if compared is None else self._unreplaced_results(compared, frame_keys),
             class_names=self._workbench.class_names,
             review_filter=self._review.review_filter,
             picture_count=len(expected_keys.union(frame_keys)),
@@ -478,6 +480,15 @@ class ResultReadModel:
     @staticmethod
     def _stored_results(catalog: ResultCatalog, frame_keys: Iterable[FrameKey]) -> dict[FrameKey, StoredResult]:
         return {key: stored for key in frame_keys if (stored := catalog.stored_of(key)) is not None}
+
+    def _unreplaced_results(
+        self, catalog: ResultCatalog, frame_keys: Iterable[FrameKey]
+    ) -> dict[FrameKey, StoredResult]:
+        return {
+            key: stored
+            for key, stored in self._stored_results(catalog, frame_keys).items()
+            if not self.is_file_changed(key, stored)
+        }
 
     def _summary_of(self, profile: ModelProfile) -> ProfileSummary:
         catalog: ResultCatalog = self._library.catalog_of(profile)

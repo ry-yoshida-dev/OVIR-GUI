@@ -1,18 +1,22 @@
-import { ownValueOf } from "./records";
 import type { Finding, FrameInstance, FramePayload } from "@/api/types";
 import type { DisplayOptions } from "./displayOptions";
 
 export const FALLBACK_CLASS_COLOR = "#0072b2";
 export const SWATCH_FALLBACK_COLOR = "var(--border-strong)";
 
-export type ClassColors = Readonly<Record<string, string>>;
+/** Colors by class name in the order of the class list, which a record would not keep for names that are numbers. */
+export type ClassColors = ReadonlyMap<string, string>;
+
+export function classColorsOf(classes: readonly { readonly name: string; readonly color: string }[]): ClassColors {
+  return new Map(classes.map(({ name, color }) => [name, color]));
+}
 
 export function classColorOf(
   classColors: ClassColors,
   className: string,
   fallback: string = FALLBACK_CLASS_COLOR,
 ): string {
-  return ownValueOf(classColors, className) ?? fallback;
+  return classColors.get(className) ?? fallback;
 }
 
 export function isInstance(

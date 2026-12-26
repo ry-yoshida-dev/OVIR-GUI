@@ -16,4 +16,5 @@ Class list editing and the dialogs around it.
 | [LabelModePicker.tsx](LabelModePicker.tsx) | Field choosing whether a classified picture gets its best class or every class reaching its minimum, pictured on class scores. |
 | [ReferenceDialog.tsx](ReferenceDialog.tsx) | Adds reference images with boxes to a class. |
 | [useClassSetLoader.ts](useClassSetLoader.ts) | Loads a class set, asking first when that discards unsaved classes or drawings. |
+| [useClassTreeDrag.ts](useClassTreeDrag.ts) | Moves prompts and reference images between classes by dragging their rows. |
 | [class-tree/](class-tree/README.md) | Rows and model of the class tree. |

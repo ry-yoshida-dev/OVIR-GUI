@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from pathlib import Path
 
 from ..inference import LicenseConsent, ModelSelector, ModelSetup
@@ -78,7 +79,7 @@ class SessionMapper:
 
     def unopened_media(self, task: RecognitionTask) -> SessionMedia | None:
         """
-        Remembered media of a task not opened yet in this run, kept until ``forget_unopened_media``.
+        Remembered media of a task not opened yet in this run, kept until ``keep_unopened_media``.
 
         Parameters
         ----------
@@ -92,16 +93,27 @@ class SessionMapper:
         """
         return self._unopened_media.get(task)
 
-    def forget_unopened_media(self, task: RecognitionTask) -> None:
+    def keep_unopened_media(self, task: RecognitionTask, paths: Iterable[Path] = ()) -> None:
         """
-        Stop remembering the media of the last session of a task, once they were opened again.
+        Stop remembering the media of the last session of a task, once they were opened again, except some of them.
 
         Parameters
         ----------
         task : RecognitionTask
             Task whose remembered media were opened.
+        paths : Iterable[Path], optional
+            Remembered files to go on remembering, such as those on a disconnected drive; none by default.
         """
-        _ = self._unopened_media.pop(task, None)
+        unopened: SessionMedia | None = self._unopened_media.pop(task, None)
+        kept: tuple[Path, ...] = tuple(paths)
+        if unopened is None or not kept:
+            return
+        is_shown_kept: bool = unopened.current_path in kept
+        self._unopened_media[task] = SessionMedia(
+            kept,
+            unopened.current_path if is_shown_kept else None,
+            unopened.current_frame_index if is_shown_kept else None,
+        )
 
     def media_paths(self) -> frozenset[Path]:
         """

@@ -335,3 +335,12 @@ class TestPicturePromptRoutes:
         _ = client.put("/api/prompts/marks", json={**picture, "class_name": "dog", "box": [3, 3, 9, 9]})
         stored: str = (tmp_path / "data" / "picture_prompts.json").read_text(encoding="utf-8")
         assert '"class": "dog"' in stored
+
+    def test_mark_model_without_marks_tells_to_mark_objects(self, client: TestClient, media_directory: Path) -> None:
+        self.switch_to_segmentation(client, media_directory)
+        self.choose_segmenter(client, "sam2", "hiera_tiny")
+        assert self.use(client, "all_matches", True).status_code == 200
+        for request in ("/api/run", "/api/run-all"):
+            reply: JsonDict = client.post(request, json={"is_skipping_approved": False}).json()
+            assert reply["status"] == "rejected"
+            assert "segments the objects you mark" in str(reply["message"])

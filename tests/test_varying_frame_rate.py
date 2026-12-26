@@ -10,10 +10,12 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from ovir_gui.data_types import JsonObject, UInt8Array
+from ovir_gui.export import ExportFormat, ExportItem, ExportOptions, ResultExporter
 from ovir_gui.inference import DeviceAvailability, ModelSelector, PresetCatalog
-from ovir_gui.media import VideoInfo
+from ovir_gui.media import FrameKey, MediaItem, VideoInfo
 from ovir_gui.media.video.frame_reader import VideoFrameReader
 from ovir_gui.media.video.mp4_frame_times import Mp4FrameTimes
+from ovir_gui.results import FrameResult, RecognitionTask
 from ovir_gui.web import EmbeddingPolicy, WebApplication
 from ovir_gui.workspace import WorkspaceStores
 
@@ -101,3 +103,22 @@ class TestVaryingFrameRate:
         run_lengths: bytes = struct.pack(">IIii", 0, 1, 2_000_000_000, 1)
         with pytest.raises(ValueError, match="a video has at most"):
             _ = Mp4FrameTimes._expanded(memoryview(run_lengths))
+
+    def test_annotated_video_shows_frames_at_their_times(self, tmp_path: Path) -> None:
+        item: ExportItem = ExportItem(
+            frame_key=FrameKey(VIDEO, 0),
+            result=FrameResult(task=RecognitionTask.DETECTION, image_size=VideoInfo.probe(VIDEO).size),
+            labels=(),
+            seconds=None,
+        )
+        options: ExportOptions = ExportOptions(ExportFormat.CSV, tmp_path, is_annotated_video_saved=True)
+        _ = ResultExporter({VIDEO: MediaItem.open(VIDEO)}, {}, True).write(
+            [item], RecognitionTask.DETECTION, options, ()
+        )
+        path: Path = tmp_path / "annotated" / "varying_frame_rate_annotated.mp4"
+        written: VideoInfo = VideoInfo.probe(path)
+        assert written.fps == pytest.approx(60.0)
+        reader: VideoFrameReader = VideoFrameReader(path, written)
+        shown: list[int] = [self._index_shown_in(picture) for _, picture in reader.read(range(written.frame_count))]
+        expected: list[float] = self._expected_seconds()
+        assert [shown.index(index) / 60 for index in range(FRAME_COUNT)] == pytest.approx(expected, abs=0.5 / 60)

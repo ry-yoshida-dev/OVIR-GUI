@@ -1,10 +1,13 @@
+import html
 import os
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import time
 from pathlib import Path
+from queue import SimpleQueue
 from urllib.parse import parse_qs, quote, urlsplit
 
 import cv2
@@ -124,3 +127,23 @@ class TestWebLauncher:
                 if time.monotonic() > deadline:
                     raise
                 time.sleep(0.2)
+
+    @pytest.mark.parametrize(("system", "is_page_opened"), [("Linux", True), ("Darwin", False), ("Windows", False)])
+    def test_token_stays_out_of_the_program_list_of_linux(
+        self, system: str, is_page_opened: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        opened: SimpleQueue[str] = SimpleQueue()
+        monkeypatch.setattr("ovir_gui.web.launcher.platform.system", lambda: system)
+        monkeypatch.setattr("ovir_gui.web.launcher.webbrowser.open", opened.put)
+        monkeypatch.setattr(WebLauncher, "BROWSER_DELAY_SECONDS", 0.0)
+        launcher: WebLauncher = WebLauncher("127.0.0.1", 8000, True, tmp_path, (), TOKEN)
+        with launcher._opening_browser():
+            address: str = opened.get(timeout=10.0)
+            pages: list[Path] = list(tmp_path.glob("*.html"))
+            assert [page.resolve().as_uri() for page in pages] == ([address] if is_page_opened else [])
+            for page in pages:
+                assert html.escape(launcher.url) in page.read_text("utf-8")
+                if os.name == "posix":
+                    assert stat.S_IMODE(page.stat().st_mode) == 0o600
+        assert (address == launcher.url) is not is_page_opened
+        assert list(tmp_path.glob("*.html")) == []

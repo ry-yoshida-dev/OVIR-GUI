@@ -101,7 +101,7 @@ function scene(findings: readonly FrameInstance[], overrides: Partial<FrameScene
 }
 
 function painter(overrides: Partial<DisplayOptions> = {}): FindingPainter {
-  return new FindingPainter(100, 100, { ...DEFAULT_DISPLAY_OPTIONS, ...overrides }, { person: RED, car: BLUE });
+  return new FindingPainter(100, 100, { ...DEFAULT_DISPLAY_OPTIONS, ...overrides }, new Map(Object.entries({ person: RED, car: BLUE })));
 }
 
 function drawn(options: Partial<DisplayOptions>, frameScene: FrameScene): RecordingSurface {
@@ -132,7 +132,7 @@ describe("FindingPainter.draw", () => {
 
   it("writes dark text on a light class color", () => {
     const surface = new RecordingSurface();
-    new FindingPainter(100, 100, DEFAULT_DISPLAY_OPTIONS, { person: "#ffff00" }).draw(
+    new FindingPainter(100, 100, DEFAULT_DISPLAY_OPTIONS, new Map(Object.entries({ person: "#ffff00" }))).draw(
       surface,
       TRANSFORM,
       scene([instance(0, [10, 30, 50, 70])]),

@@ -4,6 +4,7 @@ import {
   firstPosition,
   type GalleryPosition,
   moveInGallery,
+  positionAfterRemoval,
   positionOf,
   type TiledGroup,
 } from "@/domain/galleryNavigation";
@@ -46,10 +47,23 @@ function at(groupIndex: number, tileIndex: number): GalleryPosition {
   return { groupIndex, tileIndex };
 }
 
+describe("positionAfterRemoval", () => {
+  it.each([
+    ["the tile that moved up", at(0, 1), [3, 2], at(0, 1)],
+    ["the last tile when the last one went", at(0, 3), [3, 2], at(0, 2)],
+    ["the next class when its class went", at(1, 0), [3, 2], at(1, 0)],
+    ["the end of the class before when the last class went", at(2, 0), [3, 2], at(1, 1)],
+    ["the end of the class before when its class is empty", at(1, 0), [3, 0, 2], at(0, 2)],
+    ["nothing without any tile", at(0, 0), [0], null],
+  ])("is %s", (_, removed, sizes, expected) => {
+    expect(positionAfterRemoval(groupsOfSizes(...sizes), removed)).toEqual(expected);
+  });
+});
+
 describe("positionOf", () => {
   const groups = buildGalleryGroups(
     [findingRow("/a.png", "cat", 0), findingRow("/a.png", "dog", 1), findingRow("/b.png", "dog", 0), findingRow("/a.png", "dog", 2)],
-    { cat: "#000000", dog: "#ffffff" },
+    new Map([["cat", "#000000"], ["dog", "#ffffff"]]),
     "name",
   );
 

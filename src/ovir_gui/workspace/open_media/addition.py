@@ -21,12 +21,16 @@ class OpenedMedia:
         not be read.
     missing_count : int
         Given paths that do not exist.
+    unreachable_paths : tuple[Path, ...], optional
+        Given paths that may exist but cannot be looked at now: their folder is missing too, as on a disconnected
+        drive, or looking at them failed.
     """
 
     collection: MediaCollection
     items: tuple[MediaItem, ...]
     unreadable: tuple[str, ...]
     missing_count: int
+    unreachable_paths: tuple[Path, ...] = ()
 
     @classmethod
     def read(
@@ -55,12 +59,18 @@ class OpenedMedia:
         existing_paths: list[Path] = []
         unreadable: list[str] = []
         missing_count: int = 0
+        unreachable_paths: list[Path] = []
         for path in paths:
             try:
                 _ = path.stat()
             except (FileNotFoundError, NotADirectoryError):
                 missing_count += 1
-            except (OSError, ValueError) as error:
+                if not path.parent.is_dir():
+                    unreachable_paths.append(path)
+            except OSError as error:
+                unreadable.append(f"{path.name} ({error})")
+                unreachable_paths.append(path)
+            except ValueError as error:
                 unreadable.append(f"{path.name} ({error})")
             else:
                 existing_paths.append(path)
@@ -77,4 +87,5 @@ class OpenedMedia:
             items=tuple(items),
             unreadable=tuple(unreadable),
             missing_count=missing_count,
+            unreachable_paths=tuple(unreachable_paths),
         )

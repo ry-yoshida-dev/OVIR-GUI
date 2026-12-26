@@ -7,6 +7,7 @@ import pytest
 from held_recognizer_session import HeldRecognizerSession
 from queued_task_scheduler import QueuedTaskScheduler
 
+from ovir_gui.analysis import AnalysisSnapshot
 from ovir_gui.export import ExportFormat, ExportOptions
 from ovir_gui.inference import DeviceAvailability, ModelProfile, ModelSelector, PresetCatalog
 from ovir_gui.media import FrameKey, InferenceMode, MediaItem, MediaKind, VideoInfo
@@ -181,3 +182,12 @@ class TestReplacedFiles:
             self._write_picture(path, 96)
         self._read_files_again()
         assert "changed after they were inferred" in self.workspace.exports.plan(MediaKind.IMAGE).issue
+
+    def test_statistics_leave_out_replaced_pictures(self) -> None:
+        self._infer_all()
+        self._write_picture(self.directory / "0.png", 96)
+        self._read_files_again()
+        snapshot: AnalysisSnapshot | None = self.workspace.read_model.analysis_snapshot()
+        assert snapshot is not None
+        assert {key.path.name for key in snapshot.shown} == {"1.png", "2.png"}
+        assert snapshot.picture_count == self.PICTURE_COUNT

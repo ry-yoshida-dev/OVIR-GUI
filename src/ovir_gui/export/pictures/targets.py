@@ -1,4 +1,5 @@
 import os
+import shutil
 import stat
 import tempfile
 from collections.abc import Callable, Generator, Iterable
@@ -234,7 +235,8 @@ class ExportTargets:
             for complete in write(Path(temporary)):
                 target: Path = directory / complete.relative_to(temporary)
                 with self.writing(target) as partial:
-                    complete.replace(partial)
+                    # The target may be a link to another disk, to which a file cannot be renamed.
+                    _ = shutil.move(complete, partial)
                 written.append(target)
         return tuple(written)
 

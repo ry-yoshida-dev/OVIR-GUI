@@ -1,7 +1,7 @@
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useCallback, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { galleryLayoutOf } from "@/domain/galleryLayout";
-import { directionOf, firstPosition, type GalleryPosition, moveInGallery } from "@/domain/galleryNavigation";
+import { directionOf, firstPosition, type GalleryPosition, moveInGallery, positionAfterRemoval } from "@/domain/galleryNavigation";
 import { scrollTopShowing } from "@/domain/visibleRows";
 import { useStoredState } from "@/behaviors/useStoredState";
 import { useMenu } from "@/components/Menu";
@@ -91,6 +91,10 @@ export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort
   const tileAt = (position: GalleryPosition | null): Tile | undefined =>
     position === null ? undefined : groups[position.groupIndex]?.tiles[position.tileIndex];
   const selectedTile = tileAt(selectedPosition);
+  const lastPosition = useRef<GalleryPosition | null>(null);
+  useEffect(() => {
+    if (selectedPosition !== null) lastPosition.current = selectedPosition;
+  }, [selectedPosition]);
 
   useEffect(() => {
     if (scroller === null) return;
@@ -143,7 +147,9 @@ export function GalleryShell<Tile, Group extends GallerySectionGroup<Tile>, Sort
       const columnCounts = groups.map(() => layout?.columnCount ?? 1);
       const next = tileAt(
         selectedPosition === null
-          ? firstPosition(groups)
+          ? lastPosition.current === null
+            ? firstPosition(groups)
+            : positionAfterRemoval(groups, lastPosition.current)
           : moveInGallery(groups, columnCounts, selectedPosition, direction),
       );
       if (next !== undefined && next !== selectedTile) onSelectTile(next);

@@ -29,7 +29,8 @@ export interface PlaybackSync {
   readonly position: PlaybackPosition;
   readonly live: LiveRun | null;
   readonly isLiveRunning: boolean;
-  readonly show: (path: string, frame: number | null) => void;
+  /** Tells whether the server showed the picture. */
+  readonly show: (path: string, frame: number | null) => Promise<boolean>;
   readonly seek: (frame: number, isFinal: boolean) => void;
   readonly follow: (frame: number, isStart: boolean) => void;
   readonly stepFrame: (step: number) => void;
@@ -97,11 +98,13 @@ export function usePlaybackSync({
   }, [liveRequest, followRequest, isInferAllLive, isPlaybackFollowed, frameStep]);
 
   const show = useCallback(
-    (path: string, frame: number | null) => {
+    async (path: string, frame: number | null): Promise<boolean> => {
       window.clearTimeout(showTimer.current);
       dispatch({ type: "shown", path, frame });
       lastShowAt.current = Date.now();
-      void call(() => api.show(path, frame));
+      const isShown = await call(() => api.show(path, frame));
+      if (!isShown) dispatch({ type: "failed", path, frame });
+      return isShown;
     },
     [call],
   );
@@ -115,6 +118,8 @@ export function usePlaybackSync({
           const reply = await api.show(path, frame, isPlaying, !isFinal);
           if (!isPlaying) return;
           dispatch({ type: "followReplied", path, isFollowed: reply.is_following_playback });
+        }).then((isShown) => {
+          if (!isShown) dispatch({ type: "failed", path, frame });
         });
       };
       const elapsed = Date.now() - lastShowAt.current;

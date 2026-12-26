@@ -135,15 +135,17 @@ class MediaList:
         """
         Open the media the current task had open in the last session again and show the picture shown then.
 
-        Missing files are skipped. Does nothing once the task's remembered media were opened, or while they are being
-        opened; they stay remembered until they are added, so switching tasks meanwhile or quitting loses none.
+        Missing files are skipped. Files out of reach, such as those on a disconnected drive, stay remembered until
+        the user opens or closes files, so they are opened once the task is shown again or in the next session. Does
+        nothing once the task's remembered media were opened, or while they are being opened; they stay remembered
+        until they are added, so switching tasks meanwhile or quitting loses none.
         """
         task: RecognitionTask = self._settings.task
         remembered: SessionMedia | None = self._session.unopened_media(task)
         if remembered is None or task in self._restoring_tasks:
             return
         if not remembered.paths:
-            self._session.forget_unopened_media(task)
+            self._session.keep_unopened_media(task)
             return
         self._restoring_tasks.add(task)
         self._open_in_background(
@@ -255,6 +257,8 @@ class MediaList:
             self._working.show_key(target)
 
     def _record(self, change: MediaChange) -> None:
+        if self._settings.task not in self._restoring_tasks:
+            self._session.keep_unopened_media(self._settings.task)
         self._history.record(self._settings.task, change)
         self._media_released(self._reachable_paths())
 
@@ -269,7 +273,14 @@ class MediaList:
         return reachable
 
     def _add_remembered(self, task: RecognitionTask, remembered: SessionMedia, opened: OpenedMedia) -> None:
-        self._session.forget_unopened_media(task)
+        self._session.keep_unopened_media(task, opened.unreachable_paths)
+        if len(opened.unreachable_paths) == len(remembered.paths):
+            self._notifier.inform(
+                f"The {CountedNoun('file').of(len(remembered.paths))} of the last session cannot be reached now; "
+                + "connect the drive and start again to open them.",
+                is_warning=True,
+            )
+            return
         if opened.missing_count == len(remembered.paths):
             self._notifier.inform(
                 f"None of the {opened.missing_count} files of the last session exist any more.", is_warning=True

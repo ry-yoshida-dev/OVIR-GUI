@@ -46,8 +46,8 @@ class InferenceEngine:
 
     When the GPU runs out of memory, the same pictures are recognized again in mini-batches half as large, down to one
     picture. The size that fits is reported once and kept, with the read-ahead shrunk to match, for the rest of the job
-    and for later jobs of the same model and batch size, so background jobs do not run out of memory again one after
-    another.
+    and for later jobs of the same model, batch size and picture size limit, so background jobs do not run out of memory
+    again one after another.
 
     A picture the model fails on, or that does not fit the GPU even alone, is left out and reported with the end of the
     job; the pictures of a failed mini-batch are recognized again one by one to find it. ``FAILURE_LIMIT`` failures in
@@ -85,7 +85,7 @@ class InferenceEngine:
         self._idle_unload_seconds: float | None = None
         self._inbox: SimpleQueue[InferenceJob | WorkerSignal | None] = SimpleQueue()
         # Used by the worker thread only.
-        self._fitting_batch_sizes: dict[tuple[tuple[str, ...], int], int] = {}
+        self._fitting_batch_sizes: dict[tuple[tuple[str, ...], int, int | None], int] = {}
         self._failing_model: tuple[str, ...] | None = None
         self._failures_in_a_row: int = 0
         self._thread: Thread = Thread(target=self._work, name="inference-worker", daemon=True)
@@ -345,8 +345,8 @@ class InferenceEngine:
                 self._run(request)
 
     @staticmethod
-    def _batch_key(model: RecognitionModel) -> tuple[tuple[str, ...], int]:
-        return (model.loading_signature(), model.batch_size)
+    def _batch_key(model: RecognitionModel) -> tuple[tuple[str, ...], int, int | None]:
+        return (model.loading_signature(), model.batch_size, model.picture_long_side_limit)
 
     def _run(self, job: InferenceJob) -> None:
         total_count: int = len(job.frame_keys)

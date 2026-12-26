@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClassEntry } from "@/api/types";
 import { parsedOrNull } from "@/domain/guards";
-import { contentsTextOf, isDragPayload, removalOf, rowStepsAway, shownRowsOf, type TreeRow } from "./classTreeModel";
+import { classRunsOf, contentsTextOf, isDragPayload, removalOf, rowStepsAway, shownRowsOf, type TreeRow } from "./classTreeModel";
 
 function classOf(name: string, phrases: readonly string[]): ClassEntry {
   return { name, color: "#ffffff", phrases, references: [], exemplar_count: 0, object_count: 0, drawings: [] };
@@ -68,5 +68,17 @@ describe("contentsTextOf", () => {
       "2 prompts, 1 reference image and 2 drawings",
     );
     expect(contentsTextOf({ ...classOf("cat", []), drawings: [drawing] })).toBe("1 drawing");
+  });
+});
+
+describe("classRunsOf", () => {
+  it("splits the classes around those drawn whole", () => {
+    expect(classRunsOf(6, (index) => index === 2 || index === 3)).toEqual([
+      { first: 0, count: 2, isWhole: false },
+      { first: 2, count: 1, isWhole: true },
+      { first: 3, count: 1, isWhole: true },
+      { first: 4, count: 2, isWhole: false },
+    ]);
+    expect(classRunsOf(0, () => false)).toEqual([]);
   });
 });

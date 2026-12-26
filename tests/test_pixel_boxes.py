@@ -3,7 +3,7 @@ import random
 import numpy as np
 import pytest
 
-from ovir_gui.data_types import Float64Array
+from ovir_gui.data_types import Float64Array, ImageSize
 from ovir_gui.results import PixelBox, PixelBoxes
 
 
@@ -33,3 +33,9 @@ class TestPixelBoxes:
     def test_shape_is_checked(self) -> None:
         with pytest.raises(ValueError, match="shape"):
             _ = PixelBoxes(np.zeros((2, 3)))
+
+    def test_box_is_clipped_to_the_picture(self) -> None:
+        size: ImageSize = ImageSize(width=30, height=20)
+        assert PixelBox(-4.5, 2.0, 12.0, 25.0).clipped_to(size) == PixelBox(0.0, 2.0, 12.0, 20.0)
+        assert PixelBox(1.0, 2.0, 12.0, 13.0).clipped_to(size) == PixelBox(1.0, 2.0, 12.0, 13.0)
+        assert PixelBox(31.0, 2.0, 40.0, 13.0).clipped_to(size).area == 0.0

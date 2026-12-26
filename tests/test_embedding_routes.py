@@ -64,3 +64,14 @@ class TestEmbeddingRoutes:
         refused: Response = client.get("/api/state")
         assert refused.status_code == 403
         assert refused.headers["content-security-policy"] == f"frame-ancestors 'self' {PARENT_ORIGIN}"
+
+    def test_files_that_are_not_opened_are_told(self, client: TestClient, tmp_path: Path, image_path: Path) -> None:
+        damaged: Path = tmp_path / "damaged.mp4"
+        _ = damaged.write_bytes(b"not a video")
+        notes: Path = tmp_path / "notes.txt"
+        _ = notes.write_text("no picture", encoding="utf-8")
+        unopened: list[str] = [str(tmp_path / "missing.png"), str(damaged), str(notes)]
+        folder: Path = tmp_path / "empty"
+        folder.mkdir()
+        response: Response = client.post("/api/media/open", json={"paths": [str(image_path), str(folder), *unopened]})
+        assert response.json() == {"unopened_paths": unopened}

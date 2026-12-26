@@ -126,7 +126,7 @@ function sceneOf(frame: FramePayload, overrides: Partial<PictureScene> = {}): Pi
 
 function painted(scene: PictureScene, options: DisplayOptions = NO_LABELS, view: PictureView = VIEW): Call[] {
   const calls: Call[] = [];
-  const painter = new PictureFindingPainter(scene, options, { person: RED }, (width, height) =>
+  const painter = new PictureFindingPainter(scene, options, new Map([["person", RED]]), (width, height) =>
     new RecordingContext(calls, width, height).asContext(),
   );
   painter.paint(new RecordingContext(calls).asContext(), view, SIZE);
@@ -222,7 +222,7 @@ describe("PictureFindingPainter.paint", () => {
 
 describe("PictureFindingPainter.targetAt", () => {
   const painterOf = (scene: PictureScene, options: DisplayOptions = NO_LABELS) =>
-    new PictureFindingPainter(scene, options, { person: RED }, () => null);
+    new PictureFindingPainter(scene, options, new Map([["person", RED]]), () => null);
 
   it("chooses the finding painted on top", () => {
     const painter = painterOf(sceneOf(frameOf([instance(0, [0, 0, 100, 100]), instance(1, [40, 40, 60, 60])])));

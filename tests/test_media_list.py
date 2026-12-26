@@ -10,7 +10,7 @@ from ovir_gui.inference import DeviceAvailability, LicenseConsent, ModelSelector
 from ovir_gui.media import MediaCollection
 from ovir_gui.result_library import ResultLibrary
 from ovir_gui.results import RecognitionTask
-from ovir_gui.storage import ResultsSnapshot
+from ovir_gui.storage import ResultsSnapshot, SessionMedia
 from ovir_gui.workspace import (
     DeferredSave,
     MediaList,
@@ -53,7 +53,7 @@ class TestMediaList:
             stores.results_store.write,
             lambda error: None,
         )
-        session: SessionMapper = SessionMapper(
+        self.session: SessionMapper = SessionMapper(
             ModelSelector(PresetCatalog.from_packages(), DeviceAvailability.detect()),
             LicenseConsent(),
             stores.session_store,
@@ -65,7 +65,7 @@ class TestMediaList:
             self.scheduler,
             self.working,
             self.settings,
-            session,
+            self.session,
             self.notifier,
             SavedResults(stores.results_store, ResultLibrary(), results_save, self.notifier),
             lambda path, frame_index: self.shown.append((path, frame_index)),
@@ -221,3 +221,33 @@ class TestMediaList:
         self.scheduler.run_blocking_work()
         assert self.released[-1][RecognitionTask.DETECTION] == {b_path, c_path}
         assert self.released[-1][RecognitionTask.CLASSIFICATION] == {a_path}
+
+    def _remember(self, paths: list[Path]) -> None:
+        self.session._unopened_media[RecognitionTask.DETECTION] = SessionMedia(tuple(paths), paths[0], None)
+
+    def _remembered(self) -> tuple[Path, ...]:
+        return self.session.session().media[RecognitionTask.DETECTION].paths
+
+    def test_files_of_a_disconnected_drive_stay_remembered_until_the_user_opens_or_closes_files(self) -> None:
+        drive: Path = self.media_directory.parent / "drive"
+        away: list[Path] = [drive / "x.png", drive / "y.png"]
+        self._remember([*away, self.media_directory / "a.png", self.media_directory / "deleted.png"])
+        self.media_list.restore_session()
+        self.scheduler.run_blocking_work()
+        [opened] = self.working.media
+        assert opened.name == "a.png"
+        assert self._remembered() == (*away, opened)
+        self.media_list.close([opened])
+        assert self._remembered() == ()
+
+    def test_files_are_opened_once_their_drive_is_connected_again(self) -> None:
+        drive: Path = self.media_directory.parent / "drive"
+        self._remember([drive / "a.png"])
+        self.media_list.restore_session()
+        self.scheduler.run_blocking_work()
+        assert "cannot be reached now" in self.notifier.status_message
+        assert self._remembered() == (drive / "a.png",)
+        _ = self.media_directory.rename(drive)
+        self.media_list.restore_session()
+        self.scheduler.run_blocking_work()
+        assert [path.name for path in self.working.media] == ["a.png"]

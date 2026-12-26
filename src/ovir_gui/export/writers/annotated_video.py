@@ -1,5 +1,5 @@
 import bisect
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import ClassVar
 
@@ -8,7 +8,8 @@ import numpy as np
 from PIL import Image
 from video_handler import OpenCVVideoWriter, OpenCVWriteOptions, VideoCodec, VideoWriteParameters
 
-from ...media import MediaItem, VideoFrameReader
+from ...data_types import UInt8Array
+from ...media import MediaItem, VideoFrameReader, VideoInfo
 from ..overlay_renderer import OverlayRenderer
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
@@ -20,10 +21,13 @@ class AnnotatedVideoWriter:
     Saves every exported video with its findings drawn on every frame, as ``annotated/<stem>_annotated.mp4``.
 
     Each frame shows the result of the latest exported frame at or before it, so a video sampled every few frames
-    plays smoothly at its own frame rate.
+    plays smoothly at its own frame rate. The files written have a constant frame rate, so the frames of a video whose
+    frame rate varies are repeated, or left out where they follow faster than ``MAXIMUM_FPS``, to be shown at their
+    times.
     """
 
     DIRECTORY_NAME: ClassVar[str] = "annotated"
+    MAXIMUM_FPS: ClassVar[float] = 60.0
 
     def __init__(self, renderer: OverlayRenderer, progress: ExportProgress | None = None) -> None:
         """
@@ -96,22 +100,59 @@ class AnnotatedVideoWriter:
             written.append(target)
         return tuple(written)
 
+    @classmethod
+    def _written_fps(cls, video: VideoInfo) -> float:
+        """Rate at which most frames of the video follow each other."""
+        if video.frame_seconds is None:
+            return video.fps
+        interval: float = float(np.median(np.diff(video.frame_seconds)))
+        return max(video.fps, min(1.0 / interval, cls.MAXIMUM_FPS) if interval > 0.0 else cls.MAXIMUM_FPS)
+
+    def _write_until(
+        self,
+        writer: OpenCVVideoWriter,
+        end_count: int,
+        annotated: Callable[[int, Image.Image], UInt8Array],
+        shown: tuple[int, Image.Image],
+    ) -> None:
+        """Write one frame as often as needed for the file to hold ``end_count`` frames; not at all when it does."""
+        if writer.written_frame_count >= end_count:
+            return
+        pixels: UInt8Array = annotated(*shown)
+        while writer.written_frame_count < end_count:
+            self._progress.check()
+            writer.write(pixels)
+
     def _write_video(self, media_item: MediaItem, frame_items: dict[int, ExportItem], target: Path) -> None:
         frame_indices: list[int] = sorted(frame_items)
-        reader: VideoFrameReader = VideoFrameReader(media_item.path, media_item.video_info)
+        video: VideoInfo = media_item.video_info
+        reader: VideoFrameReader = VideoFrameReader(media_item.path, video)
+        fps: float = self._written_fps(video)
+
+        def annotated(frame_index: int, picture: Image.Image) -> UInt8Array:
+            position: int = bisect.bisect_right(frame_indices, frame_index)
+            if position:
+                item: ExportItem = frame_items[frame_indices[position - 1]]
+                picture = self._renderer.render(picture, item.result, item.labels)
+            return np.ascontiguousarray(np.asarray(picture, dtype=np.uint8)[:, :, ::-1])
+
         with OpenCVVideoWriter(
             str(target),
-            VideoWriteParameters(fps=media_item.video_info.fps),
+            VideoWriteParameters(fps=fps),
             OpenCVWriteOptions(codec=VideoCodec.MP4V),
         ) as writer:
-            for frame_index, picture in reader.read(range(media_item.video_info.frame_count)):
-                position: int = bisect.bisect_right(frame_indices, frame_index)
-                annotated: Image.Image = picture
-                if position:
-                    item: ExportItem = frame_items[frame_indices[position - 1]]
-                    annotated = self._renderer.render(picture, item.result, item.labels)
-                writer.write(np.ascontiguousarray(np.asarray(annotated, dtype=np.uint8)[:, :, ::-1]))
+            # A frame is written once the next one tells how long it is shown.
+            shown: tuple[int, Image.Image] | None = None
+            for frame_index, picture in reader.read(range(video.frame_count)):
+                if shown is not None:
+                    first_slot: int = (
+                        frame_index if video.frame_seconds is None else round(video.seconds_of(frame_index) * fps)
+                    )
+                    self._write_until(writer, first_slot, annotated, shown)
+                shown = (frame_index, picture)
                 self._progress.advance()
+            if shown is not None:
+                self._write_until(writer, writer.written_frame_count + 1, annotated, shown)
         # OpenCV reports no failed write, such as one on a full disk; the finished file then lacks its frames.
         capture: cv2.VideoCapture = cv2.VideoCapture(str(target))
         try:

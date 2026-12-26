@@ -590,6 +590,7 @@ export const isWeightsAccess = objectOf<Api.WeightsAccessPayload>({
 export const isBrowserLogin = objectOf<Api.BrowserLoginPayload>({ user_code: isString, verification_url: isString });
 export const isHubLogin = objectOf<Api.HubLoginPayload>({ user_name: isString });
 
+export const isOpenReply = objectOf<Api.OpenReply>({ unopened_paths: isStrings });
 export const isShowReply = objectOf<Api.ShowReply>({ is_following_playback: isBoolean });
 export const isActionReply = objectOf<Api.ActionReply>({
   status: oneOf("done", "rejected", "needs_approval"),

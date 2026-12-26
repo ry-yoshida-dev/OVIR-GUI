@@ -33,6 +33,25 @@ export function drawingKeyOf(drawing: ClassDrawing): string {
   return `${drawing.kind}:${drawing.path}:${drawing.frame ?? ""}:${object}`;
 }
 
+/** Classes following each other in the tree: one drawn whole, or several that are one row each. */
+export interface ClassRun {
+  readonly first: number;
+  readonly count: number;
+  readonly isWhole: boolean;
+}
+
+/** Splits the classes into those drawn whole, such as expanded ones, and the runs of single rows between them. */
+export function classRunsOf(classCount: number, isWhole: (classIndex: number) => boolean): ClassRun[] {
+  const runs: ClassRun[] = [];
+  for (let classIndex = 0; classIndex < classCount; classIndex += 1) {
+    const last = runs.at(-1);
+    if (isWhole(classIndex)) runs.push({ first: classIndex, count: 1, isWhole: true });
+    else if (last === undefined || last.isWhole) runs.push({ first: classIndex, count: 1, isWhole: false });
+    else runs[runs.length - 1] = { ...last, count: last.count + 1 };
+  }
+  return runs;
+}
+
 export type Editing =
   | { readonly kind: "rename-class"; readonly classIndex: number }
   | { readonly kind: "rename-phrase"; readonly classIndex: number; readonly phraseIndex: number }

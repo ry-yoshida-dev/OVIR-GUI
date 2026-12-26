@@ -1,9 +1,10 @@
 import contextlib
 import ipaddress
+import platform
 import socket
 import sys
 import webbrowser
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
 from pathlib import Path
 from threading import Timer
 from typing import ClassVar
@@ -13,6 +14,7 @@ import uvicorn
 
 from ..inference import DeviceAvailability, ModelSelector, PresetCatalog
 from ..workspace import WorkspaceStores
+from .address_page import AddressPage
 from .application import WebApplication
 from .embedding.policy import EmbeddingPolicy
 from .launch_error import LaunchError
@@ -169,22 +171,39 @@ class WebLauncher:
             print(notice, flush=True)
         if self._embedding_policy.is_embedding_allowed:
             print(f"Pages of {', '.join(self._embedding_policy.parent_origins)} may embed it.", flush=True)
-        browser_timer: Timer | None = None
-        if self._is_browser_opened:
-            browser_timer = Timer(self.BROWSER_DELAY_SECONDS, webbrowser.open, args=(self.url,))
-            browser_timer.daemon = True
-            browser_timer.start()
         server: uvicorn.Server = uvicorn.Server(
             uvicorn.Config(
                 application.build(), log_level="warning", timeout_graceful_shutdown=self.SHUTDOWN_GRACE_SECONDS
             )
         )
-        with contextlib.suppress(KeyboardInterrupt):
+        with contextlib.suppress(KeyboardInterrupt), self._opening_browser():
             server.run(listening_sockets)
-        if browser_timer is not None:
-            browser_timer.cancel()
         if not server.started:
             sys.exit(1)
+
+    @contextlib.contextmanager
+    def _opening_browser(self) -> Generator[None]:
+        """Open the interface soon after the server starts, when asked to, unless the server stops before."""
+        if not self._is_browser_opened:
+            yield
+            return
+        with self._browser_address() as address:
+            timer: Timer = Timer(self.BROWSER_DELAY_SECONDS, webbrowser.open, args=(address,))
+            timer.daemon = True
+            timer.start()
+            try:
+                yield
+            finally:
+                timer.cancel()
+
+    @contextlib.contextmanager
+    def _browser_address(self) -> Generator[str]:
+        """Give what the browser is started with: where other users can see it, a page leading to the address."""
+        if platform.system() != "Linux":
+            yield self.url
+            return
+        with AddressPage.written(self.url, self._data_directory) as page:
+            yield page.resolve().as_uri()
 
     @staticmethod
     def _is_loopback(host: str) -> bool:

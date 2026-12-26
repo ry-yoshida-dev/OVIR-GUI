@@ -6,7 +6,7 @@ import type {
   Thresholds,
 } from "@/api/types";
 import { ConfidenceOverview } from "@/domain/confidenceOverview";
-import { type ClassColors, classColorOf } from "@/domain/frameView";
+import { type ClassColors, classColorOf, classColorsOf } from "@/domain/frameView";
 import { OverlapOverview } from "@/domain/overlapOverview";
 import { ownValueOf, withEntry } from "@/domain/records";
 import type { ReviewFilter } from "@/domain/reviewFilter";
@@ -400,10 +400,7 @@ export function ReviewPanel({
     ? modeValue
     : "confidence";
   const mode = reviewModeOf(shownModeValue);
-  const classColors: ClassColors = useMemo(
-    () => Object.fromEntries(classes.map((entry) => [entry.name, entry.color])),
-    [classes],
-  );
+  const classColors: ClassColors = useMemo(() => classColorsOf(classes), [classes]);
   const colorOf = (className: string): string => classColorOf(classColors, className);
 
   const classPrompts = useMemo(

@@ -29,6 +29,7 @@ from ovir_gui.export import (
 from ovir_gui.export.pictures.files import PictureFiles
 from ovir_gui.export.pictures.names import PictureNames
 from ovir_gui.export.placed_copies import PlacedCopies
+from ovir_gui.export.writers.annotated_image import AnnotatedImageWriter
 from ovir_gui.media import FrameKey, MediaItem
 from ovir_gui.results import (
     ClassScore,
@@ -43,6 +44,7 @@ from ovir_gui.results import (
 WIDTH: int = 32
 HEIGHT: int = 24
 CLASS_NAMES: tuple[str, ...] = ("車", "dog")
+DETECTION: RecognitionTask = RecognitionTask.DETECTION
 
 
 class TestExportPictures:
@@ -251,6 +253,41 @@ class TestExportPictures:
         _ = self._export([key], ExportFormat.CSV, RecognitionTask.DETECTION, output)
         assert link.is_symlink()
         assert "a.jpg" in shared.read_text("utf-8")
+
+    @pytest.mark.parametrize("export_format", [ExportFormat.COCO, ExportFormat.CREATE_ML])
+    def test_file_linked_from_another_disk_is_replaced(
+        self, export_format: ExportFormat, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        output: Path = tmp_path / "out"
+        key: FrameKey = FrameKey(self._image(tmp_path / "a.jpg"))
+        [name] = [path.name for path in self._export([key], export_format, DETECTION, tmp_path / "x").written_paths]
+        disk: Path = tmp_path / "disk"
+        disk.mkdir()
+        output.mkdir()
+        try:
+            (output / name).symlink_to(disk / name)
+        except OSError:
+            pytest.skip("links need a privilege here")
+        rename: Callable[[str, str], None] = os.rename
+
+        def rename_on_one_disk(source: str, target: str) -> None:
+            if (disk in Path(source).parents) is not (disk in Path(target).parents):
+                raise OSError(errno.EXDEV, "Cross-device link", str(source))
+            rename(source, target)
+
+        monkeypatch.setattr(os, "rename", rename_on_one_disk)
+        _ = self._export([key], export_format, DETECTION, output)
+        assert "a.jpg" in (disk / name).read_text("utf-8")
+        assert [path.name for path in disk.iterdir()] == [name]
+
+    def test_picture_larger_than_jpeg_allows_is_annotated_as_png(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(AnnotatedImageWriter, "JPEG_MAXIMUM_SIDE", WIDTH - 1)
+        key: FrameKey = FrameKey(self._image(tmp_path / "a.jpg"))
+        _ = self._export([key], ExportFormat.CSV, DETECTION, tmp_path / "out", is_annotated=True)
+        with Image.open(tmp_path / "out" / "annotated" / "a.png") as picture:
+            assert (picture.format, picture.size) == ("PNG", (WIDTH, HEIGHT))
 
     def test_annotated_video_cut_off_by_a_full_disk_is_reported(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

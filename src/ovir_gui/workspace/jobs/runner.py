@@ -1,4 +1,4 @@
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterable, Iterator
 from typing import ClassVar
 
 from ...inference import ModelProfile, RecognitionModel
@@ -335,6 +335,8 @@ class InferenceRunner:
             self._current_model().profile(), self._working.media.values()
         )
         if not pending:
+            if self._is_mark_missing(self._current_model(), self._expected_keys()):
+                return self._mark_refusal(self._current_model())
             return ActionReply.rejected("Every picture is up to date with the chosen model.")
         ordered: tuple[FrameKey, ...] = self._working.ordered_from_shown(pending, start_frame)
         return self.start(JobPurpose.RUN_ALL, ordered, is_skipping_approved)
@@ -439,13 +441,8 @@ class InferenceRunner:
             return ActionReply.rejected("Add at least one class before running inference.")
         if model.is_sequential:
             frame_keys = self._sequential_keys(frame_keys)
-        if model.prompt_mode is PromptMode.MARKS and not any(
-            self._workbench.picture_board.prompts.relevant_to(key, model.is_sequential).marks for key in frame_keys
-        ):
-            return ActionReply.rejected(
-                f"{model.preset.label} segments the objects you mark: choose Objects in the drawing bar and a class, "
-                + "then click on an object or drag a box around it in the viewer."
-            )
+        if self._is_mark_missing(model, frame_keys):
+            return self._mark_refusal(model)
         preparation: PromptPreparation = self._prompts.prepare(model, is_skipping_approved)
         if preparation.prompt is None:
             if preparation.unapproved_class_names:
@@ -469,6 +466,23 @@ class InferenceRunner:
         self._working.progress = RunProgress(title=purpose.title, processed_count=0, total_count=len(frame_keys))
         self._engine.submit(job)
         return ActionReply.done()
+
+    def _expected_keys(self) -> Iterator[FrameKey]:
+        for item in self._working.media.values():
+            yield from self._read_model.expected_keys(item)
+
+    def _is_mark_missing(self, model: RecognitionModel, frame_keys: Iterable[FrameKey]) -> bool:
+        """Whether the model segments marked objects only and none is marked for these pictures."""
+        return model.prompt_mode is PromptMode.MARKS and not any(
+            self._workbench.picture_board.prompts.relevant_to(key, model.is_sequential).marks for key in frame_keys
+        )
+
+    @staticmethod
+    def _mark_refusal(model: RecognitionModel) -> ActionReply:
+        return ActionReply.rejected(
+            f"{model.preset.label} segments the objects you mark: choose Objects in the drawing bar and a class, "
+            + "then click on an object or drag a box around it in the viewer."
+        )
 
     def interrupt_background(self) -> None:
         """Ask a running background job to yield after its current mini-batch."""

@@ -18,6 +18,9 @@ common annotation formats, and other web applications can embed the interface.
 The server runs on this machine, and only the browser opening the printed address (it carries an access token) can use
 it.
 
+On a computer shared with others, keep the address to yourself, and do not open pages other users serve on another port
+of the same host in that browser: browsers send the access cookie to every port of a host.
+
 ## Installation
 
 Python 3.13 or later and [uv](https://docs.astral.sh/uv/getting-started/installation/) are needed; uv downloads a fitting

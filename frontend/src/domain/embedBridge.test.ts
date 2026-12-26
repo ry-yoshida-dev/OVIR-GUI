@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ObjectDocument } from "@/api/types";
+import type { ObjectDocument, OpenReply } from "@/api/types";
 import {
   EMBED_PROTOCOL_VERSION,
   EmbedBridge,
@@ -208,6 +208,8 @@ function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+const NOTHING_UNOPENED: OpenReply = { unopened_paths: [] };
+
 describe("EmbedBridge", () => {
   let parent: FakeParent;
   let fakeWindow: FakeWindow;
@@ -228,7 +230,7 @@ describe("EmbedBridge", () => {
     fakeWindow = new FakeWindow();
     vi.stubGlobal("window", fakeWindow);
     handlers = {
-      open: vi.fn<EmbedHandlers["open"]>(() => Promise.resolve()),
+      open: vi.fn<EmbedHandlers["open"]>(() => Promise.resolve(NOTHING_UNOPENED)),
       show: vi.fn<EmbedHandlers["show"]>(() => Promise.resolve()),
       close: vi.fn<EmbedHandlers["close"]>(() => Promise.resolve()),
       results: vi.fn<EmbedHandlers["results"]>(() => Promise.resolve(DOCUMENT)),
@@ -259,7 +261,7 @@ describe("EmbedBridge", () => {
     await settle();
     expect(handlers.open).toHaveBeenCalledWith(["/a.png"], "/a.png");
     expect(parent.posted).toEqual([
-      { message: { type: "ovir-gui:response", request_id: "r1", ok: true, payload: null }, origin: OTHER_ORIGIN },
+      { message: { type: "ovir-gui:response", request_id: "r1", ok: true, payload: NOTHING_UNOPENED }, origin: OTHER_ORIGIN },
     ]);
   });
 
@@ -279,7 +281,7 @@ describe("EmbedBridge", () => {
 
   it("runs a request only after the ones sent before it have finished", async () => {
     let finishOpening: () => void = () => undefined;
-    handlers.open.mockImplementation(() => new Promise<void>((resolve) => (finishOpening = resolve)));
+    handlers.open.mockImplementation(() => new Promise<OpenReply>((resolve) => (finishOpening = () => resolve(NOTHING_UNOPENED))));
     send({ type: "ovir-gui:open", paths: ["/v.mp4"], show: null });
     send({ type: "ovir-gui:show", path: "/v.mp4", frame: 4 });
     await settle();

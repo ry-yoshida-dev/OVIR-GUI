@@ -1,12 +1,13 @@
 import asyncio
 import mimetypes
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated, ClassVar
 
 from fastapi import APIRouter, File, Header, Query, Response, UploadFile
 from fastapi.responses import FileResponse
 
-from ...data_types import JsonObject
+from ...data_types import JsonObject, JsonValue
 from ...media import InferenceMode, MediaItem, VideoInfo
 from ...workspace import ClosedUploads, MissingFileResults, MissingFileSelection, UploadSelection, Workspace
 from ..context import WebContext
@@ -68,7 +69,9 @@ class MediaRoutes:
             paths: list[Path] = [context.folders.resolved(path) for path in body.paths]
             workspace.media_list.open_paths(paths, is_permitted=context.folders.contains)
             await context.media_opened()
-            return {}
+            open_paths: frozenset[Path] = frozenset(item.path for item in workspace.media)
+            unopened_paths: list[JsonValue] = await asyncio.to_thread(self._unopened, body.paths, paths, open_paths)
+            return {"unopened_paths": unopened_paths}
 
         @router.post("/media/close")
         async def close_media(body: PathsBody) -> JsonObject:
@@ -213,6 +216,15 @@ class MediaRoutes:
             return await asyncio.to_thread(context.browser.listing_of, directory)
 
         return router
+
+    @staticmethod
+    def _unopened(texts: Sequence[str], paths: Sequence[Path], open_paths: frozenset[Path]) -> list[JsonValue]:
+        """Given files that are not open, such as missing or unsupported ones; folders are not listed."""
+        return [
+            text
+            for text, path in zip(texts, paths, strict=True)
+            if not path.is_dir() and path.resolve() not in open_paths
+        ]
 
     async def _closed_upload_selection(self) -> UploadSelection:
         """Find the uploaded files no task has open, once every file being opened has been added."""

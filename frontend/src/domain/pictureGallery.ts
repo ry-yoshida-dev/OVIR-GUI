@@ -198,7 +198,7 @@ export function buildPictureGroups(
       else tiles.push(tile);
     }
   }
-  const classOrder: string[] = Object.keys(classColors);
+  const classOrder: string[] = [...classColors.keys()];
   const rankOf = (name: string): number => {
     const rank = classOrder.indexOf(name);
     return rank < 0 ? Number.POSITIVE_INFINITY : rank;
@@ -211,7 +211,7 @@ export function buildPictureGroups(
     key: grouping === "class" ? `class:${name}` : UNGROUPED_KEY,
     title: grouping === "class" ? name : null,
     className: grouping === "class" ? name : null,
-    color: grouping === "class" ? (classColors[name] ?? null) : null,
+    color: grouping === "class" ? (classColors.get(name) ?? null) : null,
     isStatus: false,
     tiles: (classTiles.get(name) ?? []).sort((left, right) =>
       compareTiles(left, right, sort, isDescending),

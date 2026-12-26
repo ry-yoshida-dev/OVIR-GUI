@@ -263,3 +263,13 @@ class TestInferenceEngine:
         assert len(self.listener.failures) == 1
         assert self.listener.failures[0].startswith(f"{frame_keys[2].label}: DeviceMemoryError: MPS backend out of")
         assert self.listener.reduced_batch_sizes == []
+
+    def test_size_that_fits_is_tried_anew_for_smaller_pictures(self) -> None:
+        self.model = self._model_of(8)
+        self.session.memory_limit = 2
+        self._run([FrameKey(self._image(f"{index}.png"), None) for index in range(8)])
+        self.session.memory_limit = None
+        self.session.batch_sizes.clear()
+        self.model = self.model.with_picture_long_side_limit(256)
+        self._run([FrameKey(self._image(f"later{index}.png"), None) for index in range(8)])
+        assert self.session.batch_sizes == [8]

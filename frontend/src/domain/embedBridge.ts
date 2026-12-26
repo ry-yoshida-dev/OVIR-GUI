@@ -1,4 +1,4 @@
-import type { ObjectDocument } from "@/api/types";
+import type { ObjectDocument, OpenReply } from "@/api/types";
 import { EditQueue } from "./editQueue";
 import { errorMessage } from "./errorMessage";
 import { arrayOf, isRecord, isString, nullable, optional } from "./guards";
@@ -6,11 +6,14 @@ import { arrayOf, isRecord, isString, nullable, optional } from "./guards";
 export const EMBED_PROTOCOL_VERSION = 1;
 
 export interface EmbedHandlers {
-  readonly open: (paths: readonly string[], shownPath: string | null) => Promise<void>;
+  readonly open: (paths: readonly string[], shownPath: string | null) => Promise<OpenReply>;
   readonly show: (path: string, frame: number | null) => Promise<void>;
   readonly close: (paths: readonly string[]) => Promise<void>;
   readonly results: (paths: readonly string[] | null) => Promise<ObjectDocument>;
 }
+
+/** What a request is answered with once it is done. */
+type EmbedPayload = ObjectDocument | OpenReply | null;
 
 export type EmbedRequest =
   | { readonly type: "ovir-gui:open"; readonly paths: readonly string[]; readonly show: string | null }
@@ -130,11 +133,10 @@ export class EmbedBridge {
       );
   };
 
-  private async handle(request: EmbedRequest): Promise<ObjectDocument | null> {
+  private async handle(request: EmbedRequest): Promise<EmbedPayload> {
     switch (request.type) {
       case "ovir-gui:open":
-        await this.handlers.open(request.paths, request.show);
-        return null;
+        return this.handlers.open(request.paths, request.show);
       case "ovir-gui:show":
         await this.handlers.show(request.path, request.frame);
         return null;
@@ -154,7 +156,7 @@ export class EmbedBridge {
     origin: string,
     requestId: string | null,
     outcome:
-      | { ok: true; payload: ObjectDocument | null }
+      | { ok: true; payload: EmbedPayload }
       | { ok: false; error: string },
   ): void {
     this.parent.postMessage(

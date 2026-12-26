@@ -1,6 +1,8 @@
 import math
 from dataclasses import dataclass
 
+from ..data_types import ImageSize
+
 
 @dataclass(frozen=True)
 class PixelBox:
@@ -107,6 +109,27 @@ class PixelBox:
             Width times height.
         """
         return self.width * self.height
+
+    def clipped_to(self, image_size: ImageSize) -> "PixelBox":
+        """
+        Part of the box inside a picture.
+
+        Parameters
+        ----------
+        image_size : ImageSize
+            Size of the picture.
+
+        Returns
+        -------
+        PixelBox
+            Box with every edge moved onto the picture; of no area when the box lies outside.
+        """
+        return PixelBox(
+            left=min(max(self.left, 0.0), image_size.width),
+            top=min(max(self.top, 0.0), image_size.height),
+            right=min(max(self.right, 0.0), image_size.width),
+            bottom=min(max(self.bottom, 0.0), image_size.height),
+        )
 
     def intersection_over_union(self, other: "PixelBox") -> float:
         """

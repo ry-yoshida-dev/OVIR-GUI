@@ -18,6 +18,9 @@ interface ClassRowProps {
   readonly onDragOver: (event: DragEvent, target: DropTarget) => void;
 }
 
+/** Height of a class that is not being renamed, by which the rows out of view are placed. */
+export const CLASS_ROW_HEIGHT = 26;
+
 const BEFORE_CLASS_RATIO = 0.3;
 
 /** Count of the noun, or nothing when there is none. */
@@ -63,6 +66,7 @@ export function ClassRow({
         isDropBefore ? "drop-before" : "",
         isDisabled ? "disabled" : "",
       ].join(" ")}
+      style={renameInput === null ? { height: CLASS_ROW_HEIGHT } : undefined}
       onClick={onSelect}
       onDoubleClick={onRename}
       onDragOver={(event) => {

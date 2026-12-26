@@ -180,7 +180,7 @@ export function buildGalleryGroups(
   isDescending = false,
   grouping: GalleryGrouping = "class",
 ): GalleryGroup[] {
-  const classOrder: string[] = Object.keys(classColors);
+  const classOrder: string[] = [...classColors.keys()];
   const classGroups = new Map<string, GalleryTile[]>();
   const statusGroups = new Map<string, GalleryTile[]>();
   // Position of each tile in its group: searching a group of 20,000 pictures for every finding would take seconds.
@@ -220,7 +220,7 @@ export function buildGalleryGroups(
   const groups: GalleryGroup[] = classNames.map((name) => ({
     key: grouping === "class" ? `class:${name}` : UNGROUPED_KEY,
     title: grouping === "class" ? name : null,
-    color: grouping === "class" ? (classColors[name] ?? null) : null,
+    color: grouping === "class" ? (classColors.get(name) ?? null) : null,
     isStatus: false,
     tiles: (classGroups.get(name) ?? []).sort((left, right) =>
       compareTiles(left, right, sort, isDescending),

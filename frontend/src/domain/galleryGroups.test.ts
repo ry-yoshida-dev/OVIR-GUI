@@ -98,7 +98,7 @@ describe("pictureKeyOfRowKey", () => {
 
 describe("buildGalleryGroups", () => {
   it("returns no groups for no rows", () => {
-    expect(buildGalleryGroups([], {}, "name")).toEqual([]);
+    expect(buildGalleryGroups([], new Map(), "name")).toEqual([]);
   });
 
   it("orders class groups by the class colors, then other classes by name, then statuses", () => {
@@ -109,7 +109,7 @@ describe("buildGalleryGroups", () => {
       findingRow({ path: "/3.png" }, "dog", 0.9),
       findingRow({ path: "/4.png" }, "ant", 0.9),
     ];
-    const groups = buildGalleryGroups(rows, { dog: "#ff0000", cat: "#00ff00" }, "name");
+    const groups = buildGalleryGroups(rows, new Map(Object.entries({ dog: "#ff0000", cat: "#00ff00" })), "name");
     expect(groups.map((group) => [group.key, group.title, group.color, group.isStatus])).toEqual([
       ["class:dog", "dog", "#ff0000", false],
       ["class:cat", "cat", "#00ff00", false],
@@ -125,7 +125,7 @@ describe("buildGalleryGroups", () => {
     const failing = findingRow({ path: "/a.png" }, "bird", 0.95, { index: 2, isPassing: false });
     const other = findingRow({ path: "/b.png" }, "cat", 0.8);
     const status = statusRow({ path: "/s.png" }, "Low confidence");
-    const groups = buildGalleryGroups([dog, cat, failing, other, status], { dog: "#ff0000" }, "name", false, "none");
+    const groups = buildGalleryGroups([dog, cat, failing, other, status], new Map(Object.entries({ dog: "#ff0000" })), "name", false, "none");
     expect(groups.map((group) => [group.key, group.title, group.color, group.isStatus])).toEqual([
       ["pictures", null, null, false],
       ["status:Low confidence", "Low confidence", null, true],
@@ -140,7 +140,7 @@ describe("buildGalleryGroups", () => {
       ),
     ).flat();
     const started = performance.now();
-    const [group] = buildGalleryGroups(rows, {}, "name", false, "none");
+    const [group] = buildGalleryGroups(rows, new Map(), "name", false, "none");
     // This takes about 0.04 s, and took over 5 s while the group was searched.
     expect(performance.now() - started).toBeLessThan(1500);
     expect(group?.tiles.length).toBe(20_000);
@@ -150,13 +150,13 @@ describe("buildGalleryGroups", () => {
   it("leaves out a failing finding unless it is the top class of the picture", () => {
     const top = findingRow({ path: "/a.png", scores: [score("dog", 0.3)] }, "dog", 0.3, { isPassing: false });
     const other = findingRow({ path: "/b.png", scores: [score("cat", 0.4)] }, "dog", 0.2, { isPassing: false });
-    const groups = buildGalleryGroups([top, other], {}, "name");
+    const groups = buildGalleryGroups([top, other], new Map(), "name");
     expect(tileKeysOf(groups)).toEqual([[top.key]]);
   });
 
   it("leaves out status rows below the minimum", () => {
     const rows = [statusRow({ path: "/a.png" }, "Nothing found", true)];
-    expect(buildGalleryGroups(rows, {}, "name")).toEqual([]);
+    expect(buildGalleryGroups(rows, new Map(), "name")).toEqual([]);
   });
 
   it("shows a picture once per class", () => {
@@ -164,13 +164,13 @@ describe("buildGalleryGroups", () => {
     const first = findingRow(picture, "dog", 0.9, { index: 0 });
     const second = findingRow(picture, "dog", 0.8, { index: 1 });
     const cat = findingRow(picture, "cat", 0.7, { index: 2 });
-    const groups = buildGalleryGroups([first, second, cat], {}, "name");
+    const groups = buildGalleryGroups([first, second, cat], new Map(), "name");
     expect(tileKeysOf(groups)).toEqual([[cat.key], [first.key]]);
   });
 
   it("tells apart frames of one video", () => {
     const rows = [findingRow({ path: "/v.mp4", frame: 0 }, "dog", 0.9), findingRow({ path: "/v.mp4", frame: 5 }, "dog", 0.9)];
-    const tiles = buildGalleryGroups(rows, {}, "name")[0]?.tiles ?? [];
+    const tiles = buildGalleryGroups(rows, new Map(), "name")[0]?.tiles ?? [];
     expect(tiles.map((tile) => tile.pictureKey)).toEqual(["/v.mp4@0", "/v.mp4@5"]);
   });
 
@@ -179,7 +179,7 @@ describe("buildGalleryGroups", () => {
     const close = findingRow({ path: "/b.png", scores: [score("dog", 0.9), score("cat", 0.85)] }, "dog", 0.9);
     const low = findingRow({ path: "/c.png", scores: [score("dog", 0.4)] }, "dog", 0.4);
     const alone = findingRow({ path: "/d.png", scores: [score("dog", 0.9)] }, "dog", 0.9);
-    const tiles = buildGalleryGroups([confident, close, low, alone], {}, "name")[0]?.tiles ?? [];
+    const tiles = buildGalleryGroups([confident, close, low, alone], new Map(), "name")[0]?.tiles ?? [];
     expect(tiles.map((tile) => tile.row.key)).toEqual([confident.key, close.key, low.key, alone.key]);
     const [confidentTile, closeTile, lowTile, aloneTile] = tiles;
     expect(confidentTile?.runnerUp?.class_name).toBe("cat");
@@ -196,7 +196,7 @@ describe("buildGalleryGroups", () => {
   it("compares every class a picture is kept under with the best other class", () => {
     const picture = { path: "/a.png", scores: [score("dog", 0.97), score("cat", 0.9), score("car", 0.6)] };
     const rows = [findingRow(picture, "dog", 0.97), findingRow(picture, "cat", 0.9), findingRow(picture, "car", 0.6)];
-    const groups = buildGalleryGroups(rows, { dog: "#f00", cat: "#0f0", car: "#00f" }, "name");
+    const groups = buildGalleryGroups(rows, new Map(Object.entries({ dog: "#f00", cat: "#0f0", car: "#00f" })), "name");
     const tiles = groups.flatMap((group) => group.tiles);
     expect(tiles.map((tile) => tile.runnerUp?.class_name)).toEqual(["cat", "dog", "dog"]);
     expect(tiles.map((tile) => tile.margin?.toFixed(2))).toEqual(["0.07", "-0.07", "-0.37"]);
@@ -209,13 +209,13 @@ describe("buildGalleryGroups", () => {
       "dog",
       0.5 + SMALL_MARGIN + 0.025,
     );
-    const tiles = buildGalleryGroups([atLowScore, atMargin], {}, "name")[0]?.tiles ?? [];
+    const tiles = buildGalleryGroups([atLowScore, atMargin], new Map(), "name")[0]?.tiles ?? [];
     expect(tiles.map((tile) => tile.isUncertain)).toEqual([false, false]);
   });
 
   it("gives status tiles no finding and never marks them uncertain", () => {
     const row = statusRow({ path: "/a.png", scores: [score("dog", 0.3), score("cat", 0.2)] }, "Low confidence");
-    const tile = buildGalleryGroups([row], {}, "uncertain")[0]?.tiles[0];
+    const tile = buildGalleryGroups([row], new Map(), "uncertain")[0]?.tiles[0];
     expect(tile?.finding).toBeNull();
     expect(tile?.runnerUp?.class_name).toBe("cat");
     expect(tile?.margin).toBeNull();
@@ -230,7 +230,7 @@ describe("buildGalleryGroups", () => {
       findingRow({ path: "/v.mp4", frame: 3, pictureOrder: 3 }, "dog", 0.9),
       findingRow({ path: "/other/IMG2.png", pictureOrder: 4 }, "dog", 0.9),
     ];
-    const tiles = buildGalleryGroups(rows, {}, "name")[0]?.tiles ?? [];
+    const tiles = buildGalleryGroups(rows, new Map(), "name")[0]?.tiles ?? [];
     expect(tiles.map((tile) => tile.pictureKey)).toEqual([
       "/img2.png@",
       "/other/IMG2.png@",
@@ -247,7 +247,7 @@ describe("buildGalleryGroups", () => {
       findingRow({ path: "/c.png" }, "dog", 0.95),
       findingRow({ path: "/d.png", scores: [score("dog", 0.7), score("cat", 0.0)] }, "dog", 0.7),
     ];
-    const tiles = buildGalleryGroups(rows, {}, "uncertain")[0]?.tiles ?? [];
+    const tiles = buildGalleryGroups(rows, new Map(), "uncertain")[0]?.tiles ?? [];
     expect(tiles.map((tile) => tile.pictureKey)).toEqual(["/b.png@", "/a.png@", "/d.png@", "/c.png@"]);
   });
 
@@ -257,13 +257,13 @@ describe("buildGalleryGroups", () => {
       findingRow({ path: "/b.png" }, "dog", 0.9),
       findingRow({ path: "/a.png" }, "dog", 0.7),
     ];
-    const tiles = buildGalleryGroups(rows, {}, "score")[0]?.tiles ?? [];
+    const tiles = buildGalleryGroups(rows, new Map(), "score")[0]?.tiles ?? [];
     expect(tiles.map((tile) => tile.pictureKey)).toEqual(["/a.png@", "/c.png@", "/b.png@"]);
   });
 
   it("sorts status tiles by name whatever the sort", () => {
     const rows = [statusRow({ path: "/b.png" }, "Low confidence"), statusRow({ path: "/a.png" }, "Low confidence")];
-    const tiles = buildGalleryGroups(rows, {}, "score")[0]?.tiles ?? [];
+    const tiles = buildGalleryGroups(rows, new Map(), "score")[0]?.tiles ?? [];
     expect(tiles.map((tile) => tile.pictureKey)).toEqual(["/a.png@", "/b.png@"]);
   });
 
@@ -273,13 +273,13 @@ describe("buildGalleryGroups", () => {
       findingRow({ path: "/b.png" }, "dog", 0.9),
       findingRow({ path: "/a.png" }, "dog", 0.7),
     ];
-    const tiles = buildGalleryGroups(rows, {}, "score", true)[0]?.tiles ?? [];
+    const tiles = buildGalleryGroups(rows, new Map(), "score", true)[0]?.tiles ?? [];
     expect(tiles.map((tile) => tile.pictureKey)).toEqual(["/b.png@", "/a.png@", "/c.png@"]);
   });
 
   it("sorts by name from Z when descending, status tiles too", () => {
     const rows = [statusRow({ path: "/a.png" }, "Low confidence"), statusRow({ path: "/b.png" }, "Low confidence")];
-    const tiles = buildGalleryGroups(rows, {}, "name", true)[0]?.tiles ?? [];
+    const tiles = buildGalleryGroups(rows, new Map(), "name", true)[0]?.tiles ?? [];
     expect(tiles.map((tile) => tile.pictureKey)).toEqual(["/b.png@", "/a.png@"]);
   });
 });

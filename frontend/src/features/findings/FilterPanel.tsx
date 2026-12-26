@@ -54,7 +54,7 @@ export function FilterPanel({
   onClose,
 }: FilterPanelProps): ReactElement | null {
   const { panel, position, isPlaced } = usePanelBeside<HTMLDivElement>(anchor, "left");
-  const classNames = useMemo(() => Object.keys(classColors), [classColors]);
+  const classNames = useMemo(() => [...classColors.keys()], [classColors]);
   const [detail, setDetail] = useState<HTMLElement | null>(null);
   const [selectedKey, setSelectedKey] = useState(initialKey);
   useDismiss([panel, anchor], onClose);

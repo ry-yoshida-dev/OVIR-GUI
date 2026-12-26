@@ -22,7 +22,7 @@ import {
   settledObject,
 } from "@/domain/activeObject";
 import { EditQueue } from "@/domain/editQueue";
-import type { ClassColors } from "@/domain/frameView";
+import { type ClassColors, classColorsOf } from "@/domain/frameView";
 
 /**
  * What a click or drag on the picture does: nothing while no drawing tool is on (results are picked and the picture
@@ -142,7 +142,7 @@ export function usePicturePromptEditor({ state, call }: PicturePromptEditorOptio
   const isPointSupported = state?.model.is_point_supported ?? true;
   const classNames = useMemo(() => (state?.classes ?? []).map((entry) => entry.name), [state?.classes]);
   const classColors: ClassColors = useMemo(
-    () => Object.fromEntries((state?.classes ?? []).map((entry) => [entry.name, entry.color])),
+    () => classColorsOf(state?.classes ?? []),
     [state?.classes],
   );
   const [isSelecting, setIsSelecting] = useState(true);

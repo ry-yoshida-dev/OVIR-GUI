@@ -47,6 +47,7 @@ import {
   type TableRow,
 } from "@/domain/resultTable";
 import { busyReasonOf } from "@/domain/busyReason";
+import { classColorsOf } from "@/domain/frameView";
 import { type FieldGuards, oneOf } from "@/domain/guards";
 import { TASK_ORDER, taskViewOf } from "@/domain/taskViews";
 
@@ -133,13 +134,7 @@ export function App(): ReactElement {
     task,
   });
   const { selectedRow, setSelectedRowKey } = resultRows;
-  const classColors = useMemo(
-    () =>
-      Object.fromEntries(
-        (state?.classes ?? []).map((entry) => [entry.name, entry.color]),
-      ),
-    [state?.classes],
-  );
+  const classColors = useMemo(() => classColorsOf(state?.classes ?? []), [state?.classes]);
   const playback: VideoPlayback = useMemo(
     () => ({ position, live, onSeek: seek, onFollow: follow }),
     [position, live, seek, follow],

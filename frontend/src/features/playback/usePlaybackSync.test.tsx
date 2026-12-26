@@ -69,6 +69,26 @@ describe("usePlaybackSync", () => {
     expect(result.current.current?.frame).toBe(3);
   });
 
+  it("returns to the frame of the server when it cannot show the one picked", async () => {
+    const failing: Call = async (action) => {
+      await action();
+      return false;
+    };
+    const { result } = renderHook(() =>
+      usePlaybackSync({
+        serverCurrent: video(VIDEO, 3),
+        isRecognitionRunning: false,
+        isAutoInferenceRunning: false,
+        frameStep: 5,
+        call: failing,
+      }),
+    );
+    await act(async () => result.current.seek(12, true));
+    expect(result.current.current?.frame).toBe(3);
+    await act(async () => expect(await result.current.show(VIDEO, 20)).toBe(false));
+    expect(result.current.current?.frame).toBe(3);
+  });
+
   it("steps from the shown frame within the video", async () => {
     const { result } = rendered({
       serverCurrent: video(VIDEO, 49),

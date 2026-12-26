@@ -3,6 +3,7 @@ import type { Box, Finding, FrameInstance, FramePayload } from "@/api/types";
 import { DEFAULT_DISPLAY_OPTIONS, type DisplayOptions } from "@/domain/displayOptions";
 import {
   classColorOf,
+  classColorsOf,
   comparedOf,
   FALLBACK_CLASS_COLOR,
   isInstance,
@@ -50,17 +51,24 @@ function options(overrides: Partial<DisplayOptions> = {}): DisplayOptions {
   return { ...DEFAULT_DISPLAY_OPTIONS, ...overrides };
 }
 
+describe("classColorsOf", () => {
+  it("keeps the order of the class list, also for names that are numbers", () => {
+    const colors = classColorsOf([{ name: "10", color: "#111111" }, { name: "car", color: "#222222" }, { name: "2", color: "#333333" }]);
+    expect([...colors.keys()]).toEqual(["10", "car", "2"]);
+  });
+});
+
 describe("classColorOf", () => {
   it("returns the color assigned to the class", () => {
-    expect(classColorOf({ person: "#00ff00" }, "person")).toBe("#00ff00");
+    expect(classColorOf(new Map(Object.entries({ person: "#00ff00" })), "person")).toBe("#00ff00");
   });
 
   it("falls back to the default class color for an unknown class", () => {
-    expect(classColorOf({}, "person")).toBe(FALLBACK_CLASS_COLOR);
+    expect(classColorOf(new Map(), "person")).toBe(FALLBACK_CLASS_COLOR);
   });
 
   it("falls back to the given color for an unknown class", () => {
-    expect(classColorOf({}, "person", "#123456")).toBe("#123456");
+    expect(classColorOf(new Map(), "person", "#123456")).toBe("#123456");
   });
 });
 

@@ -32,7 +32,7 @@ class DetectionRecognizer(Recognizer[DetectionModel]):
         self._detector.settings = self._model.settings
 
     def recognize(self, pictures: Sequence[KeyedPicture], prompt: LabeledPrompt) -> list[FrameResult]:
-        """Detect the classes of the prompt in some pictures."""
+        """Detect the classes of the prompt in some pictures; boxes end at the edges of the picture."""
         library_prompt: Prompt = self._prompts.build(prompt)
         prompt_labels: tuple[str, ...] = prompt.prompt_labels
         results: list[DetectionResult] = self._detector.detect_images(
@@ -46,16 +46,20 @@ class DetectionRecognizer(Recognizer[DetectionModel]):
         class_ids: list[int] = [int(class_id) for class_id in result.class_ids.tolist()]
         query_ids: list[int] = [int(query_id) for query_id in result.query_ids.tolist()]
         confidences: list[float] = [float(confidence) for confidence in result.confidences.tolist()]
+        image_size: ImageSize = ImageSize(width=result.image_size.width, height=result.image_size.height)
+        # Models place boxes of objects cut off by the picture partly outside, which training tools refuse.
+        boxes: list[PixelBox] = [PixelBox.of(corners).clipped_to(image_size) for corners in xyxy]
         return FrameResult(
             task=RecognitionTask.DETECTION,
-            image_size=ImageSize(width=result.image_size.width, height=result.image_size.height),
+            image_size=image_size,
             instances=tuple(
                 RecognizedInstance(
                     class_name=result.class_names[class_ids[index]],
                     matched_prompt=prompt_labels[query_ids[index]],
                     confidence=confidences[index],
-                    box=PixelBox.of(xyxy[index]),
+                    box=boxes[index],
                 )
                 for index in range(len(confidences))
+                if boxes[index].area > 0.0
             ),
         )

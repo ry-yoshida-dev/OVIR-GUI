@@ -62,6 +62,21 @@ export function firstPosition(groups: readonly TiledGroup[]): GalleryPosition | 
   return groupIndex < 0 ? null : { groupIndex, tileIndex: 0 };
 }
 
+/**
+ * Position of the tile that took the place of one that is gone, such as a rejected one while rejected ones are hidden:
+ * the one after it, or the last one before it.
+ */
+export function positionAfterRemoval(
+  groups: readonly TiledGroup[],
+  { groupIndex, tileIndex }: GalleryPosition,
+): GalleryPosition | null {
+  const tileCount = groups[groupIndex]?.tiles.length ?? 0;
+  if (tileIndex < tileCount) return { groupIndex, tileIndex };
+  if (tileCount > 0) return { groupIndex, tileIndex: tileCount - 1 };
+  const before = groups.slice(0, groupIndex).findLastIndex((group) => group.tiles.length > 0);
+  return before < 0 ? firstPosition(groups) : { groupIndex: before, tileIndex: (groups[before]?.tiles.length ?? 1) - 1 };
+}
+
 function stepHorizontally(
   groups: readonly TiledGroup[],
   position: GalleryPosition,

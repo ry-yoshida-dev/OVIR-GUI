@@ -33,7 +33,7 @@ function classCountsOf(rows: readonly FindingRow[], classColors: ClassColors): C
     if (!row.finding.is_passing) continue;
     counts.set(row.finding.class_name, (counts.get(row.finding.class_name) ?? 0) + 1);
   }
-  const classOrder = Object.keys(classColors);
+  const classOrder = [...classColors.keys()];
   const rankOf = (name: string): number => {
     const rank = classOrder.indexOf(name);
     return rank < 0 ? Number.POSITIVE_INFINITY : rank;

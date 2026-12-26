@@ -9,6 +9,7 @@ Rows and model of the class tree in the class editor.
 | Component | Responsibility |
 |---|---|
 | [ClassRow.tsx](ClassRow.tsx) | Row of a class. |
+| [CollapsedClassRows.tsx](CollapsedClassRows.tsx) | Collapsed classes following each other, of which only those in view are drawn. |
 | [DrawingRow.tsx](DrawingRow.tsx) | Row of a point, box or exemplar prompt drawn on a picture, with a thumbnail of the drawing. |
 | [DrawingThumbnail.tsx](DrawingThumbnail.tsx) | Thumbnail of the picture a prompt was drawn on, with the drawing over it. |
 | [InlineInput.tsx](InlineInput.tsx) | Inline text input for renaming and adding. |

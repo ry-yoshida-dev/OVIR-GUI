@@ -45,6 +45,8 @@ export type PlaybackRequestAction =
       readonly frame: number;
       readonly isAutoInferenceRunning: boolean;
     }
+  /** The server could not show a frame, which must not stay on screen while the server is on another one. */
+  | { readonly type: "failed"; readonly path: string; readonly frame: number | null }
   | { readonly type: "followReplied"; readonly path: string; readonly isFollowed: boolean }
   | { readonly type: "liveStarted"; readonly path: string }
   | ({ readonly type: "observed" } & PlaybackObservation);
@@ -104,6 +106,11 @@ export function playbackRequestsReducer(requests: PlaybackRequests, action: Play
             ? follow
             : { path: action.path, serial, isFollowed: action.isAutoInferenceRunning },
       };
+    }
+    case "failed": {
+      const { pendingFrame } = requests;
+      const isPending = pendingFrame?.path === action.path && pendingFrame.frame === action.frame;
+      return isPending ? { ...requests, pendingFrame: null } : requests;
     }
     case "followReplied": {
       const { follow } = requests;

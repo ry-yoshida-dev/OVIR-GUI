@@ -217,6 +217,16 @@ class TestModelHubAccount:
         with pytest.raises(ConnectionError, match="cannot be reached"):
             _ = account.log_in_with_token(VALID_TOKEN)
 
+    def test_login_a_token_of_the_environment_would_override_is_refused(
+        self, hub: FakeHub, account: ModelHubAccount
+    ) -> None:
+        hub.stored_token = "hf_environment"
+        with pytest.raises(PermissionError, match="HF_TOKEN"):
+            _ = account.log_in_with_token(VALID_TOKEN)
+        with pytest.raises(PermissionError, match="HF_TOKEN"):
+            _ = account.start_browser_login()
+        assert hub.stored_token == "hf_environment"
+
     def test_login_forgets_downloadable_repositories(self, hub: FakeHub, account: ModelHubAccount) -> None:
         _ = account.access_to(OPEN_REPOSITORY)
         _ = account.log_in_with_token(VALID_TOKEN)

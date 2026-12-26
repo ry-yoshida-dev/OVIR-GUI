@@ -607,6 +607,11 @@ export interface TimelinePayload {
 
 export type ActionStatus = "done" | "rejected" | "needs_approval";
 
+export interface OpenReply {
+  /** Given files that are not open, such as missing or unsupported ones. */
+  readonly unopened_paths: readonly string[];
+}
+
 export interface ShowReply {
   readonly is_following_playback: boolean;
 }

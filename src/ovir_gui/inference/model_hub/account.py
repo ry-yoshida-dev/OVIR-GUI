@@ -239,9 +239,12 @@ class ModelHubAccount:
         ------
         ValueError
             If the token is empty, or the hub does not accept it.
+        PermissionError
+            If a token of the environment would be used instead of this one.
         ConnectionError
             If the hub cannot be reached.
         """
+        self._refuse_ineffective_login()
         token = token.strip()
         if token == "":
             raise ValueError("Paste an access token.")
@@ -269,9 +272,12 @@ class ModelHubAccount:
 
         Raises
         ------
+        PermissionError
+            If a token of the environment would be used instead of the login.
         ConnectionError
             If the hub cannot be reached.
         """
+        self._refuse_ineffective_login()
         try:
             device: DeviceCodeInfo = request_device_code()
         except DeviceCodeError as error:
@@ -362,16 +368,29 @@ class ModelHubAccount:
         token: str | None = get_token()
         if token is None:
             return
-        token_file: Path = Path(HF_TOKEN_PATH)
-        if not token_file.is_file() or token_file.read_text(encoding="utf-8").strip() != token:
+        if self._is_given_by_environment(token):
             raise PermissionError("The token is set by the HF_TOKEN environment variable; unset it to log out.")
         active_names: list[str] = [name for name, stored in get_stored_tokens().items() if stored == token]
         if active_names:
             for name in active_names:
                 logout(token_name=name)
         else:
-            token_file.unlink()
+            Path(HF_TOKEN_PATH).unlink()
         self._granted_repositories.clear()
+
+    @staticmethod
+    def _is_given_by_environment(token: str) -> bool:
+        token_file: Path = Path(HF_TOKEN_PATH)
+        return not token_file.is_file() or token_file.read_text(encoding="utf-8").strip() != token
+
+    def _refuse_ineffective_login(self) -> None:
+        """Tell that a login would change nothing, as a token of the environment is used before the stored one."""
+        token: str | None = get_token()
+        if token is not None and self._is_given_by_environment(token):
+            raise PermissionError(
+                "The HF_TOKEN environment variable is used instead of a login; unset it and restart ovir-gui, "
+                + "or set it to the token of the other account."
+            )
 
     @classmethod
     def _bounded_client(cls) -> Client:

@@ -26,10 +26,13 @@ Messages are plain objects sent with `iframe.contentWindow.postMessage(message, 
 
 | Request | Fields | Effect |
 | --- | --- | --- |
-| `ovir-gui:open` | `paths`, `show` (optional) | Opens server paths and shows `show` (or the only path) |
+| `ovir-gui:open` | `paths`, `show` (optional) | Opens server files and folders and shows `show` (or the only file); answers with `unopened_paths`, or an error when no path was opened |
 | `ovir-gui:show` | `path`, `frame` (optional) | Shows an open picture or video frame |
 | `ovir-gui:close` | `paths` | Closes open files |
 | `ovir-gui:get-results` | `paths` (optional) | Answers with the kept findings of the shown model |
+
+`unopened_paths` of `ovir-gui:open` lists the given files that are not open afterwards: missing and unsupported ones, and
+videos that cannot be read.
 
 Paths are those of the server. A file can be named by the path it was opened with, also through a symbolic link;
 results and `current-changed` name it by its resolved path. `ovir-gui:get-results` describes every open file without

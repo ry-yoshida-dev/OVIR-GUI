@@ -8,10 +8,15 @@ from ..pictures.item import ExportItem
 
 
 class AnnotatedImageWriter:
-    """Saves every exported picture with its exported findings drawn, as JPEG in ``annotated/``; never over a source."""
+    """
+    Saves every exported picture with its exported findings drawn, as JPEG in ``annotated/``; never over a source.
+
+    A picture larger than JPEG allows is saved as PNG.
+    """
 
     DIRECTORY_NAME: ClassVar[str] = "annotated"
     JPEG_QUALITY: ClassVar[int] = 90
+    JPEG_MAXIMUM_SIDE: ClassVar[int] = 65_500
 
     def __init__(self, renderer: OverlayRenderer) -> None:
         """
@@ -45,7 +50,9 @@ class AnnotatedImageWriter:
         target_directory: Path = directory / self.DIRECTORY_NAME
         written: list[Path] = []
         for item, picture in pictures.loaded(items):
-            target: Path = pictures.targets.claim(target_directory / f"{pictures.names.name_of(item.frame_key)}.jpg")
+            name: str = pictures.names.name_of(item.frame_key)
+            suffix: str = ".jpg" if max(picture.size) <= self.JPEG_MAXIMUM_SIDE else ".png"
+            target: Path = pictures.targets.claim(target_directory / f"{name}{suffix}")
             with pictures.targets.writing(target) as partial:
                 self._renderer.render(picture, item.result, item.labels).save(partial, quality=self.JPEG_QUALITY)
             written.append(target)
