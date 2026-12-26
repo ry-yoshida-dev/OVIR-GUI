@@ -67,6 +67,18 @@ jobs:
         run: brew install ffmpeg
       - run: uv run --no-sync pytest
 
+  # Installs the built wheel as users do, with the own packages from their index, to catch missing package data or
+  # dependencies that the locked environment above hides.
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - run: uv build --wheel
+      - run: uv venv --python 3.13
+      - run: uv pip install dist/*.whl --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/
+      - run: .venv/bin/ovir-gui --help
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

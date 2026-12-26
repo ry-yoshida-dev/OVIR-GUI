@@ -30,7 +30,9 @@ Python itself when none is installed. Run the commands in a copy of this reposit
 uv sync                # the dependency versions tested in CI, from uv.lock
 ```
 
-`pip install -e .` also works, but takes the newest commit of every dependency installed from GitHub.
+`pip install -e . --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/` also works, but takes the
+newest release of every dependency instead; the own packages come from that
+[package index](https://github.com/ry-yoshida-dev/python-index).
 
 YOLO-World and YOLOE run on [Ultralytics](https://www.ultralytics.com/license), which is licensed under AGPL-3.0, so it
 is not installed by default. Install it only if your use complies with AGPL-3.0 or you hold an Ultralytics Enterprise

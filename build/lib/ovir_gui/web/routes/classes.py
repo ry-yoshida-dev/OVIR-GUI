@@ -1,0 +1,293 @@
+import asyncio
+from collections.abc import Callable
+from pathlib import Path
+from typing import Annotated, ClassVar
+
+from fastapi import APIRouter, File, Response, UploadFile
+from fastapi.responses import FileResponse
+from PIL import Image
+
+from ...data_types import JsonObject
+from ...media import FrameKey, LoadedImage, MediaItem, VideoFrameReader
+from ...prompting import ReferenceBox, ReferenceImage
+from ...results import RecognitionTask
+from ...storage import ClassSet, ClassSetEntry
+from ...vocabulary import ClassDefinition
+from ...workspace import ClassFile, ClassWorkbench, SavedClassSets, Workspace
+from ..context import WebContext
+from ..previews.cache import PicturePreviewCache
+from ..previews.image import ImagePreview
+from ..reference_drafts.draft import ReferenceDraft
+from ..request_bodies.box_corners import BoxCorners
+from ..request_bodies.classes.move_phrase import MovePhraseBody
+from ..request_bodies.classes.move_reference import MoveReferenceBody
+from ..request_bodies.classes.name import NameBody
+from ..request_bodies.classes.reference_boxes import ReferenceBoxesBody
+from ..request_bodies.classes.removal import RemoveClassesBody
+from ..request_bodies.classes.row import ClassRowBody
+from ..request_bodies.classes.text import TextBody
+from ..request_bodies.path import PathBody
+from ..server_files.temporary_upload import TemporaryUpload
+
+
+class ClassRoutes:
+    """
+    Requests editing the classes, their phrases and reference images, and the saved class sets.
+
+    Class sets hold the pixels of their reference images, so they are read and written off the event loop, one request
+    changing them at a time.
+    """
+
+    THUMBNAIL_SIDE: ClassVar[int] = 1024
+
+    def __init__(self, context: WebContext) -> None:
+        """
+        Handle requests on the shared workspace.
+
+        Parameters
+        ----------
+        context : WebContext
+            Shared workspace and helpers.
+        """
+        self._context: WebContext = context
+        self._class_set_writing: asyncio.Lock = asyncio.Lock()
+
+    def router(self) -> APIRouter:
+        """
+        Routes of the class requests.
+
+        Returns
+        -------
+        APIRouter
+            Router under ``/api``.
+        """
+        router: APIRouter = APIRouter(prefix="/api")
+        context: WebContext = self._context
+
+        @router.post("/classes/rows")
+        async def add_row(body: ClassRowBody) -> JsonObject:
+            class_index: int | None = body.class_index
+            if class_index is None:
+                context.workspace.edit_classes(lambda bench: bench.add_class(body.position, body.text))
+            else:
+                context.workspace.edit_classes(lambda bench: bench.add_phrases(class_index, body.position, body.text))
+            return {}
+
+        @router.put("/classes/{class_index}/name")
+        async def rename_class(class_index: int, body: NameBody) -> JsonObject:
+            context.workspace.edit_classes(lambda bench: bench.rename_class(class_index, body.name))
+            return {}
+
+        @router.put("/classes/{class_index}/phrases/{phrase_index}")
+        async def rename_phrase(class_index: int, phrase_index: int, body: TextBody) -> JsonObject:
+            context.workspace.edit_classes(lambda bench: bench.rename_phrase(class_index, phrase_index, body.text))
+            return {}
+
+        @router.post("/classes/remove")
+        async def remove(body: RemoveClassesBody) -> JsonObject:
+            phrases: list[tuple[str, str]] = [(phrase.class_name, phrase.phrase) for phrase in body.phrases]
+            references: list[tuple[str, ReferenceImage]] = [
+                (reference.class_name, ReferenceImage(name=reference.name, digest=reference.digest))
+                for reference in body.references
+            ]
+            context.workspace.edit_classes(lambda bench: bench.remove(body.class_names, phrases, references))
+            return {}
+
+        @router.post("/classes/move-phrase")
+        async def move_phrase(body: MovePhraseBody) -> JsonObject:
+            target_class_index: int | None = body.target_class_index
+            if target_class_index is None:
+                context.workspace.edit_classes(
+                    lambda bench: bench.promote_phrase(body.class_index, body.phrase_index, body.position)
+                )
+            else:
+                context.workspace.edit_classes(
+                    lambda bench: bench.move_phrase(
+                        body.class_index, body.phrase_index, target_class_index, body.position
+                    )
+                )
+            return {}
+
+        @router.post("/classes/move-reference")
+        async def move_reference(body: MoveReferenceBody) -> JsonObject:
+            reference_image: ReferenceImage = ReferenceImage(name=body.name, digest=body.digest)
+            context.workspace.edit_classes(
+                lambda bench: bench.move_reference_image(body.class_index, reference_image, body.target_class_index)
+            )
+            return {}
+
+        @router.put("/classes/text")
+        async def replace_classes(body: TextBody) -> JsonObject:
+            definitions: tuple[ClassDefinition, ...] = tuple(
+                ClassDefinition.parse(line) for line in body.text.splitlines() if line.strip()
+            )
+            context.workspace.edit_classes(lambda bench: bench.set_classes(definitions))
+            return {}
+
+        @router.post("/classes/clear")
+        async def clear_classes() -> JsonObject:
+            context.workspace.edit_classes(lambda bench: bench.set_classes(()))
+            return {}
+
+        @router.post("/classes/undo")
+        async def undo_classes() -> JsonObject:
+            context.workspace.undo_classes()
+            return {}
+
+        @router.post("/classes/redo")
+        async def redo_classes() -> JsonObject:
+            context.workspace.redo_classes()
+            return {}
+
+        @router.post("/classes/file")
+        async def load_class_file(file: Annotated[UploadFile, File()]) -> JsonObject:
+            async with TemporaryUpload.saved(file, "classes.txt") as path:
+                await self._apply_read(ClassFile(path).read_edit)
+            return {}
+
+        @router.get("/references/image")
+        async def reference_image(name: str, digest: str) -> Response:
+            pixels: Image.Image = context.workspace.reference_pixels(ReferenceImage(name=name, digest=digest))
+            return await self._image_response(pixels, self.THUMBNAIL_SIDE)
+
+        @router.post("/references/drafts")
+        async def upload_reference(file: Annotated[UploadFile, File()]) -> JsonObject:
+            async with TemporaryUpload.saved(file, "reference") as path:
+                loaded: LoadedImage = await asyncio.to_thread(LoadedImage.open, path)
+            return self._draft_payload(context.drafts.add(path.name, loaded.image))
+
+        @router.post("/references/drafts/path")
+        async def open_reference(body: PathBody) -> JsonObject:
+            path: Path = context.folders.resolved(body.path)
+            loaded: LoadedImage = await asyncio.to_thread(LoadedImage.open, path)
+            return self._draft_payload(context.drafts.add(path.name, loaded.image))
+
+        @router.post("/references/drafts/current")
+        async def current_reference() -> JsonObject:
+            workspace: Workspace = context.workspace
+            frame_key: FrameKey | None = workspace.current_key
+            if frame_key is None:
+                raise ValueError("Open an image or a video first.")
+            item: MediaItem = workspace.media_item(frame_key.path)
+            pixels: Image.Image
+            name: str
+            if item.video is None or frame_key.frame_index is None:
+                pixels = (await asyncio.to_thread(LoadedImage.open, item.path)).image
+                name = item.path.name
+            else:
+                reader: VideoFrameReader = VideoFrameReader(item.path, item.video)
+                pixels = await asyncio.to_thread(reader.read_one, frame_key.frame_index)
+                name = f"{item.path.stem}{frame_key.frame_suffix}.png"
+            return self._draft_payload(context.drafts.add(name, pixels))
+
+        @router.get("/references/drafts/{draft_id}/image")
+        async def draft_image(draft_id: str) -> Response:
+            return await self._image_response(context.drafts.get(draft_id).image, PicturePreviewCache.IMAGE_MAX_SIDE)
+
+        @router.post("/references")
+        async def add_reference(body: ReferenceBoxesBody) -> JsonObject:
+            workspace: Workspace = context.workspace
+            with context.drafts.used(body.draft_id) as draft:
+                class_names: tuple[str, ...] = workspace.class_names
+                if not 0 <= body.class_index < len(class_names):
+                    raise IndexError(f"No class {body.class_index}.")
+                width, height = draft.image.size
+                corners: tuple[BoxCorners, ...] = tuple(
+                    BoxCorners.of(value).clamped(float(width), float(height))
+                    for value in body.boxes or [[0.0, 0.0, float(width), float(height)]]
+                )
+                reference: ReferenceImage = await asyncio.to_thread(ReferenceImage.of, draft.name, draft.image)
+                boxes: tuple[ReferenceBox, ...] = tuple(
+                    ReferenceBox(
+                        reference_image=reference,
+                        class_name=class_names[body.class_index],
+                        left=corner.left,
+                        top=corner.top,
+                        right=corner.right,
+                        bottom=corner.bottom,
+                    )
+                    for corner in corners
+                )
+                workspace.edit_classes(lambda bench: bench.add_reference_boxes(boxes, draft.image))
+            return {}
+
+        @router.get("/class-sets")
+        async def class_sets() -> JsonObject:
+            entries: tuple[ClassSetEntry, ...] = await asyncio.to_thread(context.workspace.saved_class_sets.entries)
+            return context.class_views.class_set_entries(entries)
+
+        @router.get("/class-sets/{name}")
+        async def class_set_preview(name: str) -> JsonObject:
+            class_set: ClassSet = await asyncio.to_thread(context.workspace.saved_class_sets.read, name)
+            return context.class_views.class_set_preview(name, class_set)
+
+        @router.get("/class-sets/{name}/image")
+        async def class_set_image(name: str, digest: str) -> Response:
+            pixels: Image.Image = await asyncio.to_thread(
+                context.workspace.saved_class_sets.read_reference_image, name, digest
+            )
+            return await self._image_response(pixels, self.THUMBNAIL_SIDE)
+
+        @router.post("/class-sets/save")
+        async def save_class_set(body: NameBody) -> JsonObject:
+            saved_sets: SavedClassSets = context.workspace.saved_class_sets
+            task: RecognitionTask = context.workspace.task
+            async with self._class_set_writing:
+                saved: ClassSet = saved_sets.classes_of(task)
+                await asyncio.to_thread(saved_sets.write, body.name, saved)
+                saved_sets.remember_saved(task, body.name, saved)
+            return {}
+
+        @router.post("/class-sets/load")
+        async def load_class_set(body: NameBody) -> JsonObject:
+            saved_sets: SavedClassSets = context.workspace.saved_class_sets
+            async with self._class_set_writing:
+                await self._apply_read(lambda: saved_sets.read_edit(body.name))
+            return {}
+
+        @router.put("/class-sets/{name}")
+        async def rename_class_set(name: str, body: NameBody) -> JsonObject:
+            async with self._class_set_writing:
+                context.workspace.saved_class_sets.rename(name, body.name)
+            return {}
+
+        @router.delete("/class-sets/{name}")
+        async def delete_class_set(name: str) -> JsonObject:
+            async with self._class_set_writing:
+                context.workspace.saved_class_sets.delete(name)
+            return {}
+
+        @router.post("/class-sets/import")
+        async def import_class_set(file: Annotated[UploadFile, File()]) -> JsonObject:
+            async with TemporaryUpload.saved(file, "classes.ovirset") as path:
+                saved_sets: SavedClassSets = context.workspace.saved_class_sets
+                async with self._class_set_writing:
+                    await asyncio.to_thread(saved_sets.import_archive, path)
+                    saved_sets.announce_imported()
+            return {}
+
+        @router.get("/class-sets/{name}/file")
+        async def export_class_set(name: str) -> FileResponse:
+            path: Path = context.workspace.saved_class_sets.file_of(name)
+            return FileResponse(path, filename=path.name, media_type="application/zip")
+
+        return router
+
+    async def _apply_read(self, read_edit: Callable[[], Callable[[ClassWorkbench], None]]) -> None:
+        """Read classes off the event loop and apply them, unless the task changed meanwhile."""
+        workspace: Workspace = self._context.workspace
+        task: RecognitionTask = workspace.task
+        edit: Callable[[ClassWorkbench], None] = await asyncio.to_thread(read_edit)
+        if workspace.task is not task:
+            raise ValueError("The classes were not loaded, as the task changed meanwhile.")
+        workspace.edit_classes(edit)
+
+    @staticmethod
+    def _draft_payload(draft: ReferenceDraft) -> JsonObject:
+        width, height = draft.image.size
+        return {"draft_id": draft.draft_id, "name": draft.name, "width": width, "height": height}
+
+    @staticmethod
+    async def _image_response(pixels: Image.Image, max_side: int) -> Response:
+        preview: ImagePreview = await asyncio.to_thread(PicturePreviewCache.encode, pixels, max_side)
+        return preview.response()

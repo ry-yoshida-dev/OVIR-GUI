@@ -30,21 +30,21 @@ dependencies = [
     # Logging in with the browser reaches private modules of huggingface_hub, so its minor version is pinned.
     "huggingface-hub>=2.4,<2.5",
     "httpx2",
-    "dataclass-initializer @ git+https://github.com/ry-yoshida-dev/DataclassInitializer.git",
-    "geometry @ git+https://github.com/ry-yoshida-dev/Geometry.git@v0.1.0",
-    "classification-format @ git+https://github.com/ry-yoshida-dev/ClassificationFormat.git",
-    "object-detection-format @ git+https://github.com/ry-yoshida-dev/ObjectDetectionFormat.git",
-    "segmentation-format @ git+https://github.com/ry-yoshida-dev/SegmentationFormat.git",
-    "video-handler @ git+https://github.com/ry-yoshida-dev/VideoHandler.git",
-    "time-series-iterator @ git+https://github.com/ry-yoshida-dev/TimeSeriesIterator.git",
-    "open-vocabulary-classification @ git+https://github.com/ry-yoshida-dev/OpenVocabularyClassification.git",
-    "open-vocabulary-detector @ git+https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git",
+    "dataclass-initializer>=0.2.0",
+    "geometry>=0.2.2",
+    "classification-format>=0.0.1",
+    "object-detection-format>=0.0.1",
+    "segmentation-format>=0.0.1",
+    "video-handler>=0.0.2",
+    "time-series-iterator>=0.0.1",
+    "open-vocabulary-classification>=0.0.1",
+    "open-vocabulary-detector>=0.0.1",
     # EdgeTAM presets are listed with the others, so the timm their backbone needs is installed with them.
-    "open-vocabulary-segmentation[edgetam] @ git+https://github.com/ry-yoshida-dev/OpenVocabularySegmentation.git",
-    "edit-history @ git+https://github.com/ry-yoshida-dev/PythonEditHistory.git",
-    "file-handler @ git+https://github.com/ry-yoshida-dev/FileHandler.git",
-    "ffmpeg-installer @ git+https://github.com/ry-yoshida-dev/FFmpegInstaller.git",
-    "array-type @ git+https://github.com/ry-yoshida-dev/ArrayType.git@9000dfb88da405c2bff976895afdfff6a76096b4",
+    "open-vocabulary-segmentation[edgetam]>=0.0.1",
+    "edit-history>=0.0.1",
+    "file-handler>=0.3.1",
+    "ffmpeg-installer>=0.0.1",
+    "array-type>=0.1.0",
 ]
 
 [project.scripts]
@@ -57,7 +57,10 @@ Homepage = "https://github.com/ry-yoshida-dev/OVIR-GUI"
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "httpx", "mypy", "basedpyright", "ruff"]
 ultralytics = [
-    "open-vocabulary-detector[ultralytics] @ git+https://github.com/ry-yoshida-dev/OpenVocabularyDetector.git",
+    "open-vocabulary-detector[ultralytics]>=0.0.1",
+    # The CLIP that open-vocabulary-detector[ultralytics] installs from GitHub; uv takes such URLs from direct
+    # requirements only.
+    "clip @ git+https://github.com/ultralytics/CLIP.git",
 ]
 
 [tool.setuptools.packages.find]
@@ -100,6 +103,8 @@ known-first-party = ["ovir_gui"]
 
 [tool.uv]
 exclude-newer = "7 days"
+# The package index of the own packages records no upload times.
+exclude-newer-package = {array-type = false, cartesian-axis-3d = false, classification-format = false, dataclass-initializer = false, edit-history = false, ffmpeg-installer = false, file-handler = false, geometry = false, handedness-rotation = false, id-manager = false, image-container = false, inference-engine = false, object-detection-format = false, open-vocabulary-classification = false, open-vocabulary-detector = false, open-vocabulary-segmentation = false, progress-bar = false, rotation = false, segmentation-format = false, time-series-iterator = false, torch-modules = false, units = false, video-handler = false}
 
 # On Linux, torch and torchcodec come from the PyTorch CUDA 13.2 index, so torchcodec can use the GPU and the two
 # builds always match. Elsewhere they come from PyPI.
@@ -108,6 +113,26 @@ name = "pytorch-cu132"
 url = "https://download.pytorch.org/whl/cu132"
 explicit = true
 
+# Own packages come from their package index by version. It is not explicit, because uv applies the sources below to
+# direct dependencies only, and the own packages these depend on must be found there too.
+[[tool.uv.index]]
+name = "ry-yoshida-dev"
+url = "https://ry-yoshida-dev.github.io/python-index/simple/"
+
 [tool.uv.sources]
 torch = [{ index = "pytorch-cu132", marker = "sys_platform == 'linux'" }]
 torchcodec = [{ index = "pytorch-cu132", marker = "sys_platform == 'linux'" }]
+array-type = { index = "ry-yoshida-dev" }
+classification-format = { index = "ry-yoshida-dev" }
+dataclass-initializer = { index = "ry-yoshida-dev" }
+edit-history = { index = "ry-yoshida-dev" }
+ffmpeg-installer = { index = "ry-yoshida-dev" }
+file-handler = { index = "ry-yoshida-dev" }
+geometry = { index = "ry-yoshida-dev" }
+object-detection-format = { index = "ry-yoshida-dev" }
+open-vocabulary-classification = { index = "ry-yoshida-dev" }
+open-vocabulary-detector = { index = "ry-yoshida-dev" }
+open-vocabulary-segmentation = { index = "ry-yoshida-dev" }
+segmentation-format = { index = "ry-yoshida-dev" }
+time-series-iterator = { index = "ry-yoshida-dev" }
+video-handler = { index = "ry-yoshida-dev" }
