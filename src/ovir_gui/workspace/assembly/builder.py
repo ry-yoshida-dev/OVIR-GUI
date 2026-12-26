@@ -209,6 +209,15 @@ class WorkspaceBuilder:
             models.current_model,
             stores.model_unloading_store,
         )
+        playback: PlaybackPreparer = PlaybackPreparer(
+            self._scheduler, stores.playback_store, self._working, self._notifier, session.media_paths
+        )
+
+        def media_added() -> None:
+            # A copy being trimmed meanwhile must know that its video is open again.
+            playback.follow_open_files()
+            jobs.resume_background()
+
         return WorkspaceParts(
             notifier=self._notifier,
             working=self._working,
@@ -223,9 +232,7 @@ class WorkspaceBuilder:
             planner=self._planner,
             models=models,
             read_model=read_model,
-            playback=PlaybackPreparer(
-                self._scheduler, stores.playback_store, self._working, self._notifier, session.media_paths
-            ),
+            playback=playback,
             session=session,
             exports=exports,
             profiles=profiles,
@@ -238,7 +245,7 @@ class WorkspaceBuilder:
                 self._notifier,
                 saved_results,
                 self._show,
-                jobs.resume_background,
+                media_added,
                 self._settings_changed,
                 workbench.forget_drawing_steps_except,
             ),
