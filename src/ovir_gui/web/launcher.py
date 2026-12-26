@@ -169,6 +169,8 @@ class WebLauncher:
         print(f"OVIR is running at {self.url}", flush=True)
         for notice in self.notices:
             print(notice, flush=True)
+        if self._is_browser_opened and self._is_page_opened:
+            print("If the browser opens without showing OVIR, open the address above in it.", flush=True)
         if self._embedding_policy.is_embedding_allowed:
             print(f"Pages of {', '.join(self._embedding_policy.parent_origins)} may embed it.", flush=True)
         server: uvicorn.Server = uvicorn.Server(
@@ -196,10 +198,15 @@ class WebLauncher:
             finally:
                 timer.cancel()
 
+    @property
+    def _is_page_opened(self) -> bool:
+        """Whether the browser gets a page instead of the address, which some, e.g. sandboxed ones, cannot read."""
+        return platform.system() == "Linux"
+
     @contextlib.contextmanager
     def _browser_address(self) -> Generator[str]:
         """Give what the browser is started with: where other users can see it, a page leading to the address."""
-        if platform.system() != "Linux":
+        if not self._is_page_opened:
             yield self.url
             return
         with AddressPage.written(self.url, self._data_directory) as page:
