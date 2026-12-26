@@ -1,4 +1,5 @@
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Generator, Iterable, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 from PIL import Image
@@ -15,6 +16,8 @@ from ...results import RecognitionTask
 from ...storage import ClassSet, ClassSetStore
 from ...vocabulary import ClassColors, ClassDefinition
 from ..recognition.settings import RecognitionSettings
+from .change import ClassChange
+from .state import ClassState
 from .task import TaskClasses
 
 
@@ -29,6 +32,9 @@ class ClassWorkbench:
     nothing. Reference boxes, and the exemplar boxes and object marks drawn on pictures, follow their class when it is
     renamed and are dropped with it. The workbench remembers the saved class set the classes of each task were last
     loaded from or saved to, and whether they were edited since.
+
+    Every edit is remembered per task and can be undone and redone with the reference images and drawings that went
+    with it. Drawings are edited through the board itself, which has steps of its own.
     """
 
     def __init__(
@@ -188,6 +194,63 @@ class ClassWorkbench:
         """
         return bool(self.classes) and (self._current.is_edited or not self.class_set_name)
 
+    @property
+    def undo_description(self) -> str | None:
+        """
+        What undoing would take back in the classes of the current task.
+
+        Returns
+        -------
+        str | None
+            E.g. ``removing the class 'car'``; ``None`` when there is nothing to undo.
+        """
+        return self._current.history.undo_description(self._current)
+
+    @property
+    def redo_description(self) -> str | None:
+        """
+        What redoing would apply again to the classes of the current task.
+
+        Returns
+        -------
+        str | None
+            Description of the last undone edit; ``None`` when there is nothing to redo.
+        """
+        return self._current.history.redo_description(self._current)
+
+    def undo(self) -> None:
+        """
+        Take back the last edit of the classes of the current task.
+
+        The drawings dropped with a class return with it, and classes tied to a saved class set then are tied to it
+        again.
+
+        Raises
+        ------
+        IndexError
+            If there is nothing to undo.
+        """
+        classes: TaskClasses = self._current
+        change: ClassChange = classes.history.take_undo(classes)
+        # Saving since the edit may have tied the classes to another set, which redoing must return to.
+        change.after = self._state_of(classes)
+        renaming: tuple[ClassDefinition, ClassDefinition] | None = change.renamed
+        self._step(change, change.before, None if renaming is None else (renaming[1], renaming[0]))
+
+    def redo(self) -> None:
+        """
+        Apply the last undone edit of the classes of the current task again.
+
+        Raises
+        ------
+        IndexError
+            If there is nothing to redo.
+        """
+        classes: TaskClasses = self._current
+        change: ClassChange = classes.history.take_redo(classes)
+        change.before = self._state_of(classes)
+        self._step(change, change.after, change.renamed)
+
     def class_set_of(self, task: RecognitionTask) -> ClassSet:
         """
         Classes of one task with their reference images, detached from later edits.
@@ -223,6 +286,7 @@ class ClassWorkbench:
         self._replace_with(classes, class_set)
         classes.class_set_name = ""
         classes.is_edited = False
+        classes.history.clear()
 
     def set_classes(self, definitions: Iterable[ClassDefinition]) -> None:
         """
@@ -233,8 +297,10 @@ class ClassWorkbench:
         definitions : Iterable[ClassDefinition]
             Classes in class-id order; repeated names and phrases already used by an earlier class are dropped.
         """
-        self._replace(definitions)
-        self._current.is_edited = True
+        listed: tuple[ClassDefinition, ...] = tuple(definitions)
+        with self._recorded("editing the classes as text" if listed else "clearing the classes"):
+            self._replace(listed)
+            self._current.is_edited = True
 
     def add_class(self, position: int, text: str) -> int:
         """
@@ -257,8 +323,10 @@ class ClassWorkbench:
         ValueError
             If the class is invalid, its name is taken or a phrase queries another class.
         """
-        self._current.vocabulary.insert(position, ClassDefinition.parse(text))
-        self._current.is_edited = True
+        definition: ClassDefinition = ClassDefinition.parse(text)
+        with self._recorded(f"adding the class '{definition.name}'"):
+            self._current.vocabulary.insert(position, definition)
+            self._current.is_edited = True
         return min(position, len(self._current.vocabulary) - 1)
 
     def add_phrases(self, class_index: int, position: int, text: str) -> None:
@@ -285,8 +353,10 @@ class ClassWorkbench:
         if not phrases:
             raise ValueError("Type at least one prompt.")
         self._require_class(class_index)
-        self._current.vocabulary.insert_phrases(class_index, position, phrases)
-        self._current.is_edited = True
+        added: str = f"the prompt '{phrases[0]}'" if len(phrases) == 1 else f"{len(phrases)} prompts"
+        with self._recorded(f"adding {added} to '{self.class_names[class_index]}'"):
+            self._current.vocabulary.insert_phrases(class_index, position, phrases)
+            self._current.is_edited = True
 
     def rename_class(self, class_index: int, name: str) -> None:
         """
@@ -307,10 +377,13 @@ class ClassWorkbench:
             If the class does not exist.
         """
         self._require_class(class_index)
-        previous: ClassDefinition = self._current.vocabulary.rename_class(class_index, name)
-        self._current.reference_board.rename_class(previous.name, self._current.vocabulary.class_names[class_index])
-        self._current.picture_board.rename_class(previous.name, self._current.vocabulary.class_names[class_index])
-        self._current.is_edited = True
+        description: str = f"renaming the class '{self.class_names[class_index]}' to '{name.strip()}'"
+        with self._recorded(description, renamed_index=class_index):
+            previous: ClassDefinition = self._current.vocabulary.rename_class(class_index, name)
+            new_name: str = self._current.vocabulary.class_names[class_index]
+            self._current.reference_board.rename_class(previous.name, new_name)
+            self._current.picture_board.rename_class(previous.name, new_name)
+            self._current.is_edited = True
         self._class_renamed(previous, self._current.vocabulary.classes[class_index])
 
     def rename_phrase(self, class_index: int, phrase_index: int, phrase: str) -> None:
@@ -334,8 +407,10 @@ class ClassWorkbench:
             If the class or phrase does not exist.
         """
         self._require_phrase(class_index, phrase_index)
-        self._current.vocabulary.rename_phrase(class_index, phrase_index, phrase)
-        self._current.is_edited = True
+        replaced: str = self.classes[class_index].text_queries[phrase_index]
+        with self._recorded(f"changing the prompt '{replaced}' to '{phrase.strip()}'"):
+            self._current.vocabulary.rename_phrase(class_index, phrase_index, phrase)
+            self._current.is_edited = True
 
     def remove(
         self,
@@ -355,22 +430,23 @@ class ClassWorkbench:
         reference_images : Sequence[tuple[str, ReferenceImage]]
             Class name and reference image of each visual query to remove.
         """
-        for class_name, reference_image in reference_images:
-            self._current.reference_board.remove_reference_image(class_name, reference_image)
-        for class_index, definition in enumerate(self.classes):
-            positions: list[int] = [
-                position
-                for position, phrase in enumerate(definition.text_queries)
-                if (definition.name, phrase) in phrases
-            ]
-            if positions:
-                self._current.vocabulary.remove_phrases(class_index, positions)
-        self._current.vocabulary.remove_classes(
-            [index for index, name in enumerate(self.class_names) if name in class_names]
-        )
-        self._current.reference_board.retain_classes(self._current.vocabulary.class_names)
-        self._current.picture_board.retain_classes(self._current.vocabulary.class_names)
-        self._current.is_edited = True
+        with self._recorded(self._removal_description(class_names, phrases, reference_images)):
+            for class_name, reference_image in reference_images:
+                self._current.reference_board.remove_reference_image(class_name, reference_image)
+            for class_index, definition in enumerate(self.classes):
+                positions: list[int] = [
+                    position
+                    for position, phrase in enumerate(definition.text_queries)
+                    if (definition.name, phrase) in phrases
+                ]
+                if positions:
+                    self._current.vocabulary.remove_phrases(class_index, positions)
+            self._current.vocabulary.remove_classes(
+                [index for index, name in enumerate(self.class_names) if name in class_names]
+            )
+            self._current.reference_board.retain_classes(self._current.vocabulary.class_names)
+            self._current.picture_board.retain_classes(self._current.vocabulary.class_names)
+            self._current.is_edited = True
 
     def move_phrase(self, class_index: int, phrase_index: int, target_class_index: int, position: int) -> None:
         """
@@ -394,8 +470,12 @@ class ClassWorkbench:
         """
         self._require_phrase(class_index, phrase_index)
         self._require_class(target_class_index)
-        self._current.vocabulary.move_phrase(class_index, phrase_index, target_class_index, position)
-        self._current.is_edited = True
+        phrase: str = self.classes[class_index].text_queries[phrase_index]
+        is_same_class: bool = class_index == target_class_index
+        destination: str = "" if is_same_class else f" to '{self.class_names[target_class_index]}'"
+        with self._recorded(f"moving the prompt '{phrase}'{destination}"):
+            self._current.vocabulary.move_phrase(class_index, phrase_index, target_class_index, position)
+            self._current.is_edited = True
 
     def promote_phrase(self, class_index: int, phrase_index: int, position: int) -> int:
         """
@@ -423,8 +503,10 @@ class ClassWorkbench:
             If the class or phrase does not exist.
         """
         self._require_phrase(class_index, phrase_index)
-        new_index: int = self._current.vocabulary.promote_phrase(class_index, phrase_index, position)
-        self._current.is_edited = True
+        phrase: str = self.classes[class_index].text_queries[phrase_index]
+        with self._recorded(f"making the prompt '{phrase}' a class"):
+            new_index: int = self._current.vocabulary.promote_phrase(class_index, phrase_index, position)
+            self._current.is_edited = True
         return new_index
 
     def move_reference_image(self, class_index: int, reference_image: ReferenceImage, target_class_index: int) -> None:
@@ -448,10 +530,11 @@ class ClassWorkbench:
         self._require_class(class_index)
         self._require_class(target_class_index)
         class_names: tuple[str, ...] = self.class_names
-        self._current.reference_board.move_reference_image(
-            class_names[class_index], reference_image, class_names[target_class_index]
-        )
-        self._current.is_edited = True
+        with self._recorded(f"moving the image '{reference_image.name}' to '{class_names[target_class_index]}'"):
+            self._current.reference_board.move_reference_image(
+                class_names[class_index], reference_image, class_names[target_class_index]
+            )
+            self._current.is_edited = True
 
     def add_reference_boxes(self, boxes: Sequence[ReferenceBox], image: Image.Image) -> None:
         """
@@ -474,9 +557,10 @@ class ClassWorkbench:
         for box in boxes:
             if box.class_name not in self.class_names:
                 raise ValueError(f"No class named '{box.class_name}'.")
-        for box in boxes:
-            self._current.reference_board.add(box, image)
-        self._current.is_edited = True
+        with self._recorded(f"adding the image '{boxes[0].reference_image.name}' to '{boxes[0].class_name}'"):
+            for box in boxes:
+                self._current.reference_board.add(box, image)
+            self._current.is_edited = True
 
     def remember_saved(self, task: RecognitionTask, name: str, saved: ClassSet) -> None:
         """
@@ -494,7 +578,8 @@ class ClassWorkbench:
         classes: TaskClasses = self._task_classes[task]
         current: ClassSet = self.class_set_of(task)
         classes.class_set_name = name.strip()
-        classes.is_edited = (current.classes, current.reference_boxes) != (saved.classes, saved.reference_boxes)
+        classes.is_edited = not current.has_same_classes(saved)
+        self._revise_steps(classes, lambda state: state.after_saving(classes.class_set_name, saved))
 
     def apply_class_set(self, class_set: ClassSet, source_name: str, class_set_name: str) -> None:
         """
@@ -516,8 +601,9 @@ class ClassWorkbench:
         """
         if not class_set.classes:
             raise ValueError(f"Class set '{source_name}' lists no class.")
-        self._replace_with(self._current, class_set)
-        self._associate(class_set_name.strip())
+        with self._recorded(f"loading '{source_name}'"):
+            self._replace_with(self._current, class_set)
+            self._associate(class_set_name.strip())
 
     def apply_class_list(self, definitions: Sequence[ClassDefinition], source_name: str) -> None:
         """
@@ -537,8 +623,9 @@ class ClassWorkbench:
         """
         if not definitions:
             raise ValueError(f"No classes found in {source_name}.")
-        self._replace(definitions)
-        self._associate("")
+        with self._recorded(f"loading '{source_name}'"):
+            self._replace(definitions)
+            self._associate("")
 
     def follow_renamed_class_set(self, name: str, new_name: str) -> None:
         """
@@ -554,10 +641,75 @@ class ClassWorkbench:
         for classes in self._task_classes.values():
             if classes.class_set_name == name.strip():
                 classes.class_set_name = new_name.strip()
+            self._revise_steps(classes, lambda state: state.following_rename(name.strip(), new_name.strip()))
 
     @property
     def _current(self) -> TaskClasses:
         return self._task_classes[self._settings.task]
+
+    @contextmanager
+    def _recorded(self, description: str, renamed_index: int | None = None) -> Generator[None]:
+        """Remember the edit made inside for undoing, unless it fails or leaves the classes as they were."""
+        classes: TaskClasses = self._current
+        before: ClassState = self._state_of(classes)
+        drawings: PicturePrompts = classes.picture_board.prompts
+        yield
+        after: ClassState = self._state_of(classes)
+        if after.has_same_classes(before):
+            return
+        renamed: tuple[ClassDefinition, ClassDefinition] | None = None
+        dropped: PicturePrompts = PicturePrompts()
+        if renamed_index is None:
+            dropped = drawings.without_classes(classes.vocabulary.class_names)
+        else:
+            renamed = (before.class_set.classes[renamed_index], after.class_set.classes[renamed_index])
+        classes.history.record(classes, ClassChange(description, before, after, dropped, renamed))
+
+    def _step(
+        self, change: ClassChange, target: ClassState, renaming: tuple[ClassDefinition, ClassDefinition] | None
+    ) -> None:
+        """Bring the current classes to one side of a change, exchanging the drawings that go with it."""
+        classes: TaskClasses = self._current
+        board: PicturePromptBoard = classes.picture_board
+        if renaming is not None:
+            board.rename_class(renaming[0].name, renaming[1].name)
+        returning: PicturePrompts = change.dropped_drawings
+        change.dropped_drawings = board.prompts.without_classes(
+            [definition.name for definition in target.class_set.classes]
+        )
+        self._replace_with(classes, target.class_set)
+        board.bring_back(returning)
+        classes.class_set_name = target.class_set_name
+        classes.is_edited = target.is_edited
+        if renaming is not None:
+            self._class_renamed(*renaming)
+
+    @staticmethod
+    def _state_of(classes: TaskClasses) -> ClassState:
+        return ClassState(
+            class_set=ClassSet.of(classes.vocabulary.classes, classes.reference_board),
+            class_set_name=classes.class_set_name,
+            is_edited=classes.is_edited,
+        )
+
+    @staticmethod
+    def _revise_steps(classes: TaskClasses, revise: Callable[[ClassState], ClassState]) -> None:
+        for change in classes.history.steps(classes):
+            change.before = revise(change.before)
+            change.after = revise(change.after)
+
+    @staticmethod
+    def _removal_description(
+        class_names: Collection[str],
+        phrases: Sequence[tuple[str, str]],
+        reference_images: Sequence[tuple[str, ReferenceImage]],
+    ) -> str:
+        removed: list[str] = [
+            *(f"the class '{name}'" for name in class_names),
+            *(f"the prompt '{phrase}' from '{class_name}'" for class_name, phrase in phrases),
+            *(f"the image '{image.name}' from '{class_name}'" for class_name, image in reference_images),
+        ]
+        return f"removing {removed[0] if len(removed) == 1 else f'{len(removed)} entries'}"
 
     def _replace(self, definitions: Iterable[ClassDefinition]) -> None:
         self._replace_in(self._current, definitions)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClassEntry } from "@/api/types";
 import { parsedOrNull } from "@/domain/guards";
-import { classRunsOf, contentsTextOf, isDragPayload, removalOf, rowStepsAway, shownRowsOf, type TreeRow } from "./classTreeModel";
+import { classRunsOf, contentsTextOf, followedRow, isDragPayload, removalOf, rowStepsAway, shownRowsOf, type TreeRow } from "./classTreeModel";
 
 function classOf(name: string, phrases: readonly string[]): ClassEntry {
   return { name, color: "#ffffff", phrases, references: [], exemplar_count: 0, object_count: 0, drawings: [] };
@@ -21,6 +21,30 @@ describe("shownRowsOf", () => {
       DOG,
     ]);
     expect(shownRowsOf(CLASSES, new Set())).toEqual([CAT, DOG]);
+  });
+});
+
+describe("followedRow", () => {
+  const [cat, dog] = [classOf("cat", ["cat", "kitten"]), classOf("dog", ["dog"])];
+
+  it("stays on the class and prompt when others return before them", () => {
+    expect(followedRow({ kind: "class", classIndex: 0 }, [dog], [cat, dog])).toEqual(DOG);
+    expect(
+      followedRow({ kind: "phrase", classIndex: 0, phraseIndex: 0 }, [classOf("cat", ["kitten"])], [cat]),
+    ).toEqual(KITTEN);
+  });
+
+  it("stays on a renamed class and prompt", () => {
+    expect(followedRow(DOG, CLASSES, [cat, classOf("puppy", ["dog"])])).toEqual(DOG);
+    expect(followedRow(KITTEN, CLASSES, [classOf("cat", ["cat", "tabby"]), dog])).toEqual(KITTEN);
+  });
+
+  it("lets go of a row that is gone", () => {
+    expect(followedRow(CAT, CLASSES, [dog])).toBeNull();
+    expect(followedRow(KITTEN, CLASSES, [classOf("cat", ["cat"]), dog])).toBeNull();
+    expect(
+      followedRow({ kind: "reference", classIndex: 0, name: "a.png", digest: "a" }, CLASSES, [cat, dog]),
+    ).toBeNull();
   });
 });
 

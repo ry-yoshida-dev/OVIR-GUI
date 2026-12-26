@@ -24,6 +24,10 @@
   "activity": "",
   "background_key": null,
   "background_progress": null,
+  "class_history": {
+    "redo": null,
+    "undo": null
+  },
   "class_set": {
     "directory": "<tmp>/data/classes",
     "is_edited": false,

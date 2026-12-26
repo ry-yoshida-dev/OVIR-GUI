@@ -143,11 +143,18 @@ export function SetupPane({
           title="Classes"
           icon={<ClassesGlyph />}
           actions={
-            <InfoTip label="Editing classes">
-              Double-click to rename or add a class. Write{" "}
-              <span className="snippet">car: car, suv</span> to query a class by
-              several prompts; drag prompts between classes.
-            </InfoTip>
+            <>
+              <UndoRedoButtons
+                history={state.class_history}
+                onUndo={() => void call(() => api.undoClasses())}
+                onRedo={() => void call(() => api.redoClasses())}
+              />
+              <InfoTip label="Editing classes">
+                Double-click to rename or add a class. Write{" "}
+                <span className="snippet">car: car, suv</span> to query a class by
+                several prompts; drag prompts between classes.
+              </InfoTip>
+            </>
           }
           count={state.classes.length}
           note={classUseNoteOf(state.model.prompt_mode)}

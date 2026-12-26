@@ -2,6 +2,8 @@ from dataclasses import dataclass, field
 
 from ...prompting import PicturePromptBoard, ReferenceBoard
 from ...vocabulary import ClassVocabulary
+from ..step_history import StepHistory
+from .change import ClassChange
 
 
 @dataclass
@@ -21,6 +23,8 @@ class TaskClasses:
         Saved class set the classes were last loaded from or saved to; empty for none.
     is_edited : bool
         Whether the classes changed since they were restored, loaded or saved.
+    history : StepHistory[ClassChange]
+        Edits of the classes to undo and redo, owned by these classes.
     """
 
     vocabulary: ClassVocabulary = field(default_factory=ClassVocabulary)
@@ -28,3 +32,4 @@ class TaskClasses:
     picture_board: PicturePromptBoard = field(default_factory=PicturePromptBoard)
     class_set_name: str = ""
     is_edited: bool = False
+    history: StepHistory[ClassChange] = field(default_factory=StepHistory[ClassChange])

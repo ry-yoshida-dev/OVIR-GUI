@@ -458,6 +458,8 @@ export interface WorkspaceState {
   readonly progress: Progress | null;
   readonly background_progress: Progress | null;
   readonly is_busy: boolean;
+  /** What undoing and redoing would take back or apply again to the classes, e.g. "removing the class 'car'". */
+  readonly class_history: UndoHistory;
   /** What undoing and redoing would take back or apply again to the open media, e.g. "closing 3 files". */
   readonly media_history: UndoHistory;
   /** What undoing and redoing would do to the findings kept and rejected in the shown results. */

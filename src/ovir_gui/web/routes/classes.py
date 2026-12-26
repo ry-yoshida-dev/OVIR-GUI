@@ -129,6 +129,16 @@ class ClassRoutes:
             context.workspace.edit_classes(lambda bench: bench.set_classes(()))
             return {}
 
+        @router.post("/classes/undo")
+        async def undo_classes() -> JsonObject:
+            context.workspace.undo_classes()
+            return {}
+
+        @router.post("/classes/redo")
+        async def redo_classes() -> JsonObject:
+            context.workspace.redo_classes()
+            return {}
+
         @router.post("/classes/file")
         async def load_class_file(file: Annotated[UploadFile, File()]) -> JsonObject:
             async with TemporaryUpload.saved(file, "classes.txt") as path:

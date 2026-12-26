@@ -80,3 +80,19 @@ class ClassSet:
             Images in the order their first box appears.
         """
         return tuple(dict.fromkeys(box.reference_image for box in self.reference_boxes))
+
+    def has_same_classes(self, other: "ClassSet") -> bool:
+        """
+        Whether two sets list the same classes with the same phrases and reference boxes, in the same order.
+
+        Parameters
+        ----------
+        other : ClassSet
+            Set to compare with.
+
+        Returns
+        -------
+        bool
+            True when nothing differs.
+        """
+        return (self.classes, self.reference_boxes) == (other.classes, other.reference_boxes)

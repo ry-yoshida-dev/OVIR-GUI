@@ -131,6 +131,29 @@ export function isRowPresent(row: TreeRow, classes: readonly ClassEntry[]): bool
   }
 }
 
+/**
+ * Where a row is once the classes changed, so that a row given by position stays on the same class and prompt when
+ * others come or go before it, such as by an undo. A renamed one keeps its position; null when the row is gone.
+ */
+export function followedRow(
+  row: TreeRow,
+  previous: readonly ClassEntry[],
+  classes: readonly ClassEntry[],
+): TreeRow | null {
+  const entry = previous[row.classIndex];
+  if (entry === undefined) return isRowPresent(row, classes) ? row : null;
+  const found = classes.findIndex((candidate) => candidate.name === entry.name);
+  if (found < 0 && classes.length !== previous.length) return null;
+  const classIndex = found < 0 ? row.classIndex : found;
+  const followed: TreeRow = { ...row, classIndex };
+  if (followed.kind !== "phrase") return isRowPresent(followed, classes) ? followed : null;
+  const phrase = entry.phrases[followed.phraseIndex];
+  const phrases = classes[classIndex]?.phrases ?? [];
+  const phraseIndex = phrase === undefined ? -1 : phrases.indexOf(phrase);
+  if (phraseIndex >= 0) return { ...followed, phraseIndex };
+  return phrases.length === entry.phrases.length ? followed : null;
+}
+
 /** The rows in the order they are drawn, with those inside the collapsed classes left out. */
 export function shownRowsOf(classes: readonly ClassEntry[], expanded: ReadonlySet<string>): TreeRow[] {
   return classes.flatMap((entry, classIndex): TreeRow[] => [

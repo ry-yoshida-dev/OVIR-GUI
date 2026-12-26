@@ -7,7 +7,7 @@ describe("classUseNoteOf", () => {
   });
 
   it("says which prompts are read by a model taking marks only", () => {
-    expect(classUseNoteOf("marks")).toBe("only clicks and boxes");
+    expect(classUseNoteOf("marks")).toBe("drawn only");
   });
 
   it("says that the classes are not used when everything is segmented", () => {

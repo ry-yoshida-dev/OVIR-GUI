@@ -30,7 +30,7 @@ export function Section({ title, icon, count, note, isCollapsed, onToggle, isStr
         <span className="section-icon">{icon}</span>
         <span className="section-title">{title}</span>
         {count !== undefined && <span className="section-count">{count}</span>}
-        {note !== undefined && <span className="section-note">{note}</span>}
+        {note !== undefined && <span className="section-note" title={note}>{note}</span>}
         <span className="grow" />
         {actions !== undefined && (
           <span className="section-actions" onClick={(event) => event.stopPropagation()}>

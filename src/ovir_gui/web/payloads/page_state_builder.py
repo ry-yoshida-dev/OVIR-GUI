@@ -146,6 +146,10 @@ class PageStateBuilder:
             "progress": self._progress(workspace.progress),
             "background_progress": self._progress(workspace.jobs.background_progress),
             "is_busy": workspace.is_busy,
+            "class_history": {
+                "undo": workspace.workbench.undo_description,
+                "redo": workspace.workbench.redo_description,
+            },
             "media_history": {
                 "undo": workspace.media_list.undo_description,
                 "redo": workspace.media_list.redo_description,

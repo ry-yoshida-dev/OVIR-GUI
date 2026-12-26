@@ -184,6 +184,26 @@ class PicturePrompts:
             marks=tuple(mark for mark in self.marks if mark.class_name in kept),
         )
 
+    def without_classes(self, class_names: Iterable[str]) -> "PicturePrompts":
+        """
+        Drawings of every class but some.
+
+        Parameters
+        ----------
+        class_names : Iterable[str]
+            Classes to leave out.
+
+        Returns
+        -------
+        PicturePrompts
+            Copy holding the drawings of the other classes only.
+        """
+        left_out: frozenset[str] = frozenset(class_names)
+        return PicturePrompts(
+            exemplars=tuple(box for box in self.exemplars if box.class_name not in left_out),
+            marks=tuple(mark for mark in self.marks if mark.class_name not in left_out),
+        )
+
     @cached_property
     def _by_picture(self) -> dict[FrameKey, FramePrompt]:
         return self._grouped(lambda frame_key: frame_key)

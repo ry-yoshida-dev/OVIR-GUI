@@ -321,6 +321,44 @@ class PicturePromptBoard:
         self._prompts = self._prompts.with_classes(kept)
         self._history.revise(lambda state: state.with_classes(kept))
 
+    def bring_back(self, drawings: PicturePrompts) -> None:
+        """
+        Add drawings dropped earlier with their classes, keeping what was drawn since.
+
+        An object whose number was given to another one meanwhile takes a new number. The edit steps of the media files
+        drawn on are forgotten, as they do not know the drawings and stepping back would drop them again.
+
+        Parameters
+        ----------
+        drawings : PicturePrompts
+            Drawings of classes that exist again.
+        """
+        numbers: dict[tuple[Path, int], int] = {}
+        for path in dict.fromkeys(mark.frame_key.path for mark in drawings.marks):
+            taken: set[int] = {mark.object_id for mark in self._prompts.of_media(path).marks}
+            returning: list[int] = list(dict.fromkeys(mark.object_id for mark in drawings.of_media(path).marks))
+            next_number: int = max((*taken, *returning)) + 1
+            for object_id in returning:
+                if object_id in taken:
+                    numbers[path, object_id] = next_number
+                    next_number += 1
+        self._prompts = PicturePrompts(
+            exemplars=(*self._prompts.exemplars, *drawings.exemplars),
+            marks=(
+                *self._prompts.marks,
+                *(
+                    replace(mark, object_id=numbers.get((mark.frame_key.path, mark.object_id), mark.object_id))
+                    for mark in drawings.marks
+                ),
+            ),
+        )
+        frame_keys: list[FrameKey] = [box.frame_key for box in drawings.exemplars]
+        frame_keys += [mark.frame_key for mark in drawings.marks]
+        drawn_paths: set[Path] = {frame_key.path for frame_key in frame_keys}
+        for path in drawn_paths:
+            self._history.forget(path)
+        self._stepped_paths -= drawn_paths
+
     def _restore(self, path: Path, drawings: PicturePrompts) -> None:
         self._prompts = PicturePrompts(
             exemplars=(

@@ -679,6 +679,32 @@ class Workspace:
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS, WorkspaceTopic.CLASS_SETS)
         self._jobs.restart_background()
 
+    def undo_classes(self) -> None:
+        """
+        Take back the last edit of the classes of the current task.
+
+        Raises
+        ------
+        IndexError
+            If there is nothing to undo.
+        """
+        description: str | None = self._workbench.undo_description
+        self.edit_classes(ClassWorkbench.undo)
+        self._notifier.inform(f"Undid {description}.")
+
+    def redo_classes(self) -> None:
+        """
+        Apply the last undone edit of the classes of the current task again.
+
+        Raises
+        ------
+        IndexError
+            If there is nothing to redo.
+        """
+        description: str | None = self._workbench.redo_description
+        self.edit_classes(ClassWorkbench.redo)
+        self._notifier.inform(f"Redid {description}.")
+
     def watch_files(self) -> None:
         """Notice from now on when an open file is replaced on disk, so its results are outdated."""
         self._file_watch.start()

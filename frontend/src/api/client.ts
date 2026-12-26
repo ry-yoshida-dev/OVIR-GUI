@@ -230,6 +230,8 @@ export const api = {
 
   openPaths: (paths: readonly string[]): Promise<OpenReply> => ask("/api/media/open", isOpenReply, { paths }),
   closeMedia: (paths: readonly string[]): Promise<void> => post("/api/media/close", { paths }),
+  undoClasses: (): Promise<void> => post("/api/classes/undo"),
+  redoClasses: (): Promise<void> => post("/api/classes/redo"),
   undoMedia: (): Promise<void> => post("/api/media/undo"),
   redoMedia: (): Promise<void> => post("/api/media/redo"),
   show: (

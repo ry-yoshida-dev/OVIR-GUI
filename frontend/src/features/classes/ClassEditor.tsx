@@ -19,6 +19,7 @@ import {
   classRunsOf,
   drawingKeyOf,
   type Editing,
+  followedRow,
   isRowPresent,
   isSameRow,
   removalOf,
@@ -84,11 +85,16 @@ export function ClassEditor({
   const [selected, setSelected] = useState<TreeRow | null>(null);
   // A row just added, selected once the server shows it.
   const [addedRow, setAddedRow] = useState<TreeRow | null>(null);
+  // The classes the selected row was last found in.
+  const [followedClasses, setFollowedClasses] = useState(classes);
   const [editing, setEditing] = useState<Editing | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [tree, setTree] = useState<HTMLDivElement | null>(null);
 
-  if (selected !== null && !isRowPresent(selected, classes)) setSelected(null);
+  if (classes !== followedClasses) {
+    setFollowedClasses(classes);
+    if (selected !== null) setSelected(followedRow(selected, followedClasses, classes));
+  }
   if (addedRow !== null && isRowPresent(addedRow, classes)) {
     setSelected(addedRow);
     setAddedRow(null);

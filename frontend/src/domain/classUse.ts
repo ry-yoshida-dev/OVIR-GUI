@@ -8,7 +8,7 @@ export function classUseNoteOf(mode: PromptModeValue): string | undefined {
     case "classes":
       return undefined;
     case "marks":
-      return "only clicks and boxes";
+      return "drawn only";
     case "automatic":
       return "not used";
     default: {

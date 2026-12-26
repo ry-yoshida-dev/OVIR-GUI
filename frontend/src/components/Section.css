@@ -68,6 +68,15 @@
   letter-spacing: normal;
   text-transform: none;
   white-space: nowrap;
+  /* A narrow pane cuts the note short rather than pushing the buttons out. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.section-actions,
+.section-chevron {
+  flex: none;
 }
 
 .section-note::before {

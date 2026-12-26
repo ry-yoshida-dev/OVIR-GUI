@@ -312,6 +312,7 @@ export const isWorkspaceState = objectOf<Api.StateUpdate>({
   progress: nullable(isProgress),
   background_progress: nullable(isProgress),
   is_busy: isBoolean,
+  class_history: isUndoHistory,
   media_history: isUndoHistory,
   acceptance_history: isUndoHistory,
   inference: objectOf<Api.InferenceState>({
