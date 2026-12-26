@@ -1,6 +1,6 @@
 import errno
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import cv2
@@ -69,6 +69,24 @@ class TestMediaRoutes:
     def test_image_is_not_served_as_video(self, client: TestClient, media_directory: Path) -> None:
         response: Response = client.get("/api/media/video", params={"path": str(media_directory / "still.png")})
         assert response.status_code == 400
+
+    def test_file_that_may_not_be_looked_at_is_reported_beside_the_opened_ones(
+        self, client: TestClient, media_directory: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        added: Path = media_directory / "added.png"
+        _ = cv2.imwrite(str(added), np.zeros((FRAME_HEIGHT, FRAME_WIDTH, 3), dtype=np.uint8))
+        locked: Path = media_directory / "locked" / "b.png"
+        is_directory: Callable[[Path], bool] = Path.is_dir
+
+        def refuse(path: Path) -> bool:
+            if path == locked:
+                raise PermissionError(errno.EACCES, "Permission denied", str(path))
+            return is_directory(path)
+
+        monkeypatch.setattr(Path, "is_dir", refuse)
+        response: Response = client.post("/api/media/open", json={"paths": [str(added), str(locked)]})
+        assert response.status_code == 200
+        assert response.json()["unopened_paths"] == [str(locked)]
 
     def test_closed_file_is_not_served(self, client: TestClient, tmp_path: Path) -> None:
         outside: Path = tmp_path / "outside.mp4"

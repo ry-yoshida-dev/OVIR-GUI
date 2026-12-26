@@ -220,11 +220,15 @@ class MediaRoutes:
     @staticmethod
     def _unopened(texts: Sequence[str], paths: Sequence[Path], open_paths: frozenset[Path]) -> list[JsonValue]:
         """Given files that are not open, such as missing or unsupported ones; folders are not listed."""
-        return [
-            text
-            for text, path in zip(texts, paths, strict=True)
-            if not path.is_dir() and path.resolve() not in open_paths
-        ]
+
+        def is_listed(path: Path) -> bool:
+            try:
+                return not path.is_dir() and path.resolve() not in open_paths
+            except OSError:
+                # In a folder this user may not look into, so it was not opened either.
+                return True
+
+        return [text for text, path in zip(texts, paths, strict=True) if is_listed(path)]
 
     async def _closed_upload_selection(self) -> UploadSelection:
         """Find the uploaded files no task has open, once every file being opened has been added."""
