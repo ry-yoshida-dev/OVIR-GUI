@@ -99,10 +99,10 @@ class FrameViewContext:
                 if self.change_of is None or displayed_key is None or stored is None
                 else self.change_of(displayed_key, stored)
             ),
-            compared_result=(
+            compared_stored=(
                 None
                 if self.compared_catalog is None or compared_key is None
-                else self.compared_catalog.result_of(compared_key)
+                else self.compared_catalog.stored_of(compared_key)
             ),
             compared_profile=self.compared_profile,
             task=self.task,

@@ -13,8 +13,8 @@ class ResultCatalog:
     """
     Latest result of every recognized image and video frame of one model profile.
 
-    Recording a picture again replaces its previous result and keeps all of its findings. The recognized frames of
-    each video are kept sorted; a frame that was not recognized shows no result.
+    Recording a picture again replaces its previous result, rejecting again what the user rejected in it. The recognized
+    frames of each video are kept sorted; a frame that was not recognized shows no result.
     """
 
     def __init__(self) -> None:
@@ -73,7 +73,7 @@ class ResultCatalog:
         inference_seconds: float | None = None,
     ) -> None:
         """
-        Store the result of one picture, replacing an earlier one.
+        Store the result of one picture, replacing an earlier one and taking over the rejections of its findings.
 
         Parameters
         ----------
@@ -88,12 +88,11 @@ class ResultCatalog:
         inference_seconds : float | None, optional
             Time the model spent on the picture; ``None`` when it was not measured.
         """
-        self.restore(
-            frame_key,
-            StoredResult(
-                result=result, signature=signature, media_stamp=media_stamp, inference_seconds=inference_seconds
-            ),
+        stored: StoredResult = StoredResult(
+            result=result, signature=signature, media_stamp=media_stamp, inference_seconds=inference_seconds
         )
+        earlier: StoredResult | None = self._results.get(frame_key)
+        self.restore(frame_key, stored if earlier is None else stored.with_rejections_of(earlier))
 
     def restore(self, frame_key: FrameKey, stored: StoredResult) -> None:
         """

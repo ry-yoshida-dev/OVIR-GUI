@@ -1,4 +1,6 @@
-from collections.abc import Iterator
+import hashlib
+import os
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -8,16 +10,21 @@ import pytest
 from fake_recognizer_session import FakeRecognizerSession
 from fastapi.testclient import TestClient
 from httpx2 import Response
+from manual_task_scheduler import ManualTaskScheduler
 
 from ovir_gui.data_types import ImageSize
 from ovir_gui.inference import DeviceAvailability, ModelProfile, ModelSelector, PresetCatalog
 from ovir_gui.media import FrameKey, MediaStamp
 from ovir_gui.prompting import PromptSignature
-from ovir_gui.result_library import ResultLibrary
+from ovir_gui.result_library import ResultCatalog, ResultLibrary, StoredResult
 from ovir_gui.results import FrameResult, PixelBox, RecognitionTask, RecognizedInstance
-from ovir_gui.storage import RestoredMedia, ResultsStore
+from ovir_gui.storage import RestoredMedia, ResultsSnapshot, ResultsStore
+from ovir_gui.storage.files.zip_manifest import ZipManifest
+from ovir_gui.storage.results.folder import ResultsFolder
 from ovir_gui.web import EmbeddingPolicy, WebApplication
-from ovir_gui.workspace import WorkspaceStores
+from ovir_gui.workspace import StatusNotifier, WorkspaceStores
+from ovir_gui.workspace.saved_results import SavedResults
+from ovir_gui.workspace.scheduling.deferred_save import DeferredSave
 
 ACCESS_TOKEN = "test-token"
 
@@ -134,6 +141,67 @@ class TestSavedResults:
             assert client.get("/api/results/missing").json()["file_count"] in (0, 1)  # until the save has run
         part_names: list[str] = [path.name for path in (self.data_directory / "results").rglob("*.ovirresults")]
         assert len(part_names) == 2
+
+    def test_results_another_program_holds_are_kept_and_read_later(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        store: ResultsStore = ResultsStore(self.data_directory)
+        library: ResultLibrary = store.load_profiles()
+        saved_results: SavedResults = self._saved_results(store, library)
+        paths: list[Path] = [self.folder / name for name in self.names]
+        with monkeypatch.context() as patch:
+            self._hold(patch, store, "a.png")
+            restored: RestoredMedia = saved_results.read(paths)
+            assert restored.unread_paths == {self.folder / "a.png"}
+            assert restored.set_aside_parts is None
+            saved_results.restore(restored, paths)
+        catalog: ResultCatalog = library.catalog_of(self.profile)
+        assert {key.path.name for key in catalog.frame_keys} == {"b.png", "c.png"}
+        self._record(library, "b.png", "dog")
+        store.write(store.snapshot(library))
+        assert self._saved_names() == set(self.names)
+        saved_results.restore(saved_results.read(paths), paths)
+        stored: StoredResult | None = catalog.stored_of(self._key("a.png"))
+        assert stored is not None and stored.rejected_indices == frozenset({0})
+        store.write(store.snapshot(library))
+        assert self._saved_names() == set(self.names)
+
+    def test_new_result_moves_the_held_one_out(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        store: ResultsStore = ResultsStore(self.data_directory)
+        library: ResultLibrary = store.load_profiles()
+        with monkeypatch.context() as patch:
+            self._hold(patch, store, "a.png")
+            _ = store.read_media([self.folder / "a.png"])
+        self._record(library, "a.png", "dog")
+        store.write(store.snapshot(library))
+        assert self._saved_names() == set(self.names)
+        [kept] = list(self.data_directory.glob("results.unreadable-*"))
+        assert len(list(kept.rglob("*.ovirresults"))) == 1
+
+    def test_results_without_their_index_are_set_aside(self) -> None:
+        (self.data_directory / "results" / "profiles.json").unlink()
+        store: ResultsStore = ResultsStore(self.data_directory)
+        with pytest.raises(ValueError, match="without their index"):
+            _ = store.load_profiles()
+        assert len(list(store.set_aside().rglob("*.ovirresults"))) == len(self.names)
+
+    @staticmethod
+    def _saved_results(store: ResultsStore, library: ResultLibrary) -> SavedResults:
+        notifier: StatusNotifier = StatusNotifier()
+        save: DeferredSave[ResultsSnapshot] = DeferredSave(
+            ManualTaskScheduler(), 1.0, lambda: store.snapshot(library), store.write, lambda error: None
+        )
+        return SavedResults(store, library, save, notifier)
+
+    def _hold(self, patch: pytest.MonkeyPatch, store: ResultsStore, name: str) -> None:
+        digest: str = hashlib.sha256(os.fsencode(self.folder / name)).hexdigest()[: ResultsFolder.DIGEST_LENGTH]
+        read: Callable[..., object] = ZipManifest.read_with
+
+        def held(archive: ZipManifest, reader: Callable[..., object]) -> object:
+            if archive._path.name.startswith(digest):
+                raise PermissionError(13, "The file is being used by another process")
+            return read(archive, reader)
+
+        patch.setattr(ZipManifest, "read_with", held)
+        patch.setattr(ResultsFolder, "RETRY_SECONDS", 0.0)
 
     @contextmanager
     def _client(self) -> Iterator[TestClient]:

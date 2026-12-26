@@ -127,6 +127,45 @@ class TestWorkspaceJobs:
         assert set(states.values()) == {MediaState.DONE}
         assert "1.png: RuntimeError: broken" in self.workspace.notifier.status_message
 
+    def test_picture_failing_with_classes_edited_meanwhile_is_tried_again(self) -> None:
+        self.session.failing_names["1.png"] = RuntimeError("broken")
+        self.session.gate.clear()
+        self.workspace.set_inference(InferenceMode.ALL, True)
+        assert self.session.started.wait(10.0)
+        self.scheduler.run_until(lambda: self.workspace.jobs.background_progress is not None)
+        self.workspace.edit_classes(lambda workbench: workbench.add_class(0, "giraffe"))
+        self.session.gate.set()
+
+        def is_failed() -> bool:
+            return self.workspace.jobs.is_worker_idle and self._state_of("1.png") is MediaState.FAILED
+
+        self.scheduler.run_until(is_failed)
+        tried_count: int = len(self.session.batch_sizes)
+        assert tried_count > 1
+        self.session.failing_names.clear()
+        self.workspace.edit_classes(lambda workbench: workbench.add_class(0, "zebra"))
+        self.scheduler.run_until(self._is_everything_recognized)
+
+    def test_removing_the_profile_being_recognized_drops_what_was_on_its_way(self) -> None:
+        self.session.gate.clear()
+        self.workspace.set_inference(InferenceMode.ALL, False)
+        _ = self.workspace.jobs.run_all(True)
+        assert self.session.started.wait(10.0)
+        profile: ModelProfile | None = self.workspace.shown_profile
+        assert profile is not None
+        self.workspace.profiles.remove((profile,))
+        self.session.gate.set()
+        self.scheduler.run_until(lambda: not self.workspace.is_busy)
+        assert self.workspace.shown_profile is None
+        assert self.workspace.read_model.task_profiles() == ()
+        _ = self.workspace.jobs.run_all(True)
+        self.scheduler.run_until(self._is_everything_recognized)
+        assert self.workspace.shown_profile == profile
+
+    def _state_of(self, name: str) -> MediaState:
+        statuses = self.workspace.read_model.media_statuses()
+        return statuses[self.media_directory.resolve() / name].state
+
     def test_run_failing_on_its_only_picture_is_reported_without_pausing(self) -> None:
         self.session.failing_names["0.png"] = RuntimeError("broken")
         _ = self.workspace.jobs.run_current(True)

@@ -2,6 +2,7 @@ import errno
 import json
 import os
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 import cv2
@@ -345,10 +346,49 @@ class TestExportPictures:
         assert preview.is_truncated
         assert "b.jpg" not in preview.text
 
+    def test_preview_refers_to_pictures_as_the_export_does(self, tmp_path: Path) -> None:
+        keys: list[FrameKey] = [FrameKey(self._image(tmp_path / "a.jpg"))]
+        output: Path = tmp_path / "out"
+        table: str = self._preview(
+            keys, ExportFormat.CLASS_COLUMNS_CSV, None, output, RecognitionTask.CLASSIFICATION
+        ).text
+        assert table.splitlines()[1].startswith("../a.jpg,")
+        document: object = json.loads(self._preview(keys, ExportFormat.LABELME, None, output).text)
+        assert isinstance(document, dict)
+        assert document["imagePath"] == "../a.jpg"
+        assert not output.exists()
+
+    def test_preview_numbers_the_classes_of_every_exported_picture(self, tmp_path: Path) -> None:
+        keys: list[FrameKey] = [FrameKey(self._image(tmp_path / name)) for name in ("a.jpg", "b.jpg")]
+        media: dict[Path, MediaItem] = {key.path: MediaItem.image(key.path) for key in keys}
+        items: list[ExportItem] = [self._item(key, RecognitionTask.DETECTION) for key in keys]
+        first: RecognizedInstance = items[0].result.instances[0]
+        items[0] = replace(
+            items[0], result=replace(items[0].result, instances=(replace(first, class_name="renamed earlier"),))
+        )
+        items[1] = replace(items[1], result=replace(items[1].result, instances=(replace(first, class_name="gone"),)))
+        preview: LabelPreview = LabelPreviewer(media).preview(
+            items,
+            RecognitionTask.DETECTION,
+            keys[1],
+            ExportFormat.YOLO,
+            False,
+            CropOptions(),
+            CLASS_NAMES,
+            tmp_path / "out",
+        )
+        assert preview.text.split()[0] == str(len(CLASS_NAMES) + 1)
+
     @classmethod
-    def _preview(cls, keys: Sequence[FrameKey], export_format: ExportFormat, shown: FrameKey | None) -> LabelPreview:
-        task: RecognitionTask = RecognitionTask.DETECTION
+    def _preview(
+        cls,
+        keys: Sequence[FrameKey],
+        export_format: ExportFormat,
+        shown: FrameKey | None,
+        output: Path = Path("/exports/new"),
+        task: RecognitionTask = RecognitionTask.DETECTION,
+    ) -> LabelPreview:
         media: dict[Path, MediaItem] = {key.path: MediaItem.image(key.path) for key in keys}
         return LabelPreviewer(media).preview(
-            [cls._item(key, task) for key in keys], task, shown, export_format, True, CropOptions(), CLASS_NAMES
+            [cls._item(key, task) for key in keys], task, shown, export_format, True, CropOptions(), CLASS_NAMES, output
         )

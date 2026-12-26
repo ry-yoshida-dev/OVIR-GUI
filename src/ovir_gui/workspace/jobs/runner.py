@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import ClassVar
 
 from ...inference import ModelProfile, RecognitionModel
@@ -235,6 +235,30 @@ class InferenceRunner:
         return self._working.failed_pictures
 
     @property
+    def unreadable_keys(self) -> tuple[FrameKey, ...]:
+        """
+        Pictures the last job the user asked for could not read.
+
+        Returns
+        -------
+        tuple[FrameKey, ...]
+            Empty while such a job runs, when it read every picture and when an error ended it.
+        """
+        return self._working.unreadable_keys
+
+    @property
+    def run_failure(self) -> str | None:
+        """
+        Error that ended the last job the user asked for.
+
+        Returns
+        -------
+        str | None
+            ``None`` while such a job runs and when it reached its end or was stopped.
+        """
+        return self._working.run_failure
+
+    @property
     def access_repository(self) -> str | None:
         """
         Repository the user is asked to log in to Hugging Face for, so recognition can go on.
@@ -433,12 +457,15 @@ class InferenceRunner:
             prompt=preparation.prompt,
             frame_keys=frame_keys,
             media=dict(self._working.media),
+            file_stamps=dict(self._working.file_stamps),
         )
         _ = self._access_wait.release()
         self._planner.unpin()
         self._planner.resume()
         self._profiles.switch_to(job.profile)
         self._working.failed_pictures = ()
+        self._working.unreadable_keys = ()
+        self._working.run_failure = None
         self._working.progress = RunProgress(title=purpose.title, processed_count=0, total_count=len(frame_keys))
         self._engine.submit(job)
         return ActionReply.done()
@@ -446,6 +473,17 @@ class InferenceRunner:
     def interrupt_background(self) -> None:
         """Ask a running background job to yield after its current mini-batch."""
         self._engine.interrupt_background()
+
+    def stop_jobs_of(self, profiles: Collection[ModelProfile]) -> None:
+        """
+        Stop the jobs recognizing with some profiles after their current mini-batch, e.g. before their results go.
+
+        Parameters
+        ----------
+        profiles : Collection[ModelProfile]
+            Profiles whose jobs stop.
+        """
+        self._engine.stop_jobs_of(profiles)
 
     def restart_background(self) -> None:
         """Interrupt the running background job and plan the background again, e.g. after the settings changed."""
@@ -508,7 +546,12 @@ class InferenceRunner:
         if prompt is None:
             return
         job: InferenceJob = InferenceJob(
-            purpose=JobPurpose.BACKGROUND, model=model, prompt=prompt, frame_keys=keys, media=dict(self._working.media)
+            purpose=JobPurpose.BACKGROUND,
+            model=model,
+            prompt=prompt,
+            frame_keys=keys,
+            media=dict(self._working.media),
+            file_stamps=dict(self._working.file_stamps),
         )
         if self._engine.is_accepting(job):
             self._engine.submit(job)

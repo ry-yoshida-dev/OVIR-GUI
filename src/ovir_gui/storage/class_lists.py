@@ -5,6 +5,7 @@ from ..results import RecognitionTask
 from ..vocabulary import ClassListFile
 from .class_sets.archive import ClassSetArchive
 from .class_sets.classes import ClassSet
+from .files.unreadable_name import UnreadableName
 
 
 class ClassListStore:
@@ -43,17 +44,43 @@ class ClassListStore:
         Returns
         -------
         ClassSet | None
-            Classes in class id order with their reference images, or ``None`` when nothing has been remembered or the
-            file is unreadable.
+            Classes in class id order with their reference images, or ``None`` when nothing has been remembered.
+
+        Raises
+        ------
+        OSError
+            If the file cannot be read.
+        ValueError
+            If the file is damaged or was written by a newer version.
         """
         archive: ClassSetArchive = ClassSetArchive(self._path_of(task, ClassSetArchive.SUFFIX))
         class_list: ClassListFile = ClassListFile(self._path_of(task, self.LIST_SUFFIX))
-        try:
-            if archive.path.is_file():
-                return archive.read()
-            return ClassSet(class_list.read()) if class_list.path.is_file() else None
-        except (OSError, ValueError):
-            return None
+        if archive.path.is_file():
+            return archive.read()
+        return ClassSet(class_list.read()) if class_list.path.is_file() else None
+
+    def set_aside(self, task: RecognitionTask) -> Path:
+        """
+        Rename the classes of a task that could not be loaded, so the next save does not overwrite them.
+
+        Parameters
+        ----------
+        task : RecognitionTask
+            Task whose classes could not be loaded.
+
+        Returns
+        -------
+        Path
+            New name of the file, ``<name>.unreadable-<time>``.
+
+        Raises
+        ------
+        OSError
+            If the file cannot be renamed.
+        """
+        archive_path: Path = self._path_of(task, ClassSetArchive.SUFFIX)
+        path: Path = archive_path if archive_path.is_file() else self._path_of(task, self.LIST_SUFFIX)
+        return path.rename(UnreadableName.of(path))
 
     def save(self, task: RecognitionTask, class_set: ClassSet) -> None:
         """

@@ -102,7 +102,7 @@ export function ClassEditor({
     setAddedRow(null);
   };
 
-  const loadClassSet = useClassSetLoader(classSet, reportError);
+  const classSetLoader = useClassSetLoader(classSet, classes, reportError);
 
   const run = (action: () => Promise<unknown>, origin = takeOrigin()): Promise<boolean> => {
     return attempt(action, (message) => reportError(message, origin));
@@ -325,7 +325,7 @@ export function ClassEditor({
 
   const chooseClassSet = async (name: string) => {
     if (name === "" || (name === classSet.name && !classSet.is_edited)) return;
-    if (await loadClassSet(name)) onReport(`Loaded the class set '${name}'.`);
+    if (await classSetLoader.loadSet(name)) onReport(`Loaded the class set '${name}'.`);
   };
 
   const saveClassSet = async () => {
@@ -675,7 +675,7 @@ export function ClassEditor({
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
-          if (file !== undefined) void run(() => api.loadClassFile(file));
+          if (file !== undefined) void classSetLoader.loadFile(file);
         }}
       />
       {menu.element}

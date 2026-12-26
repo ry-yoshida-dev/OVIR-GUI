@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ...inference import ModelProfile, RecognitionModel
-from ...media import FrameKey, MediaItem
+from ...media import FrameKey, MediaItem, MediaStamp
 from ...prompting import LabeledPrompt
 from .control import JobControl
 from .purpose import JobPurpose
@@ -26,6 +26,8 @@ class InferenceJob:
         Pictures in the order they are recognized; ascending frames of one video are read in one pass.
     media : Mapping[Path, MediaItem]
         Media the pictures belong to.
+    file_stamps : Mapping[Path, MediaStamp]
+        Stamps the media files were known to have when the job was made; files not looked at yet are missing.
     control : JobControl
         Stop requests and progress, shared with the worker.
 
@@ -40,6 +42,7 @@ class InferenceJob:
     prompt: LabeledPrompt
     frame_keys: tuple[FrameKey, ...]
     media: Mapping[Path, MediaItem]
+    file_stamps: Mapping[Path, MediaStamp] = field(default_factory=dict[Path, MediaStamp])
     control: JobControl = field(default_factory=JobControl)
 
     def __post_init__(self) -> None:

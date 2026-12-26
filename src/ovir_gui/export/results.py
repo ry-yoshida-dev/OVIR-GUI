@@ -13,11 +13,11 @@ from .cancelled import ExportCancelled
 from .choices.format import ExportFormat
 from .failed import ExportFailed
 from .options import ExportOptions
-from .output_snapshot import OutputSnapshot
 from .overlay_renderer import OverlayRenderer
 from .pictures.files import PictureFiles
 from .pictures.item import ExportItem
 from .pictures.names import PictureNames
+from .pictures.staged_output import StagedOutput
 from .placed_copies import PlacedCopies
 from .progress import ExportProgress
 from .report import ExportReport
@@ -100,27 +100,22 @@ class ResultExporter:
             If the export was cancelled, with the files removed and the ones already replaced.
         """
         self._require_exportable(items, task, options)
-        snapshot: OutputSnapshot = OutputSnapshot.of(options.output_directory)
         stage_progress: ExportProgress = progress or ExportProgress()
         pictures: PictureFiles = PictureFiles(
             self._media, PictureNames(item.frame_key for item in items), stage_progress
         )
-        written: list[Path] = []
         try:
-            return self._write(items, task, options, class_names, stage_progress, pictures, written)
+            return self._write(items, task, options, class_names, stage_progress, pictures)
         except ExportCancelled:
-            removed_count, replaced_count = snapshot.remove_new_files(self._files_of(pictures, written))
+            removed_count, replaced_count = pictures.targets.remove_created()
             raise ExportCancelled(removed_count, replaced_count) from None
         except Exception as error:
             failed: ExportFailed = ExportFailed(str(error))
             # What stopped the export, such as a drive that is gone, may stop the cleaning as well.
+            failed.replaced_count = pictures.targets.replaced_count
             with contextlib.suppress(OSError):
-                _, failed.replaced_count = snapshot.remove_new_files(self._files_of(pictures, written))
+                _ = pictures.targets.remove_created()
             raise failed from error
-
-    @staticmethod
-    def _files_of(pictures: PictureFiles, written: list[Path]) -> set[Path]:
-        return {*written, *pictures.written_paths, *pictures.targets.claimed_paths}
 
     def _write(
         self,
@@ -130,11 +125,13 @@ class ResultExporter:
         class_names: Sequence[str],
         progress: ExportProgress,
         pictures: PictureFiles,
-        written: list[Path],
     ) -> ExportReport:
+        written: list[Path] = []
         directory: Path = options.output_directory
         export_format: ExportFormat = options.export_format
-        directory.mkdir(parents=True, exist_ok=True)
+        # Only the output directory itself is removed again when the export stops, not the folders it is in.
+        directory.parent.mkdir(parents=True, exist_ok=True)
+        pictures.targets.make_directory(directory)
         frame_keys: list[FrameKey] = [item.frame_key for item in items]
         if export_format.is_picture_copied:
             with tempfile.TemporaryDirectory(prefix="ovir_export_") as temporary:
@@ -190,9 +187,12 @@ class ResultExporter:
         options: ExportOptions,
         class_names: Sequence[str],
         names: PictureNames,
+        staging_directory: Path,
     ) -> tuple[Path, ...]:
         """
-        Write what an export of the pictures would, without the picture files its labels refer to.
+        Write what an export of the pictures would into another directory, without the picture files its labels need.
+
+        The labels refer to the pictures as those of the export do, and nothing is written to its output directory.
 
         Parameters
         ----------
@@ -206,11 +206,13 @@ class ResultExporter:
             Current classes in id order.
         names : PictureNames
             Names of all exported pictures.
+        staging_directory : Path
+            Existing directory receiving the files in place of the output directory.
 
         Returns
         -------
         tuple[Path, ...]
-            Written files.
+            Written files, named as the export names them in the output directory.
 
         Raises
         ------
@@ -220,14 +222,15 @@ class ResultExporter:
             If a file cannot be written.
         """
         self._require_exportable(items, task, options)
-        options.output_directory.mkdir(parents=True, exist_ok=True)
         export_format: ExportFormat = options.export_format
-        pictures: PictureFiles = PictureFiles(self._media, names)
+        pictures: PictureFiles = PictureFiles(
+            self._media, names, staging=StagedOutput(options.output_directory, staging_directory)
+        )
         frame_keys: list[FrameKey] = [item.frame_key for item in items]
         if not export_format.is_picture_copied:
             pictures.plan(frame_keys, export_format.picture_identity, options.output_directory)
             return self._write_format(items, task, options, class_names, pictures, ExportProgress())
-        with tempfile.TemporaryDirectory(prefix="ovir_export_") as temporary:
+        with tempfile.TemporaryDirectory(prefix="ovir_export_", dir=staging_directory) as temporary:
             pictures.prepare(frame_keys, export_format.picture_identity, Path(temporary))
             pictures.skip_missing()
             return self._write_format(items, task, options, class_names, pictures, ExportProgress())

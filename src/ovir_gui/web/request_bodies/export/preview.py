@@ -21,6 +21,8 @@ class ExportPreviewBody(BaseModel):
         Value of the image format of cropped objects.
     crop_margin_percent : float
         Margin around cropped objects, as a percentage of the box.
+    output_directory : str
+        Folder the export would write to, which the labels refer to pictures relative to; blank for the default one.
     """
 
     export_format: str
@@ -29,3 +31,4 @@ class ExportPreviewBody(BaseModel):
     listed_findings: list[PictureFindings] | None = None
     crop_image_format: str = "jpeg"
     crop_margin_percent: float = 0.0
+    output_directory: str = ""

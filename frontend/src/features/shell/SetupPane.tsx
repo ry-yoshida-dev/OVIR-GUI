@@ -47,7 +47,7 @@ interface SetupPaneProps {
   readonly onToggleSection: (section: SectionName) => void;
   readonly onReport: (text: string) => void;
   readonly onOpenDialog: (dialog: AppDialog) => void;
-  readonly onOpenMenu: (target: HTMLElement, entries: readonly MenuEntry[]) => void;
+  readonly onOpenMenu: (target: HTMLElement, entries: readonly MenuEntry[], completed?: Promise<readonly MenuEntry[]>) => void;
   readonly onUploadFiles: () => void;
   readonly onUploadFolder: () => void;
   readonly onShowMedia: (path: string) => void;

@@ -89,6 +89,7 @@ class MediaList:
         is_first_shown: bool = True,
         is_undoable: bool = True,
         is_permitted: Callable[[Path], bool] = lambda path: True,
+        on_opened: Callable[[OpenedMedia], None] = lambda opened: None,
     ) -> None:
         """
         Add image and video files, or every one inside directories, to the open media.
@@ -106,12 +107,15 @@ class MediaList:
         is_permitted : Callable[[Path], bool], optional
             Whether a file found in the directories may be opened, given its path with every symbolic link followed;
             called on another thread.
+        on_opened : Callable[[OpenedMedia], None], optional
+            Told on the owning thread which files were added and what could not be opened.
         """
-        self._open_in_background(
-            tuple(paths),
-            lambda opened: self._add_opened(opened, is_first_shown, is_undoable),
-            is_permitted=is_permitted,
-        )
+
+        def add(opened: OpenedMedia) -> None:
+            self._add_opened(opened, is_first_shown, is_undoable)
+            on_opened(opened)
+
+        self._open_in_background(tuple(paths), add, is_permitted=is_permitted)
 
     def when_opened(self, callback: Callable[[], None]) -> None:
         """

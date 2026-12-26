@@ -2,7 +2,7 @@ import { type ReactNode, useEffect } from "react";
 import type { ResultStatisticsPayload, Thresholds } from "@/api/types";
 import { type ClassColors, classColorOf, SWATCH_FALLBACK_COLOR } from "@/domain/frameView";
 import { classMinimumOf } from "@/domain/classMinimum";
-import { withEntry } from "@/domain/records";
+import { ownValueOf, withEntry } from "@/domain/records";
 import { NumberField } from "@/components/NumberField";
 import { ChartLegend } from "./ChartLegend";
 import { ThresholdCurveCard } from "./ThresholdCurveCard";
@@ -72,7 +72,7 @@ export function ThresholdView({
             stepCount={statistics.threshold_step_count}
             color={classColorOf(classColors, entry.class_name, SWATCH_FALLBACK_COLOR)}
             minimum={classMinimumOf(thresholds, entry.class_name)}
-            isOwnMinimum={thresholds.class_minimums[entry.class_name] !== undefined}
+            isOwnMinimum={ownValueOf(thresholds.class_minimums, entry.class_name) !== undefined}
             isFocused={entry.class_name === focusedClass}
             isClassification={isClassification}
             onMinimumChange={(value) => setClassMinimum(entry.class_name, value)}

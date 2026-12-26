@@ -53,6 +53,7 @@ class LabelPreviewer:
         is_confidence_included: bool,
         crop_options: CropOptions,
         class_names: Sequence[str],
+        output_directory: Path,
     ) -> LabelPreview:
         """
         Write the export and read its label file.
@@ -73,6 +74,9 @@ class LabelPreviewer:
             Image format and margin of cropped objects.
         class_names : Sequence[str]
             Current classes in id order.
+        output_directory : Path
+            Directory the export would write to, which the labels refer to pictures relative to; nothing is written
+            there.
 
         Returns
         -------
@@ -94,24 +98,31 @@ class LabelPreviewer:
             previewed = [item for item in items if item.frame_key == shown_key] or items[:1]
         is_cut: bool = not is_shown_only and len(previewed) < len(items)
         names: PictureNames = PictureNames(item.frame_key for item in items)
+        # Classes only a result reports, as a renamed one, follow in the order of all exported pictures.
+        all_class_names: tuple[str, ...] = tuple(
+            dict.fromkeys((*class_names, *(name for item in items for name in item.result.class_names)))
+        )
         with tempfile.TemporaryDirectory(prefix="ovir_label_preview_") as temporary:
-            directory: Path = Path(temporary)
+            staging: Path = Path(temporary).resolve()
             options: ExportOptions = ExportOptions(
                 export_format=export_format,
-                output_directory=directory,
+                output_directory=output_directory,
                 is_confidence_included=is_confidence_included,
                 crop_options=crop_options,
             )
             written: tuple[Path, ...] = ResultExporter(self._media, {}, False).write_labels(
-                previewed, task, options, class_names, names
+                previewed, task, options, all_class_names, names, staging
             )
             stems: frozenset[str] = frozenset(names.name_of(item.frame_key) for item in previewed)
             label_path: Path | None = self._label_path(written, stems)
             if label_path is None:
-                listing: str = "".join(f"{path.relative_to(directory).as_posix()}\n" for path in written)
+                listing: str = "".join(f"{path.relative_to(output_directory).as_posix()}\n" for path in written)
                 return self._preview("", listing, is_shown_only, is_cut)
             return self._preview(
-                label_path.relative_to(directory).as_posix(), self._readable(label_path), is_shown_only, is_cut
+                label_path.relative_to(output_directory).as_posix(),
+                self._readable(staging / label_path.relative_to(output_directory)),
+                is_shown_only,
+                is_cut,
             )
 
     def _label_path(self, written_paths: Sequence[Path], stems: frozenset[str]) -> Path | None:

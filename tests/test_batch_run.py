@@ -16,13 +16,14 @@ from held_recognizer_session import HeldRecognizerSession
 from ovir_gui.batch import BatchError, BatchRunner, CallingThreadScheduler
 from ovir_gui.cli import CommandLine, LaunchOptions, RunCommandLine, RunOptions
 from ovir_gui.export import ExportFormat, ExportProgress, ExportReport
-from ovir_gui.inference import ComputeDevice, DeviceAvailability, ModelSelector, PresetCatalog
+from ovir_gui.inference import ComputeDevice, DeviceAvailability, ModelHubAccount, ModelSelector, PresetCatalog
 from ovir_gui.media import InferenceMode, MediaKind
 from ovir_gui.results import RecognitionTask
 from ovir_gui.review import ClassThresholds
-from ovir_gui.storage import ClassSet, Session, SessionMedia, SessionTaskSettings
+from ovir_gui.storage import ClassSet, ResultsSnapshot, ResultsStore, Session, SessionMedia, SessionTaskSettings
 from ovir_gui.vocabulary import ClassDefinition
 from ovir_gui.workspace import ExportPlan, ScheduledCall, Workspace, WorkspaceStores
+from ovir_gui.workspace.assembly.builder import WorkspaceBuilder
 
 FRAME_COUNT = 12
 FRAME_STEP = 4
@@ -247,6 +248,62 @@ class TestBatchRun:
             _ = self._run(tmp_path, [*self._image_arguments(media_directory), "--out", str(output)], session=session)
         assert {Path(row["media"]).name for row in self._rows_of(output / "results.csv")} == {"b_second.png"}
 
+    def test_unreadable_files_are_listed_after_exporting_the_others(
+        self, tmp_path: Path, media_directory: Path
+    ) -> None:
+        _ = (media_directory / "d_broken.jpg").write_bytes(b"not an image")
+        _ = (media_directory / "e_broken.mp4").write_bytes(b"not a video")
+        output: Path = tmp_path / "out"
+        with pytest.raises(BatchError) as raised:
+            _ = self._run(
+                tmp_path,
+                [str(media_directory), "--task", "detection", "--classes", "cat,dog", "--out", str(output)],
+            )
+        assert "d_broken.jpg" in str(raised.value)
+        assert "e_broken.mp4" in str(raised.value)
+        assert len({row["media"] for row in self._rows_of(output / "images" / "results.csv")}) == 2
+
+    def test_output_folder_does_not_depend_on_what_was_recognized(self, tmp_path: Path, media_directory: Path) -> None:
+        session: HeldRecognizerSession = HeldRecognizerSession()
+        session.failing_names["c_clip.mp4"] = RuntimeError("broken")
+        output: Path = tmp_path / "out"
+        with pytest.raises(BatchError, match="Not every picture was recognized"):
+            _ = self._run(
+                tmp_path,
+                [str(media_directory), "--task", "detection", "--classes", "cat,dog", "--out", str(output)],
+                session=session,
+            )
+        assert (output / "images" / "results.csv").is_file()
+        assert not (output / "results.csv").exists()
+
+    def test_failed_save_of_the_temporary_results_is_no_failure(
+        self, tmp_path: Path, media_directory: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def full(store: ResultsStore, snapshot: ResultsSnapshot) -> None:
+            raise OSError("No space left on device")
+
+        monkeypatch.setattr(ResultsStore, "write", full)
+        monkeypatch.setattr(WorkspaceBuilder, "SAVE_DELAY_SECONDS", 0.0)
+        [report] = self._run(tmp_path, [*self._image_arguments(media_directory), "--out", str(tmp_path / "out")])
+        assert report.picture_count == 2
+
+    def test_unreadable_classes_are_refused_unless_others_are_given(
+        self, tmp_path: Path, media_directory: Path
+    ) -> None:
+        saved: Path = tmp_path / "data" / "last_classes_detection.ovirset"
+        saved.parent.mkdir()
+        _ = saved.write_bytes(b"not an archive")
+        arguments: list[str] = [str(media_directory / "a_first.png"), "--task", "detection"]
+        with pytest.raises(BatchError, match="cannot be read"):
+            _ = self._run(tmp_path, [*arguments, "--out", str(tmp_path / "out")])
+        _ = self._run(tmp_path, [*arguments, "--classes", "cat,dog", "--out", str(tmp_path / "out")])
+        assert saved.read_bytes() == b"not an archive"
+
+    def test_hugging_face_account_is_asked_by_default(self, tmp_path: Path) -> None:
+        options: LaunchOptions | RunOptions = CommandLine().parse(["run", str(tmp_path), "--out", "out"], {})
+        assert isinstance(options, RunOptions)
+        assert isinstance(BatchRunner(options)._session._model_hub_account, ModelHubAccount)
+
     def test_recognition_stopped_halfway_exports_what_was_recognized(
         self, tmp_path: Path, media_directory: Path
     ) -> None:
@@ -269,7 +326,7 @@ class TestBatchRun:
     ) -> None:
         session: HeldRecognizerSession = HeldRecognizerSession()
         session.memory_limit = 0
-        with pytest.raises(BatchError, match="Infer All failed: a_first"):
+        with pytest.raises(BatchError, match=r"The model failed on 2 pictures:\n  a_first"):
             _ = self._run(
                 tmp_path, [*self._image_arguments(media_directory), "--out", str(tmp_path / "out")], session=session
             )

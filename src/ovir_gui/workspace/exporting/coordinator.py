@@ -254,7 +254,7 @@ class ExportCoordinator:
         plan: ExportPlan = self.plan(request.media_kind)
         if plan.issue:
             return ActionReply.rejected(plan.issue)
-        self.write(plan.profile, request, self._resume_background)
+        self.write(plan.profile, request, lambda failure: self._resume_background())
         return ActionReply.done()
 
     def cancel(self) -> None:
@@ -265,7 +265,7 @@ class ExportCoordinator:
         self._activity = replace(self._activity, is_cancelling=True)
         self._notifier.changed(WorkspaceTopic.STATE)
 
-    def write(self, profile: ModelProfile, request: ExportRequest, on_ended: Callable[[], None]) -> None:
+    def write(self, profile: ModelProfile, request: ExportRequest, on_ended: Callable[[str | None], None]) -> None:
         """
         Write the stored results of a profile off the owning thread.
 
@@ -275,11 +275,13 @@ class ExportCoordinator:
             Profile whose results are written.
         request : ExportRequest
             Options chosen by the user.
-        on_ended : Callable[[], None]
-            Called on the owning thread once the export ended and was reported.
+        on_ended : Callable[[str | None], None]
+            Called on the owning thread once the export ended and was reported, with why nothing was exported, or
+            ``None`` after a finished export.
         """
         if profile not in self._library:
             self._notifier.inform("Nothing to export.")
+            on_ended("Nothing to export.")
             return
         select_items: Callable[[], list[ExportItem]] = self._selection(
             profile, request.media_kind, request.listed_indices
@@ -350,7 +352,7 @@ class ExportCoordinator:
         self._activity = None
 
     def _on_written(
-        self, report: ExportReport, media_kind: MediaKind, changed_count: int, on_ended: Callable[[], None]
+        self, report: ExportReport, media_kind: MediaKind, changed_count: int, on_ended: Callable[[str | None], None]
     ) -> None:
         self._ended()
         self._last_export = report
@@ -376,15 +378,18 @@ class ExportCoordinator:
             + f"to {report.output_directory}.",
             is_warning=bool(skipped),
         )
-        on_ended()
+        on_ended(None)
 
-    def _on_failed(self, error: Exception, on_ended: Callable[[], None]) -> None:
+    def _on_failed(self, error: Exception, on_ended: Callable[[str | None], None]) -> None:
         self._ended()
+        failure: str
         if isinstance(error, ExportCancelled):
-            self._notifier.inform(self._cancelled_message(error))
+            failure = self._cancelled_message(error)
+            self._notifier.inform(failure)
         else:
-            self._notifier.alert("Export failed", self._failed_message(error))
-        on_ended()
+            failure = self._failed_message(error)
+            self._notifier.alert("Export failed", failure)
+        on_ended(failure)
 
     @staticmethod
     def _failed_message(error: Exception) -> str:

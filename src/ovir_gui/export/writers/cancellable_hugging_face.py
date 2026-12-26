@@ -57,7 +57,6 @@ class CancellableHuggingFaceWriter(HuggingFaceWriter):
         destinations: tuple[Path, ...] = tuple(output_directory / image.image_path.name for image in dataset.images)
         self._ensure_unique_paths((*destinations, metadata_path), "image and metadata files")
         self._ensure_sources_preserved(dataset, (*destinations, metadata_path))
-        output_directory.mkdir(parents=True, exist_ok=True)
         lines: list[str] = []
         for image, destination in zip(dataset.images, destinations, strict=True):
             self._progress.check()

@@ -73,7 +73,6 @@ class TableExportWriter:
         ExportCancelled
             If the export was cancelled meanwhile.
         """
-        directory.mkdir(parents=True, exist_ok=True)
         rows: list[list[str]] = (
             self._label_rows(items, self._with_result_classes(items, class_names))
             if task is RecognitionTask.CLASSIFICATION
@@ -118,63 +117,60 @@ class TableExportWriter:
         ExportCancelled
             If the export was cancelled meanwhile.
         """
-        directory.mkdir(parents=True, exist_ok=True)
         classes: tuple[str, ...] = self._with_result_classes(items, class_names)
-        pictures: list[JsonValue] = []
-        for item in items:
-            self._progress.check()
-            entry: dict[str, JsonValue] = {
-                "media": str(item.frame_key.path),
-                "frame": item.frame_key.frame_index,
-                "seconds": item.seconds,
-                "width": item.result.image_size.width,
-                "height": item.result.image_size.height,
-            }
-            if task is RecognitionTask.CLASSIFICATION:
-                entry["labels"] = list[JsonValue](item.labels)
-                if self._is_confidence_included:
-                    entry["scores"] = {
-                        score.class_name: {
-                            "score": score.score,
-                            "logit": score.logit,
-                            "similarity": score.similarity,
-                            "matched_prompt": score.matched_prompt,
-                            "best_template": score.matched_template,
-                        }
-                        for score in item.result.class_scores
-                    }
-            else:
-                instances: list[JsonValue] = []
-                for instance in item.result.instances:
-                    instance_entry: dict[str, JsonValue] = {
-                        "class": instance.class_name,
-                        "matched_prompt": instance.matched_prompt,
-                        "box": list(instance.box.xyxy),
-                    }
-                    if self._is_confidence_included:
-                        instance_entry["confidence"] = instance.confidence
-                    if instance.mask is not None:
-                        instance_entry["area"] = instance.mask.area
-                        instance_entry["polygons"] = [
-                            [coordinate for point in polygon for coordinate in point]
-                            for polygon in instance.mask.polygons()
-                        ]
-                    instances.append(instance_entry)
-                entry["instances"] = instances
-            pictures.append(entry)
-        document: dict[str, JsonValue] = {"task": task.value, "classes": list(classes), "pictures": pictures}
+        head: str = json.dumps({"task": task.value, "classes": list(classes)}, ensure_ascii=False, indent=1)
         target: Path = directory / self.JSON_NAME
-        with targets.writing(target) as partial:
-            partial.write_text(self._indented(document), encoding="utf-8")
+        # Written picture by picture, so that a large document is never held in memory as a whole.
+        with targets.writing(target) as partial, partial.open("w", encoding="utf-8") as file:
+            file.write(head.removesuffix("\n}") + ',\n "pictures": [')
+            for index, item in enumerate(items):
+                self._progress.check()
+                entry: str = json.dumps(self._picture_entry(item, task), ensure_ascii=False, indent=1)
+                # Line breaks within strings are escaped, so every one here belongs to the layout.
+                file.write(("," if index else "") + "\n  " + entry.replace("\n", "\n  "))
+            file.write("\n ]\n}" if items else "]\n}")
         return target
 
-    def _indented(self, document: dict[str, JsonValue]) -> str:
-        # Indenting is the slow part of a large document, so it can be stopped as well.
-        chunks: list[str] = []
-        for chunk in json.JSONEncoder(ensure_ascii=False, indent=1).iterencode(document):
+    def _picture_entry(self, item: ExportItem, task: RecognitionTask) -> dict[str, JsonValue]:
+        entry: dict[str, JsonValue] = {
+            "media": str(item.frame_key.path),
+            "frame": item.frame_key.frame_index,
+            "seconds": item.seconds,
+            "width": item.result.image_size.width,
+            "height": item.result.image_size.height,
+        }
+        if task is RecognitionTask.CLASSIFICATION:
+            entry["labels"] = list[JsonValue](item.labels)
+            if self._is_confidence_included:
+                entry["scores"] = {
+                    score.class_name: {
+                        "score": score.score,
+                        "logit": score.logit,
+                        "similarity": score.similarity,
+                        "matched_prompt": score.matched_prompt,
+                        "best_template": score.matched_template,
+                    }
+                    for score in item.result.class_scores
+                }
+            return entry
+        instances: list[JsonValue] = []
+        for instance in item.result.instances:
             self._progress.check()
-            chunks.append(chunk)
-        return "".join(chunks)
+            instance_entry: dict[str, JsonValue] = {
+                "class": instance.class_name,
+                "matched_prompt": instance.matched_prompt,
+                "box": list(instance.box.xyxy),
+            }
+            if self._is_confidence_included:
+                instance_entry["confidence"] = instance.confidence
+            if instance.mask is not None:
+                instance_entry["area"] = instance.mask.area
+                instance_entry["polygons"] = [
+                    [coordinate for point in polygon for coordinate in point] for polygon in instance.mask.polygons()
+                ]
+            instances.append(instance_entry)
+        entry["instances"] = instances
+        return entry
 
     def _label_rows(self, items: Sequence[ExportItem], class_names: Sequence[str]) -> list[list[str]]:
         header: list[str] = ["media", "frame", "seconds", "labels"]

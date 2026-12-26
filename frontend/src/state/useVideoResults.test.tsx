@@ -11,6 +11,7 @@ const IMAGE = "/media/still.png";
 const FRAME: FramePayload = recordedReply("recognized_frame_video", isFramePayload);
 
 interface Shown {
+  readonly videoPath?: string;
   readonly currentPath: string;
   readonly revision: string;
 }
@@ -19,12 +20,12 @@ interface Shown {
 let requests: { readonly since: string | null; readonly answer: (response: Response) => void }[];
 const onError = vi.fn<(error: unknown) => void>();
 
-function framesOf(revision: string, since: string | null, frames: readonly number[]): Response {
+function framesOf(revision: string, since: string | null, frames: readonly number[], path = VIDEO): Response {
   const payload: VideoFramesPayload = {
-    path: VIDEO,
+    path,
     revision,
     since,
-    frames: frames.map((frame) => ({ ...FRAME, path: VIDEO, frame, result_frame: frame })),
+    frames: frames.map((frame) => ({ ...FRAME, path, frame, result_frame: frame })),
   };
   return new Response(JSON.stringify(payload));
 }
@@ -33,7 +34,7 @@ function rendered(initialProps: Shown) {
   const position = new PlaybackPosition();
   return renderHook(
     (props: Shown) =>
-      useVideoResults({ ...props, videoPath: VIDEO, isLiveRunning: false, frameStep: 5, position, onError }),
+      useVideoResults({ videoPath: VIDEO, ...props, isLiveRunning: false, frameStep: 5, position, onError }),
     { initialProps },
   );
 }
@@ -121,5 +122,21 @@ describe("useVideoResults", () => {
     await pass(2000);
     await answer(1, framesOf("a.1.1", null, [0]));
     expect(hook.result.current?.index.recognizedFrames).toHaveLength(1);
+  });
+
+  it("adds changed frames to the results they follow, though those of another video arrived meanwhile", async () => {
+    const other = "/media/other.mp4";
+    const hook = rendered({ currentPath: VIDEO, revision: "a.1.2" });
+    await pass(300);
+    await answer(0, framesOf("a.1.2", null, [0, 5]));
+    hook.rerender({ videoPath: other, currentPath: other, revision: "b.1.1" });
+    await pass(300);
+    hook.rerender({ currentPath: VIDEO, revision: "a.1.3" });
+    await pass(300);
+    expect(requests.map((request) => request.since)).toEqual([null, null, "a.1.2"]);
+    await answer(1, framesOf("b.1.1", null, [0], other));
+    await answer(2, framesOf("a.1.3", "a.1.2", [10]));
+    expect(hook.result.current?.path).toBe(VIDEO);
+    expect(hook.result.current?.index.recognizedFrames.map((frame) => frame.frame)).toEqual([0, 5, 10]);
   });
 });

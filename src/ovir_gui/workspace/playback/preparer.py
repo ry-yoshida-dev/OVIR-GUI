@@ -1,3 +1,4 @@
+import threading
 from collections.abc import Callable, Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
@@ -20,7 +21,8 @@ class PlaybackPreparer:
     A copy is made once per video and cached in the data directory; a failed encoding is reported and can be retried.
     Copies are encoded one at a time on a thread of their own, so a long encoding never holds up the threads serving
     previews and saves. Once the copies take more than ``COPY_BYTE_LIMIT``, the least recently played ones are
-    deleted on that thread, but never those of the videos any task has open.
+    deleted on that thread, but never those of the videos any task has open. Encoding a video no task has open any more
+    is given up, so it does not hold up the others.
     """
 
     COPY_BYTE_LIMIT: ClassVar[int] = 10 * 1000**3
@@ -56,7 +58,9 @@ class PlaybackPreparer:
         self._kept_sources: Callable[[], Iterable[Path]] = kept_sources
         self._writer: PlaybackProxyWriter = PlaybackProxyWriter()
         self._encoder: ThreadPoolExecutor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="playback-copy")
-        self._preparing_paths: set[Path] = set()
+        # Replaced as a whole on the owning thread, so the encoding thread reads the latest one.
+        self._open_paths: frozenset[Path] = frozenset()
+        self._encodings: dict[Path, threading.Event] = {}
         self._failed_paths: set[Path] = set()
 
     def state_of(self, path: Path) -> PlaybackState:
@@ -73,7 +77,7 @@ class PlaybackPreparer:
         PlaybackState
             State of its copy; ``NONE`` for an image.
         """
-        if path in self._preparing_paths:
+        if path in self._encodings:
             return PlaybackState.PREPARING
         if path in self._failed_paths:
             return PlaybackState.FAILED
@@ -134,15 +138,36 @@ class PlaybackPreparer:
             case PlaybackState.NONE | PlaybackState.FAILED:
                 pass
         self._failed_paths.discard(path)
-        self._preparing_paths.add(path)
+        self._open_paths = frozenset(self._kept_sources())
+        cancelled: threading.Event = threading.Event()
+        self._encodings[path] = cancelled
         self._notifier.inform(f"The browser cannot play {path.name}; preparing a playable copy ...")
-        encoding: Future[Path] = self._encoder.submit(self._writer.write, item, self._store.path_of(item.path))
-        encoding.add_done_callback(lambda finished: self._scheduler.dispatch(lambda: self._on_finished(path, finished)))
+        encoding: Future[Path] = self._encoder.submit(
+            self._writer.write, item, self._store.path_of(item.path), cancelled
+        )
+        encoding.add_done_callback(
+            lambda finished: self._scheduler.dispatch(lambda: self._on_finished(path, cancelled, finished))
+        )
+
+    def follow_open_files(self) -> None:
+        """Give up encoding the videos no task has open any more, e.g. after files were closed."""
+        self._open_paths = frozenset(self._kept_sources())
+        for path in self._encodings.keys() - self._open_paths:
+            self._encodings.pop(path).set()
+
+    def clean_up(self) -> None:
+        """Delete partial copies left behind by a crash and copies beyond the limit, off the owning thread."""
+        removing: Future[int] = self._encoder.submit(self._store.remove_abandoned_partials)
+        removing.add_done_callback(lambda finished: self._scheduler.dispatch(lambda: self._on_trimmed(finished)))
+        self.keep_within_limit()
 
     def keep_within_limit(self) -> None:
         """Delete the least recently played copies off the owning thread while they take more than the limit."""
-        kept_sources: tuple[Path, ...] = tuple(self._kept_sources())
-        trimming: Future[int] = self._encoder.submit(self._store.keep_within, self.COPY_BYTE_LIMIT, kept_sources)
+        self._open_paths = frozenset(self._kept_sources())
+        # Looked up when its turn comes, as files may be opened while an encoding holds it up.
+        trimming: Future[int] = self._encoder.submit(
+            lambda: self._store.keep_within(self.COPY_BYTE_LIMIT, self._open_paths)
+        )
         trimming.add_done_callback(lambda finished: self._scheduler.dispatch(lambda: self._on_trimmed(finished)))
 
     def stop(self) -> None:
@@ -150,9 +175,12 @@ class PlaybackPreparer:
         self._writer.stop()
         self._encoder.shutdown(wait=False, cancel_futures=True)
 
-    def _on_finished(self, path: Path, finished: Future[Path]) -> None:
+    def _on_finished(self, path: Path, cancelled: threading.Event, finished: Future[Path]) -> None:
+        if self._encodings.get(path) is not cancelled:
+            # Given up; the video may have been opened and encoded again since.
+            return
+        del self._encodings[path]
         if finished.cancelled():
-            self._preparing_paths.discard(path)
             return
         error: BaseException | None = finished.exception()
         match error:
@@ -164,7 +192,6 @@ class PlaybackPreparer:
                 raise error
 
     def _on_prepared(self, path: Path) -> None:
-        self._preparing_paths.discard(path)
         self._notifier.inform(f"Prepared a playable copy of {path.name}.")
         self.keep_within_limit()
 
@@ -181,6 +208,5 @@ class PlaybackPreparer:
                 raise error
 
     def _on_failed(self, path: Path, error: Exception) -> None:
-        self._preparing_paths.discard(path)
         self._failed_paths.add(path)
         self._notifier.alert(f"Could not prepare a playable copy of {path.name}", str(error))

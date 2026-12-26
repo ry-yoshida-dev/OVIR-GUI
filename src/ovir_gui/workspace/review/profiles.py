@@ -1,5 +1,4 @@
-from collections.abc import Callable, Iterable, Mapping
-from dataclasses import replace
+from collections.abc import Callable, Collection, Iterable, Mapping
 
 from ...inference import ModelProfile, RecognitionModel
 from ...media import FrameKey
@@ -41,6 +40,7 @@ class ResultProfiles:
         current_model: Callable[[], RecognitionModel],
         interrupt_background: Callable[[], None],
         resume_background: Callable[[], None],
+        stop_jobs_of: Callable[[Collection[ModelProfile]], None],
     ) -> None:
         """
         Connect the profiles to the results and to what follows a switch.
@@ -69,6 +69,8 @@ class ResultProfiles:
             Asks a running background job to yield.
         resume_background : Callable[[], None]
             Resumes the background and starts its next job.
+        stop_jobs_of : Callable[[Collection[ModelProfile]], None]
+            Stops the jobs recognizing with profiles whose results are removed.
         """
         self._working: WorkingState = working
         self._settings: RecognitionSettings = settings
@@ -81,6 +83,7 @@ class ResultProfiles:
         self._current_model: Callable[[], RecognitionModel] = current_model
         self._interrupt_background: Callable[[], None] = interrupt_background
         self._resume_background: Callable[[], None] = resume_background
+        self._stop_jobs_of: Callable[[Collection[ModelProfile]], None] = stop_jobs_of
         self._acceptance_history: StepHistory[AcceptanceChange] = StepHistory()
 
     def select(self, profile: ModelProfile) -> None:
@@ -112,7 +115,7 @@ class ResultProfiles:
 
     def remove(self, profiles: tuple[ModelProfile, ...]) -> None:
         """
-        Forget the results of several profiles at once.
+        Forget the results of several profiles at once, stopping the jobs that recognize with them.
 
         Parameters
         ----------
@@ -121,6 +124,7 @@ class ResultProfiles:
         """
         if not profiles:
             return
+        self._stop_jobs_of(profiles)
         self._saved_results.forget_profiles(profiles)
         if self._working.compared_profile in profiles:
             self._working.compared_profile = None
@@ -197,7 +201,7 @@ class ResultProfiles:
             after: StoredResult | None = catalog.stored_of(frame_key)
             finding_count += len(index_set)
             if before is not None and after is not None and before.rejected_indices != after.rejected_indices:
-                pictures[frame_key] = PictureRejections(after.result, before.rejected_indices, after.rejected_indices)
+                pictures[frame_key] = PictureRejections(after, before.rejected_indices, after.rejected_indices)
         if pictures:
             verb: str = "keeping" if is_accepted else "rejecting"
             description: str = f"{verb} {CountedNoun('finding').of(finding_count)}"
@@ -219,7 +223,8 @@ class ResultProfiles:
         """
         Take back the last keeping or rejecting of findings of the shown results.
 
-        Every changed picture gets its earlier rejections back, unless it was recognized again since.
+        Every changed picture gets its earlier rejections back; in one recognized again since, those findings that
+        were found again.
 
         Raises
         ------
@@ -250,8 +255,8 @@ class ResultProfiles:
             return
         for frame_key, rejections in change.pictures.items():
             stored: StoredResult | None = catalog.stored_of(frame_key)
-            if stored is not None and stored.result is rejections.result:
-                catalog.restore(frame_key, replace(stored, rejected_indices=rejections.after))
+            if stored is not None and stored.media_stamp == rejections.reviewed.media_stamp:
+                catalog.restore(frame_key, rejections.applied_to(stored))
         self._results_save.schedule()
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
 

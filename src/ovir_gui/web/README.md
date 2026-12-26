@@ -19,6 +19,7 @@ FastAPI web server exposing the `workspace` package to a browser: a JSON API und
 | [workspace_adapters/](./workspace_adapters/README.md) | The workspace's scheduler and observer running on the event loop of the web server. |
 | [application.py](./application.py) | `WebApplication` assembles the FastAPI application from the routers, the event WebSocket and the static frontend. |
 | [context.py](./context.py) | `WebContext` holds what the request handlers share: the workspace and the helpers around it. |
+| [interface_files.py](./interface_files.py) | `InterfaceFiles` serves the static frontend, telling browsers which files they may keep. |
 | [json_encoder.py](./json_encoder.py) | `JsonEncoder` writes JSON, joining the entries of long lists encoded one by one. |
 | [json_response.py](./json_response.py) | `JsonResponse` sends large JSON documents without checking every value. |
 | [launch_error.py](./launch_error.py) | `LaunchError` tells why the web server cannot be started. |

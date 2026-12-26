@@ -7,6 +7,7 @@ import type {
   Thresholds,
 } from "@/api/types";
 import type { FrameResultIndex } from "./frameResultIndex";
+import { ownValueOf } from "./records";
 
 export class ReviewFilter {
   private readonly thresholds: Thresholds;
@@ -32,10 +33,10 @@ export class ReviewFilter {
     const promptMinimum =
       matchedPrompt === null
         ? undefined
-        : this.thresholds.prompt_minimums[className]?.[matchedPrompt];
+        : ownValueOf(ownValueOf(this.thresholds.prompt_minimums, className) ?? {}, matchedPrompt);
     return (
       promptMinimum ??
-      this.thresholds.class_minimums[className] ??
+      ownValueOf(this.thresholds.class_minimums, className) ??
       this.thresholds.default_minimum
     );
   }

@@ -42,6 +42,26 @@ class TestPlaybackStore:
         assert store.keep_within(250, ()) == 1
         assert [copy.exists() for copy in copies] == [True, False, True]
 
+    def test_playing_a_copy_keeps_the_version_browsers_seek_in(self, tmp_path: Path) -> None:
+        store: PlaybackStore = PlaybackStore(tmp_path / "data")
+        copy: Path = self._copy_of(store, tmp_path / "clip.mov", 100, 0)
+        written_time: int = copy.stat().st_mtime_ns
+        store.mark_played(copy)
+        assert copy.stat().st_mtime_ns == written_time
+
+    def test_only_partial_copies_nothing_writes_to_any_more_are_abandoned(self, tmp_path: Path) -> None:
+        store: PlaybackStore = PlaybackStore(tmp_path / "data")
+        copy: Path = self._copy_of(store, tmp_path / "clip.mov", 100, 0)
+        abandoned: Path = copy.with_name(f".{copy.name}.partial.mp4")
+        _ = abandoned.write_bytes(b"x")
+        os.utime(abandoned, (1_000_000, 1_000_000))
+        written: Path = copy.with_name(".other.mp4.partial.mp4")
+        _ = written.write_bytes(b"x")
+        assert store.remove_abandoned_partials() == 1
+        assert not abandoned.exists()
+        assert written.exists()
+        assert copy.exists()
+
     def test_copies_of_kept_videos_stay_beyond_the_limit(self, tmp_path: Path) -> None:
         store: PlaybackStore = PlaybackStore(tmp_path / "data")
         sources: list[Path] = [tmp_path / f"clip{index}.mov" for index in range(2)]

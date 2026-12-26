@@ -36,6 +36,8 @@ class LabeledPrompt:
         Exemplar boxes and object marks of the media being recognized.
     is_sequential : bool
         Whether the model follows objects through a video, so each frame depends on the drawings of its whole file.
+    run : object
+        Identity of the run the prompt was built for, kept by copies such as one with shrunk drawings.
     """
 
     classes: tuple[PromptClass, ...]
@@ -43,6 +45,7 @@ class LabeledPrompt:
     query_kinds: frozenset[QueryKind]
     picture_prompts: PicturePrompts = field(default_factory=PicturePrompts)
     is_sequential: bool = False
+    run: object = field(default_factory=object, repr=False)
 
     @property
     def class_names(self) -> tuple[str, ...]:

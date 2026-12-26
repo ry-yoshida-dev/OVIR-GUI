@@ -55,6 +55,16 @@ class TestClassSetStore:
         assert store.class_set_names == ("good",)
         assert [entry.name for entry in store.entries] == ["good"]
 
+    def test_set_whose_suffix_is_in_capitals_is_used_like_any_other(
+        self, store: ClassSetStore, class_set: ClassSet
+    ) -> None:
+        store.write_class_set("good", class_set)
+        store.write_class_set("other", class_set)
+        lower: Path = store.class_set_directory / "other.ovirset"
+        _ = lower.rename(lower.with_name("moved")).rename(lower.with_name("other.OVIRSET"))
+        assert [entry.name for entry in store.entries] == ["good", "other"]
+        assert store.read_class_set("other").classes == class_set.classes
+
     def test_unreadable_set_is_listed_without_a_summary(self, store: ClassSetStore) -> None:
         store.class_set_directory.mkdir(parents=True)
         _ = (store.class_set_directory / "broken.ovirset").write_bytes(b"not a zip file")

@@ -30,9 +30,15 @@ class SettingsTransfer:
         self._source: WorkspaceStores = source
         self._target: WorkspaceStores = target
 
-    def copy(self) -> None:
+    def copy(self) -> dict[RecognitionTask, str]:
         """
         Copy the settings; parts the GUI never saved, or saved unreadably, keep their defaults.
+
+        Returns
+        -------
+        dict[RecognitionTask, str]
+            Tasks whose saved classes could not be read with the error, as recognizing the default classes instead
+            would go unnoticed.
 
         Raises
         ------
@@ -41,8 +47,14 @@ class SettingsTransfer:
         """
         session: Session = self._source.session_store.load()
         self._target.session_store.save(replace(session, media={}))
+        unread_classes: dict[RecognitionTask, str] = {}
         for task in RecognitionTask:
-            class_set: ClassSet | None = self._source.class_list_store.load(task)
+            class_set: ClassSet | None
+            try:
+                class_set = self._source.class_list_store.load(task)
+            except (OSError, ValueError) as error:
+                unread_classes[task] = str(error)
+                continue
             if class_set is not None:
                 self._target.class_list_store.save(task, class_set)
         self._target.picture_prompt_store.save(self._source.picture_prompt_store.load())
@@ -57,3 +69,4 @@ class SettingsTransfer:
         templates: tuple[str, ...] | None = self._source.text_template_store.load()
         if templates is not None:
             self._target.text_template_store.save(templates)
+        return unread_classes

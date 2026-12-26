@@ -10,6 +10,7 @@ from ..progress import ExportProgress
 from .identity import PictureIdentity
 from .item import ExportItem
 from .names import PictureNames
+from .staged_output import StagedOutput
 from .targets import ExportTargets
 
 
@@ -28,7 +29,11 @@ class PictureFiles:
     JPEG_QUALITY: ClassVar[int] = 92
 
     def __init__(
-        self, media: Mapping[Path, MediaItem], names: PictureNames, progress: ExportProgress | None = None
+        self,
+        media: Mapping[Path, MediaItem],
+        names: PictureNames,
+        progress: ExportProgress | None = None,
+        staging: StagedOutput | None = None,
     ) -> None:
         """
         Prepare for pictures of the open media; no file is written yet.
@@ -41,11 +46,13 @@ class PictureFiles:
             Unique name of every exported picture.
         progress : ExportProgress | None
             Progress of the export advanced by every picture copied or read; ``None`` follows nothing.
+        staging : StagedOutput | None, optional
+            Where the files of the output directory are written instead; ``None`` writes them in place.
         """
         self._progress: ExportProgress = progress or ExportProgress()
         self._media: dict[Path, MediaItem] = dict(media)
         self._names: PictureNames = names
-        self._targets: ExportTargets = ExportTargets(self._media)
+        self._targets: ExportTargets = ExportTargets(self._media, staging)
         self._paths: dict[FrameKey, Path] = {}
         self._written_paths: list[Path] = []
         self._skipped_keys: dict[FrameKey, None] = {}

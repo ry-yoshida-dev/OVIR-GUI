@@ -2,11 +2,12 @@ import os
 import stat
 import tempfile
 from collections.abc import Callable, Generator, Iterable
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from uuid import uuid4
 
 from .names import PictureNames
+from .staged_output import StagedOutput
 
 
 class ExportTargets:
@@ -14,10 +15,14 @@ class ExportTargets:
     Files one export writes: never the same file twice and never over an open media file.
 
     Files left by an earlier export are replaced, each in one step, so a failed write leaves it intact; whatever else
-    the directory holds is not touched.
+    the directory holds is not touched. The files and folders it creates are noted, so a stopped export removes them
+    without looking at anything else in the directory.
+
+    For a preview the files of the output directory can be written to a staging directory instead, while the export
+    goes on naming them as if they were in the output directory.
     """
 
-    def __init__(self, media_paths: Iterable[Path]) -> None:
+    def __init__(self, media_paths: Iterable[Path], staging: StagedOutput | None = None) -> None:
         """
         Reserve the open media files.
 
@@ -25,22 +30,99 @@ class ExportTargets:
         ----------
         media_paths : Iterable[Path]
             Open media files, which must be kept.
+        staging : StagedOutput | None, optional
+            Where the files of the output directory are written instead; ``None`` writes them in place.
         """
+        self._staging: StagedOutput | None = staging
         self._real_directories: dict[Path, str] = {}
         self._occupied: set[str] = {self._identity_of(path) for path in media_paths}
-        self._claimed_paths: list[Path] = []
+        self._created_paths: dict[Path, None] = {}
+        self._created_directories: list[Path] = []
+        self._replaced_paths: set[Path] = set()
 
     @property
-    def claimed_paths(self) -> tuple[Path, ...]:
+    def staging_directory(self) -> Path | None:
         """
-        Files reserved or written so far, written or about to be.
+        Directory the files are written to in place of the output directory.
 
         Returns
         -------
-        tuple[Path, ...]
-            Files in the order they were claimed or written.
+        Path | None
+            ``None`` when they are written in place.
         """
-        return tuple(self._claimed_paths)
+        return None if self._staging is None else self._staging.staging_directory
+
+    def make_directory(self, directory: Path) -> None:
+        """
+        Create a folder and its missing parents, noting them for ``remove_created``.
+
+        Parameters
+        ----------
+        directory : Path
+            Folder to write to; one that exists is left as it is.
+
+        Raises
+        ------
+        OSError
+            If a folder cannot be created.
+        """
+        missing: list[Path] = []
+        folder: Path = self._written_place_of(directory)
+        while not folder.exists():
+            missing.append(folder)
+            folder = folder.parent
+        for created in reversed(missing):
+            created.mkdir(exist_ok=True)
+            self._created_directories.append(created)
+        if not folder.is_dir():
+            raise NotADirectoryError(f"{folder} is a file, not a folder.")
+
+    def remove_created(self) -> tuple[int, int]:
+        """
+        Remove the files this export created, and the folders it created that are empty then.
+
+        Files it replaced keep their new contents, and files of others are not touched.
+
+        Returns
+        -------
+        tuple[int, int]
+            Files removed, and files that were there before and have been replaced.
+
+        Raises
+        ------
+        OSError
+            If a file cannot be removed, once the others are.
+        """
+        removed_count: int = 0
+        failure: OSError | None = None
+        for path in self._created_paths:
+            try:
+                path.unlink()
+                removed_count += 1
+            except FileNotFoundError:
+                continue
+            except OSError as error:
+                failure = failure or error
+        self._created_paths.clear()
+        for directory in reversed(self._created_directories):
+            with suppress(OSError):
+                directory.rmdir()
+        self._created_directories.clear()
+        if failure is not None:
+            raise failure
+        return removed_count, len(self._replaced_paths)
+
+    @property
+    def replaced_count(self) -> int:
+        """
+        How many files that were there before the export has replaced so far.
+
+        Returns
+        -------
+        int
+            Replaced files, each counted once.
+        """
+        return len(self._replaced_paths)
 
     def claim(self, target: Path) -> Path:
         """
@@ -62,7 +144,6 @@ class ExportTargets:
             number += 1
             candidate = target.with_name(f"{target.stem}_{number}{target.suffix}")
         self._occupied.add(self._identity_of(candidate))
-        self._claimed_paths.append(candidate)
         return candidate
 
     def is_taken(self, path: Path) -> bool:
@@ -86,8 +167,8 @@ class ExportTargets:
         """
         Write a file under exactly this name, replacing an earlier one only once the new one is complete.
 
-        The file is noted for ``claimed_paths``, whether it was claimed or, as label files, not. An error naming the
-        partial file is made to name the target.
+        A file that was not there before is noted for ``remove_created``. An error naming the partial file is made to
+        name the target.
 
         Parameters
         ----------
@@ -105,16 +186,20 @@ class ExportTargets:
         OSError
             If the directory or the file cannot be written.
         """
-        self._claimed_paths.append(target)
         # A symbolic link stays while the file it points to is replaced.
-        real_target: Path = Path(os.path.realpath(target))
+        real_target: Path = Path(os.path.realpath(self._written_place_of(target)))
         partial: Path = real_target.with_name(f".{uuid4().hex}.partial{real_target.suffix}")
         try:
-            real_target.parent.mkdir(parents=True, exist_ok=True)
+            self.make_directory(real_target.parent)
             yield partial
-            if real_target.is_file():
+            is_replacing: bool = real_target.is_file()
+            if is_replacing:
                 partial.chmod(stat.S_IMODE(real_target.stat().st_mode))
             partial.replace(real_target)
+            if not is_replacing:
+                self._created_paths[real_target] = None
+            elif real_target not in self._created_paths:
+                self._replaced_paths.add(real_target)
         except OSError as error:
             if error.filename is not None and Path(os.fsdecode(error.filename)) == partial:
                 error.filename = str(target)
@@ -145,13 +230,16 @@ class ExportTargets:
             If a file cannot be written.
         """
         written: list[Path] = []
-        with tempfile.TemporaryDirectory(prefix=".ovir_export_", dir=directory) as temporary:
+        with tempfile.TemporaryDirectory(prefix=".ovir_export_", dir=self._written_place_of(directory)) as temporary:
             for complete in write(Path(temporary)):
                 target: Path = directory / complete.relative_to(temporary)
                 with self.writing(target) as partial:
                     complete.replace(partial)
                 written.append(target)
         return tuple(written)
+
+    def _written_place_of(self, path: Path) -> Path:
+        return path if self._staging is None else self._staging.place_of(path)
 
     def _identity_of(self, path: Path) -> str:
         directory: Path = path.parent

@@ -17,7 +17,8 @@ class OpenedMedia:
     items : tuple[MediaItem, ...]
         Files of ``collection`` that could be read, in its order.
     unreadable : tuple[str, ...]
-        File name and error of every file of ``collection`` that could not be read.
+        Name and error of every given path that may not be looked at, and of every file of ``collection`` that could
+        not be read.
     missing_count : int
         Given paths that do not exist.
     """
@@ -51,12 +52,23 @@ class OpenedMedia:
         OpenedMedia
             Files read and the paths that added nothing.
         """
-        existing_paths: list[Path] = [path for path in paths if path.exists()]
+        existing_paths: list[Path] = []
+        unreadable: list[str] = []
+        missing_count: int = 0
+        for path in paths:
+            try:
+                _ = path.stat()
+            except (FileNotFoundError, NotADirectoryError):
+                missing_count += 1
+            except (OSError, ValueError) as error:
+                unreadable.append(f"{path.name} ({error})")
+            else:
+                existing_paths.append(path)
         collection: MediaCollection = MediaCollection.gather(existing_paths, known_paths, is_permitted)
         items: list[MediaItem] = []
-        unreadable: list[str] = []
         for path in collection.media_paths:
             try:
+                _ = path.stat()
                 items.append(MediaItem.open(path))
             except (OSError, ValueError) as error:
                 unreadable.append(f"{path.name} ({error})")
@@ -64,5 +76,5 @@ class OpenedMedia:
             collection=collection,
             items=tuple(items),
             unreadable=tuple(unreadable),
-            missing_count=len(paths) - len(existing_paths),
+            missing_count=missing_count,
         )

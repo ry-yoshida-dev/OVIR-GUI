@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from ...inference import ModelProfile
 from ...media import FrameKey
 from ...result_library import StoredResult
-from ...results import FrameResult, RecognitionTask
+from ...results import RecognitionTask
 from ...review import ReviewFilter
 from ...workspace import ResultChange
 
@@ -23,7 +23,7 @@ class FrameView:
         Result of the shown profile.
     change : ResultChange | None
         What changed since the result was recognized.
-    compared_result : FrameResult | None
+    compared_stored : StoredResult | None
         Result of the compared profile.
     compared_profile : ModelProfile | None
         Profile compared with the shown one.
@@ -37,7 +37,7 @@ class FrameView:
     displayed_key: FrameKey | None
     stored: StoredResult | None
     change: ResultChange | None
-    compared_result: FrameResult | None
+    compared_stored: StoredResult | None
     compared_profile: ModelProfile | None
     task: RecognitionTask
     review_filter: ReviewFilter

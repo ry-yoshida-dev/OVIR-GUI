@@ -18,6 +18,7 @@ from ..jobs.background_planner import BackgroundPlanner
 from ..jobs.engine import InferenceEngine
 from ..jobs.outcome_handler import InferenceOutcomeHandler
 from ..jobs.runner import InferenceRunner
+from ..messages.status_message import StatusMessage
 from ..messages.status_notifier import StatusNotifier
 from ..open_media.file_watch import OpenFileWatch
 from ..open_media.media_list import MediaList
@@ -109,7 +110,7 @@ class WorkspaceBuilder:
         Raises
         ------
         RuntimeError
-            If the saved results can neither be read nor be set aside.
+            If the saved results or remembered classes can neither be read nor be set aside.
         """
         stores: WorkspaceStores = self._stores
         library: ResultLibrary = self._load_results()
@@ -173,11 +174,13 @@ class WorkspaceBuilder:
             models.current_model,
             lambda: jobs.interrupt_background(),
             lambda: jobs.resume_background(),
+            lambda removed: jobs.stop_jobs_of(removed),
         )
         access_wait: WeightsAccessWait = WeightsAccessWait()
         outcome_handler: InferenceOutcomeHandler = InferenceOutcomeHandler(
             self._working,
             library,
+            read_model,
             self._planner,
             access_wait,
             self._notifier,
@@ -265,9 +268,7 @@ class WorkspaceBuilder:
                     f"The saved results {self._stores.results_store.path} cannot be read ({error}) "
                     + f"nor set aside ({rename_error}); move the file away and start again."
                 ) from error
-            self._notifier.inform(
-                f"Could not restore the saved results: {error}. They were kept as {kept_path.name}.", is_warning=True
-            )
+            self._warn_at_start(f"Could not restore the saved results: {error}. They were kept as {kept_path.name}.")
             return ResultLibrary()
         return library
 
@@ -276,11 +277,33 @@ class WorkspaceBuilder:
         remembered_prompts: dict[RecognitionTask, PicturePrompts] = self._stores.picture_prompt_store.load()
         default_classes: ClassSet = ClassSet(tuple(ClassDefinition.named(name) for name in self.DEFAULT_CLASS_NAMES))
         for task in RecognitionTask:
-            remembered_classes: ClassSet | None = self._stores.class_list_store.load(task)
+            remembered_classes: ClassSet | None = self._remembered_classes(task)
             workbench.restore(
                 task, default_classes if remembered_classes is None else remembered_classes, remembered_prompts[task]
             )
         return workbench
+
+    def _remembered_classes(self, task: RecognitionTask) -> ClassSet | None:
+        try:
+            return self._stores.class_list_store.load(task)
+        except (OSError, ValueError) as error:
+            try:
+                kept_path: Path = self._stores.class_list_store.set_aside(task)
+            except OSError as rename_error:
+                raise RuntimeError(
+                    f"The remembered classes of {task.value} cannot be read ({error}) nor set aside ({rename_error}); "
+                    + "close the program using them and start again."
+                ) from error
+            self._warn_at_start(
+                f"Could not restore the classes of {task.value}, so it starts with the default ones: {error}. "
+                + f"The file was kept as {kept_path.name}."
+            )
+            return None
+
+    def _warn_at_start(self, message: str) -> None:
+        # Only the latest warning is shown, so those of the start are told together.
+        earlier: StatusMessage | None = self._notifier.warning
+        self._notifier.inform(message if earlier is None else f"{earlier.text}\n{message}", is_warning=True)
 
     def _class_save(self, workbench: ClassWorkbench, task: RecognitionTask) -> DeferredSave[ClassSet]:
         return self._deferred_save(

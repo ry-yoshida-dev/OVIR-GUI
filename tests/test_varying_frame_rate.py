@@ -1,4 +1,5 @@
 import shutil
+import struct
 from pathlib import Path
 
 import cv2
@@ -12,6 +13,7 @@ from ovir_gui.data_types import JsonObject, UInt8Array
 from ovir_gui.inference import DeviceAvailability, ModelSelector, PresetCatalog
 from ovir_gui.media import VideoInfo
 from ovir_gui.media.video.frame_reader import VideoFrameReader
+from ovir_gui.media.video.mp4_frame_times import Mp4FrameTimes
 from ovir_gui.web import EmbeddingPolicy, WebApplication
 from ovir_gui.workspace import WorkspaceStores
 
@@ -94,3 +96,8 @@ class TestVaryingFrameRate:
             assert state["media"][0]["is_frame_rate_constant"] is False
             times: JsonObject = client.get("/api/media/frame-times", params={"path": str(VIDEO)}).json()
         assert times["seconds"] == pytest.approx(self._expected_seconds(), abs=TIME_TOLERANCE_SECONDS)
+
+    def test_damaged_sample_table_is_not_expanded(self) -> None:
+        run_lengths: bytes = struct.pack(">IIii", 0, 1, 2_000_000_000, 1)
+        with pytest.raises(ValueError, match="a video has at most"):
+            _ = Mp4FrameTimes._expanded(memoryview(run_lengths))

@@ -1,7 +1,10 @@
 from pathlib import Path
 
 import pytest
+from fake_recognizer_session import FakeRecognizerSession
+from manual_task_scheduler import ManualTaskScheduler
 
+from ovir_gui.inference import DeviceAvailability, ModelSelector, PresetCatalog
 from ovir_gui.storage import (
     ClassThresholdStore,
     LabelModeStore,
@@ -10,6 +13,7 @@ from ovir_gui.storage import (
     SessionStore,
     TextTemplateStore,
 )
+from ovir_gui.workspace import StatusMessage, Workspace, WorkspaceStores
 
 DAMAGED_CONTENTS: tuple[bytes, ...] = (b'{"media": [', b"[1, 2]", b"\xff\xfe", b"[" * 100_000)
 
@@ -42,3 +46,22 @@ class TestDamagedSettings:
         _ = (tmp_path / TextTemplateStore.FILE_NAME).write_bytes(b"{")
         TextTemplateStore(tmp_path).save(("a photo of {}",))
         assert TextTemplateStore(tmp_path).load() == ("a photo of {}",)
+
+    def test_damaged_classes_are_kept_beside_the_default_ones(self, tmp_path: Path) -> None:
+        saved: Path = tmp_path / "last_classes_detection.ovirset"
+        _ = saved.write_bytes(b"not an archive")
+        workspace: Workspace = Workspace(
+            ModelSelector(PresetCatalog.from_packages(), DeviceAvailability.detect()),
+            WorkspaceStores.in_directory(tmp_path),
+            ManualTaskScheduler(),
+            FakeRecognizerSession(),
+        )
+        try:
+            assert workspace.class_names
+            [kept] = list(tmp_path.glob("last_classes_detection.ovirset.unreadable-*"))
+            assert kept.read_bytes() == b"not an archive"
+            warning: StatusMessage | None = workspace.notifier.warning
+            assert warning is not None and kept.name in warning.text
+        finally:
+            workspace.stop()
+            _ = workspace.wait_until_stopped(10.0)

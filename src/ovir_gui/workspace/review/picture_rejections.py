@@ -1,6 +1,6 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from ...results import FrameResult
+from ...result_library import StoredResult
 
 
 @dataclass(frozen=True)
@@ -10,15 +10,15 @@ class PictureRejections:
 
     Attributes
     ----------
-    result : FrameResult
-        Result the indices refer to; once the picture is recognized again, they no longer apply.
+    reviewed : StoredResult
+        Result the indices refer to.
     before : frozenset[int]
         Findings rejected before the change.
     after : frozenset[int]
         Findings rejected after the change.
     """
 
-    result: FrameResult
+    reviewed: StoredResult
     before: frozenset[int]
     after: frozenset[int]
 
@@ -31,4 +31,24 @@ class PictureRejections:
         PictureRejections
             Same result with the rejections before and after swapped.
         """
-        return PictureRejections(self.result, self.after, self.before)
+        return PictureRejections(self.reviewed, self.after, self.before)
+
+    def applied_to(self, stored: StoredResult) -> StoredResult:
+        """
+        Copy the current result of the picture with the rejections after the change.
+
+        Parameters
+        ----------
+        stored : StoredResult
+            Result now, which may come from recognizing or scoring the picture again since the change.
+
+        Returns
+        -------
+        StoredResult
+            The same findings rejected, as far as the result still holds them.
+        """
+        if stored.result is self.reviewed.result:
+            return replace(stored, rejected_indices=self.after)
+        return replace(stored, rejected_indices=frozenset()).with_rejections_of(
+            replace(self.reviewed, rejected_indices=self.after)
+        )

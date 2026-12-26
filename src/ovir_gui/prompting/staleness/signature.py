@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from functools import cached_property
 
 from ..picture_prompts.frame import FramePrompt
 from ..query_kind import QueryKind
@@ -27,6 +28,14 @@ class PromptSignature:
         names: list[str] = [queried_class.name for queried_class in self.classes]
         if len(set(names)) != len(names):
             raise ValueError(f"class names must be unique. got {', '.join(names)}")
+
+    def __hash__(self) -> int:
+        return self._hash
+
+    @cached_property
+    def _hash(self) -> int:
+        # Looked up for every picture whenever results are counted, which would hash every class each time.
+        return hash(self.classes)
 
     def class_named(self, name: str) -> QueriedClass | None:
         """

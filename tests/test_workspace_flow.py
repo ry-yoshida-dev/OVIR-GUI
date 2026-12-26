@@ -183,6 +183,29 @@ class TestWorkspaceFlow:
         golden.assert_matches("comparison_statistics", client.get("/api/statistics").json())
         golden.assert_matches("comparison_state", self._state(client))
 
+    def test_comparison_shows_only_the_kept_findings(self, client: TestClient, media_directory: Path) -> None:
+        image_path: str = str(media_directory / "a_first.png")
+        first_key: object = self._state(client)["shown_profile_key"]
+        found: list[JsonDict] = self._findings_of(client, image_path)
+        assert len(found) >= 2
+        assert client.post(
+            "/api/findings/acceptance",
+            json={"findings": [{"path": image_path, "frame": None, "indices": [0]}], "is_accepted": False},
+        ).is_success
+        assert client.put("/api/model/preset", json={"family": "owl_vit", "preset_name": "v2_base_patch16"}).is_success
+        self._wait_idle(client)
+        assert client.put("/api/comparison", json={"key": first_key}).is_success
+        minimum: float = sorted(cast(float, finding["confidence"]) for finding in found)[1]
+        assert client.put(
+            "/api/thresholds", json={"default_minimum": minimum, "class_minimums": {}, "prompt_minimums": {}}
+        ).is_success
+        compared: JsonDict = cast(JsonDict, client.get("/api/frame", params={"path": image_path}).json()["compared"])
+        assert {finding["index"] for finding in cast(list[JsonDict], compared["findings"])} == {
+            finding["index"]
+            for finding in found
+            if finding["index"] != 0 and cast(float, finding["confidence"]) >= minimum
+        }
+
     def test_edited_classes_outdate_results(self, client: TestClient, golden: GoldenSnapshot) -> None:
         assert client.put("/api/inference", json={"mode": "all", "is_auto": False}).is_success
         assert client.put("/api/classes/text", json={"text": "person\ncat"}).is_success

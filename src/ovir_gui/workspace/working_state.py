@@ -13,8 +13,8 @@ class WorkingState:
     What the user works on right now, shared by the parts of the workspace.
 
     It holds the open media and shown picture of the current task, the last known stamps of the files, the media and
-    compared profiles left in the other tasks, the shown and compared result profiles, and the progress and failed
-    pictures of the foreground job.
+    compared profiles left in the other tasks, the shown and compared result profiles, and the progress of the
+    foreground job with the pictures it left out and the error that ended it.
 
     The state is owned by the thread of the workspace and changed only by its parts; it holds no rules of its own.
     """
@@ -29,6 +29,8 @@ class WorkingState:
         self.requested_key: FrameKey | None = None
         self.progress: RunProgress | None = None
         self.failed_pictures: tuple[FailedPicture, ...] = ()
+        self.unreadable_keys: tuple[FrameKey, ...] = ()
+        self.run_failure: str | None = None
         self.parked_media: dict[RecognitionTask, TaskMedia] = {}
         self.parked_compared_profiles: dict[RecognitionTask, ModelProfile] = {}
 

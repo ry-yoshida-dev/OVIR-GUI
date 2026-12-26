@@ -1,3 +1,4 @@
+import { ownValueOf } from "./records";
 import type { Finding, FrameInstance, FramePayload } from "@/api/types";
 import type { DisplayOptions } from "./displayOptions";
 
@@ -11,7 +12,7 @@ export function classColorOf(
   className: string,
   fallback: string = FALLBACK_CLASS_COLOR,
 ): string {
-  return classColors[className] ?? fallback;
+  return ownValueOf(classColors, className) ?? fallback;
 }
 
 export function isInstance(

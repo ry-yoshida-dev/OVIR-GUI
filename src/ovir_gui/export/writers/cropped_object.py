@@ -83,7 +83,6 @@ class CroppedObjectWriter:
                 if region is None:
                     continue
                 folder: Path = crop_directory / FileName.cleaned(instance.class_name)
-                folder.mkdir(parents=True, exist_ok=True)
                 suffix: str = self._crop_options.image_format.suffix
                 target: Path = pictures.targets.claim(folder / f"{name}_{index + 1:03d}{suffix}")
                 with pictures.targets.writing(target) as partial:

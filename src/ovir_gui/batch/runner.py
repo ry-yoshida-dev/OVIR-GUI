@@ -10,20 +10,29 @@ from typing import ClassVar, TextIO
 
 from ..cli import RunOptions
 from ..export import ExportFormat, ExportOptions, ExportReport
-from ..inference import ComputeDevice, DeviceAvailability, ModelProfile, ModelSelector, PresetCatalog, RecognizerSession
+from ..inference import (
+    ComputeDevice,
+    DeviceAvailability,
+    ModelHubAccount,
+    ModelProfile,
+    ModelSelector,
+    PresetCatalog,
+    RecognizerSession,
+)
 from ..media import FrameKey, InferenceMode, MediaKind
 from ..result_library import ResultCatalog, StoredResult
 from ..results import RecognitionTask
 from ..review import ClassThresholds
 from ..storage import ClassSet, ClassSetStore
 from ..vocabulary import ClassDefinition
+from ..wording import CountedNoun
 from ..workspace import (
     ActionReply,
     ActionStatus,
     ClassFile,
     ClassWorkbench,
     ExportRequest,
-    Notice,
+    OpenedMedia,
     Workspace,
     WorkspaceStores,
 )
@@ -59,14 +68,17 @@ class BatchRunner:
         options : RunOptions
             What to recognize and export.
         session : RecognizerSession | None, optional
-            Session loading the models; a new one by default.
+            Session loading the models; by default a new one asking the Hugging Face account of this computer.
         stream : TextIO, optional
             Where progress and the summary are printed.
         """
         self._options: RunOptions = options
-        self._session: RecognizerSession | None = session
+        self._session: RecognizerSession = session or RecognizerSession(ModelHubAccount())
         self._stream: TextIO = stream
         self._is_run_kept: bool = False
+        self._unread_classes: dict[RecognitionTask, str] = {}
+        self._unopened: tuple[str, ...] = ()
+        self._output_directories: dict[MediaKind, Path] = {}
 
     def run(self) -> tuple[ExportReport, ...]:
         """
@@ -81,11 +93,12 @@ class BatchRunner:
         ------
         BatchError
             If an option does not fit the others, the output folder cannot be written, nothing can be recognized, or
-            recognition or export fails. When the model failed on some pictures only, or stopped the recognition
-            halfway, the others are exported first. When an export fails, the other media kind is exported all the
-            same and the message names the data directory kept with the results.
+            recognition or export fails. When some files could not be read, or the model failed on some pictures only or
+            stopped the recognition halfway, the others are exported first. When an export fails, the other media kind
+            is exported all the same and the message names the data directory kept with the results.
         """
         self._is_run_kept = False
+        self._unread_classes = {}
         run_directory: Path = Path(tempfile.mkdtemp(prefix="ovir-gui-run-"))
         try:
             return self._run_in(run_directory)
@@ -108,11 +121,9 @@ class BatchRunner:
             try:
                 export_format: ExportFormat = self._configure(workspace)
                 self._open(workspace, scheduler)
-                self._require_writable_output(workspace)
-                failure: str | None = self._recognize(workspace, scheduler, reporter)
-                reports: tuple[ExportReport, ...] = self._export(
-                    workspace, scheduler, reporter, export_format, export_failures
-                )
+                self._require_writable_output()
+                failure: str | None = self._recognize(workspace, scheduler)
+                reports: tuple[ExportReport, ...] = self._export(workspace, scheduler, export_format, export_failures)
                 if export_failures:
                     export_failures.append(self._keep_results(workspace, reporter, run_directory))
             finally:
@@ -156,7 +167,7 @@ class BatchRunner:
         if not source.is_dir():
             return f"Settings: defaults, as {source} holds no saved settings."
         try:
-            SettingsTransfer(WorkspaceStores.in_directory(source), stores).copy()
+            self._unread_classes = SettingsTransfer(WorkspaceStores.in_directory(source), stores).copy()
         except OSError as error:
             raise BatchError(f"Cannot copy the settings saved in {source}: {error}") from error
         return f"Settings: saved by the GUI in {source}."
@@ -222,6 +233,11 @@ class BatchRunner:
             edit: Callable[[ClassWorkbench], None] | None = self._class_edit()
             if edit is not None:
                 workspace.edit_classes(edit)
+            elif workspace.task in self._unread_classes:
+                raise ValueError(
+                    f"those saved by the GUI for {workspace.task.value} cannot be read: "
+                    + self._unread_classes[workspace.task]
+                )
         except (OSError, ValueError, KeyError) as error:
             raise BatchError(f"Cannot use the classes: {error}") from error
 
@@ -240,18 +256,37 @@ class BatchRunner:
         return None
 
     def _open(self, workspace: Workspace, scheduler: CallingThreadScheduler) -> None:
-        opened: Event = Event()
-        workspace.media_list.open_paths(self._options.paths, is_undoable=False)
-        workspace.media_list.when_opened(opened.set)
-        scheduler.run_until(opened.is_set)
+        ended: Event = Event()
+        results: list[OpenedMedia] = []
+        workspace.media_list.open_paths(self._options.paths, is_undoable=False, on_opened=results.append)
+        workspace.media_list.when_opened(ended.set)
+        scheduler.run_until(ended.is_set)
+        if not results:
+            raise BatchError(f"The given paths could not be opened. {workspace.notifier.status_message}")
+        [opened] = results
+        self._unopened = self._unopened_of(opened)
         if not workspace.media:
-            raise BatchError("No images or videos were found in the given paths.")
-
-    def _require_writable_output(self, workspace: Workspace) -> None:
-        kinds: tuple[MediaKind, ...] = tuple(
-            kind for kind in MediaKind if any(item.kind is kind for item in workspace.media)
+            raise BatchError(f"No images or videos could be opened in the given paths.{self._listed(self._unopened)}")
+        # Decided by the files opened, so where the results go does not depend on what could be recognized.
+        self._output_directories = self._output_directories_of(
+            tuple(kind for kind in MediaKind if any(item.kind is kind for item in workspace.media))
         )
-        for directory in self._output_directories_of(kinds).values():
+
+    @staticmethod
+    def _unopened_of(opened: OpenedMedia) -> tuple[str, ...]:
+        unopened: list[str] = list(opened.unreadable)
+        if opened.missing_count:
+            unopened.append(f"{CountedNoun('path').of(opened.missing_count)} not found")
+        if opened.collection.unreadable_folder_count:
+            folders: str = CountedNoun("folder").of(opened.collection.unreadable_folder_count)
+            unopened.append(f"{folders} that could not be listed")
+        if opened.collection.unnameable_count:
+            files: str = CountedNoun("file").of(opened.collection.unnameable_count)
+            unopened.append(f"{files} whose name is not valid UTF-8")
+        return tuple(unopened)
+
+    def _require_writable_output(self) -> None:
+        for directory in self._output_directories.values():
             try:
                 OutputFolderCheck(directory).require_writable()
             except OSError as error:
@@ -261,10 +296,7 @@ class BatchRunner:
         output: Path = self._options.output_directory
         return {kind: output if len(kinds) == 1 else output / self._folder_name_of(kind) for kind in kinds}
 
-    @classmethod
-    def _recognize(
-        cls, workspace: Workspace, scheduler: CallingThreadScheduler, reporter: ProgressReporter
-    ) -> str | None:
+    def _recognize(self, workspace: Workspace, scheduler: CallingThreadScheduler) -> str | None:
         """Recognize every picture; returns what failed when there are results to export all the same."""
         reply: ActionReply = workspace.jobs.run_all(False)
         match reply.status:
@@ -279,25 +311,34 @@ class BatchRunner:
             case ActionStatus.REJECTED:
                 raise BatchError(reply.message)
         scheduler.run_until(lambda: not workspace.is_busy)
-        if reporter.errors:
-            error: Notice = reporter.errors[-1]
-            message: str = f"{error.title}: {error.message}"
-            if not cls._is_anything_recognized(workspace):
-                raise BatchError(message)
-            return message + cls._failed_list(workspace)
         repository: str | None = workspace.jobs.access_repository
         if repository is not None:
             raise BatchError(
                 f"The weights of {repository} need a Hugging Face login allowed to download them; log in with "
                 + "'hf auth login' and run again."
             )
-        if workspace.jobs.failed_pictures:
-            return f"The model failed on {len(workspace.jobs.failed_pictures)} of them:{cls._failed_list(workspace)}"
-        return None
+        failures: list[str] = []
+        failed: tuple[str, ...] = tuple(picture.text for picture in workspace.jobs.failed_pictures)
+        unreadable: tuple[str, ...] = tuple(key.label for key in workspace.jobs.unreadable_keys)
+        if workspace.jobs.run_failure is not None:
+            failures.append(f"Infer All failed: {workspace.jobs.run_failure}{self._listed(failed)}")
+        elif failed:
+            failures.append(f"The model failed on {CountedNoun('picture').of(len(failed))}:{self._listed(failed)}")
+        if unreadable:
+            count: str = CountedNoun("picture").of(len(unreadable))
+            failures.append(f"{count} could not be read:{self._listed(unreadable)}")
+        if self._unopened:
+            failures.append(f"Not everything could be opened:{self._listed(self._unopened)}")
+        if not failures:
+            return None
+        message: str = "\n".join(failures)
+        if not self._is_anything_recognized(workspace):
+            raise BatchError(message)
+        return message
 
     @staticmethod
-    def _failed_list(workspace: Workspace) -> str:
-        return "".join(f"\n  {picture.text}" for picture in workspace.jobs.failed_pictures)
+    def _listed(entries: tuple[str, ...]) -> str:
+        return "".join(f"\n  {entry}" for entry in entries)
 
     @staticmethod
     def _is_anything_recognized(workspace: Workspace) -> bool:
@@ -308,7 +349,6 @@ class BatchRunner:
         self,
         workspace: Workspace,
         scheduler: CallingThreadScheduler,
-        reporter: ProgressReporter,
         export_format: ExportFormat,
         failures: list[str],
     ) -> tuple[ExportReport, ...]:
@@ -324,7 +364,8 @@ class BatchRunner:
         if not kinds:
             raise BatchError("Nothing was recognized.")
         reports: list[ExportReport] = []
-        for kind, directory in self._output_directories_of(kinds).items():
+        for kind in kinds:
+            directory: Path = self._output_directories[kind]
             request: ExportRequest = ExportRequest(
                 options=ExportOptions(
                     export_format=export_format,
@@ -337,7 +378,7 @@ class BatchRunner:
                 listed_indices=self._every_finding_of(catalog, recognized) if kind is MediaKind.IMAGE else None,
             )
             try:
-                reports.append(self._write(workspace, scheduler, reporter, profile, request))
+                reports.append(self._write(workspace, scheduler, profile, request))
             except BatchError as error:
                 failures.append(f"The {self._folder_name_of(kind)} were not exported to {directory}. {error}")
         return tuple(reports)
@@ -363,20 +404,16 @@ class BatchRunner:
     def _write(
         workspace: Workspace,
         scheduler: CallingThreadScheduler,
-        reporter: ProgressReporter,
         profile: ModelProfile,
         request: ExportRequest,
     ) -> ExportReport:
-        error_count: int = len(reporter.errors)
-        previous: ExportReport | None = workspace.exports.last_export
-        ended: Event = Event()
-        workspace.exports.write(profile, request, ended.set)
-        scheduler.run_until(ended.is_set)
+        failures: list[str | None] = []
+        workspace.exports.write(profile, request, failures.append)
+        scheduler.run_until(lambda: bool(failures))
         report: ExportReport | None = workspace.exports.last_export
-        if len(reporter.errors) > error_count:
-            failure: Notice = reporter.errors[-1]
-            raise BatchError(f"{failure.title}: {failure.message}")
-        if report is None or report is previous:
+        if failures[0] is not None:
+            raise BatchError(f"Export failed: {failures[0]}")
+        if report is None:
             raise BatchError(f"Nothing was exported to {request.options.output_directory}.")
         return report
 

@@ -2,9 +2,10 @@ import hashlib
 import json
 import logging
 import os
+import time
 from collections import deque
 from collections.abc import Callable, Collection, Iterable, Mapping
-from datetime import datetime
+from dataclasses import replace
 from pathlib import Path
 from threading import Lock
 from typing import ClassVar
@@ -14,6 +15,7 @@ from file_handler import AtomicFile, JsonFields
 from ...inference import ModelProfile
 from ...media import FrameKey
 from ...result_library import ResultCatalog, ResultLibrary, StoredResult
+from ..files.unreadable_name import UnreadableName
 from .archive import ResultsArchive
 from .captured_catalog import CapturedCatalog
 from .manifest_reader import ResultsManifestReader
@@ -44,14 +46,17 @@ class ResultsFolder:
     the folder does not account for. The parts of a media file are read once the file is opened, so neither the start
     nor the memory grows with the files closed earlier; until then writing leaves them as they are. Reading remembers
     what each part holds, so the first write after it writes only what changed since. A part that cannot be read is
-    moved out of the folder, so it costs only its own pictures. Reads and writes run on any thread, one at a time.
+    moved out of the folder, so it costs only its own pictures. One another program holds, such as a virus scanner, is
+    tried again shortly and then left where it is, to be read when its media file is opened again; a new result that
+    needs its name moves it out of the folder first. Reads and writes run on any thread, one at a time.
     """
 
     INDEX_NAME: ClassVar[str] = "profiles.json"
     PART_SUFFIX: ClassVar[str] = ".ovirresults"
     FRAMES_PER_PART: ClassVar[int] = 256
     DIGEST_LENGTH: ClassVar[int] = 16
-    UNREADABLE_TIME_FORMAT: ClassVar[str] = "%Y%m%d-%H%M%S"
+    RETRY_COUNT: ClassVar[int] = 3
+    RETRY_SECONDS: ClassVar[float] = 0.2
 
     def __init__(self, directory: Path) -> None:
         """
@@ -73,6 +78,8 @@ class ResultsFolder:
         # of them since: they are left alone until a capture shows that the live results took their media file over.
         self._unread_parts: dict[tuple[str, str], set[Path]] = {}
         self._read_media: dict[tuple[str, Path], dict[Path, StoredPictures]] = {}
+        # Those of the unread parts that could not be read when they were needed, though they may be whole.
+        self._held_parts: set[Path] = set()
         # Filled without the lock, which a long write holds, and applied by whatever takes it next.
         self._forgotten_profiles: deque[str] = deque()
         self._forgotten_media: deque[Path] = deque()
@@ -103,6 +110,18 @@ class ResultsFolder:
         return (self._directory / self.INDEX_NAME).is_file()
 
     @property
+    def is_index_missing(self) -> bool:
+        """
+        Whether the folder holds results without the index naming their profiles, e.g. after copying it in part.
+
+        Returns
+        -------
+        bool
+            True for a folder that cannot be loaded, whose results the next write would delete.
+        """
+        return not self.is_saved and any(path.name.endswith(self.PART_SUFFIX) for path in self._listed_paths())
+
+    @property
     def set_aside_parts(self) -> SetAsideParts | None:
         """
         Damaged parts the last ``load`` left out.
@@ -126,7 +145,7 @@ class ResultsFolder:
         Raises
         ------
         OSError
-            If the index cannot be read or a damaged part cannot be moved.
+            If the index or a part cannot be read.
         ValueError
             If the index is invalid; the message names the file.
         """
@@ -135,6 +154,8 @@ class ResultsFolder:
             restored: RestoredMedia = self._read_parts(
                 [part_path for part_paths in self._unread_parts.values() for part_path in part_paths]
             )
+            if self._held_parts:
+                raise OSError(f"{min(self._held_parts).as_posix()} cannot be read")
         for profile, pictures in restored.pictures.items():
             catalog: ResultCatalog = library.catalog_of(profile)
             for frame_key, stored in pictures:
@@ -164,6 +185,7 @@ class ResultsFolder:
             self._written_media = {}
             self._read_media = {}
             self._unread_parts = {}
+            self._held_parts = set()
             self._stray_paths = set()
             profile_keys: frozenset[str] = frozenset(profile.key for profile in library.profiles)
             for path in self._listed_paths():
@@ -189,23 +211,23 @@ class ResultsFolder:
         Returns
         -------
         RestoredMedia
-            Results of the unchanged and unreachable files, and the damaged parts moved out of the folder.
-
-        Raises
-        ------
-        OSError
-            If a damaged part cannot be moved.
+            Results of the unchanged and unreachable files, the damaged parts moved out of the folder, and the files
+            whose results could not all be read.
         """
         with self._lock:
             self._apply_forgotten()
-            digests: frozenset[str] = frozenset(self._digest_of(path) for path in paths)
-            return self._read_parts(
+            media: dict[str, Path] = {self._digest_of(path): path for path in paths}
+            restored: RestoredMedia = self._read_parts(
                 [
                     part_path
                     for (_, digest), part_paths in self._unread_parts.items()
-                    if digest in digests
+                    if digest in media
                     for part_path in part_paths
                 ]
+            )
+            held_digests: set[str] = {self._part_key_of(part_path)[1] for part_path in self._held_parts}
+            return replace(
+                restored, unread_paths=frozenset(media[digest] for digest in held_digests if digest in media)
             )
 
     def forget_profiles(self, profiles: Iterable[ModelProfile]) -> None:
@@ -314,34 +336,18 @@ class ResultsFolder:
             If the folder cannot be renamed.
         """
         with self._lock:
-            kept_path: Path = self._directory.rename(self.unreadable_path_of(self._directory))
+            kept_path: Path = self._directory.rename(UnreadableName.of(self._directory))
             self._written_profiles = None
             self._written_media = {}
             self._stray_paths = set()
             self._unread_parts = {}
+            self._held_parts = set()
             self._read_media = {}
             self._is_listed = False
         return kept_path
 
-    @classmethod
-    def unreadable_path_of(cls, path: Path) -> Path:
-        """
-        Name saved results that could not be loaded, keeping them beside their original name.
-
-        Parameters
-        ----------
-        path : Path
-            Folder or archive that could not be loaded.
-
-        Returns
-        -------
-        Path
-            ``<name>.unreadable-<time>`` in the same folder.
-        """
-        return path.with_name(f"{path.name}.unreadable-{datetime.now().strftime(cls.UNREADABLE_TIME_FORMAT)}")
-
     def _move_out(self, part_paths: list[Path]) -> SetAsideParts:
-        directory: Path = self.unreadable_path_of(self._directory)
+        directory: Path = UnreadableName.of(self._directory)
         for part_path in part_paths:
             (directory / part_path).parent.mkdir(parents=True, exist_ok=True)
             _ = (self._directory / part_path).replace(directory / part_path)
@@ -349,11 +355,22 @@ class ResultsFolder:
 
     def _read_index(self, reader: ResultsManifestReader) -> ResultLibrary:
         index_path: Path = self._directory / self.INDEX_NAME
-        text: bytes = index_path.read_bytes()
+        text: bytes = self._read_retrying(index_path)
         try:
             return reader.read(JsonFields.object_of(JsonFields.parse(text.decode("utf-8")), "index"), [])
         except (ValueError, TypeError) as error:
             raise ValueError(f"{index_path.name} is not a valid results index: {error}") from error
+
+    @classmethod
+    def _read_retrying(cls, path: Path) -> bytes:
+        for _ in range(cls.RETRY_COUNT - 1):
+            try:
+                return path.read_bytes()
+            except FileNotFoundError:
+                raise
+            except OSError:
+                time.sleep(cls.RETRY_SECONDS)
+        return path.read_bytes()
 
     def _read_part(self, reader: ResultsManifestReader, part_path: Path, profile: ModelProfile) -> RestoredPart:
         try:
@@ -364,29 +381,56 @@ class ResultsFolder:
             raise ValueError(f"{part_path.as_posix()}: {error}") from error
 
     def _read_parts(self, part_paths: Collection[Path]) -> RestoredMedia:
-        """Read parts, moving damaged ones out of the folder and leaving those of changed media files for deletion."""
+        """
+        Read parts, leaving those of changed media files for deletion.
+
+        Damaged parts are moved out of the folder; those that cannot be opened are remembered as held and stay.
+        """
         reader: ResultsManifestReader = ResultsManifestReader()
         profiles: dict[str, ModelProfile] = {profile.key: profile for profile in self._written_profiles or ()}
         pictures: dict[ModelProfile, list[tuple[FrameKey, StoredResult]]] = {}
         damaged_paths: list[Path] = []
-        for part_path in sorted(part_paths):
-            profile: ModelProfile = profiles[part_path.parent.name]
-            try:
-                part: RestoredPart = self._read_part(reader, part_path, profile)
-            except (OSError, ValueError) as error:
-                LOGGER.warning("Leaving out damaged results: %s", error)
-                damaged_paths.append(part_path)
-                continue
-            if not part.stored:
-                self._drop_unread(part_path)
-                self._stray_paths.add(part_path)
-                continue
-            pictures.setdefault(profile, []).extend(part.stored)
-            self._remember_part(profile.key, part_path, part)
-        set_aside: SetAsideParts | None = self._move_out(damaged_paths) if damaged_paths else None
+        waiting_paths: list[Path] = sorted(part_paths)
+        for attempt in range(self.RETRY_COUNT):
+            if attempt and waiting_paths:
+                time.sleep(self.RETRY_SECONDS)
+            held_paths: list[Path] = []
+            for part_path in waiting_paths:
+                profile: ModelProfile = profiles[part_path.parent.name]
+                try:
+                    part: RestoredPart = self._read_part(reader, part_path, profile)
+                except ValueError as error:
+                    LOGGER.warning("Leaving out damaged results: %s", error)
+                    damaged_paths.append(part_path)
+                    continue
+                except OSError as error:
+                    LOGGER.warning("Results cannot be read for now: %s", error)
+                    held_paths.append(part_path)
+                    continue
+                self._held_parts.discard(part_path)
+                if not part.stored:
+                    self._drop_unread(part_path)
+                    self._stray_paths.add(part_path)
+                    continue
+                pictures.setdefault(profile, []).extend(part.stored)
+                self._remember_part(profile.key, part_path, part)
+            waiting_paths = held_paths
+        self._held_parts.update(waiting_paths)
+        set_aside: SetAsideParts | None = self._set_aside_damaged(damaged_paths)
+        return RestoredMedia({profile: tuple(stored) for profile, stored in pictures.items()}, set_aside)
+
+    def _set_aside_damaged(self, damaged_paths: list[Path]) -> SetAsideParts | None:
+        if not damaged_paths:
+            return None
+        try:
+            set_aside: SetAsideParts = self._move_out(damaged_paths)
+        except OSError as error:
+            LOGGER.warning("Damaged results cannot be moved for now: %s", error)
+            self._held_parts.update(path for path in damaged_paths if (self._directory / path).exists())
+            return None
         for part_path in damaged_paths:
             self._drop_unread(part_path)
-        return RestoredMedia({profile: tuple(stored) for profile, stored in pictures.items()}, set_aside)
+        return set_aside
 
     def _remember_part(self, profile_key: str, part_path: Path, part: RestoredPart) -> None:
         digests: dict[Path, str] = {frame_key.path: self._digest_of(frame_key.path) for frame_key, _ in part.stored}
@@ -403,17 +447,42 @@ class ResultsFolder:
         for captured in snapshot.catalogs:
             for path in captured.media_revisions:
                 media_key: tuple[str, Path] = (captured.profile.key, path)
-                if media_key in self._written_media or not (self._unread_parts or self._read_media):
+                if not (self._unread_parts or self._read_media):
+                    continue
+                if media_key in self._written_media:
+                    self._take_over_late(media_key, dict(captured.media.get(path, ())))
                     continue
                 read_parts: dict[Path, StoredPictures] = self._read_media.pop(media_key, {})
-                unread_paths: set[Path] = self._unread_parts.pop((captured.profile.key, self._digest_of(path)), set())
-                for part_path in read_parts:
-                    self._drop_unread(part_path)
-                self._stray_paths |= unread_paths - read_parts.keys()
+                part_key: tuple[str, str] = (captured.profile.key, self._digest_of(path))
+                unread_paths: set[Path] = self._unread_parts.pop(part_key, set[Path]()) - read_parts.keys()
+                held_paths: set[Path] = unread_paths & self._held_parts
+                if held_paths:
+                    self._unread_parts[part_key] = held_paths
+                self._stray_paths |= unread_paths - held_paths
                 if read_parts:
                     self._written_media[media_key] = WrittenMedia(stored=(), parts=read_parts)
         profile_keys: frozenset[str] = frozenset(captured.profile.key for captured in snapshot.catalogs)
         self._forget_unread(lambda profile_key, digest: profile_key not in profile_keys)
+
+    def _take_over_late(self, media_key: tuple[str, Path], live: Mapping[FrameKey, StoredResult]) -> None:
+        """Account the parts that could be read only once their media file had new results, if they were added."""
+        read_parts: dict[Path, StoredPictures] | None = self._read_media.get(media_key)
+        if read_parts is None:
+            return
+        added: dict[Path, StoredPictures] = {
+            part_path: ()
+            for part_path, pictures in read_parts.items()
+            if all(frame_key in live for frame_key, _ in pictures)
+        }
+        for part_path in added:
+            del read_parts[part_path]
+            self._drop_unread(part_path)
+        if not read_parts:
+            del self._read_media[media_key]
+        if added:
+            # Compared with nothing, the parts of the media file are written again where they changed.
+            written: WrittenMedia = self._written_media[media_key]
+            self._written_media[media_key] = WrittenMedia(stored=(), parts={**added, **written.parts})
 
     def _apply_forgotten(self) -> None:
         profile_keys: set[str] = set()
@@ -427,7 +496,9 @@ class ResultsFolder:
 
     def _forget_unread(self, is_forgotten: Callable[[str, str], bool]) -> None:
         for part_key in [part_key for part_key in self._unread_parts if is_forgotten(*part_key)]:
-            self._stray_paths |= self._unread_parts.pop(part_key)
+            forgotten_paths: set[Path] = self._unread_parts.pop(part_key)
+            self._held_parts -= forgotten_paths
+            self._stray_paths |= forgotten_paths
         for profile_key, path in [
             (profile_key, path)
             for profile_key, path in self._read_media
@@ -436,6 +507,7 @@ class ResultsFolder:
             del self._read_media[(profile_key, path)]
 
     def _drop_unread(self, part_path: Path) -> None:
+        self._held_parts.discard(part_path)
         part_key: tuple[str, str] = self._part_key_of(part_path)
         part_paths: set[Path] | None = self._unread_parts.get(part_key)
         if part_paths is None:
@@ -477,6 +549,9 @@ class ResultsFolder:
             previous_parts: Mapping[Path, StoredPictures] = {} if previous is None else previous.parts
             for part_path, part_stored in parts.items():
                 if not self._is_same_pictures(previous_parts.get(part_path), part_stored):
+                    if part_path in self._held_parts:
+                        _ = self._move_out([part_path])
+                        self._drop_unread(part_path)
                     manifest, mask_bits = ResultsManifestWriter().convert(part_stored)
                     ResultsArchive(self._directory / part_path).write(manifest, mask_bits)
             self._stray_paths.update(part_path for part_path in previous_parts if part_path not in parts)

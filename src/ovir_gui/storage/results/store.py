@@ -4,6 +4,7 @@ from typing import ClassVar
 
 from ...inference import ModelProfile
 from ...result_library import ResultLibrary
+from ..files.unreadable_name import UnreadableName
 from .archive import ResultsArchive
 from .capture import ResultsCapture
 from .folder import ResultsFolder
@@ -86,6 +87,8 @@ class ResultsStore:
             return self._earlier_archive.read_with(
                 lambda manifest, mask_bits: ResultsManifestReader().read(manifest, mask_bits)
             )
+        if self._folder.is_index_missing:
+            raise ValueError(f"{self._folder.directory} holds results without their index {ResultsFolder.INDEX_NAME}")
         return ResultLibrary()
 
     def load_profiles(self) -> ResultLibrary:
@@ -119,12 +122,8 @@ class ResultsStore:
         Returns
         -------
         RestoredMedia
-            Results of the files unchanged since, and the damaged files left out.
-
-        Raises
-        ------
-        OSError
-            If a damaged file cannot be moved aside.
+            Results of the files unchanged since, the damaged files left out, and the media files whose results could
+            not be read for now.
         """
         return self._folder.read_media(paths)
 
@@ -165,8 +164,8 @@ class ResultsStore:
         """
         Rename results that could not be loaded, so the next save does not overwrite them.
 
-        The folder is renamed when it holds saved results, together with an archive of an earlier version left beside
-        it, so that the archive is not loaded in its place; otherwise the archive is renamed.
+        The folder is renamed when it holds saved results or lost its index, together with an archive of an earlier
+        version left beside it, so that the archive is not loaded in its place; otherwise the archive is renamed.
 
         Returns
         -------
@@ -179,11 +178,11 @@ class ResultsStore:
             If the results cannot be renamed.
         """
         archive_path: Path = self._earlier_archive.path
-        if not self._folder.is_saved:
-            return archive_path.rename(ResultsFolder.unreadable_path_of(archive_path))
+        if not self._folder.is_saved and archive_path.is_file():
+            return archive_path.rename(UnreadableName.of(archive_path))
         kept_path: Path = self._folder.set_aside()
         if archive_path.is_file():
-            _ = archive_path.rename(ResultsFolder.unreadable_path_of(archive_path))
+            _ = archive_path.rename(UnreadableName.of(archive_path))
         return kept_path
 
     def snapshot(self, library: ResultLibrary) -> ResultsSnapshot:

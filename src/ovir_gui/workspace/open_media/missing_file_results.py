@@ -15,7 +15,8 @@ class MissingFileResults:
     Saved results of media files that no longer exist, which can be deleted to free the room they take.
 
     A file on a drive that is not connected cannot be told from a deleted one, so nothing is deleted without the user
-    having seen what was found, and only what was found then is deleted. Files any task has open are left out.
+    having seen what was found, and only what was found then is deleted. Files any task has open are left out, and so
+    are those that cannot be looked for, e.g. in a folder this user may not enter.
     """
 
     def __init__(
@@ -77,7 +78,9 @@ class MissingFileResults:
             If the saved results cannot be listed.
         """
         missing: list[SavedMedia] = [
-            media for media in self._store.saved_media() if media.path not in kept_paths and not media.path.exists()
+            media
+            for media in self._store.saved_media()
+            if media.path not in kept_paths and self._is_missing(media.path)
         ]
         found: MissingFileSelection = MissingFileSelection(
             next(self._serials), tuple(media.path for media in missing), sum(media.byte_count for media in missing)
@@ -123,7 +126,14 @@ class MissingFileResults:
         tuple[Path, ...]
             Files that still do not exist.
         """
-        return tuple(path for path in selection.paths if not path.exists())
+        return tuple(path for path in selection.paths if MissingFileResults._is_missing(path))
+
+    @staticmethod
+    def _is_missing(path: Path) -> bool:
+        try:
+            return not path.exists()
+        except OSError:
+            return False
 
     def forget(self, paths: tuple[Path, ...]) -> None:
         """

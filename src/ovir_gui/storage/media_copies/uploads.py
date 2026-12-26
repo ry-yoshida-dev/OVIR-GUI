@@ -1,10 +1,13 @@
 import hashlib
+import re
 import shutil
 from collections.abc import Iterable
 from pathlib import Path
 from typing import BinaryIO, ClassVar
 
 from file_handler import AtomicFile
+
+from ..files.abandoned_partials import AbandonedPartials
 
 
 class UploadStore:
@@ -22,6 +25,7 @@ class UploadStore:
     SKIPPED_PARTS: ClassVar[frozenset[str]] = frozenset({"", ".", ".."})
     CHUNK_BYTE_COUNT: ClassVar[int] = 8 * 1024 * 1024
     PARTIAL_SUFFIX: ClassVar[str] = ".partial"
+    PARTIAL_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r"\.[0-9a-f]{32}\.partial")
 
     def __init__(self, root_directory: Path) -> None:
         """
@@ -99,6 +103,22 @@ class UploadStore:
             for path in sorted(self._directory.rglob("*"))
             if path.is_file() and not (path.name.startswith(".") and path.name.endswith(self.PARTIAL_SUFFIX))
         )
+
+    def remove_abandoned_partials(self) -> int:
+        """
+        Delete the partial files uploads cut off by a crash or a power loss left behind.
+
+        Returns
+        -------
+        int
+            Number of files deleted.
+
+        Raises
+        ------
+        OSError
+            If a file cannot be read or deleted.
+        """
+        return AbandonedPartials.remove(self._directory, self.PARTIAL_PATTERN)
 
     def delete(self, paths: Iterable[Path]) -> None:
         """

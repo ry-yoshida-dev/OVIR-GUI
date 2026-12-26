@@ -16,6 +16,11 @@ interface ReferenceDialogProps {
   readonly onClose: () => void;
 }
 
+type DraftLoader = () => Promise<ReferenceDraft>;
+
+/** The image being boxed and the next one; the server keeps only a few, so the others are sent when their turn nears. */
+const HELD_DRAFT_COUNT = 2;
+
 export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, imageSuffixes, onClose }: ReferenceDialogProps): ReactNode {
   const [queue, setQueue] = useState<ReferenceDraft[]>([]);
   const [boxes, setBoxes] = useState<Box[]>([]);
@@ -28,20 +33,38 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, image
   const [error, setError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const isAddingNow = useRef(false);
+  const waitingLoaders = useRef<DraftLoader[]>([]);
+  const [waitingCount, setWaitingCount] = useState(0);
+  const heldCount = useRef(0);
+  const isLoadingNow = useRef(false);
   const current = queue[0] ?? null;
+  const remainingCount = Math.max(0, queue.length - 1) + waitingCount;
 
-  const enqueue = async (loaders: (() => Promise<ReferenceDraft>)[]) => {
+  const loadNext = async () => {
+    if (isLoadingNow.current) return;
+    isLoadingNow.current = true;
     setIsLoading(true);
-    setError("");
-    for (const load of loaders) {
+    while (heldCount.current < HELD_DRAFT_COUNT) {
+      const load = waitingLoaders.current.shift();
+      if (load === undefined) break;
       try {
         const draft = await load();
+        heldCount.current += 1;
         setQueue((existing) => [...existing, draft]);
       } catch (caught) {
         setError(errorMessage(caught));
       }
+      setWaitingCount(waitingLoaders.current.length);
     }
     setIsLoading(false);
+    isLoadingNow.current = false;
+  };
+
+  const enqueue = async (loaders: readonly DraftLoader[]) => {
+    setError("");
+    waitingLoaders.current.push(...loaders);
+    setWaitingCount(waitingLoaders.current.length);
+    await loadNext();
   };
 
   const openDropped = async (transfer: DataTransfer) => {
@@ -55,6 +78,8 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, image
     setQueue((existing) => existing.slice(1));
     setBoxes([]);
     setSelectedBox(null);
+    heldCount.current -= 1;
+    void loadNext();
   };
 
   const submit = async (event: MouseEvent, submitted: Box[]) => {
@@ -96,7 +121,7 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, image
           ) : (
             <>
               <span className="left hint">
-                {queue.length > 1 ? `${queue.length - 1} more images waiting · ` : ""}Drag to draw boxes around the
+                {remainingCount > 0 ? `${remainingCount} more images waiting · ` : ""}Drag to draw boxes around the
                 examples; Shift-drag or wheel to move and zoom.
               </span>
               <button disabled={isAdding} onClick={advance}>

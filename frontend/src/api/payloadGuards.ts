@@ -195,6 +195,8 @@ const isClassDrawing = variantOf<Api.ClassDrawing>("kind", {
     path: isString,
     frame: isNullableNumber,
     label: isString,
+    width: isNullableNumber,
+    height: isNullableNumber,
     boxes: arrayOf(objectOf<Api.ClassExemplarBox>({ exemplar_id: isNumber, box: isBox, is_positive: isBoolean })),
   }),
   mark: objectOf<MarkDrawing>({
@@ -202,6 +204,8 @@ const isClassDrawing = variantOf<Api.ClassDrawing>("kind", {
     path: isString,
     frame: isNullableNumber,
     label: isString,
+    width: isNullableNumber,
+    height: isNullableNumber,
     object_id: isNumber,
     positive_points: arrayOf(isPoint),
     negative_points: arrayOf(isPoint),

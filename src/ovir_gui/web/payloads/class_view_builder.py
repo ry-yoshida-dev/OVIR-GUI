@@ -1,4 +1,7 @@
-from ...data_types import JsonObject, JsonValue
+from collections.abc import Mapping
+from pathlib import Path
+
+from ...data_types import ImageSize, JsonObject, JsonValue
 from ...media import FrameKey
 from ...prompting import ObjectMark, PicturePrompts, ReferenceBoard
 from ...review import ClassThresholds, DuplicateSuppression
@@ -15,7 +18,7 @@ class ClassViewBuilder:
     class minimums and duplicate suppression reviewing their findings.
     """
 
-    def classes(self, workbench: ClassWorkbench) -> list[JsonValue]:
+    def classes(self, workbench: ClassWorkbench, picture_sizes: Mapping[Path, ImageSize]) -> list[JsonValue]:
         """
         Classes being edited.
 
@@ -23,6 +26,8 @@ class ClassViewBuilder:
         ----------
         workbench : ClassWorkbench
             Classes and reference images of the workspace.
+        picture_sizes : Mapping[Path, ImageSize]
+            Size of the images and videos drawn on; files that cannot be read are missing.
 
         Returns
         -------
@@ -33,7 +38,7 @@ class ClassViewBuilder:
         board: ReferenceBoard = workbench.reference_board
         prompts: PicturePrompts = workbench.picture_board.prompts
         return [
-            self._class(index, definition.name, definition.text_queries, board, prompts)
+            self._class(index, definition.name, definition.text_queries, board, prompts, picture_sizes)
             for index, definition in enumerate(workbench.classes)
         ]
 
@@ -159,14 +164,19 @@ class ClassViewBuilder:
         return {
             "name": name,
             "classes": [
-                self._class(index, definition.name, definition.text_queries, board, PicturePrompts())
+                self._class(index, definition.name, definition.text_queries, board, PicturePrompts(), {})
                 for index, definition in enumerate(class_set.classes)
             ],
         }
 
     @staticmethod
     def _class(
-        index: int, name: str, phrases: tuple[str, ...], board: ReferenceBoard, prompts: PicturePrompts
+        index: int,
+        name: str,
+        phrases: tuple[str, ...],
+        board: ReferenceBoard,
+        prompts: PicturePrompts,
+        picture_sizes: Mapping[Path, ImageSize],
     ) -> JsonObject:
         references: list[JsonValue] = []
         for reference_image in board.reference_images_of(name):
@@ -190,11 +200,11 @@ class ClassViewBuilder:
             "object_count": len(
                 {(mark.frame_key.path, mark.object_id) for mark in prompts.marks if mark.class_name == name}
             ),
-            "drawings": ClassViewBuilder._drawings(name, prompts),
+            "drawings": ClassViewBuilder._drawings(name, prompts, picture_sizes),
         }
 
     @staticmethod
-    def _drawings(name: str, prompts: PicturePrompts) -> list[JsonValue]:
+    def _drawings(name: str, prompts: PicturePrompts, picture_sizes: Mapping[Path, ImageSize]) -> list[JsonValue]:
         """
         List what is drawn for one class, picture by picture.
 
@@ -204,6 +214,8 @@ class ClassViewBuilder:
             Class name.
         prompts : PicturePrompts
             Every drawing of the open pictures.
+        picture_sizes : Mapping[Path, ImageSize]
+            Size of the images and videos drawn on.
 
         Returns
         -------
@@ -216,10 +228,13 @@ class ClassViewBuilder:
         }
         drawings: list[JsonValue] = []
         for frame_key in sorted(keys, key=lambda key: key.sort_key()):
+            size: ImageSize | None = picture_sizes.get(frame_key.path)
             picture: JsonObject = {
                 "path": str(frame_key.path),
                 "frame": frame_key.frame_index,
                 "label": frame_key.label,
+                "width": None if size is None else size.width,
+                "height": None if size is None else size.height,
             }
             boxes: list[JsonValue] = [
                 {"exemplar_id": box.exemplar_id, "box": list[JsonValue](box.xyxy), "is_positive": box.is_positive}

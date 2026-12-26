@@ -1,5 +1,6 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 
 from ...inference import ModelProfile
 from ...media import FrameKey
@@ -17,8 +18,12 @@ class RestoredMedia:
     pictures : Mapping[ModelProfile, tuple[tuple[FrameKey, StoredResult], ...]]
         Pictures of the unchanged and unreachable media files with their results, by profile.
     set_aside_parts : SetAsideParts | None
-        Damaged parts left out; ``None`` when every part was read.
+        Damaged parts left out; ``None`` when no part was damaged.
+    unread_paths : frozenset[Path]
+        Media files some of whose results could not be read for now, e.g. while another program holds them. They stay
+        in the results folder and are read when the file is opened again.
     """
 
     pictures: Mapping[ModelProfile, tuple[tuple[FrameKey, StoredResult], ...]]
     set_aside_parts: SetAsideParts | None
+    unread_paths: frozenset[Path] = frozenset()

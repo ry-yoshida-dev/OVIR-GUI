@@ -15,5 +15,5 @@ Class list editing and the dialogs around it.
 | [LabelModePicture.tsx](LabelModePicture.tsx) | Picture of a label mode: which of three class scores become the label. |
 | [LabelModePicker.tsx](LabelModePicker.tsx) | Field choosing whether a classified picture gets its best class or every class reaching its minimum, pictured on class scores. |
 | [ReferenceDialog.tsx](ReferenceDialog.tsx) | Adds reference images with boxes to a class. |
-| [useClassSetLoader.ts](useClassSetLoader.ts) | Loads a class set, asking first when that discards unsaved classes. |
+| [useClassSetLoader.ts](useClassSetLoader.ts) | Loads a class set, asking first when that discards unsaved classes or drawings. |
 | [class-tree/](class-tree/README.md) | Rows and model of the class tree. |

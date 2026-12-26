@@ -2,18 +2,21 @@ import io
 from collections.abc import Iterator
 from pathlib import Path
 
+import numpy as np
 import pytest
 from fake_recognizer_session import FakeRecognizerSession
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from PIL import Image
+from PIL import ExifTags, Image
 
 from ovir_gui.inference import DeviceAvailability, ModelSelector, PresetCatalog
 from ovir_gui.media import FrameKey, LoadedImage, PictureLoader, PictureTooLargeError
 from ovir_gui.web import EmbeddingPolicy, WebApplication
+from ovir_gui.web.previews.cache import PicturePreviewCache
 from ovir_gui.web.previews.image import ImagePreview
 from ovir_gui.web.previews.key import PreviewKey
 from ovir_gui.web.previews.latest import LatestPreviews
+from ovir_gui.web.previews.picture_info import PictureInfo
 from ovir_gui.workspace import WorkspaceStores
 
 ACCESS_TOKEN = "test-token"
@@ -147,3 +150,31 @@ class TestPicturePreviews:
 
         assert isinstance(too_large.image_or_error, PictureTooLargeError)
         assert isinstance(photo.image_or_error, Image.Image)
+
+
+class TestTurnedPictures:
+    """Pictures are shown and recognized upright, and as stored when their EXIF block is damaged."""
+
+    @pytest.mark.parametrize("suffix", ["png", "webp"])
+    def test_damaged_exif_leaves_the_picture_as_stored(self, tmp_path: Path, suffix: str) -> None:
+        path: Path = tmp_path / f"damaged.{suffix}"
+        Image.new("RGB", (40, 30), "red").save(path, exif=b"Exif\x00\x00not an exif block")
+        info: PictureInfo = PicturePreviewCache().info_of(path)
+        assert (info.width, info.height) == (40, 30)
+        assert LoadedImage.open(path).image.size == (40, 30)
+
+    @pytest.mark.parametrize("suffix", ["jpg", "png", "tif"])
+    @pytest.mark.parametrize("mode", ["RGB", "L"])
+    def test_turned_picture_is_upright(self, tmp_path: Path, suffix: str, mode: str) -> None:
+        path: Path = tmp_path / f"turned.{suffix}"
+        stored: Image.Image = Image.new(mode, (40, 30), "black")
+        stored.paste("white", (0, 0, 40, 15))
+        exif: Image.Exif = Image.Exif()
+        exif[ExifTags.Base.Orientation] = 6
+        stored.save(path, exif=exif)
+        info: PictureInfo = PicturePreviewCache().info_of(path)
+        upright: Image.Image = LoadedImage.open(path).image
+        assert (info.width, info.height) == upright.size == (30, 40)
+        pixels: np.ndarray = np.asarray(upright.convert("L"))
+        assert pixels[:, 16:].min() > 200
+        assert pixels[:, :14].max() < 50

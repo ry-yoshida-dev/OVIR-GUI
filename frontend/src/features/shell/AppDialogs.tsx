@@ -118,6 +118,7 @@ export function AppDialogs({
         return (
           <ClassSetDialog
             classSet={state.class_set}
+            classes={state.classes}
             version={classSetsVersion}
             onReport={onReport}
             onClose={onClose}

@@ -134,10 +134,13 @@ export function ExportDialog({
     STORED_OPTION_FIELDS,
   );
   const [outputDirectory, setOutputDirectory] = useState("");
+  // Follows the folder once it is typed whole, so that the preview is not written for every letter.
+  const [previewDirectory, setPreviewDirectory] = useState("");
   const plan = useAsyncResource(`${EXPORT_PLAN_KEY}/${media}`, () => api.exportPlan(media), {
     onLoaded: (loaded) => {
       setPlanError("");
       setOutputDirectory(loaded.default_directory);
+      setPreviewDirectory(loaded.default_directory);
     },
     onError: (caught) => setPlanError(errorMessage(caught)),
   });
@@ -156,6 +159,7 @@ export function ExportDialog({
       ? undefined
       : {
           export_format: format.value,
+          output_directory: previewDirectory,
           is_confidence_included:
             format.is_confidence_supported && (format.purpose !== "annotations" || taskOptions.is_confidence_included),
           crop_image_format: taskOptions.crop_image_format,
@@ -204,9 +208,14 @@ export function ExportDialog({
     }
   };
 
-  const chooseFolder = (path: string) => {
+  const typeFolder = (path: string) => {
     setOutputDirectory(path);
     setFolderError("");
+  };
+
+  const chooseFolder = (path: string) => {
+    typeFolder(path);
+    setPreviewDirectory(path);
   };
 
   const confirmFolder = async () => {
@@ -389,7 +398,8 @@ export function ExportDialog({
                   type="text"
                   className="grow mono"
                   value={outputDirectory}
-                  onChange={(event) => chooseFolder(event.target.value)}
+                  onChange={(event) => typeFolder(event.target.value)}
+                  onBlur={() => setPreviewDirectory(outputDirectory)}
                   title="Folder on the server"
                 />
                 <button onClick={() => setIsBrowsing(true)}>Browse…</button>

@@ -13,6 +13,8 @@ export interface VideoResults {
 
 interface LoadedFrames {
   readonly payload: VideoFramesPayload;
+  /** Results the frames add to; null when the payload holds every frame. */
+  readonly base: FrameResultIndex | null;
   readonly isIncremental: boolean;
 }
 
@@ -56,17 +58,20 @@ export function useVideoResults({
       : JSON.stringify([videoPath, revision, isFollowingLive ? frameStep : null]),
     async (known) => {
       const path = videoPath ?? "";
-      const heldRevision = known?.path === path ? known.revision : null;
-      if (!isIncrementalFrom(known))
+      const held = known?.path === path ? known : null;
+      if (!isIncrementalFrom(known)) {
+        const payload = await api.videoFrames(path, held?.revision ?? null);
         return {
-          payload: await api.videoFrames(path, heldRevision),
+          payload,
+          base: payload.since === null ? null : (held?.index ?? null),
           isIncremental: false,
         };
+      }
       const shownFrame = position.current() ?? 0;
       const afterFrame =
         known.index.coveredUntil(shownFrame, frameStep) ?? shownFrame - 1;
       const payload = await api.videoFramesBetween(path, afterFrame, afterFrame + frameStep * LIVE_FETCH_SAMPLES);
-      return { payload, isIncremental: true };
+      return { payload, base: known.index, isIncremental: true };
     },
     {
       onError,
@@ -76,17 +81,12 @@ export function useVideoResults({
         isIncrementalFrom(known)
           ? LIVE_RESULTS_DEBOUNCE_MILLISECONDS
           : VIDEO_RESULTS_DEBOUNCE_MILLISECONDS,
-      accumulate: ({ payload, isIncremental }, previous) => {
-        const isMerged = isIncremental || payload.since !== null;
-        return {
-          path: payload.path,
-          index:
-            isMerged && previous !== null && previous.path === payload.path
-              ? previous.index.merged(payload)
-              : new FrameResultIndex(payload),
-          revision: isIncremental ? null : payload.revision,
-        };
-      },
+      // Added to the results the request followed, as those of another video may have arrived since.
+      accumulate: ({ payload, base, isIncremental }) => ({
+        path: payload.path,
+        index: base === null ? new FrameResultIndex(payload) : base.merged(payload),
+        revision: isIncremental ? null : payload.revision,
+      }),
     },
   );
 }

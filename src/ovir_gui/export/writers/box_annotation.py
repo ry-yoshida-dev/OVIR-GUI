@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
+from file_handler import FileHandler
 from geometry import Box2D, Box2DFormat
 from object_detection_format import (
     AnnotationDataset,
@@ -123,7 +124,11 @@ class BoxAnnotationWriter:
             self._progress.check()
             label_path: Path = writer.label_path(image, directory)
             with targets.writing(label_path) as partial:
-                writer.write_label(image, dataset, partial)
+                if isinstance(writer, LabelMeWriter):
+                    # The document refers to the picture relative to its directory, so it is built for the final one.
+                    FileHandler.save(writer.build_document(image, directory), str(partial))
+                else:
+                    writer.write_label(image, dataset, partial)
             written.append(label_path)
         return tuple(written)
 

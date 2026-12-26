@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -21,6 +22,8 @@ from .result_view_builder import ResultViewBuilder
 from .revised_entries import RevisedEntries
 from .shown_file import ShownFile
 from .video_revisions import VideoRevisions
+
+LOGGER: logging.Logger = logging.getLogger(__name__)
 
 
 class PageStateBuilder:
@@ -90,6 +93,7 @@ class PageStateBuilder:
         versions: Mapping[Path, str | None] = await asyncio.to_thread(
             self._file_versions.versions_of, [item.path for item in workspace.media]
         )
+        drawn_sizes: Mapping[Path, ImageSize] = await self._drawn_sizes(workspace)
         # Counted first: the shown file must be the one shown when the workspace is read.
         await self._count_kept_findings(workspace)
         shown_file: ShownFile | None = await self._inspected_shown_file(workspace)
@@ -128,7 +132,7 @@ class PageStateBuilder:
             "profiles": [self._result_views.profile(summary) for summary in workspace.read_model.profile_summaries()],
             "shown_profile_key": None if shown is None else shown.key,
             "compared_profile_key": None if compared is None else compared.key,
-            "classes": self._class_views.classes(workspace.workbench),
+            "classes": self._class_views.classes(workspace.workbench, drawn_sizes),
             "class_set": self._class_views.class_set_state(workspace.workbench, workspace.saved_class_sets),
             "thresholds": self._class_views.thresholds(workspace.review.class_thresholds),
             "suppression": self._class_views.suppression(workspace.review.duplicate_suppression),
@@ -196,6 +200,23 @@ class PageStateBuilder:
             while (count := workspace.read_model.kept_count_preparation()) is not None:
                 await asyncio.to_thread(count)
 
+    async def _drawn_sizes(self, workspace: Workspace) -> dict[Path, ImageSize]:
+        prompts: PicturePrompts = workspace.workbench.picture_board.prompts
+        drawn_paths: set[Path] = {box.frame_key.path for box in prompts.exemplars}
+        drawn_paths.update(mark.frame_key.path for mark in prompts.marks)
+        drawn: list[MediaItem] = [item for item in workspace.media if item.path in drawn_paths]
+        if not drawn:
+            return {}
+        return await asyncio.to_thread(self._sizes_of, drawn)
+
+    def _sizes_of(self, items: list[MediaItem]) -> dict[Path, ImageSize]:
+        sizes: dict[Path, ImageSize] = {}
+        for item in items:
+            size: ImageSize | None = self._inspected(item).size
+            if size is not None:
+                sizes[item.path] = size
+        return sizes
+
     async def _inspected_shown_file(self, workspace: Workspace) -> ShownFile | None:
         # Another picture may be shown while the file is inspected; the state then needs that one.
         while (item := workspace.current_item) is not None:
@@ -209,7 +230,9 @@ class PageStateBuilder:
             if item.video is not None:
                 return ShownFile(item, self._preview_cache.version_of(item.path), item.video.size)
             info: PictureInfo = self._preview_cache.info_of(item.path)
-        except (OSError, ValueError) as error:
+        except Exception as error:
+            # One file that cannot be inspected must not keep the page from showing, and closing, the others.
+            LOGGER.warning("Could not inspect %s", item.path, exc_info=True)
             return ShownFile(item, None, None if item.video is None else item.video.size, str(error))
         return ShownFile(
             item,

@@ -72,7 +72,7 @@ class TestExportActivity:
             resume_background=lambda: None,
         )
         request: ExportRequest = ExportRequest(ExportOptions(ExportFormat.CSV, tmp_path), MediaKind.VIDEO)
-        exports.write(profile, request, lambda: None)
+        exports.write(profile, request, lambda failure: None)
         assert exports.is_exporting
         activity: ExportActivity | None = exports.activity
         assert activity is not None
@@ -105,7 +105,7 @@ class TestExportActivity:
         exports.write(
             self.PROFILE,
             ExportRequest(ExportOptions(ExportFormat.CSV, tmp_path), MediaKind.IMAGE, listed_indices={}),
-            lambda: None,
+            lambda failure: None,
         )
         exports.cancel()
         activity: ExportActivity | None = exports.activity
@@ -131,7 +131,7 @@ class TestExportActivity:
         self._coordinator(scheduler, notifier).write(
             self.PROFILE,
             ExportRequest(ExportOptions(ExportFormat.CSV, tmp_path), MediaKind.IMAGE, listed_indices={}),
-            lambda: None,
+            lambda failure: None,
         )
         scheduler.run_blocking_work()
         [call] = observer.on_notice.call_args_list
@@ -162,7 +162,7 @@ class TestExportActivity:
         exports.write(
             self.PROFILE,
             ExportRequest(ExportOptions(ExportFormat.CSV, tmp_path), MediaKind.IMAGE, listed_indices={}),
-            lambda: None,
+            lambda failure: None,
         )
         scheduler.run_blocking_work()
         assert seen == [ExportStep("Drawing", 0, 2)]

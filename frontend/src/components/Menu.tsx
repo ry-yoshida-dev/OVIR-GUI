@@ -134,8 +134,11 @@ export interface MenuOpener {
   readonly element: ReactElement | null;
   /** Opens a menu at a point of the viewport. */
   readonly open: (x: number, y: number, entries: readonly MenuEntry[]) => void;
-  /** Opens a menu under an element, such as the button that opens it. */
-  readonly openBelow: (target: HTMLElement, entries: readonly MenuEntry[]) => void;
+  /**
+   * Opens a menu under an element, such as the button that opens it. Entries that take time to find out replace the
+   * first ones once they are complete, unless the menu was closed.
+   */
+  readonly openBelow: (target: HTMLElement, entries: readonly MenuEntry[], completed?: Promise<readonly MenuEntry[]>) => void;
   /** Opens a menu under an element, its right edge under the right edge of the element. */
   readonly openBelowEnd: (target: HTMLElement, entries: readonly MenuEntry[]) => void;
 }
@@ -154,9 +157,17 @@ export function useMenu(): MenuOpener {
       <Menu x={menu.x} y={menu.y} isEndAligned={menu.isEndAligned} entries={menu.entries} onClose={() => setMenu(null)} />
     );
   const open = (x: number, y: number, entries: readonly MenuEntry[]) => setMenu({ x, y, isEndAligned: false, entries });
-  const openBelow = (target: HTMLElement, entries: readonly MenuEntry[]) => {
+  const openBelow = (
+    target: HTMLElement,
+    entries: readonly MenuEntry[],
+    completed?: Promise<readonly MenuEntry[]>,
+  ) => {
     const bounds = target.getBoundingClientRect();
-    setMenu({ x: bounds.left, y: bounds.bottom + 2, isEndAligned: false, entries });
+    const opened: OpenMenu = { x: bounds.left, y: bounds.bottom + 2, isEndAligned: false, entries };
+    setMenu(opened);
+    void completed?.then((completeEntries) =>
+      setMenu((current) => (current === opened ? { ...opened, entries: completeEntries } : current)),
+    );
   };
   const openBelowEnd = (target: HTMLElement, entries: readonly MenuEntry[]) => {
     const bounds = target.getBoundingClientRect();

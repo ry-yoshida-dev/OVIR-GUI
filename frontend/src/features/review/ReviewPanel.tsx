@@ -8,7 +8,7 @@ import type {
 import { ConfidenceOverview } from "@/domain/confidenceOverview";
 import { type ClassColors, classColorOf } from "@/domain/frameView";
 import { OverlapOverview } from "@/domain/overlapOverview";
-import { withEntry } from "@/domain/records";
+import { ownValueOf, withEntry } from "@/domain/records";
 import type { ReviewFilter } from "@/domain/reviewFilter";
 import {
   REVIEW_MODE_ORDER,
@@ -104,7 +104,7 @@ function ConfidenceChartRows({
     minimum: number | null,
   ) => {
     const byPrompt = withEntry(
-      thresholds.prompt_minimums[className] ?? {},
+      ownValueOf(thresholds.prompt_minimums, className) ?? {},
       prompt,
       minimum,
     );
@@ -144,7 +144,7 @@ function ConfidenceChartRows({
         }
       />
       {confidences.classes.map((entry) => {
-        const ownMinimum = thresholds.class_minimums[entry.className];
+        const ownMinimum = ownValueOf(thresholds.class_minimums, entry.className);
         const classThreshold = reviewFilter.minimumOf(entry.className);
         const isExpandable = entry.prompts.length > 1;
         const isExpanded = isExpandable && expandedClasses.has(entry.className);
@@ -177,7 +177,7 @@ function ConfidenceChartRows({
             {isExpanded &&
               entry.prompts.map((prompt) => {
                 const ownPromptMinimum =
-                  thresholds.prompt_minimums[entry.className]?.[prompt.prompt];
+                  ownValueOf(ownValueOf(thresholds.prompt_minimums, entry.className) ?? {}, prompt.prompt);
                 return (
                   <ScoreChartRow
                     key={prompt.prompt}

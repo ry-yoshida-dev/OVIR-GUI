@@ -1,6 +1,6 @@
 import { type ReactNode, useId, useRef, useState } from "react";
 import { api, attempt, errorMessage } from "@/api/client";
-import type { ClassSetState } from "@/api/types";
+import type { ClassEntry, ClassSetState } from "@/api/types";
 import { downloadFrom } from "@/behaviors/download";
 import { useAsyncResource } from "@/behaviors/useAsyncResource";
 import { Dialog } from "@/components/Dialog";
@@ -11,12 +11,14 @@ import { useClassSetLoader } from "./useClassSetLoader";
 
 interface ClassSetDialogProps {
   readonly classSet: ClassSetState;
+  /** Edited classes, whose drawings loading a set may delete. */
+  readonly classes: readonly ClassEntry[];
   readonly version: number;
   readonly onReport: (message: string) => void;
   readonly onClose: () => void;
 }
 
-export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSetDialogProps): ReactNode {
+export function ClassSetDialog({ classSet, classes, version, onReport, onClose }: ClassSetDialogProps): ReactNode {
   const id = useId();
   const dialogs = useDialogs();
   const [search, setSearch] = useState("");
@@ -45,7 +47,7 @@ export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSe
   const selectedIndex = shown.findIndex((entry) => entry.name === selectedName);
   const selected = entries.find((entry) => entry.name === selectedName) ?? null;
 
-  const loadClassSet = useClassSetLoader(classSet, setError);
+  const classSetLoader = useClassSetLoader(classSet, classes, setError);
 
   const run = async (action: () => Promise<unknown>, message: string) => {
     const isDone = await attempt(action, setError);
@@ -58,7 +60,7 @@ export function ClassSetDialog({ classSet, version, onReport, onClose }: ClassSe
 
   const load = async () => {
     if (selected === null) return;
-    if (!(await loadClassSet(selected.name))) return;
+    if (!(await classSetLoader.loadSet(selected.name))) return;
     onReport(`Loaded the class set '${selected.name}'.`);
     onClose();
   };

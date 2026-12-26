@@ -1,11 +1,13 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from ...inference import ModelProfile, RecognitionOutcome, WeightsAccessError
 from ...media import FrameKey, MediaStamp
+from ...prompting import PromptChange, PromptSignature
 from ...result_library import ResultLibrary
 from ...storage import ResultsSnapshot
 from ..messages.status_notifier import StatusNotifier
 from ..messages.topic import WorkspaceTopic
+from ..result_read_model import ResultReadModel
 from ..scheduling.deferred_save import DeferredSave
 from ..working_state import WorkingState
 from .access_wait import WeightsAccessWait
@@ -29,6 +31,7 @@ class InferenceOutcomeHandler:
         self,
         working: WorkingState,
         library: ResultLibrary,
+        read_model: ResultReadModel,
         planner: BackgroundPlanner,
         access_wait: WeightsAccessWait,
         notifier: StatusNotifier,
@@ -45,6 +48,8 @@ class InferenceOutcomeHandler:
             Shown picture, open media and progress of the foreground job.
         library : ResultLibrary
             Results receiving every recognized picture.
+        read_model : ResultReadModel
+            What the classes and drawings query now, telling whether a failure still says anything.
         planner : BackgroundPlanner
             Background state, remembering failures and pauses.
         access_wait : WeightsAccessWait
@@ -60,6 +65,7 @@ class InferenceOutcomeHandler:
         """
         self._working: WorkingState = working
         self._library: ResultLibrary = library
+        self._read_model: ResultReadModel = read_model
         self._planner: BackgroundPlanner = planner
         self._access_wait: WeightsAccessWait = access_wait
         self._notifier: StatusNotifier = notifier
@@ -101,7 +107,7 @@ class InferenceOutcomeHandler:
         outcome: RecognitionOutcome,
     ) -> None:
         """
-        Store the results of one mini-batch.
+        Store the results of one mini-batch, unless the results of its profile were removed since the job started.
 
         Parameters
         ----------
@@ -115,6 +121,8 @@ class InferenceOutcomeHandler:
             Results and timing.
         """
         profile: ModelProfile = job.profile
+        if profile not in self._library:
+            return
         # The worker may read a replaced file before the watch of the open files does; its result is not outdated.
         self._working.file_stamps.update(
             (frame_key.path, media_stamp) for frame_key, media_stamp in zip(frame_keys, media_stamps, strict=True)
@@ -179,9 +187,10 @@ class InferenceOutcomeHandler:
         summary : JobSummary
             Counts and how it ended.
         """
-        if summary.unreadable_keys:
-            self._planner.record_failures(job.profile, summary.unreadable_keys)
+        self._record_failures(job, summary.unreadable_keys)
         self._record_failed(job, summary.failed_pictures)
+        if job.purpose.is_foreground:
+            self._working.unreadable_keys = summary.unreadable_keys
         notes: list[str] = []
         if summary.unreadable_keys:
             notes.append(f"{len(summary.unreadable_keys)} unreadable skipped")
@@ -230,6 +239,7 @@ class InferenceOutcomeHandler:
         self._record_failed(job, failed_pictures)
         self._clear_activity_when_idle()
         if job.purpose.is_foreground:
+            self._working.run_failure = message
             self._planner.pause(message)
             self._notifier.alert(f"{job.purpose.title} failed", message)
         elif not job.control.is_stop_requested:
@@ -260,10 +270,26 @@ class InferenceOutcomeHandler:
         self._notifier.changed(WorkspaceTopic.STATE)
 
     def _record_failed(self, job: InferenceJob, failed_pictures: tuple[FailedPicture, ...]) -> None:
-        if failed_pictures:
-            self._planner.record_failures(job.profile, [picture.frame_key for picture in failed_pictures])
+        self._record_failures(job, [picture.frame_key for picture in failed_pictures])
         if job.purpose.is_foreground:
             self._working.failed_pictures = failed_pictures
+
+    def _record_failures(self, job: InferenceJob, frame_keys: Sequence[FrameKey]) -> None:
+        # A picture whose file, classes or drawings changed while the job ran may be recognized now.
+        if not frame_keys:
+            return
+        current_of: Callable[[FrameKey], PromptSignature] = self._read_model.signature_for(job.profile)
+        lasting: list[FrameKey] = [
+            frame_key
+            for frame_key in frame_keys
+            if self._working.media.get(frame_key.path) is job.media.get(frame_key.path)
+            and self._working.file_stamps.get(frame_key.path) == job.file_stamps.get(frame_key.path)
+            and PromptChange.between(
+                job.prompt.signature_of(frame_key), current_of(frame_key).for_query_kinds(job.profile.query_kinds)
+            ).is_unchanged
+        ]
+        if lasting:
+            self._planner.record_failures(job.profile, lasting)
 
     @staticmethod
     def _failed_note(failed_pictures: tuple[FailedPicture, ...]) -> str:

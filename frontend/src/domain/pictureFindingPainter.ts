@@ -92,6 +92,9 @@ const LABEL_PADDING = 3;
 const LABEL_FONT = `${LABEL_FONT_SIZE}px ui-monospace, Menlo, Consolas, monospace`;
 // Width of a label character in font sizes, an estimate that needs no text measuring.
 const LABEL_CHARACTER_WIDTH = 0.6;
+const WIDE_LABEL_CHARACTER_WIDTH = 1;
+// Scripts written in squares, such as kana, kanji and hangul, and pictograms.
+const WIDE_CHARACTERS = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff01-\uff60\uffe0-\uffe6]|[\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/gu;
 // Baseline of the label text below its top, in font sizes.
 const LABEL_BASELINE = 0.85;
 const HIGHLIGHT_COLOR = "#ffffff";
@@ -334,7 +337,10 @@ export class PictureFindingPainter implements PaintedLayer {
     const fontSize = LABEL_FONT_SIZE / scale;
     const padding = LABEL_PADDING / scale;
     const height = fontSize + padding * 2;
-    const width = label.length * fontSize * LABEL_CHARACTER_WIDTH + padding * 2;
+    const narrowText = label.replace(WIDE_CHARACTERS, "");
+    const wideCount = [...label].length - [...narrowText].length;
+    const textWidth = narrowText.length * fontSize * LABEL_CHARACTER_WIDTH + wideCount * fontSize * WIDE_LABEL_CHARACTER_WIDTH;
+    const width = textWidth + padding * 2;
     return { left, top: top - height >= 0 ? top - height : top, width, height, fontSize, padding };
   }
 

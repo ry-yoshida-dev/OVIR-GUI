@@ -88,7 +88,7 @@ class MaskAnnotationWriter:
         for _, item in located:
             ordered_class_names.update(dict.fromkeys(instance.class_name for instance in item.result.instances))
         all_class_names: tuple[str, ...] = tuple(ordered_class_names)
-        directory.mkdir(parents=True, exist_ok=True)
+        pictures.targets.make_directory(directory)
         match self._annotation_format:
             case AnnotationFormat.COCO:
                 return self._write_coco(located, all_class_names, pictures.targets, directory)

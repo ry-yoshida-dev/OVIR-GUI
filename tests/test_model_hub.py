@@ -207,6 +207,16 @@ class TestModelHubAccount:
             _ = account.log_in_with_token("  ")
         assert hub.stored_token is None
 
+    def test_token_login_tells_when_the_hub_cannot_be_reached(
+        self, account: ModelHubAccount, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def refuse(*_: object, **__: object) -> None:
+            raise ConnectError("no route")
+
+        monkeypatch.setattr(FakeHub, "whoami", refuse)
+        with pytest.raises(ConnectionError, match="cannot be reached"):
+            _ = account.log_in_with_token(VALID_TOKEN)
+
     def test_login_forgets_downloadable_repositories(self, hub: FakeHub, account: ModelHubAccount) -> None:
         _ = account.access_to(OPEN_REPOSITORY)
         _ = account.log_in_with_token(VALID_TOKEN)

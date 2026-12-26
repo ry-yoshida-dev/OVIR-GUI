@@ -7,13 +7,13 @@ from typing import ClassVar
 
 from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import HTMLResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
 from ..inference import ModelSelector, RecognizerSession
 from ..workspace import Workspace, WorkspaceStores
 from .context import WebContext
 from .embedding.policy import EmbeddingPolicy
+from .interface_files import InterfaceFiles
 from .middleware.access_guard import AccessGuard
 from .middleware.framing_headers import FramingHeaders
 from .routes.classes import ClassRoutes
@@ -125,7 +125,9 @@ class WebApplication:
         FastAPI
             Application serving the API, the event WebSocket and the user interface.
         """
-        application: FastAPI = FastAPI(title="OVIR", lifespan=self._lifespan)
+        application: FastAPI = FastAPI(
+            title="OVIR", lifespan=self._lifespan, docs_url=None, redoc_url=None, openapi_url=None
+        )
         application.add_middleware(AccessGuard, token=self._access_token, cookie_name=self._cookie_name)
         application.add_middleware(FramingHeaders, policy=self._embedding_policy)
         for error_type in self.CLIENT_ERRORS:
@@ -147,7 +149,7 @@ class WebApplication:
             await context.hub.serve(socket)
 
         if (self.STATIC_DIRECTORY / "index.html").is_file():
-            application.mount("/", StaticFiles(directory=self.STATIC_DIRECTORY, html=True), name="static")
+            application.mount("/", InterfaceFiles(directory=self.STATIC_DIRECTORY, html=True), name="static")
         else:
 
             @application.get("/")

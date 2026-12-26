@@ -1,4 +1,5 @@
 import itertools
+import json
 import os
 from collections.abc import Sequence
 from pathlib import Path
@@ -152,6 +153,37 @@ class TestExportProgress:
         assert cancelled.value.removed_count > 0
         assert not output.exists()
         assert (tmp_path / "exports").is_dir()
+
+    def test_files_of_others_changing_meanwhile_do_not_matter(self, tmp_path: Path) -> None:
+        keys: list[FrameKey] = [FrameKey(self._image(tmp_path / name)) for name in ("a.jpg", "b.jpg")]
+        output: Path = tmp_path / "out"
+        output.mkdir()
+        (output / "gone.txt").write_text("theirs")
+        (output / "changed.txt").write_text("theirs")
+        clock: itertools.count[int] = itertools.count()
+
+        def cancel_after_first_drawing(step: ExportStep) -> None:
+            if step == ExportStep("Drawing", 1, 2):
+                (output / "gone.txt").unlink()
+                os.utime(output / "changed.txt", ns=(0, 0))
+                (output / "download.bin").write_text("theirs")
+                progress.cancel()
+
+        progress: ExportProgress = ExportProgress(cancel_after_first_drawing, clock=lambda: float(next(clock)))
+        with pytest.raises(ExportCancelled) as cancelled:
+            _ = self._export(keys, ExportFormat.CSV, output, progress)
+        assert cancelled.value.replaced_count == 0
+        assert self._files(output) == {"changed.txt", "download.bin"}
+
+    def test_json_is_laid_out_as_one_document(self, tmp_path: Path) -> None:
+        keys: list[FrameKey] = [FrameKey(self._image(tmp_path / name)) for name in ("a.jpg", "b.jpg")]
+        _ = self._export(keys, ExportFormat.JSON, tmp_path / "out", ExportProgress(), is_annotated=False)
+        text: str = (tmp_path / "out" / "results.json").read_text(encoding="utf-8")
+        document: object = json.loads(text)
+        assert isinstance(document, dict)
+        assert list(document) == ["task", "classes", "pictures"]
+        assert len(document["pictures"]) == 2
+        assert text == json.dumps(document, ensure_ascii=False, indent=1)
 
     def test_cancelled_before_writing_leaves_nothing(self, tmp_path: Path) -> None:
         progress: ExportProgress = ExportProgress()

@@ -1,11 +1,13 @@
 import io
 import os
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from threading import Lock
 from typing import ClassVar
 
 from PIL import Image
 
+from ...data_types import ImageSize
 from ...media import BrightnessScaling, LoadedImage, MediaItem, VideoFrameReader
 from .image import ImagePreview
 from .key import PreviewKey
@@ -29,14 +31,14 @@ class PicturePreviewCache:
     VIEWER_CAPACITY_BYTES: ClassVar[int] = 256 * 1024 * 1024
     THUMBNAIL_CAPACITY_BYTES: ClassVar[int] = 128 * 1024 * 1024
     JPEG_QUALITY: ClassVar[int] = 88
-    TRANSPOSING_ORIENTATIONS: ClassVar[frozenset[int]] = frozenset({5, 6, 7, 8})
-    ORIENTATION_TAG: ClassVar[int] = 0x0112
+    LARGE_PIXEL_COUNT: ClassVar[int] = 50_000_000
 
     def __init__(self) -> None:
         self._lock: Lock = Lock()
         self._viewer_previews: LatestPreviews = LatestPreviews(self.VIEWER_CAPACITY_BYTES)
         self._thumbnails: LatestPreviews = LatestPreviews(self.THUMBNAIL_CAPACITY_BYTES)
         self._infos: dict[Path, PictureInfo] = {}
+        self._large_picture_lock: Lock = Lock()
 
     @staticmethod
     def version_of(path: Path) -> str:
@@ -91,13 +93,10 @@ class PicturePreviewCache:
         if cached is not None and cached.version == version:
             return cached
         with LoadedImage.opened(path) as image:
-            width, height = image.size
+            size: ImageSize = LoadedImage.upright_size_of(image)
             is_brightness_adjusted: bool = BrightnessScaling.is_needed_for(image)
-            orientation: object = image.getexif().get(self.ORIENTATION_TAG)
-        if isinstance(orientation, int) and orientation in self.TRANSPOSING_ORIENTATIONS:
-            width, height = height, width
         info: PictureInfo = PictureInfo(
-            version=version, width=width, height=height, is_brightness_adjusted=is_brightness_adjusted
+            version=version, width=size.width, height=size.height, is_brightness_adjusted=is_brightness_adjusted
         )
         with self._lock:
             self._infos[path] = info
@@ -162,13 +161,21 @@ class PicturePreviewCache:
         cached: ImagePreview | None = kept.get(key)
         if cached is not None:
             return cached
-        preview: ImagePreview = self.encode(self._pixels_of(item, key), key.max_side)
+        with self._decoding_turn(item, key):
+            preview: ImagePreview = self.encode(self._pixels_of(item, key), key.max_side)
         kept.add(key, preview)
         return preview
 
     @classmethod
     def _viewer_side_of(cls, frame_index: int | None) -> int:
         return cls.IMAGE_MAX_SIDE if frame_index is None else cls.FRAME_MAX_SIDE
+
+    def _decoding_turn(self, item: MediaItem, key: PreviewKey) -> AbstractContextManager[object]:
+        # Several gigabytes would be taken if a gallery decoded its orthophotos all at the same time.
+        if key.frame_index is not None:
+            return nullcontext()
+        info: PictureInfo = self.info_of(item.path)
+        return self._large_picture_lock if info.width * info.height > self.LARGE_PIXEL_COUNT else nullcontext()
 
     @staticmethod
     def _pixels_of(item: MediaItem, key: PreviewKey) -> Image.Image:
@@ -194,10 +201,15 @@ class PicturePreviewCache:
             JPEG of the image, downscaled when larger than ``max_side``.
         """
         limit: int = cls.IMAGE_MAX_SIDE if max_side is None else max_side
-        encoded: Image.Image = image.convert("RGB")
+        encoded: Image.Image = image if image.mode == "RGB" else image.convert("RGB")
         if max(encoded.size) > limit:
-            encoded = encoded.copy()
-            encoded.thumbnail((limit, limit))
+            # Resized into a new image, so the full picture is neither copied nor changed.
+            scale: float = limit / max(encoded.size)
+            encoded = encoded.resize(
+                (max(1, round(encoded.width * scale)), max(1, round(encoded.height * scale))),
+                Image.Resampling.BICUBIC,
+                reducing_gap=2.0,
+            )
         buffer: io.BytesIO = io.BytesIO()
         encoded.save(buffer, format="JPEG", quality=cls.JPEG_QUALITY)
         return ImagePreview(content=buffer.getvalue(), media_type="image/jpeg")

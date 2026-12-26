@@ -1,4 +1,5 @@
 import { type ReactElement, type KeyboardEvent, type PointerEvent, useRef } from "react";
+import { isConvertingText } from "@/behaviors/textConversion";
 import { useEditableText } from "@/behaviors/useEditableText";
 import { usePointerDrag } from "@/behaviors/usePointerDrag";
 import { clamp } from "@/domain/numbers";
@@ -130,6 +131,7 @@ export function ScoreHistogramChart({
             onChange={(event) => setText(event.target.value)}
             onBlur={commitText}
             onKeyDown={(event) => {
+              if (isConvertingText(event)) return;
               if (event.key === "Enter") commitText();
               else if (event.key === "Escape") onEditingChange(false);
             }}

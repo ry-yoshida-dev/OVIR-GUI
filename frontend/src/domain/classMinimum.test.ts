@@ -8,4 +8,8 @@ describe("classMinimumOf", () => {
     expect(classMinimumOf(thresholds, "cat")).toBe(0);
     expect(classMinimumOf(thresholds, "dog")).toBe(0.3);
   });
+
+  it("finds no minimum for a class named like something every object has", () => {
+    expect(classMinimumOf(thresholds, "constructor")).toBe(0.3);
+  });
 });

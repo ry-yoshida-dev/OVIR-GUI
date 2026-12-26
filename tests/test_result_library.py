@@ -70,6 +70,7 @@ class TestResultLibrary:
             current_model=MagicMock(),
             interrupt_background=MagicMock(),
             resume_background=MagicMock(),
+            stop_jobs_of=MagicMock(),
         )
         current: ModelProfile = replace(stored, query_kinds=frozenset({QueryKind.TEXT, QueryKind.MARK}))
         profiles.switch_to(current)

@@ -43,7 +43,6 @@ class AnnotatedImageWriter:
             Written files.
         """
         target_directory: Path = directory / self.DIRECTORY_NAME
-        target_directory.mkdir(parents=True, exist_ok=True)
         written: list[Path] = []
         for item, picture in pictures.loaded(items):
             target: Path = pictures.targets.claim(target_directory / f"{pictures.names.name_of(item.frame_key)}.jpg")

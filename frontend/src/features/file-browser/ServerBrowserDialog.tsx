@@ -3,7 +3,7 @@ import { api, errorMessage } from "@/api/client";
 import type { DirectoryListing } from "@/api/types";
 import { hasSuffixIn } from "@/domain/droppedFiles";
 import { toggledMembership } from "@/domain/sets";
-import { useAsyncResource } from "@/behaviors/useAsyncResource";
+import { useAccumulatedResource } from "@/behaviors/useAsyncResource";
 import { useVisibleRows } from "@/behaviors/useVisibleRows";
 import { onPressKeys } from "@/behaviors/pressKeys";
 import { isConvertingText } from "@/behaviors/textConversion";
@@ -41,6 +41,12 @@ interface FolderRequest {
   readonly serial: number;
 }
 
+/** A listing with the request it answers. */
+interface ListedFolder {
+  readonly listing: DirectoryListing;
+  readonly request: FolderRequest;
+}
+
 function rememberedDirectory(): string | null {
   try {
     return window.localStorage.getItem(LAST_DIRECTORY_KEY);
@@ -67,7 +73,9 @@ export function ServerBrowserDialog({
   const [list, setList] = useState<HTMLElement | null>(null);
   const [rows, setRows] = useState<HTMLElement | null>(null);
 
-  const rememberListing = (next: DirectoryListing) => {
+  const rememberListing = (listed: ListedFolder | null) => {
+    if (listed === null || listed.request.serial !== request.serial) return;
+    const next = listed.listing;
     if (request.isChosen) onChoose([next.path]);
     setPathText(next.path);
     setSelectedImages(new Set());
@@ -79,16 +87,23 @@ export function ServerBrowserDialog({
     }
   };
   const [request, setRequest] = useState<FolderRequest>(() => ({ path: rememberedDirectory(), isChosen: false, serial: 0 }));
-  const listing = useAsyncResource(
+  const listed = useAccumulatedResource<ListedFolder, ListedFolder | null>(
     String(request.serial),
-    () => {
+    async () => {
       const { path, serial } = request;
-      if (path === null) return api.files();
+      if (path === null) return { listing: await api.files(), request };
       // The remembered folder may be gone, or its disk unmounted.
-      return serial === 0 ? api.files(path).catch(() => api.files()) : api.files(path);
+      const listing = await (serial === 0 ? api.files(path).catch(() => api.files()) : api.files(path));
+      return { listing, request };
     },
-    { onLoaded: rememberListing, onError: (caught) => setError(errorMessage(caught)) },
+    {
+      // The answer to an earlier request is not the folder asked for last, whose own answer is still to come.
+      accumulate: (loaded, previous) => (loaded.request.serial === request.serial ? loaded : previous),
+      onLoaded: rememberListing,
+      onError: (caught) => setError(errorMessage(caught)),
+    },
   );
+  const listing = listed?.listing ?? null;
   const load = (path: string | null, isChosen = false) => {
     // Shown at once, so that choosing the folder before it is listed does not choose the one listed still.
     if (path !== null) setPathText(path);

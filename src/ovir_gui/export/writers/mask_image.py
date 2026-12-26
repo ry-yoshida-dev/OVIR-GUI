@@ -71,7 +71,6 @@ class MaskImageWriter:
         if len(names) > 255:
             raise ValueError("class maps hold at most 255 classes.")
         mask_directory: Path = directory / self.MASK_DIRECTORY_NAME
-        mask_directory.mkdir(parents=True, exist_ok=True)
         written: list[Path] = []
         for item in items:
             self._progress.check()

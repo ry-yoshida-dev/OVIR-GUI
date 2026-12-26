@@ -8,6 +8,8 @@ File formats of OVIR-GUI the stores read and write through: settings files read 
 
 | Component | Description |
 | --- | --- |
+| [abandoned_partials.py](./abandoned_partials.py) | `AbandonedPartials` deletes the partial files a crash left behind. |
 | [lenient_json.py](./lenient_json.py) | `LenientJsonFile` reads a JSON object of settings as absent when the file is missing or damaged, so the defaults apply. |
 | [task_settings.py](./task_settings.py) | `TaskSettingsFile` stores one settings object per task in a JSON file, reading every task on its own. |
+| [unreadable_name.py](./unreadable_name.py) | `UnreadableName` names saved files that could not be loaded, keeping them beside their original name. |
 | [zip_manifest.py](./zip_manifest.py) | `ZipManifest` reads a ZIP file described by a JSON manifest, reporting every parse failure as `ValueError`. |

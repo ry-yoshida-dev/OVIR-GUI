@@ -3,8 +3,9 @@ from collections.abc import Collection, Iterable
 from pathlib import Path
 
 from ..inference import ModelProfile
-from ..result_library import ResultLibrary
+from ..result_library import ResultCatalog, ResultLibrary
 from ..storage import RestoredMedia, ResultsSnapshot, ResultsStore, SetAsideParts
+from ..wording import CountedNoun
 from .messages.status_notifier import StatusNotifier
 from .scheduling.deferred_save import DeferredSave
 
@@ -16,7 +17,8 @@ class SavedResults:
     Connects the live results to those saved on disk: read when a media file is opened, deleted when forgotten.
 
     The results of a file are read once, off the owning thread together with the file, and stay in memory from then on,
-    so closing the file and opening it again shows them as they were left.
+    so closing the file and opening it again shows them as they were left. Results that could not be read for now are
+    read when their file is opened again.
     """
 
     def __init__(
@@ -60,11 +62,12 @@ class SavedResults:
         RestoredMedia
             Results for ``restore``; none when the folder of the results cannot be used, so the files open anyway.
         """
+        new_paths: frozenset[Path] = frozenset(path for path in paths if path not in self._restored_paths)
         try:
-            return self._store.read_media(path for path in paths if path not in self._restored_paths)
+            return self._store.read_media(new_paths)
         except OSError:
             LOGGER.exception("Could not read the saved results of the opened files")
-            return RestoredMedia({}, None)
+            return RestoredMedia({}, None, new_paths)
 
     def restore(self, restored: RestoredMedia, paths: Collection[Path]) -> None:
         """
@@ -78,10 +81,26 @@ class SavedResults:
             Files they were read of; one whose results came into memory meanwhile keeps those.
         """
         new_paths: set[Path] = set(paths) - self._restored_paths
-        self._restored_paths |= new_paths
+        self._restored_paths |= new_paths - restored.unread_paths
         for profile, pictures in restored.pictures.items():
             if profile in self._library:
-                self._library.restore(profile, [picture for picture in pictures if picture[0].path in new_paths])
+                # A file whose results could not be read when it was opened may have newer ones by now.
+                catalog: ResultCatalog = self._library.catalog_of(profile)
+                self._library.restore(
+                    profile,
+                    [
+                        (frame_key, stored)
+                        for frame_key, stored in pictures
+                        if frame_key.path in new_paths and frame_key not in catalog
+                    ],
+                )
+        if restored.unread_paths:
+            files: str = CountedNoun("file").of(len(restored.unread_paths))
+            self._notifier.inform(
+                f"The saved results of {files} could not be read, as another program may be using them. They were "
+                + "kept; close and open the files again to show them.",
+                is_warning=True,
+            )
         if restored.set_aside_parts is not None:
             self._report_damaged(restored.set_aside_parts)
 

@@ -1,10 +1,14 @@
 import hashlib
 import os
+import re
+import time
 from collections.abc import Iterable
 from pathlib import Path
 from typing import ClassVar
 
 from file_handler import FileName
+
+from ..files.abandoned_partials import AbandonedPartials
 
 
 class PlaybackStore:
@@ -18,6 +22,7 @@ class PlaybackStore:
 
     DIRECTORY_NAME: ClassVar[str] = "playback"
     SUFFIX: ClassVar[str] = ".mp4"
+    PARTIAL_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r"\..+\.partial\.mp4")
 
     def __init__(self, root_directory: Path) -> None:
         """
@@ -78,13 +83,16 @@ class PlaybackStore:
         """
         Note that a copy was just played, so that it is the last one deleted to make room.
 
+        The time of the last access holds it: the modification time stays, as browsers seek in a video by asking for
+        parts of the version they know, which that time identifies.
+
         Parameters
         ----------
         copy : Path
             Copy under the ``playback`` folder; a missing one is skipped.
         """
         try:
-            os.utime(copy)
+            os.utime(copy, ns=(time.time_ns(), copy.stat().st_mtime_ns))
         except FileNotFoundError:
             return
 
@@ -105,6 +113,22 @@ class PlaybackStore:
         copy: Path | None = self.existing(source)
         if copy is not None:
             copy.unlink(missing_ok=True)
+
+    def remove_abandoned_partials(self) -> int:
+        """
+        Delete the partial copies an encoding cut off by a crash or a power loss left behind.
+
+        Returns
+        -------
+        int
+            Number of files deleted.
+
+        Raises
+        ------
+        OSError
+            If a file cannot be read or deleted.
+        """
+        return AbandonedPartials.remove(self._directory, self.PARTIAL_PATTERN)
 
     def keep_within(self, byte_limit: int, kept_sources: Iterable[Path]) -> int:
         """
@@ -143,7 +167,7 @@ class PlaybackStore:
             if copy.name.startswith(".") or not copy.is_file():
                 continue
             status: os.stat_result = copy.stat()
-            copies.append((status.st_mtime, status.st_size, copy))
+            copies.append((status.st_atime, status.st_size, copy))
         total: int = sum(size for _, size, _ in copies)
         deleted_count: int = 0
         for _, size, copy in sorted(copies):

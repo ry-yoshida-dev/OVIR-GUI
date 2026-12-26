@@ -18,6 +18,8 @@ class Mp4FrameTimes:
 
     SUFFIXES: ClassVar[frozenset[str]] = frozenset({".mp4", ".m4v", ".mov"})
     MAXIMUM_HEADER_BYTES: ClassVar[int] = 512 * 1024 * 1024
+    # A day and a half at 240 frames per second; a damaged table may claim billions, taking gigabytes to expand.
+    MAXIMUM_FRAME_COUNT: ClassVar[int] = 32_000_000
     EMPTY_EDIT: ClassVar[int] = -1
 
     @classmethod
@@ -137,10 +139,13 @@ class Mp4FrameTimes:
             raise ValueError("every sample needs a composition offset.")
         return decoded + offsets
 
-    @staticmethod
-    def _expanded(run_lengths: memoryview) -> Int64Array:
+    @classmethod
+    def _expanded(cls, run_lengths: memoryview) -> Int64Array:
         entry_count: int = struct.unpack_from(">I", run_lengths, 4)[0]
         entries: np.ndarray = np.frombuffer(run_lengths, dtype=">i4", count=2 * entry_count, offset=8).reshape(-1, 2)
+        frame_count: int = int(entries[:, 0].sum(dtype=np.int64))
+        if frame_count > cls.MAXIMUM_FRAME_COUNT:
+            raise ValueError(f"a video has at most {cls.MAXIMUM_FRAME_COUNT} frames. got {frame_count}")
         return np.repeat(entries[:, 1].astype(np.int64), entries[:, 0])
 
     @classmethod

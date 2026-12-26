@@ -308,7 +308,7 @@ class ResultViewBuilder:
     def _frame_of(cls, view: FrameView) -> JsonObject:
         stored: StoredResult | None = view.stored
         change: ResultChange | None = view.change
-        compared_result: FrameResult | None = view.compared_result
+        compared: StoredResult | None = view.compared_stored
         return {
             "path": str(view.frame_key.path),
             "frame": view.frame_key.frame_index,
@@ -332,14 +332,15 @@ class ResultViewBuilder:
                 for score in stored.result.ranked_scores
             ],
             "compared": None
-            if view.compared_profile is None or compared_result is None
+            if view.compared_profile is None or compared is None
             else {
                 "model_name": view.compared_profile.label,
                 "findings": [
-                    cls._instance_entry(index, instance, True, True)
-                    for index, instance in enumerate(compared_result.instances)
+                    cls._instance_entry(index, compared.result.instances[index], True, True)
+                    for index in sorted(compared.kept_indices(view.review_filter))
+                    if compared.result.instances
                 ],
-                "top_class": compared_result.ranked_scores[0].class_name if compared_result.class_scores else None,
+                "top_class": compared.result.ranked_scores[0].class_name if compared.result.class_scores else None,
             },
         }
 

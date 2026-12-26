@@ -1,6 +1,7 @@
 import faulthandler
 import logging
 import tempfile
+from collections.abc import Collection
 from functools import partial
 from queue import Empty, SimpleQueue
 from threading import Thread
@@ -8,7 +9,14 @@ from typing import ClassVar
 
 from PIL import Image
 
-from ...inference import DeviceMemoryError, RecognitionModel, RecognitionOutcome, RecognizerSession, WeightsAccessError
+from ...inference import (
+    DeviceMemoryError,
+    ModelProfile,
+    RecognitionModel,
+    RecognitionOutcome,
+    RecognizerSession,
+    WeightsAccessError,
+)
 from ...media import FrameKey, KeyedPicture, MediaStamp, PictureLoader, PictureReadAhead
 from ..scheduling.task_scheduler import TaskScheduler
 from .failed_picture import FailedPicture
@@ -186,6 +194,25 @@ class InferenceEngine:
         """Ask a running background job to yield after its current mini-batch."""
         if self._running_job is not None and not self._running_job.purpose.is_foreground:
             self._running_job.control.interrupt()
+
+    def stop_jobs_of(self, profiles: Collection[ModelProfile]) -> None:
+        """
+        Stop the running and the waiting job, if any, when they recognize with one of some profiles.
+
+        A background job yields and a foreground job is cancelled, both after the current mini-batch.
+
+        Parameters
+        ----------
+        profiles : Collection[ModelProfile]
+            Profiles whose jobs stop.
+        """
+        for job in (self._running_job, self._foreground_job):
+            if job is None or job.profile not in profiles:
+                continue
+            if job.purpose.is_foreground:
+                job.control.cancel()
+            else:
+                job.control.interrupt()
 
     def cancel(self) -> None:
         """
@@ -443,14 +470,16 @@ class InferenceEngine:
         self._dispatch_activity(f"Loading {job.model.weights_path} ...")
         try:
             self._session.load(job.model)
+            return True
         except WeightsAccessError as error:
             self._scheduler.dispatch(partial(self._on_access_needed, job, error))
             return False
         except Exception as error:
             LOGGER.exception("Loading %s failed.", job.model.weights_path)
             self._fail(job, self._reason_of(error), failed_pictures)
-            return False
-        return True
+        # Only after the except block, whose traceback keeps what was loaded so far on the GPU.
+        self._session.unload()
+        return False
 
     def _leave_out(
         self, job: InferenceJob, frame_key: FrameKey, error: Exception, failed_pictures: list[FailedPicture]

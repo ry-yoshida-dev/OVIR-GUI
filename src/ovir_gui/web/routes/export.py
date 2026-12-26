@@ -83,6 +83,11 @@ class ExportRoutes:
             crop_options: CropOptions = CropOptions(
                 image_format=CropImageFormat(body.crop_image_format), margin_percent=body.crop_margin_percent
             )
+            output_directory: Path = (
+                context.folders.resolved(body.output_directory)
+                if body.output_directory.strip()
+                else ExportCoordinator.default_directory(context.folders.start_directory)
+            )
             preview: LabelPreview = await asyncio.to_thread(
                 lambda: previewer.preview(
                     source.select_items(),
@@ -92,6 +97,7 @@ class ExportRoutes:
                     body.is_confidence_included,
                     crop_options,
                     source.class_names,
+                    output_directory,
                 )
             )
             return {

@@ -239,6 +239,8 @@ class ModelHubAccount:
         ------
         ValueError
             If the token is empty, or the hub does not accept it.
+        ConnectionError
+            If the hub cannot be reached.
         """
         token = token.strip()
         if token == "":
@@ -249,6 +251,8 @@ class ModelHubAccount:
             if error.response.status_code == self.UNAUTHORIZED_STATUS:
                 raise ValueError("Hugging Face did not accept this token.") from error
             raise
+        except TransportError as error:
+            raise ConnectionError("Hugging Face cannot be reached. Check the connection and try again.") from error
         login(token=token, add_to_git_credential=False, skip_if_logged_in=False)
         self._granted_repositories.clear()
         return name

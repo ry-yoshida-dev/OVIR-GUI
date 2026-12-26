@@ -14,12 +14,12 @@ interface AddMediaMenuProps {
   readonly onUploadFiles: () => void;
   readonly onUploadFolder: () => void;
   readonly onOpenFromServer: () => void;
-  readonly onOpenMenu: (target: HTMLElement, entries: readonly MenuEntry[]) => void;
+  readonly onOpenMenu: (target: HTMLElement, entries: readonly MenuEntry[], completed?: Promise<readonly MenuEntry[]>) => void;
 }
 
 /**
  * Adds images and videos, and deletes the uploaded files no task has open and the findings on files that no longer
- * exist, whose sizes are read as the menu opens.
+ * exist, which can be chosen once their sizes are read.
  */
 export function AddMediaMenu({ call, onUploadFiles, onUploadFolder, onOpenFromServer, onOpenMenu }: AddMediaMenuProps): ReactElement {
   const dialogs = useDialogs();
@@ -90,30 +90,42 @@ export function AddMediaMenu({ call, onUploadFiles, onUploadFolder, onOpenFromSe
     };
   };
 
-  const openMenu = async (target: HTMLElement) => {
+  const entriesWith = (closedUploads: MenuEntry, missingFiles: MenuEntry): MenuEntry[] => [
+    {
+      label: <span title="Upload images and videos from this computer">Upload Files…</span>,
+      onSelect: onUploadFiles,
+    },
+    {
+      label: <span title="Upload a folder from this computer">Upload Folder…</span>,
+      onSelect: onUploadFolder,
+    },
+    {
+      label: <span title={`Open files already on the server (${shortcutText("O")})`}>Open from Server…</span>,
+      shortcut: shortcutText("O"),
+      onSelect: onOpenFromServer,
+    },
+    { isSeparator: true, label: "" },
+    closedUploads,
+    missingFiles,
+  ];
+
+  const completeEntries = async (): Promise<MenuEntry[]> => {
     const [closed, missing] = await Promise.all([
       api.closedUploads().catch(() => null),
       api.missingFiles().catch(() => null),
     ]);
-    onOpenMenu(target, [
-      {
-        label: <span title="Upload images and videos from this computer">Upload Files…</span>,
-        onSelect: onUploadFiles,
-      },
-      {
-        label: <span title="Upload a folder from this computer">Upload Folder…</span>,
-        onSelect: onUploadFolder,
-      },
-      {
-        label: <span title={`Open files already on the server (${shortcutText("O")})`}>Open from Server…</span>,
-        shortcut: shortcutText("O"),
-        onSelect: onOpenFromServer,
-      },
-      { isSeparator: true, label: "" },
-      closedUploadsEntry(closed),
-      missingFilesEntry(missing),
-    ]);
+    return entriesWith(closedUploadsEntry(closed), missingFilesEntry(missing));
   };
+
+  const openMenu = (target: HTMLElement) =>
+    onOpenMenu(
+      target,
+      entriesWith(
+        { label: <span title="Looking for closed uploads…">Delete Closed Uploads…</span>, isDisabled: true },
+        { label: <span title="Looking for missing files…">Delete Findings of Missing Files…</span>, isDisabled: true },
+      ),
+      completeEntries(),
+    );
 
   return (
     <button
@@ -121,7 +133,7 @@ export function AddMediaMenu({ call, onUploadFiles, onUploadFolder, onOpenFromSe
       aria-haspopup="menu"
       title="Add images and videos"
       aria-label="Add media"
-      onClick={(event) => void openMenu(event.currentTarget)}
+      onClick={(event) => openMenu(event.currentTarget)}
     >
       <PlusGlyph />
     </button>

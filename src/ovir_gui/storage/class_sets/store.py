@@ -284,4 +284,15 @@ class ClassSetStore:
             raise ValueError("Class set name must not be blank.")
         if not FileName.is_plain(stripped_name):
             raise ValueError(f"Class set name must be a plain file name without a leading dot: {stripped_name!r}")
-        return ClassSetArchive(self.class_set_directory / f"{stripped_name}{ClassSetArchive.SUFFIX}")
+        path: Path = self.class_set_directory / f"{stripped_name}{ClassSetArchive.SUFFIX}"
+        if not path.is_file() and self.class_set_directory.is_dir():
+            # A file copied into the folder by hand may spell its suffix in capitals.
+            path = next(
+                (
+                    other
+                    for other in self.class_set_directory.iterdir()
+                    if other.stem == stripped_name and ClassSetArchive.is_archive_path(other) and other.is_file()
+                ),
+                path,
+            )
+        return ClassSetArchive(path)

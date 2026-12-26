@@ -301,6 +301,9 @@ interface DrawnPicture {
   readonly path: string;
   readonly frame: number | null;
   readonly label: string;
+  /** Size of the picture in pixels, null when its file cannot be read. */
+  readonly width: number | null;
+  readonly height: number | null;
 }
 
 export interface ClassExemplarBox {
@@ -777,6 +780,8 @@ export interface ExportChoice {
 }
 
 export interface ExportPreviewChoice {
+  /** Folder the labels refer to the pictures from. */
+  readonly output_directory: string;
   readonly export_format: string;
   readonly is_confidence_included: boolean;
   readonly crop_image_format: CropImageFormatValue;

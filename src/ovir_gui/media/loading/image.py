@@ -1,13 +1,17 @@
+import logging
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
-from PIL import Image, ImageOps
+from PIL import ExifTags, Image, ImageOps
 
+from ...data_types import ImageSize
 from .brightness_scaling import BrightnessScaling
 from .too_large import PictureTooLargeError
+
+LOGGER: logging.Logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, eq=False)
@@ -28,6 +32,8 @@ class LoadedImage:
     """
 
     MAXIMUM_PIXEL_COUNT: ClassVar[int] = 500_000_000
+    TRANSPOSING_ORIENTATIONS: ClassVar[frozenset[int]] = frozenset({5, 6, 7, 8})
+    SELF_TURNING_FORMAT: ClassVar[str] = "TIFF"
 
     path: Path
     image: Image.Image
@@ -55,15 +61,44 @@ class LoadedImage:
         OSError
             If the file cannot be read as an image.
         """
-        try:
-            source: Image.Image = Image.open(path)
-        except Image.DecompressionBombError as error:
-            raise PictureTooLargeError(path, cls.MAXIMUM_PIXEL_COUNT) from error
-        with source:
-            pixel_count: int = source.width * source.height
-            if pixel_count > cls.MAXIMUM_PIXEL_COUNT:
-                raise PictureTooLargeError(path, cls.MAXIMUM_PIXEL_COUNT, pixel_count)
-            yield source
+        # Given a path, Pillow maps the pixels of uncompressed files into memory, which scrambles turned TIFF files.
+        with path.open("rb") as file:
+            try:
+                source: Image.Image = Image.open(file)
+            except Image.DecompressionBombError as error:
+                raise PictureTooLargeError(path, cls.MAXIMUM_PIXEL_COUNT) from error
+            with source:
+                pixel_count: int = source.width * source.height
+                if pixel_count > cls.MAXIMUM_PIXEL_COUNT:
+                    raise PictureTooLargeError(path, cls.MAXIMUM_PIXEL_COUNT, pixel_count)
+                try:
+                    yield source
+                except SyntaxError as error:
+                    # Pillow's word for a damaged file, which none of the callers expects of an image.
+                    raise OSError(f"{path.name} is damaged: {error}") from error
+
+    @classmethod
+    def upright_size_of(cls, source: Image.Image) -> ImageSize:
+        """
+        Size an image has once it is turned upright.
+
+        Parameters
+        ----------
+        source : Image.Image
+            Image from ``opened``, its pixels not decoded yet.
+
+        Returns
+        -------
+        ImageSize
+            Size of the image ``open`` returns.
+        """
+        # Pillow turns TIFF files itself while decoding, and tells their upright size from the start.
+        is_transposed: bool = (
+            source.format != cls.SELF_TURNING_FORMAT and cls._orientation_of(source) in cls.TRANSPOSING_ORIENTATIONS
+        )
+        if is_transposed:
+            return ImageSize(width=source.height, height=source.width)
+        return ImageSize(width=source.width, height=source.height)
 
     @classmethod
     def open(cls, path: Path, shown_side: int | None = None) -> "LoadedImage":
@@ -93,11 +128,23 @@ class LoadedImage:
         with cls.opened(path) as source:
             if shown_side is not None:
                 _ = source.draft("RGB", (shown_side, shown_side))
-            # Turned upright in place, the decoded pixels are copied only once, into the RGB image kept after closing.
-            _ = ImageOps.exif_transpose(source, in_place=True)
+            _ = source.load()
+            if cls._orientation_of(source) is not None:
+                # Turned in place, the decoded pixels are copied only once, into the RGB image kept after closing.
+                _ = ImageOps.exif_transpose(source, in_place=True)
             is_deep: bool = BrightnessScaling.is_needed_for(source)
             rgb_image: Image.Image = (BrightnessScaling.scaled(source) if is_deep else source).convert("RGB")
         return cls(path=path, image=rgb_image)
+
+    @staticmethod
+    def _orientation_of(source: Image.Image) -> int | None:
+        """EXIF orientation; ``None`` without any or when the EXIF block is damaged, so the image is not turned."""
+        try:
+            orientation: object = source.getexif().get(ExifTags.Base.Orientation)
+        except Exception as error:  # noqa: BLE001 - a damaged block makes Pillow raise errors of many types.
+            LOGGER.warning("Showing an image as stored, as its EXIF block is damaged: %s", error)
+            return None
+        return orientation if isinstance(orientation, int) else None
 
 
 # Pillow applies its own limit to every file it opens, including those read by other modules.

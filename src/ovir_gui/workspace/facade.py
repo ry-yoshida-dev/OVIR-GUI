@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import BinaryIO
@@ -45,6 +46,8 @@ from .scheduling.task_scheduler import TaskScheduler
 from .session_mapper import SessionMapper
 from .stores import WorkspaceStores
 from .working_state import WorkingState
+
+LOGGER: logging.Logger = logging.getLogger(__name__)
 
 
 class Workspace:
@@ -144,7 +147,12 @@ class Workspace:
         self._session.apply_stored()
         self._library.apply_aggregation(self._aggregation())
         self._profiles.show_profile_of_task()
-        self._playback.keep_within_limit()
+        self._playback.clean_up()
+        scheduler.run_blocking(
+            stores.upload_store.remove_abandoned_partials,
+            lambda _: None,
+            lambda error: LOGGER.warning("Could not delete the partial files of cut-off uploads.", exc_info=error),
+        )
 
     @property
     def models(self) -> ModelChoice:
@@ -730,5 +738,6 @@ class Workspace:
 
     def _settings_changed(self, *topics: WorkspaceTopic) -> None:
         self._session.save()
+        self._playback.follow_open_files()
         self._notifier.changed(*topics)
         self._jobs.restart_background()

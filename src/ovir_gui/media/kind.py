@@ -54,7 +54,10 @@ class MediaKind(Enum):
     @classmethod
     def is_supported(cls, path: Path) -> bool:
         """
-        Whether a path is an existing file of a supported kind.
+        Whether a path is a file of a supported kind.
+
+        A file that may not be inspected, e.g. behind a link into a private folder, counts by its suffix, so that
+        opening it tells what is wrong with it.
 
         Parameters
         ----------
@@ -66,7 +69,12 @@ class MediaKind(Enum):
         bool
             True for an image or video file.
         """
-        return path.is_file() and cls.of_path(path) is not None
+        if cls.of_path(path) is None:
+            return False
+        try:
+            return path.is_file()
+        except OSError:
+            return True
 
     @classmethod
     def accepted_suffixes(cls) -> tuple[str, ...]:
