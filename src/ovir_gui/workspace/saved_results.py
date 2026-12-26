@@ -3,10 +3,11 @@ from collections.abc import Collection, Iterable
 from pathlib import Path
 
 from ..inference import ModelProfile
-from ..result_library import ResultCatalog, ResultLibrary
+from ..result_library import ResultLibrary
 from ..storage import RestoredMedia, ResultsSnapshot, ResultsStore, SetAsideParts
 from ..wording import CountedNoun
 from .messages.status_notifier import StatusNotifier
+from .messages.topic import WorkspaceTopic
 from .scheduling.deferred_save import DeferredSave
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
@@ -82,18 +83,7 @@ class SavedResults:
         """
         new_paths: set[Path] = set(paths) - self._restored_paths
         self._restored_paths |= new_paths - restored.unread_paths
-        for profile, pictures in restored.pictures.items():
-            if profile in self._library:
-                # A file whose results could not be read when it was opened may have newer ones by now.
-                catalog: ResultCatalog = self._library.catalog_of(profile)
-                self._library.restore(
-                    profile,
-                    [
-                        (frame_key, stored)
-                        for frame_key, stored in pictures
-                        if frame_key.path in new_paths and frame_key not in catalog
-                    ],
-                )
+        self._add(restored, new_paths)
         if restored.unread_paths:
             files: str = CountedNoun("file").of(len(restored.unread_paths))
             self._notifier.inform(
@@ -103,6 +93,41 @@ class SavedResults:
             )
         if restored.set_aside_parts is not None:
             self._report_damaged(restored.set_aside_parts)
+
+    def add_late(self, late: Iterable[RestoredMedia]) -> None:
+        """
+        Add results that could be read only when newer ones were saved in their place, on the owning thread.
+
+        Parameters
+        ----------
+        late : Iterable[RestoredMedia]
+            Results from ``ResultsStore.take_late_media``.
+        """
+        replaced_parts: list[SetAsideParts] = []
+        for restored in late:
+            paths: set[Path] = {frame_key.path for pictures in restored.pictures.values() for frame_key, _ in pictures}
+            self._add(restored, paths)
+            if restored.set_aside_parts is not None:
+                self._report_damaged(restored.set_aside_parts)
+            if restored.replaced_parts is not None:
+                replaced_parts.append(restored.replaced_parts)
+        if replaced_parts:
+            files: str = CountedNoun("file").of(sum(len(parts.part_paths) for parts in replaced_parts))
+            self._notifier.inform(
+                f"{files} of saved results could still not be read when newer results were saved, so what was rejected "
+                + "in them is not marked in the new ones. The earlier results were moved to "
+                + f"{', '.join(sorted({parts.directory.name for parts in replaced_parts}))}.",
+                is_warning=True,
+            )
+        self._results_save.schedule()
+        self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
+
+    def _add(self, restored: RestoredMedia, paths: Collection[Path]) -> None:
+        for profile, pictures in restored.pictures.items():
+            if profile in self._library:
+                self._library.restore(
+                    profile, [(frame_key, stored) for frame_key, stored in pictures if frame_key.path in paths]
+                )
 
     def forget_media(self, paths: Collection[Path]) -> bool:
         """

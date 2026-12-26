@@ -7,7 +7,7 @@ from ...inference import LicenseConsent, ModelSelector, RecognizerSession, Weigh
 from ...prompting import PicturePrompts
 from ...result_library import ResultLibrary
 from ...results import RecognitionTask
-from ...storage import ClassSet, ResultsSnapshot
+from ...storage import ClassSet, RestoredMedia, ResultsSnapshot
 from ...vocabulary import ClassDefinition
 from ..classes.picture_prompt_editor import PicturePromptEditor
 from ..classes.prompt_assembler import PromptAssembler
@@ -116,7 +116,7 @@ class WorkspaceBuilder:
         library: ResultLibrary = self._load_results()
         results_save: DeferredSave[ResultsSnapshot] = self._deferred_save(
             lambda: stores.results_store.snapshot(library),
-            stores.results_store.write,
+            lambda snapshot: self._write_results(snapshot, saved_results),
             "Could not save the results",
         )
         saved_results: SavedResults = SavedResults(stores.results_store, library, results_save, self._notifier)
@@ -127,7 +127,12 @@ class WorkspaceBuilder:
             self._settings,
             self._notifier,
         )
-        workbench: ClassWorkbench = self._restored_workbench(review)
+
+        def class_renamed(previous: ClassDefinition, renamed: ClassDefinition) -> None:
+            review.rename_class(previous, renamed)
+            library.rename_class(self._settings.task, previous.name, renamed.name)
+
+        workbench: ClassWorkbench = self._restored_workbench(class_renamed)
         models: ModelChoice = ModelChoice(
             self._model_selector,
             LicenseConsent(stores.license_consent_store.load()),
@@ -272,8 +277,16 @@ class WorkspaceBuilder:
             return ResultLibrary()
         return library
 
-    def _restored_workbench(self, review: ReviewSettings) -> ClassWorkbench:
-        workbench: ClassWorkbench = ClassWorkbench(self._stores.class_set_store, self._settings, review.rename_class)
+    def _write_results(self, snapshot: ResultsSnapshot, saved_results: SavedResults) -> None:
+        try:
+            self._stores.results_store.write(snapshot)
+        finally:
+            late: tuple[RestoredMedia, ...] = self._stores.results_store.take_late_media()
+            if late:
+                self._scheduler.dispatch(lambda: saved_results.add_late(late))
+
+    def _restored_workbench(self, class_renamed: Callable[[ClassDefinition, ClassDefinition], None]) -> ClassWorkbench:
+        workbench: ClassWorkbench = ClassWorkbench(self._stores.class_set_store, self._settings, class_renamed)
         remembered_prompts: dict[RecognitionTask, PicturePrompts] = self._stores.picture_prompt_store.load()
         default_classes: ClassSet = ClassSet(tuple(ClassDefinition.named(name) for name in self.DEFAULT_CLASS_NAMES))
         for task in RecognitionTask:

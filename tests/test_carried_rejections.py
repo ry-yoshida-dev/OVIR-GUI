@@ -5,7 +5,7 @@ import pytest
 
 from ovir_gui.data_types import ImageSize
 from ovir_gui.media import FrameKey, MediaStamp
-from ovir_gui.prompting import PromptClass, PromptSignature
+from ovir_gui.prompting import PromptClass, PromptSignature, QueriedClass
 from ovir_gui.result_library import ResultCatalog, StoredResult
 from ovir_gui.results import ClassScore, FrameResult, PixelBox, RecognitionTask, RecognizedInstance
 from ovir_gui.workspace.review.picture_rejections import PictureRejections
@@ -55,6 +55,73 @@ class TestCarriedRejections:
         drawn: FrameResult = self._detection(self._found("car", 0, PromptClass.EXEMPLAR_LABEL))
         other: FrameResult = self._detection(self._found("dog", 0, PromptClass.EXEMPLAR_LABEL))
         assert self._rejected_after(drawn, {0}, other, STAMP) == set()
+
+    def test_object_left_of_a_rejected_duplicate_stays_accepted(self) -> None:
+        first: FrameResult = self._detection(self._found("car", 0), self._found("car", 20))
+        assert self._rejected_after(first, {1}, self._detection(self._found("car", 18)), STAMP) == set()
+
+    @staticmethod
+    def _signature(*names: str) -> PromptSignature:
+        return PromptSignature(tuple(QueriedClass(name, frozenset({name}), frozenset()) for name in names))
+
+    def _record(self, catalog: ResultCatalog, *names: str) -> None:
+        instances: list[RecognizedInstance] = [self._found(name, 0) for name in names]
+        catalog.record(PICTURE, self._detection(*instances), self._signature(*names), STAMP)
+
+    @staticmethod
+    def _rejected_names(catalog: ResultCatalog) -> set[str]:
+        stored: StoredResult | None = catalog.stored_of(PICTURE)
+        assert stored is not None
+        return {stored.result.instances[index].class_name for index in stored.rejected_indices}
+
+    def test_class_queried_by_its_name_keeps_its_rejections_when_renamed(self) -> None:
+        catalog: ResultCatalog = ResultCatalog()
+        self._record(catalog, "car", "dog")
+        catalog.set_accepted(PICTURE, {0}, False)
+        catalog.renames.add("car", "auto")
+        catalog.renames.add("auto", "vehicle")
+        self._record(catalog, "vehicle", "dog")
+        assert self._rejected_names(catalog) == {"vehicle"}
+        # Undone, and another class given the name in between.
+        catalog.renames.add("vehicle", "car")
+        self._record(catalog, "car", "vehicle")
+        assert self._rejected_names(catalog) == {"vehicle"}
+
+    def test_rejections_return_with_their_removed_class(self) -> None:
+        catalog: ResultCatalog = ResultCatalog()
+        self._record(catalog, "car", "dog", "bus")
+        catalog.set_accepted(PICTURE, {0, 1}, False)
+        self._record(catalog, "dog", "bus")
+        assert self._rejected_names(catalog) == {"dog"}
+        catalog.set_accepted(PICTURE, {0}, True)
+        self._record(catalog, "bus")
+        self._record(catalog, "dog", "bus")
+        assert self._rejected_names(catalog) == set()
+        self._record(catalog, "car", "dog", "bus")
+        assert self._rejected_names(catalog) == {"car"}
+        catalog.set_accepted(PICTURE, {0}, True)
+        self._record(catalog, "car", "dog", "bus")
+        assert self._rejected_names(catalog) == set()
+
+    def test_forgotten_result_takes_the_withheld_rejections_with_it(self) -> None:
+        catalog: ResultCatalog = ResultCatalog()
+        self._record(catalog, "car", "dog")
+        catalog.set_accepted(PICTURE, {0}, False)
+        self._record(catalog, "dog")
+        catalog.remove(PICTURE)
+        self._record(catalog, "car", "dog")
+        assert self._rejected_names(catalog) == set()
+
+    def test_undone_rejection_does_not_return_with_its_class(self) -> None:
+        catalog: ResultCatalog = ResultCatalog()
+        self._record(catalog, "car", "dog")
+        accepted: StoredResult | None = catalog.stored_of(PICTURE)
+        assert accepted is not None
+        catalog.set_accepted(PICTURE, {0}, False)
+        self._record(catalog, "dog")
+        catalog.withhold_rejections_of(PICTURE, accepted)
+        self._record(catalog, "car", "dog")
+        assert self._rejected_names(catalog) == set()
 
     def test_replaced_file_starts_anew(self) -> None:
         first: FrameResult = self._detection(self._found("car", 0))

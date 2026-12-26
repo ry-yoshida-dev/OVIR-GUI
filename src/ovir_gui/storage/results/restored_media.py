@@ -22,8 +22,12 @@ class RestoredMedia:
     unread_paths : frozenset[Path]
         Media files some of whose results could not be read for now, e.g. while another program holds them. They stay
         in the results folder and are read when the file is opened again.
+    replaced_parts : SetAsideParts | None
+        Parts that could not be read for now and were moved out, as newer results needed their names; ``None`` when no
+        part was.
     """
 
     pictures: Mapping[ModelProfile, tuple[tuple[FrameKey, StoredResult], ...]]
     set_aside_parts: SetAsideParts | None
     unread_paths: frozenset[Path] = frozenset()
+    replaced_parts: SetAsideParts | None = None

@@ -1,6 +1,6 @@
 from dataclasses import dataclass, replace
 
-from ...result_library import StoredResult
+from ...result_library import ClassRenames, StoredResult
 
 
 @dataclass(frozen=True)
@@ -33,7 +33,19 @@ class PictureRejections:
         """
         return PictureRejections(self.reviewed, self.after, self.before)
 
-    def applied_to(self, stored: StoredResult) -> StoredResult:
+    @property
+    def reviewed_after(self) -> StoredResult:
+        """
+        Result the change was made on, as it is after the change.
+
+        Returns
+        -------
+        StoredResult
+            ``reviewed`` rejecting ``after``.
+        """
+        return replace(self.reviewed, rejected_indices=self.after)
+
+    def applied_to(self, stored: StoredResult, renames: ClassRenames | None = None) -> StoredResult:
         """
         Copy the current result of the picture with the rejections after the change.
 
@@ -41,6 +53,8 @@ class PictureRejections:
         ----------
         stored : StoredResult
             Result now, which may come from recognizing or scoring the picture again since the change.
+        renames : ClassRenames | None, optional
+            Classes renamed since the change; ``None`` when none was.
 
         Returns
         -------
@@ -49,6 +63,4 @@ class PictureRejections:
         """
         if stored.result is self.reviewed.result:
             return replace(stored, rejected_indices=self.after)
-        return replace(stored, rejected_indices=frozenset()).with_rejections_of(
-            replace(self.reviewed, rejected_indices=self.after)
-        )
+        return replace(stored, rejected_indices=frozenset()).with_rejections_of(self.reviewed_after, renames)

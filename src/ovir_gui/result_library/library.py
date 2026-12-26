@@ -174,9 +174,28 @@ class ResultLibrary:
         """
         self.add(profile).record(frame_key, self._scored(profile, result), signature, media_stamp, inference_seconds)
 
+    def rename_class(self, task: RecognitionTask, name: str, new_name: str) -> None:
+        """
+        Let the rejections of a renamed class be found again once its pictures are recognized under the new name.
+
+        Parameters
+        ----------
+        task : RecognitionTask
+            Task the class belongs to.
+        name : str
+            Name before.
+        new_name : str
+            Name from now on.
+        """
+        for profile, catalog in self._catalogs.items():
+            if profile.task is task:
+                catalog.renames.add(name, new_name)
+
     def restore(self, profile: ModelProfile, pictures: Iterable[tuple[FrameKey, StoredResult]]) -> None:
         """
         Store results read from the saved ones, scored with the current aggregation.
+
+        A picture recognized again meanwhile keeps its newer result, which takes over the rejections of the saved one.
 
         Parameters
         ----------
@@ -193,7 +212,7 @@ class ResultLibrary:
         catalog: ResultCatalog = self.catalog_of(profile)
         for frame_key, stored in pictures:
             result: FrameResult = self._scored(profile, stored.result)
-            catalog.restore(frame_key, stored if result is stored.result else replace(stored, result=result))
+            catalog.restore_earlier(frame_key, stored if result is stored.result else replace(stored, result=result))
 
     def remove(self, profile: ModelProfile) -> None:
         """

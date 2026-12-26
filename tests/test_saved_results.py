@@ -170,11 +170,65 @@ class TestSavedResults:
         with monkeypatch.context() as patch:
             self._hold(patch, store, "a.png")
             _ = store.read_media([self.folder / "a.png"])
+            self._record(library, "a.png", "dog")
+            store.write(store.snapshot(library))
+        assert self._saved_names() == set(self.names)
+        saved_results: SavedResults = self._saved_results(store, library)
+        saved_results.add_late(store.take_late_media())
+        [kept] = list(self.data_directory.glob("results.unreadable-*"))
+        assert len(list(kept.rglob("*.ovirresults"))) == 1
+
+    def test_new_result_takes_over_the_rejections_of_one_read_late(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        store: ResultsStore = ResultsStore(self.data_directory)
+        library: ResultLibrary = store.load_profiles()
+        saved_results: SavedResults = self._saved_results(store, library)
+        paths: list[Path] = [self.folder / "a.png"]
+        with monkeypatch.context() as patch:
+            self._hold(patch, store, "a.png")
+            saved_results.restore(saved_results.read(paths), paths)
+        self._record(library, "a.png")
+        store.write(store.snapshot(library))
+        saved: StoredResult | None = (
+            ResultsStore(self.data_directory).load().catalog_of(self.profile).stored_of(self._key("a.png"))
+        )
+        assert saved is not None and saved.rejected_indices == frozenset({0})
+        saved_results.add_late(store.take_late_media())
+        assert store.take_late_media() == ()
+        live: StoredResult | None = library.catalog_of(self.profile).stored_of(self._key("a.png"))
+        assert live is not None and live.rejected_indices == frozenset({0})
+        assert not list(self.data_directory.glob("results.unreadable-*"))
+
+    def test_reopened_file_takes_over_the_rejections_before_the_save(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        store: ResultsStore = ResultsStore(self.data_directory)
+        library: ResultLibrary = store.load_profiles()
+        saved_results: SavedResults = self._saved_results(store, library)
+        paths: list[Path] = [self.folder / "a.png"]
+        with monkeypatch.context() as patch:
+            self._hold(patch, store, "a.png")
+            saved_results.restore(saved_results.read(paths), paths)
+        self._record(library, "a.png")
+        saved_results.restore(saved_results.read(paths), paths)
+        live: StoredResult | None = library.catalog_of(self.profile).stored_of(self._key("a.png"))
+        assert live is not None and live.rejected_indices == frozenset({0})
+
+    @pytest.mark.parametrize("is_held_first", [True, False])
+    def test_saving_goes_on_after_a_result_file_vanished(
+        self, is_held_first: bool, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        store: ResultsStore = ResultsStore(self.data_directory)
+        library: ResultLibrary = store.load_profiles()
+        [part] = [path for path in store.path.rglob("*.ovirresults") if path.stem == self._digest("a.png")]
+        with monkeypatch.context() as patch:
+            if is_held_first:
+                self._hold(patch, store, "a.png")
+                _ = store.read_media([self.folder / "a.png"])
+            part.unlink()
+            monkeypatch.setattr(ResultsFolder, "RETRY_SECONDS", 0.0)
+            restored: RestoredMedia = store.read_media([self.folder / "a.png"])
+            assert restored.unread_paths == frozenset()
         self._record(library, "a.png", "dog")
         store.write(store.snapshot(library))
         assert self._saved_names() == set(self.names)
-        [kept] = list(self.data_directory.glob("results.unreadable-*"))
-        assert len(list(kept.rglob("*.ovirresults"))) == 1
 
     def test_results_without_their_index_are_set_aside(self) -> None:
         (self.data_directory / "results" / "profiles.json").unlink()
@@ -191,8 +245,11 @@ class TestSavedResults:
         )
         return SavedResults(store, library, save, notifier)
 
+    def _digest(self, name: str) -> str:
+        return hashlib.sha256(os.fsencode(self.folder / name)).hexdigest()[: ResultsFolder.DIGEST_LENGTH]
+
     def _hold(self, patch: pytest.MonkeyPatch, store: ResultsStore, name: str) -> None:
-        digest: str = hashlib.sha256(os.fsencode(self.folder / name)).hexdigest()[: ResultsFolder.DIGEST_LENGTH]
+        digest: str = self._digest(name)
         read: Callable[..., object] = ZipManifest.read_with
 
         def held(archive: ZipManifest, reader: Callable[..., object]) -> object:

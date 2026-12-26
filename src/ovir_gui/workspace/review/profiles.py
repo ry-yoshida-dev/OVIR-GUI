@@ -256,7 +256,8 @@ class ResultProfiles:
         for frame_key, rejections in change.pictures.items():
             stored: StoredResult | None = catalog.stored_of(frame_key)
             if stored is not None and stored.media_stamp == rejections.reviewed.media_stamp:
-                catalog.restore(frame_key, rejections.applied_to(stored))
+                catalog.restore(frame_key, rejections.applied_to(stored, catalog.renames))
+                catalog.withhold_rejections_of(frame_key, rejections.reviewed_after)
         self._results_save.schedule()
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
 

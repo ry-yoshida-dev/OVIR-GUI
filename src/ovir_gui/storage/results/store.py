@@ -127,6 +127,17 @@ class ResultsStore:
         """
         return self._folder.read_media(paths)
 
+    def take_late_media(self) -> tuple[RestoredMedia, ...]:
+        """
+        Hand over what the last writes read of results that could not be read when their files were opened.
+
+        Returns
+        -------
+        tuple[RestoredMedia, ...]
+            Results to add to the live ones, and parts that were moved out unread; each is handed over once.
+        """
+        return self._folder.take_late_media()
+
     def forget_profiles(self, profiles: Iterable[ModelProfile]) -> None:
         """
         Have the next save delete the results of profiles that no opened file needed; call before scheduling it.

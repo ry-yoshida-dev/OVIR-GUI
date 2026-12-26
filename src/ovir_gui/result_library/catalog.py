@@ -6,6 +6,7 @@ from pathlib import Path
 from ..media import FrameKey, MediaStamp
 from ..prompting import PromptChange, PromptSignature
 from ..results import FrameResult
+from .class_renames import ClassRenames
 from .stored import StoredResult
 
 
@@ -13,8 +14,9 @@ class ResultCatalog:
     """
     Latest result of every recognized image and video frame of one model profile.
 
-    Recording a picture again replaces its previous result, rejecting again what the user rejected in it. The recognized
-    frames of each video are kept sorted; a frame that was not recognized shows no result.
+    Recording a picture again replaces its previous result, rejecting again what the user rejected in it. Rejections of
+    a class that was removed are remembered until the class returns, e.g. by undoing its removal, or the application
+    quits. The recognized frames of each video are kept sorted; a frame that was not recognized shows no result.
     """
 
     def __init__(self) -> None:
@@ -26,6 +28,9 @@ class ResultCatalog:
         self._changed_at: dict[FrameKey, int] = {}
         self._removed_at: dict[Path, int] = {}
         self._sorted_seconds: list[float] = []
+        self._renames: ClassRenames = ClassRenames()
+        # Earlier results rejecting findings of classes the stored result was recognized without.
+        self._withheld_rejections: dict[FrameKey, tuple[StoredResult, ...]] = {}
 
     def __len__(self) -> int:
         return len(self._results)
@@ -91,8 +96,68 @@ class ResultCatalog:
         stored: StoredResult = StoredResult(
             result=result, signature=signature, media_stamp=media_stamp, inference_seconds=inference_seconds
         )
-        earlier: StoredResult | None = self._results.get(frame_key)
-        self.restore(frame_key, stored if earlier is None else stored.with_rejections_of(earlier))
+        replaced: StoredResult | None = self._results.get(frame_key)
+        earlier_results: tuple[StoredResult, ...] = (
+            *self._withheld_rejections.pop(frame_key, ()),
+            *(() if replaced is None else (replaced,)),
+        )
+        withheld: list[StoredResult] = []
+        for earlier in earlier_results:
+            stored = stored.with_rejections_of(earlier, self._renames)
+            remaining: StoredResult | None = earlier.withheld_from(stored, self._renames)
+            if remaining is not None:
+                withheld.append(remaining)
+        if withheld:
+            self._withheld_rejections[frame_key] = tuple(withheld)
+        self.restore(frame_key, stored)
+
+    def withhold_rejections_of(self, frame_key: FrameKey, reviewed: StoredResult) -> None:
+        """
+        Remember only the rejections of one review for the classes its picture is recognized without now.
+
+        Parameters
+        ----------
+        frame_key : FrameKey
+            Recognized picture; nothing happens if it is not stored.
+        reviewed : StoredResult
+            Earlier result of the picture with every rejection the user wants.
+        """
+        _ = self._withheld_rejections.pop(frame_key, None)
+        stored: StoredResult | None = self._results.get(frame_key)
+        withheld: StoredResult | None = None if stored is None else reviewed.withheld_from(stored, self._renames)
+        if withheld is not None:
+            self._withheld_rejections[frame_key] = (withheld,)
+
+    @property
+    def renames(self) -> ClassRenames:
+        """
+        Classes renamed while the catalog was in use, under whose new names rejected findings are found again.
+
+        Returns
+        -------
+        ClassRenames
+            The renames themselves, to which later ones are added.
+        """
+        return self._renames
+
+    def restore_earlier(self, frame_key: FrameKey, earlier: StoredResult) -> None:
+        """
+        Store a result read only after the picture may have been recognized again, which then takes over its rejections.
+
+        Parameters
+        ----------
+        frame_key : FrameKey
+            Recognized image or video frame.
+        earlier : StoredResult
+            Result older than the stored one, if there is one.
+        """
+        stored: StoredResult | None = self._results.get(frame_key)
+        if stored is None:
+            self.restore(frame_key, earlier)
+            return
+        joined: StoredResult = stored.with_rejections_of(earlier, self._renames)
+        if joined is not stored:
+            self.restore(frame_key, joined)
 
     def restore(self, frame_key: FrameKey, stored: StoredResult) -> None:
         """
@@ -364,6 +429,7 @@ class ResultCatalog:
         frame_key : FrameKey
             Picture to forget; nothing happens if it is not stored.
         """
+        _ = self._withheld_rejections.pop(frame_key, None)
         removed: StoredResult | None = self._results.pop(frame_key, None)
         if removed is None:
             return

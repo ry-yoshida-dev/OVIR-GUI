@@ -23,6 +23,7 @@ from ovir_gui.inference import (
 )
 from ovir_gui.media import FrameKey, InferenceMode
 from ovir_gui.prompting import ReferenceBox, ReferenceImage
+from ovir_gui.result_library import ResultCatalog, StoredResult
 from ovir_gui.results import RecognitionTask
 from ovir_gui.review import ClassThresholds, DuplicateSuppression
 from ovir_gui.storage import ClassSet
@@ -82,6 +83,30 @@ class TestWorkspaceJobs:
         self.workspace.set_inference(InferenceMode.ALL, True)
         self.session.gate.set()
         self.scheduler.run_until(self._is_everything_recognized)
+
+    @pytest.mark.parametrize("is_renamed", [True, False])
+    def test_rejection_survives_renaming_a_class_and_undoing_its_removal(self, is_renamed: bool) -> None:
+        self.workspace.set_inference(InferenceMode.ALL, True)
+        self.scheduler.run_until(self._is_everything_recognized)
+        key: FrameKey = self.workspace.media[0].key_at(0)
+        self.workspace.profiles.set_accepted({key: [2]}, False)
+        assert self._rejected_classes(key) == {"dog"}
+        if is_renamed:
+            self.workspace.edit_classes(lambda bench: bench.rename_class(2, "puppy"))
+            self.scheduler.run_until(self._is_everything_recognized)
+            assert self._rejected_classes(key) == {"puppy"}
+            return
+        self.workspace.edit_classes(lambda bench: bench.remove(("dog",), (), ()))
+        self.scheduler.run_until(self._is_everything_recognized)
+        self.workspace.undo_classes()
+        self.scheduler.run_until(self._is_everything_recognized)
+        assert self._rejected_classes(key) == {"dog"}
+
+    def _rejected_classes(self, key: FrameKey) -> set[str]:
+        catalog: ResultCatalog | None = self.workspace.read_model.shown_catalog()
+        stored: StoredResult | None = None if catalog is None else catalog.stored_of(key)
+        assert stored is not None
+        return {stored.result.instances[index].class_name for index in stored.rejected_indices}
 
     def test_job_stuck_after_a_cancel_tells_where_the_worker_is(self, caplog: pytest.LogCaptureFixture) -> None:
         self.session.gate.clear()
