@@ -13,15 +13,23 @@ export type TreeRow =
 /** Id of the selected row's element, by which the tree tells assistive technology the row it is on. */
 export const SELECTED_ROW_ID = "class-tree-selected-row";
 
+/** Place of a row among those of its level, told to assistive technology since rows out of view are not drawn. */
+export interface TreePlace {
+  readonly index: number;
+  readonly count: number;
+}
+
 /**
  * Attributes of the element of a row, making it an item of the tree.
  */
-export function treeItemAttributes(level: 1 | 2, isSelected: boolean): HTMLAttributes<HTMLElement> {
+export function treeItemAttributes(level: 1 | 2, isSelected: boolean, place: TreePlace): HTMLAttributes<HTMLElement> {
   return {
     id: isSelected ? SELECTED_ROW_ID : undefined,
     role: "treeitem",
     "aria-level": level,
     "aria-selected": isSelected,
+    "aria-posinset": place.index + 1,
+    "aria-setsize": place.count,
   };
 }
 
@@ -105,6 +113,51 @@ export function isSameRow(left: TreeRow | null, right: TreeRow): boolean {
       return right.kind === "drawing" && left.drawingKey === right.drawingKey;
     default: {
       const unknown: never = left;
+      throw new TypeError(`Unknown row: ${JSON.stringify(unknown)}`);
+    }
+  }
+}
+
+/** A row the server was asked to add, known by what was typed until the classes show it. */
+export type AddedRow =
+  | { readonly kind: "class"; readonly classIndex: number; readonly name: string }
+  | {
+      readonly kind: "phrase";
+      readonly classIndex: number;
+      readonly phraseIndex: number;
+      readonly className: string;
+      readonly phrase: string;
+    };
+
+/** Collapses the spaces of a name or prompt as the server does. */
+function normalized(text: string): string {
+  return text.trim().replace(/\s+/g, " ");
+}
+
+/** Name of a class typed as "class" or "class: prompt, prompt". */
+export function typedClassNameOf(text: string): string {
+  return normalized(text.split(":")[0] ?? "");
+}
+
+/** The first of the prompts typed as "prompt, prompt". */
+export function typedPhraseOf(text: string): string {
+  return text.split(",").map(normalized).find((phrase) => phrase !== "") ?? "";
+}
+
+/** Where an added row is among the classes; null while they do not show it yet. */
+export function shownAddedRow(added: AddedRow, classes: readonly ClassEntry[]): TreeRow | null {
+  switch (added.kind) {
+    case "class": {
+      const classIndex = classes.findIndex((entry) => entry.name === added.name);
+      return classIndex < 0 ? null : { kind: "class", classIndex };
+    }
+    case "phrase": {
+      const classIndex = classes.findIndex((entry) => entry.name === added.className);
+      const phraseIndex = classes[classIndex]?.phrases.indexOf(added.phrase) ?? -1;
+      return phraseIndex < 0 ? null : { kind: "phrase", classIndex, phraseIndex };
+    }
+    default: {
+      const unknown: never = added;
       throw new TypeError(`Unknown row: ${JSON.stringify(unknown)}`);
     }
   }

@@ -14,6 +14,7 @@ Reusable logic built on React hooks, with no knowledge of a specific feature.
 | [tabIconMark.ts](tabIconMark.ts) | Shows or hides a dot on the tab icon telling that something finished while the tab was away. |
 | [textConversion.ts](textConversion.ts) | Tells whether an input method takes a key, e.g. Enter confirming a Japanese conversion. |
 | [typingTarget.ts](typingTarget.ts) | Tells whether keys are being typed into a field. |
+| [undoKeys.ts](undoKeys.ts) | Tells whether a shortcut undoes or redoes. |
 | [useActionRunner.ts](useActionRunner.ts) | Runs server requests, showing their errors beside the control that started them, and runs again what the server held back once the caller's approval agrees. |
 | [useAsyncResource.ts](useAsyncResource.ts) | Loads a value asynchronously per key, keeping the answer of the latest request that has settled; also an accumulating variant. |
 | [useDismiss.ts](useDismiss.ts) | Closes a popup on outside clicks and Escape. |

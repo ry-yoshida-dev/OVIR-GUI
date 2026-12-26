@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from "react";
+import type { KeyboardEvent, ReactElement, ReactNode } from "react";
 import { onPressKeys } from "@/behaviors/pressKeys";
 import { ChevronGlyph } from "./glyphs/ChevronGlyph";
 import "./Section.css";
@@ -13,12 +13,14 @@ interface SectionProps {
   readonly isStretched?: boolean;
   readonly isFlush?: boolean;
   readonly actions?: ReactNode;
+  /** Told the keys pressed anywhere in the section, for its shortcuts. */
+  readonly onKeyDown?: (event: KeyboardEvent) => void;
   readonly children: ReactNode;
 }
 
-export function Section({ title, icon, count, note, isCollapsed, onToggle, isStretched = false, isFlush = false, actions, children }: SectionProps): ReactElement {
+export function Section({ title, icon, count, note, isCollapsed, onToggle, isStretched = false, isFlush = false, actions, onKeyDown, children }: SectionProps): ReactElement {
   return (
-    <section className={`section${isStretched && !isCollapsed ? " stretched" : ""}${isCollapsed ? " collapsed" : ""}`}>
+    <section className={`section${isStretched && !isCollapsed ? " stretched" : ""}${isCollapsed ? " collapsed" : ""}`} onKeyDown={onKeyDown}>
       <div
         className="section-header is-toggle"
         role="button"

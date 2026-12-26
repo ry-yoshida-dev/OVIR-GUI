@@ -9,6 +9,7 @@ from [tests/end_to_end_server.py](../../tests/end_to_end_server.py) with the fak
 
 | Component | Responsibility |
 |---|---|
+| [classEditing.spec.ts](classEditing.spec.ts) | Classes added one after another land in place, and the undo shortcut brings back a removed class. |
 | [endToEndServer.ts](endToEndServer.ts) | Port and access token of the server the tests start. |
 | [fileBrowser.spec.ts](fileBrowser.spec.ts) | The server file dialog opens the folder typed, ignores the second click of a double click on a folder, and draws only the files in view. |
 | [smoke.spec.ts](smoke.spec.ts) | Opens media, adds a class, infers, rejects a finding and exports through the interface. |

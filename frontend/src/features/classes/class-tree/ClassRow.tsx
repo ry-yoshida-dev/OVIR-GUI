@@ -1,12 +1,13 @@
 import type { DragEvent, ReactNode } from "react";
 import type { ClassEntry } from "@/api/types";
 import { countedNoun } from "@/domain/statisticsFormat";
-import { type DropTarget, treeItemAttributes } from "./classTreeModel";
+import { type DropTarget, treeItemAttributes, type TreePlace } from "./classTreeModel";
 
 interface ClassRowProps {
   readonly entry: ClassEntry;
   readonly classIndex: number;
   readonly isExpanded: boolean;
+  readonly place: TreePlace;
   readonly isSelected: boolean;
   readonly isDropInto: boolean;
   readonly isDropBefore: boolean;
@@ -45,6 +46,7 @@ export function ClassRow({
   entry,
   classIndex,
   isExpanded,
+  place,
   isSelected,
   isDropInto,
   isDropBefore,
@@ -57,7 +59,7 @@ export function ClassRow({
 }: ClassRowProps): ReactNode {
   return (
     <div
-      {...treeItemAttributes(1, isSelected)}
+      {...treeItemAttributes(1, isSelected, place)}
       aria-expanded={isExpanded}
       className={[
         "tree-row",

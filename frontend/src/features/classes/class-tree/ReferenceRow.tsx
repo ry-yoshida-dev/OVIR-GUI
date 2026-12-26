@@ -2,10 +2,11 @@ import type { DragEvent, ReactNode } from "react";
 import { api } from "@/api/client";
 import type { ReferenceEntry } from "@/api/types";
 import { countedNoun } from "@/domain/statisticsFormat";
-import { treeItemAttributes } from "./classTreeModel";
+import { treeItemAttributes, type TreePlace } from "./classTreeModel";
 
 interface ReferenceRowProps {
   readonly reference: ReferenceEntry;
+  readonly place: TreePlace;
   readonly isSelected: boolean;
   readonly isImagePromptSupported: boolean;
   readonly onSelect: () => void;
@@ -16,6 +17,7 @@ interface ReferenceRowProps {
 
 export function ReferenceRow({
   reference,
+  place,
   isSelected,
   isImagePromptSupported,
   onSelect,
@@ -25,7 +27,7 @@ export function ReferenceRow({
 }: ReferenceRowProps): ReactNode {
   return (
     <div
-      {...treeItemAttributes(2, isSelected)}
+      {...treeItemAttributes(2, isSelected, place)}
       className={["tree-row child", isSelected ? "selected" : "", isImagePromptSupported ? "" : "disabled"].join(" ")}
       title={
         isImagePromptSupported

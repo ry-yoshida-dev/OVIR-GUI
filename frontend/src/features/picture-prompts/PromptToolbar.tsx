@@ -2,6 +2,7 @@ import { type ReactElement, type ReactNode, useEffect, useEffectEvent, useState 
 import type { ClassEntry, DrawingKindValue } from "@/api/types";
 import type { PicturePromptEditor } from "./usePicturePromptEditor";
 import { isTyping } from "@/behaviors/typingTarget";
+import { undoStepOf } from "@/behaviors/undoKeys";
 import { InfoTip } from "@/components/InfoTip";
 import { isAnyDialogOpen } from "@/components/Dialog";
 import { RedoGlyph } from "@/components/glyphs/RedoGlyph";
@@ -103,12 +104,12 @@ export function PromptToolbar({ editor, classes, frameStep }: PromptToolbarProps
     }
     if (editor.prompt === null || isTyping(event.target) || isAnyDialogOpen()) return;
     const key = event.key.toLowerCase();
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y")) {
-      const isRedo = key === "y" || event.shiftKey;
-      if (isRedo ? editor.canRedo : editor.canUndo) {
-        if (isRedo) editor.redo();
-        else editor.undo();
-      }
+    const step = undoStepOf(event);
+    if (step !== null) {
+      // Taken by the part of the window that has the focus, such as the classes.
+      if (event.defaultPrevented) return;
+      if (step === "redo" && editor.canRedo) editor.redo();
+      if (step === "undo" && editor.canUndo) editor.undo();
       event.preventDefault();
       return;
     }

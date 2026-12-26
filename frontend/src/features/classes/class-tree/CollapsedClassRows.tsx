@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { type ReactElement, type ReactNode, type RefObject, useEffect, useEffectEvent, useState } from "react";
 import type { ClassEntry } from "@/api/types";
 import { useVisibleRows } from "@/behaviors/useVisibleRows";
 import { scrollTopShowing } from "@/domain/visibleRows";
@@ -11,6 +11,9 @@ interface CollapsedClassRowsProps {
   readonly first: number;
   readonly count: number;
   readonly selectedIndex: number | null;
+  /** Counts the rows selected so far; only a new one is scrolled to, not the same one drawn anew. */
+  readonly selectionSerial: number;
+  readonly revealedSerial: Readonly<RefObject<number>>;
   readonly renderRow: (entry: ClassEntry, classIndex: number) => ReactNode;
 }
 
@@ -18,7 +21,7 @@ const OVERSCAN = 20;
 
 /**
  * Collapsed classes following each other in the tree. A class list can hold thousands of them, so only those in view are
- * drawn, and the selected one is scrolled into view.
+ * drawn, and one that was just selected is scrolled into view.
  */
 export function CollapsedClassRows({
   scroller,
@@ -26,6 +29,8 @@ export function CollapsedClassRows({
   first,
   count,
   selectedIndex,
+  selectionSerial,
+  revealedSerial,
   renderRow,
 }: CollapsedClassRowsProps): ReactElement {
   const [rows, setRows] = useState<HTMLDivElement | null>(null);
@@ -33,6 +38,7 @@ export function CollapsedClassRows({
 
   // The row may not be drawn yet, so it is placed by its index.
   const revealSelected = useEffectEvent((list: HTMLElement, element: HTMLElement) => {
+    if (revealedSerial.current === selectionSerial) return;
     if (selectedIndex === null || selectedIndex < first || selectedIndex >= first + count) return;
     const rowsTop = element.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
     const row = { top: rowsTop + (selectedIndex - first) * CLASS_ROW_HEIGHT, height: CLASS_ROW_HEIGHT };
@@ -41,7 +47,7 @@ export function CollapsedClassRows({
   });
   useEffect(() => {
     if (scroller !== null && rows !== null) revealSelected(scroller, rows);
-  }, [selectedIndex, scroller, rows]);
+  }, [selectionSerial, scroller, rows]);
 
   return (
     <div

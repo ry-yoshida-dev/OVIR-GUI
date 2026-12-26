@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import type { ClassDrawing } from "@/api/types";
 import { countedNoun } from "@/domain/statisticsFormat";
-import { treeItemAttributes } from "./classTreeModel";
+import { treeItemAttributes, type TreePlace } from "./classTreeModel";
 import { DrawingThumbnail } from "./DrawingThumbnail";
 
 interface DrawingRowProps {
   readonly drawing: ClassDrawing;
   readonly color: string;
+  readonly place: TreePlace;
   readonly isSelected: boolean;
   readonly isUsed: boolean;
   readonly onSelect: () => void;
@@ -29,7 +30,7 @@ function contentTextOf(drawing: ClassDrawing): string {
 /**
  * Row of a point, box or exemplar prompt drawn on one picture, named after the picture.
  */
-export function DrawingRow({ drawing, color, isSelected, isUsed, onSelect }: DrawingRowProps): ReactNode {
+export function DrawingRow({ drawing, color, place, isSelected, isUsed, onSelect }: DrawingRowProps): ReactNode {
   const content = contentTextOf(drawing);
   const unusedTitle =
     drawing.kind === "exemplar"
@@ -39,7 +40,7 @@ export function DrawingRow({ drawing, color, isSelected, isUsed, onSelect }: Dra
         : "The selected model does not take box prompts";
   return (
     <div
-      {...treeItemAttributes(2, isSelected)}
+      {...treeItemAttributes(2, isSelected, place)}
       className={["tree-row child", isSelected ? "selected" : "", isUsed ? "" : "unused"].join(" ")}
       title={isUsed ? `${content} on ${drawing.label}; click to show it` : unusedTitle}
       onClick={onSelect}

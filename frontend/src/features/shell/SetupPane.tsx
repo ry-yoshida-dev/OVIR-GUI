@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import type {
   ClassDrawing,
@@ -7,6 +7,8 @@ import type {
   TaskValue,
   WorkspaceState,
 } from "@/api/types";
+import { isTyping } from "@/behaviors/typingTarget";
+import { undoStepOf } from "@/behaviors/undoKeys";
 import type { Call } from "@/behaviors/useActionRunner";
 import type { SectionName } from "@/state/useLayoutState";
 import type { ModelSelector } from "@/features/models/useModelSelection";
@@ -15,6 +17,7 @@ import type { AppDialog } from "./AppDialogs";
 import { ClassEditor } from "@/features/classes/ClassEditor";
 import { classUseNoteOf } from "@/domain/classUse";
 import { effectiveMediaSelection } from "@/domain/mediaSelection";
+import { shortcutText } from "@/domain/shortcutText";
 import { unusedPromptReasonOf } from "@/domain/unusedPrompt";
 import { ClassesGlyph } from "@/components/glyphs/ClassesGlyph";
 import { GearGlyph } from "@/components/glyphs/GearGlyph";
@@ -26,6 +29,7 @@ import { InferControl } from "@/features/inference/InferControl";
 import { InferProgress } from "@/features/inference/InferProgress";
 import { useInferenceProgress } from "@/features/inference/useInferenceProgress";
 import { InferenceSettings } from "@/features/inference/InferenceSettings";
+import { isAnyDialogOpen } from "@/components/Dialog";
 import { InfoTip } from "@/components/InfoTip";
 import { MediaList } from "@/features/media/MediaList";
 import type { MenuEntry } from "@/components/Menu";
@@ -90,6 +94,16 @@ export function SetupPane({
   const removeMedia = (paths: readonly string[]) => void call(() => api.closeMedia(paths));
   const inference = useInferenceProgress(state, onCancel);
   const busyReason = busyReasonOf(state);
+  const undoClasses = () => void call(() => api.undoClasses());
+  const redoClasses = () => void call(() => api.redoClasses());
+  const onClassesKeyDown = (event: KeyboardEvent) => {
+    const step = undoStepOf(event);
+    if (step === null || isTyping(event.target) || isAnyDialogOpen()) return;
+    // Also with nothing left to undo here, so that the drawings on the picture are not undone instead.
+    event.preventDefault();
+    if (step === "undo" && state.class_history.undo !== null) undoClasses();
+    if (step === "redo" && state.class_history.redo !== null) redoClasses();
+  };
 
   return (
     <div className="pane" style={{ width, flex: "none" }}>
@@ -146,18 +160,20 @@ export function SetupPane({
             <>
               <UndoRedoButtons
                 history={state.class_history}
-                onUndo={() => void call(() => api.undoClasses())}
-                onRedo={() => void call(() => api.redoClasses())}
+                onUndo={undoClasses}
+                onRedo={redoClasses}
               />
               <InfoTip label="Editing classes">
                 Double-click to rename or add a class. Write{" "}
                 <span className="snippet">car: car, suv</span> to query a class by
-                several prompts; drag prompts between classes.
+                several prompts; drag prompts between classes. {shortcutText("Z")} undoes and{" "}
+                {shortcutText("Z", true)} redoes changes while the focus is here.
               </InfoTip>
             </>
           }
           count={state.classes.length}
           note={classUseNoteOf(state.model.prompt_mode)}
+          onKeyDown={onClassesKeyDown}
           isCollapsed={isCollapsed("classes")}
           onToggle={() => onToggleSection("classes")}
           isStretched
