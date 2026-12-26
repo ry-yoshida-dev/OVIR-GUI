@@ -2,6 +2,7 @@ import { type ReactElement, useState } from "react";
 import type { Profile } from "@/api/types";
 import { clamp } from "@/domain/numbers";
 import { withMembership } from "@/domain/sets";
+import { countedNoun } from "@/domain/statisticsFormat";
 import { useDialogs } from "@/components/DialogHost";
 import { ProfilesGlyph } from "@/components/glyphs/ProfilesGlyph";
 import { TrashGlyph } from "@/components/glyphs/TrashGlyph";
@@ -51,9 +52,13 @@ function progressText(profile: Profile): string {
 
 function progressTooltip(profile: Profile): string {
   return (
-    `${profile.done_file_count} of ${profile.file_count} open files fully recognized\n` +
-    `${profile.recognized_frame_count} of ${profile.expected_frame_count} pictures recognized`
+    `${profile.done_file_count} of ${countedNoun(profile.file_count, "open file")} fully recognized\n` +
+    `${profile.recognized_frame_count} of ${countedNoun(profile.expected_frame_count, "picture")} recognized`
   );
+}
+
+function outdatedTextOf(profile: Profile): string {
+  return `${countedNoun(profile.outdated_count, "picture")} ${profile.outdated_count === 1 ? "was" : "were"}`;
 }
 
 function speedText(profile: Profile): string {
@@ -95,8 +100,8 @@ export function ProfileTable({
       title: "Remove Model Results",
       message:
         checked.length === 1 && only !== undefined
-          ? `Forget the ${findingCount} findings of ${only.backend}/${only.model_name} (${only.options_text}) on ${only.recognized_frame_count} pictures?`
-          : `Forget the ${findingCount} findings of ${checked.length} models?`,
+          ? `Forget the ${countedNoun(findingCount, "finding")} of ${only.backend}/${only.model_name} (${only.options_text}) on ${countedNoun(only.recognized_frame_count, "picture")}?`
+          : `Forget the ${countedNoun(findingCount, "finding")} of ${checked.length} models?`,
       confirmLabel: "Remove",
       isDanger: true,
     });
@@ -207,7 +212,7 @@ export function ProfileTable({
                         disabled={busyReason !== null}
                         title={
                           busyReason ??
-                          `${profile.outdated_count} pictures were recognized before the classes or the files changed; recognize them again`
+                          `${outdatedTextOf(profile)} recognized before the classes or the files changed; recognize them again`
                         }
                         onClick={(event) => {
                           event.stopPropagation();
@@ -219,7 +224,7 @@ export function ProfileTable({
                     ) : (
                       <span
                         className="profile-outdated"
-                        title={`${profile.outdated_count} pictures were recognized before the classes or the files changed; select this model to re-run them`}
+                        title={`${outdatedTextOf(profile)} recognized before the classes or the files changed; select this model to re-run them`}
                       >
                         ⚠ {profile.outdated_count}
                       </span>

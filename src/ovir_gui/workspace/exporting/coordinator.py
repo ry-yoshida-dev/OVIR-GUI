@@ -373,8 +373,9 @@ class ExportCoordinator:
         )
         skipped_note: str = f" ({'; '.join(skipped)})" if skipped else ""
         self._notifier.inform(
-            f"Exported {report.format_name}: {report.picture_count} pictures{skipped_note}, "
-            + f"{report.finding_count} findings, {report.file_count} files{annotated_note}{removed_note} "
+            f"Exported {report.format_name}: {CountedNoun('picture').of(report.picture_count)}{skipped_note}, "
+            + f"{CountedNoun('finding').of(report.finding_count)}, {CountedNoun('file').of(report.file_count)}"
+            + f"{annotated_note}{removed_note} "
             + f"to {report.output_directory}.",
             is_warning=bool(skipped),
         )

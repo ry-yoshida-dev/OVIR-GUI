@@ -4,6 +4,7 @@ import type { FrameTimes } from "@/domain/frameTimes";
 import { type ClassColors, classColorOf } from "@/domain/frameView";
 import { countPathsOf } from "@/domain/countPaths";
 import { countTicksOf } from "@/domain/countTicks";
+import { countedNoun } from "@/domain/statisticsFormat";
 import type { VideoEventSummary } from "@/domain/videoEvents";
 import { formatSeconds, frameAtRatio, tickSecondsOf } from "@/domain/videoTime";
 
@@ -166,7 +167,7 @@ export const CountChart = memo(function CountChart({
               </button>
               <button
                 className="chart-legend-name"
-                title={`${track.className}: ${track.eventCount} events on ${track.keptSampleCount} sampled frames, at most ${track.peakCount} boxes on one frame. Click to keep it in front.`}
+                title={`${track.className}: ${countedNoun(track.eventCount, "event")} on ${countedNoun(track.keptSampleCount, "sampled frame")}, at most ${countedNoun(track.peakCount, "box", "boxes")} on one frame. Click to keep it in front.`}
                 onClick={() => onPinClass(track.className)}
               >
                 <span className="name">{track.className}</span>

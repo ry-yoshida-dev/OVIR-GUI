@@ -279,10 +279,10 @@ export function ExportDialog({
         {plan !== null && purpose !== undefined && (
           <>
             <div className="hint" title={plan.options_text}>
-              {plan.model_name} · <b>{exportRows.length} findings</b>{" "}
+              {plan.model_name} · <b>{countedNoun(exportRows.length, "finding")}</b>{" "}
               {media === "image"
-                ? `on the ${listedPictureCount ?? 0} pictures listed in the Images table`
-                : `kept on ${plan.picture_count} inferred frames of the videos`}
+                ? `on the ${countedNoun(listedPictureCount ?? 0, "picture")} listed in the Images table`
+                : `kept on ${countedNoun(plan.picture_count, "inferred frame")} of the videos`}
             </div>
             {plan.issue !== "" && <div className="error-text">{plan.issue}</div>}
             {plan.pending_count > 0 && (

@@ -304,7 +304,9 @@ export function ClassEditor({
   const clearAll = async () => {
     const isConfirmed = await dialogs.confirm({
       title: "Clear All Classes",
-      message: `Remove all ${classes.length} classes with their prompts and reference images?`,
+      message: classes.length === 1
+          ? "Remove the class with its prompts and reference images?"
+          : `Remove all ${classes.length} classes with their prompts and reference images?`,
       confirmLabel: "Clear",
       isDanger: true,
     });

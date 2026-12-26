@@ -10,6 +10,7 @@ import { visibleInstancesOf } from "@/domain/frameView";
 import type { PlaybackPosition } from "@/domain/playbackPosition";
 import { pictureKeyOf } from "@/domain/resultTable";
 import { shownVideoResultOf } from "@/domain/shownVideoResult";
+import { countedNoun } from "@/domain/statisticsFormat";
 import { type LiveRun, LivePlaybackGate } from "./LivePlaybackGate";
 import { ScorePanel } from "@/features/findings/ScorePanel";
 import { VideoFindingsOverlay } from "./VideoFindingsOverlay";
@@ -63,7 +64,7 @@ export function VideoResultPlayer(props: VideoResultPlayerProps): ReactNode {
     shown === null || !shown.is_recognized
       ? "not inferred"
       : shown.result_frame === shownFrame
-        ? `${visibleInstancesOf(shown, listedIndices, options).length} findings`
+        ? countedNoun(visibleInstancesOf(shown, listedIndices, options).length, "finding")
         : `interpolated from #${shown.result_frame}`;
 
   return (

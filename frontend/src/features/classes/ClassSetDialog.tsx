@@ -6,6 +6,7 @@ import { useAsyncResource } from "@/behaviors/useAsyncResource";
 import { Dialog } from "@/components/Dialog";
 import { useDialogs } from "@/components/DialogHost";
 import { isSameClassSetName } from "@/domain/classSetNames";
+import { countedNoun } from "@/domain/statisticsFormat";
 import { clamp } from "@/domain/numbers";
 import { useClassSetLoader } from "./useClassSetLoader";
 
@@ -200,7 +201,7 @@ export function ClassSetDialog({ classSet, classes, version, onReport, onClose }
                       <img
                         key={reference.digest}
                         className="thumb class-set-preview-thumb"
-                        title={`${reference.name} · ${reference.boxes.length} boxes`}
+                        title={`${reference.name} · ${countedNoun(reference.boxes.length, "box", "boxes")}`}
                         src={api.classSetImageUrl(preview.name, reference.digest)}
                         alt={reference.name}
                       />

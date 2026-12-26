@@ -283,7 +283,10 @@ class MediaList:
             return
         if opened.missing_count == len(remembered.paths):
             self._notifier.inform(
-                f"None of the {opened.missing_count} files of the last session exist any more.", is_warning=True
+                "The file of the last session does not exist any more."
+                if opened.missing_count == 1
+                else f"None of the {opened.missing_count} files of the last session exist any more.",
+                is_warning=True,
             )
             return
         added: list[MediaItem] = self._add(opened.items, True)

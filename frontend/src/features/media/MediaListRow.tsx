@@ -1,6 +1,7 @@
 import { memo, type MouseEvent, type ReactElement } from "react";
 import type { MediaEntry } from "@/api/types";
 import { isDeepEqual } from "@/domain/deepEquality";
+import { countedNoun } from "@/domain/statisticsFormat";
 import { MediaStatusMark } from "./MediaStatusMark";
 import { MediaStatusNote } from "./MediaStatusNote";
 
@@ -35,7 +36,7 @@ export const MediaListRow = memo(
         data-path={entry.path}
         className={`list-item${isCurrent ? " current" : ""}${isChecked && !isCurrent ? " selected" : ""}`}
         style={{ height }}
-        title={`${entry.path}\n${entry.description}${entry.frame_count === null ? "" : `\n${entry.frame_count} frames at ${entry.fps?.toFixed(2)} fps`}`}
+        title={`${entry.path}\n${entry.description}${entry.frame_count === null ? "" : `\n${countedNoun(entry.frame_count, "frame")} at ${entry.fps?.toFixed(2)} fps`}`}
         onClick={() => onSelect(entry.path)}
         onContextMenu={(event) => onOpenMenu(event, entry.path)}
       >

@@ -144,7 +144,8 @@ class BatchRunner:
         finding_count: int = sum(report.finding_count for report in reports)
         picture_count: int = sum(report.picture_count for report in reports)
         self._print(
-            f"Done in {seconds:.1f} s: {picture_count} pictures, {finding_count} findings exported to "
+            f"Done in {seconds:.1f} s: {CountedNoun('picture').of(picture_count)}, "
+            + f"{CountedNoun('finding').of(finding_count)} exported to "
             + ", ".join(str(report.output_directory) for report in reports)
         )
 

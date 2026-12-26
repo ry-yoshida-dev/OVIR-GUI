@@ -5,6 +5,7 @@ from ...media import FrameKey, MediaStamp
 from ...prompting import PromptChange, PromptSignature
 from ...result_library import ResultLibrary
 from ...storage import ResultsSnapshot
+from ...wording import CountedNoun
 from ..messages.status_notifier import StatusNotifier
 from ..messages.topic import WorkspaceTopic
 from ..result_read_model import ResultReadModel
@@ -213,7 +214,7 @@ class InferenceOutcomeHandler:
             case JobPurpose.RUN_ALL | JobPurpose.UPDATE_OUTDATED:
                 verb: str = "stopped after" if summary.is_cancelled else "inferred"
                 self._notifier.inform(
-                    f"{job.purpose.title} {verb} {summary.recognized_count} pictures{note}.",
+                    f"{job.purpose.title} {verb} {CountedNoun('picture').of(summary.recognized_count)}{note}.",
                     is_warning=bool(notes),
                 )
         self._clear_activity_when_idle()

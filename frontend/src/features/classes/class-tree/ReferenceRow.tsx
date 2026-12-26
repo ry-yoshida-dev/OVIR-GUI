@@ -1,6 +1,7 @@
 import type { DragEvent, ReactNode } from "react";
 import { api } from "@/api/client";
 import type { ReferenceEntry } from "@/api/types";
+import { countedNoun } from "@/domain/statisticsFormat";
 import { treeItemAttributes } from "./classTreeModel";
 
 interface ReferenceRowProps {
@@ -28,7 +29,7 @@ export function ReferenceRow({
       className={["tree-row child", isSelected ? "selected" : "", isImagePromptSupported ? "" : "disabled"].join(" ")}
       title={
         isImagePromptSupported
-          ? `${reference.boxes.length} boxes on ${reference.name}`
+          ? `${countedNoun(reference.boxes.length, "box", "boxes")} on ${reference.name}`
           : "The selected model does not take image prompts"
       }
       draggable
@@ -40,7 +41,7 @@ export function ReferenceRow({
       <img className="thumb" src={api.referenceImageUrl(reference.name, reference.digest)} alt="" />
       <span className="label">{reference.name}</span>
       <span className="faint small">
-        {reference.boxes.length} box{reference.boxes.length === 1 ? "" : "es"}
+        {countedNoun(reference.boxes.length, "box", "boxes")}
       </span>
     </div>
   );
