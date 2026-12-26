@@ -214,6 +214,23 @@ class TestInferenceEngine:
         assert self.listener.recognized_keys == [*frame_keys[:2], frame_keys[8]]
         assert [picture.frame_key for picture in self.listener.summaries[0].failed_pictures] == frame_keys[2:8]
 
+    @pytest.mark.parametrize("is_memory_short", [False, True])
+    def test_working_model_failing_on_many_pictures_in_a_row_fails_the_job(
+        self, is_memory_short: bool, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(InferenceEngine, "PROVEN_FAILURE_LIMIT", 4)
+        frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(12)]
+        for index in (1, 2, 3, *range(5, 12)):
+            self.session.failing_names[f"{index}.png"] = (
+                DeviceMemoryError("too large") if is_memory_short else RuntimeError("device lost")
+            )
+        self._run(frame_keys)
+        assert self.listener.recognized_keys == [frame_keys[0], frame_keys[4]]
+        # Pictures too large for the GPU tell nothing about the model.
+        assert len(self.listener.failures) == (0 if is_memory_short else 1)
+        if not is_memory_short:
+            assert [picture.frame_key for picture in self.listener.failed_pictures][-1] == frame_keys[8]
+
     def test_pictures_left_out_earlier_do_not_stop_a_later_job_of_a_working_model(self) -> None:
         self._run([FrameKey(self._image("first.png"), None)])
         frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(5)]
