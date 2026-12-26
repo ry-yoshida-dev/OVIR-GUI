@@ -6,6 +6,7 @@ interface ConfirmOptions {
   readonly title: string;
   readonly message: ReactNode;
   readonly confirmLabel?: string;
+  readonly cancelLabel?: string;
   readonly isDanger?: boolean;
 }
 
@@ -140,7 +141,7 @@ export function DialogHost({ children }: DialogHostProps): ReactElement {
         footer={
           <>
             <button autoFocus={pending.options.isDanger === true} onClick={() => done(false)}>
-              Cancel
+              {pending.options.cancelLabel ?? "Cancel"}
             </button>
             <button
               className={pending.options.isDanger ? "primary danger" : "primary"}

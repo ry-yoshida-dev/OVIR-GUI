@@ -39,7 +39,10 @@ export function Dialog({ title, onClose, children, footer, width, height, classN
     <div
       className="overlay"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target !== event.currentTarget) return;
+        // Kept from taking the focus away from a question that closing asks first.
+        event.preventDefault();
+        onClose();
       }}
       onDragEnter={(event) => event.stopPropagation()}
       onDragOver={(event) => {

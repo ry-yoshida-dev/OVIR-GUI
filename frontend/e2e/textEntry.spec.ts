@@ -76,7 +76,10 @@ test.describe("keys pressed while a text is converted", () => {
     await pressWhileConverting(dialog.getByRole("textbox"), "Escape");
     await page.waitForTimeout(SETTLING_MS);
     await expect(dialog.getByRole("textbox")).toHaveValue("車");
+    const question = page.getByRole("dialog", { name: "Discard Changes" });
+    await expect(question).toBeHidden();
     await page.keyboard.press("Escape");
+    await question.getByRole("button", { name: "Discard" }).click();
     await expect(dialog).toBeHidden();
   });
 });

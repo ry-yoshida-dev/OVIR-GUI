@@ -39,5 +39,6 @@ Generic UI primitives shared by features. They know nothing about recognition ta
 | [TooltipLayer.css](TooltipLayer.css) | Styles of the tooltip. |
 | [TooltipLayer.tsx](TooltipLayer.tsx) | Single tooltip layer serving every `title`-like hint, on hover and on reaching a control with the keyboard, following a title that changes meanwhile. |
 | [UndoRedoButtons.tsx](UndoRedoButtons.tsx) | Undo and redo buttons of a section header, each saying what it would take back or apply again. |
+| [useDiscardConfirmation.ts](useDiscardConfirmation.ts) | Closes a window, asking first when that loses work entered in it. |
 | [WarningStrip.css](WarningStrip.css) | Styles of warning strips. |
 | [WarningStrip.tsx](WarningStrip.tsx) | Strip warning that what is shown is incomplete, with the action that completes it. |

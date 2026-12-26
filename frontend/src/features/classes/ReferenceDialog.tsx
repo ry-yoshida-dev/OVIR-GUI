@@ -4,6 +4,8 @@ import type { Box, ClassEntry, ReferenceDraft } from "@/api/types";
 import { droppedFilesOf, hasFiles, pickedFilesOf, unreadableNoteOf } from "@/domain/droppedFiles";
 import { BoxShape } from "@/features/canvas/BoxShape";
 import { Dialog } from "@/components/Dialog";
+import { type UnsavedWork, useDiscardConfirmation } from "@/components/useDiscardConfirmation";
+import { countedNoun } from "@/domain/statisticsFormat";
 import { ServerBrowserDialog } from "@/features/file-browser/ServerBrowserDialog";
 import { ZoomableImage } from "@/features/canvas/ZoomableImage";
 
@@ -20,6 +22,31 @@ type DraftLoader = () => Promise<ReferenceDraft>;
 
 /** The image being boxed and the next one; the server keeps only a few, so the others are sent when their turn nears. */
 const HELD_DRAFT_COUNT = 2;
+
+/** What closing would lose: the boxes drawn on the image and those waiting; null when there is neither. */
+function unsavedWorkOf(current: ReferenceDraft | null, boxCount: number, remainingCount: number): UnsavedWork | null {
+  if (current !== null && boxCount > 0) {
+    const waiting =
+      remainingCount === 0
+        ? ""
+        : `, and ${countedNoun(remainingCount, "more image")} ${remainingCount === 1 ? "is" : "are"} waiting`;
+    const boxes = `${countedNoun(boxCount, "box", "boxes")} on '${current.name}'`;
+    const isSingle = boxCount === 1 && remainingCount === 0;
+    return {
+      title: "Discard Boxes",
+      message: `${boxes} ${boxCount === 1 ? "is" : "are"} not added yet${waiting}. Discard ${isSingle ? "it" : "them"}?`,
+    };
+  }
+  if (remainingCount === 0) return null;
+  const imageCount = remainingCount + (current === null ? 0 : 1);
+  return {
+    title: "Discard Images",
+    message:
+      imageCount === 1
+        ? "1 image is not added yet. Discard it?"
+        : `${countedNoun(imageCount, "image")} are not added yet. Discard them?`,
+  };
+}
 
 export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, imageSuffixes, onClose }: ReferenceDialogProps): ReactNode {
   const [queue, setQueue] = useState<ReferenceDraft[]>([]);
@@ -39,6 +66,8 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, image
   const isLoadingNow = useRef(false);
   const current = queue[0] ?? null;
   const remainingCount = Math.max(0, queue.length - 1) + waitingCount;
+
+  const closeAsking = useDiscardConfirmation(unsavedWorkOf(current, boxes.length, remainingCount), onClose);
 
   const loadNext = async () => {
     if (isLoadingNow.current) return;
@@ -109,19 +138,19 @@ export function ReferenceDialog({ classIndex, classEntry, hasShownPicture, image
             {classEntry.name}
           </span>
         }
-        onClose={onClose}
+        onClose={closeAsking}
         width={current === null ? 560 : "min(1100px, 94vw)"}
         height={current === null ? undefined : "min(820px, 92vh)"}
         footer={
           current === null ? (
             <>
-              <span className="left hint">{addedCount > 0 ? `${addedCount} images added.` : ""}</span>
+              <span className="left hint">{addedCount > 0 ? `${countedNoun(addedCount, "image")} added.` : ""}</span>
               <button onClick={onClose}>{addedCount > 0 ? "Done" : "Cancel"}</button>
             </>
           ) : (
             <>
               <span className="left hint">
-                {remainingCount > 0 ? `${remainingCount} more images waiting · ` : ""}Drag to draw boxes around the
+                {remainingCount > 0 ? `${countedNoun(remainingCount, "more image")} waiting · ` : ""}Drag to draw boxes around the
                 examples; Shift-drag or wheel to move and zoom.
               </span>
               <button disabled={isAdding} onClick={advance}>

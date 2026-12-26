@@ -3,6 +3,7 @@ import { api, errorMessage } from "@/api/client";
 import type { ClassEntry } from "@/api/types";
 import { isConvertingText } from "@/behaviors/textConversion";
 import { Dialog } from "@/components/Dialog";
+import { useDiscardConfirmation } from "@/components/useDiscardConfirmation";
 
 interface ClassTextDialogProps {
   readonly classes: readonly ClassEntry[];
@@ -15,8 +16,15 @@ function textOf(entry: ClassEntry): string {
 }
 
 export function ClassTextDialog({ classes, onClose }: ClassTextDialogProps): ReactNode {
-  const [text, setText] = useState(() => classes.map(textOf).join("\n"));
+  const [initialText] = useState(() => classes.map(textOf).join("\n"));
+  const [text, setText] = useState(initialText);
   const [error, setError] = useState("");
+  const closeAsking = useDiscardConfirmation(
+    text === initialText
+      ? null
+      : { title: "Discard Changes", message: "The edited classes are not applied yet. Discard the changes?" },
+    onClose,
+  );
   const apply = async () => {
     try {
       await api.replaceClassesText(text);
@@ -28,7 +36,7 @@ export function ClassTextDialog({ classes, onClose }: ClassTextDialogProps): Rea
   return (
     <Dialog
       title="Edit Classes as Text"
-      onClose={onClose}
+      onClose={closeAsking}
       width={560}
       footer={
         <>
