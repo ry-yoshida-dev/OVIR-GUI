@@ -37,8 +37,8 @@ class TestInferenceEngine:
     Pictures read ahead of the recognition keep their order and their per-picture errors, a reading failure fails the
     job as before, and a cancelled job stops reading without leaving the reading thread behind. When the GPU runs out of
     memory, the same pictures are recognized again in halved mini-batches, the size that fits is reported once and kept
-    for later jobs of the model. A picture the model fails on is left out, and only failures in a row or a model that
-    does not load fail the job.
+    for later jobs of the model. A picture the model fails on is left out, and only a model that failed on several
+    pictures without recognizing any, or that does not load, fails the job.
     """
 
     @pytest.fixture(autouse=True)
@@ -205,26 +205,35 @@ class TestInferenceEngine:
         assert summary.failed_pictures == (FailedPicture(frame_keys[1], "RuntimeError: shapes do not match"),)
         assert summary.recognized_count == len(frame_keys) - 1
 
-    def test_failures_apart_from_each_other_do_not_fail_the_job(self) -> None:
+    def test_any_number_of_failures_is_left_out_once_the_model_recognized_a_picture(self) -> None:
         frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(9)]
-        for name in ("0.png", "1.png", "3.png", "4.png", "6.png", "8.png"):
-            self.session.failing_names[name] = RuntimeError("broken")
-        self._run(frame_keys)
-        assert self.listener.failures == []
-        assert [key.path.name for key in self.listener.recognized_keys] == ["2.png", "5.png", "7.png"]
-        assert len(self.listener.summaries[0].failed_pictures) == 6
-
-    def test_failures_in_a_row_fail_the_job_keeping_earlier_results(self) -> None:
-        frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(8)]
         for index in range(2, 8):
             self.session.failing_names[f"{index}.png"] = RuntimeError("broken")
         self._run(frame_keys)
-        assert self.listener.recognized_keys == frame_keys[:2]
-        assert self.listener.failures == [f"{frame_keys[4].label}: RuntimeError: broken"]
-        assert [picture.frame_key for picture in self.listener.failed_pictures] == frame_keys[2:5]
+        assert self.listener.failures == []
+        assert self.listener.recognized_keys == [*frame_keys[:2], frame_keys[8]]
+        assert [picture.frame_key for picture in self.listener.summaries[0].failed_pictures] == frame_keys[2:8]
+
+    def test_pictures_left_out_earlier_do_not_stop_a_later_job_of_a_working_model(self) -> None:
+        self._run([FrameKey(self._image("first.png"), None)])
+        frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(5)]
+        for index in range(4):
+            self.session.failing_names[f"{index}.png"] = RuntimeError("broken")
+        self._run(frame_keys)
+        assert self.listener.failures == []
+        assert self.listener.recognized_keys[-1] == frame_keys[4]
+
+    def test_model_failing_on_the_first_pictures_fails_the_job(self) -> None:
+        frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(8)]
+        for frame_key in frame_keys:
+            self.session.failing_names[frame_key.path.name] = RuntimeError("broken")
+        self._run(frame_keys)
+        assert self.listener.recognized_keys == []
+        assert self.listener.failures == [f"{frame_keys[2].label}: RuntimeError: broken"]
+        assert [picture.frame_key for picture in self.listener.failed_pictures] == frame_keys[:3]
         assert self.engine.is_idle
 
-    def test_failures_in_a_row_are_counted_across_background_jobs(self) -> None:
+    def test_failures_of_an_unproven_model_are_counted_across_background_jobs(self) -> None:
         frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(3)]
         for frame_key in frame_keys:
             self.session.failing_names[frame_key.path.name] = RuntimeError("broken")
@@ -255,13 +264,22 @@ class TestInferenceEngine:
         assert self.listener.reduced_batch_sizes == []
         assert [picture.frame_key for picture in self.listener.summaries[0].failed_pictures] == frame_keys[:1]
 
-    def test_gpu_too_small_for_any_picture_fails_the_job(self) -> None:
+    def test_first_pictures_too_large_for_the_gpu_do_not_stop_the_others(self) -> None:
+        frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(6)]
+        for index in range(4):
+            self.session.failing_names[f"{index}.png"] = DeviceMemoryError("CUDA out of memory")
+        self._run(frame_keys)
+        assert self.listener.failures == []
+        assert self.listener.recognized_keys == frame_keys[4:]
+        assert [picture.frame_key for picture in self.listener.summaries[0].failed_pictures] == frame_keys[:4]
+
+    def test_gpu_too_small_for_any_picture_leaves_out_all(self) -> None:
         self.session.memory_limit = 0
         frame_keys: list[FrameKey] = [FrameKey(self._image(f"{index}.png"), None) for index in range(6)]
         self._run(frame_keys)
+        assert self.listener.failures == []
         assert self.listener.recognized_keys == []
-        assert len(self.listener.failures) == 1
-        assert self.listener.failures[0].startswith(f"{frame_keys[2].label}: DeviceMemoryError: MPS backend out of")
+        assert [picture.frame_key for picture in self.listener.summaries[0].failed_pictures] == frame_keys
         assert self.listener.reduced_batch_sizes == []
 
     def test_size_that_fits_is_tried_anew_for_smaller_pictures(self) -> None:

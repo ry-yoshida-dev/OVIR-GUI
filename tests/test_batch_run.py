@@ -1,10 +1,11 @@
 import csv
 import io
+import itertools
 import json
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Generator, Sequence
 from pathlib import Path
 
 import cv2
@@ -17,7 +18,7 @@ from ovir_gui.batch import BatchError, BatchRunner, CallingThreadScheduler
 from ovir_gui.cli import CommandLine, LaunchOptions, RunCommandLine, RunOptions
 from ovir_gui.export import ExportFormat, ExportProgress, ExportReport
 from ovir_gui.inference import ComputeDevice, DeviceAvailability, ModelHubAccount, ModelSelector, PresetCatalog
-from ovir_gui.media import InferenceMode, MediaKind
+from ovir_gui.media import FrameKey, InferenceMode, LoadedPicture, MediaKind, PictureLoader
 from ovir_gui.results import RecognitionTask
 from ovir_gui.review import ClassThresholds
 from ovir_gui.storage import ClassSet, ResultsSnapshot, ResultsStore, Session, SessionMedia, SessionTaskSettings
@@ -305,20 +306,26 @@ class TestBatchRun:
         assert isinstance(BatchRunner(options)._session._model_hub_account, ModelHubAccount)
 
     def test_recognition_stopped_halfway_exports_what_was_recognized(
-        self, tmp_path: Path, media_directory: Path
+        self, tmp_path: Path, media_directory: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        session: HeldRecognizerSession = HeldRecognizerSession()
         for index in range(4):
-            name: str = f"d_{index}.png"
-            _ = cv2.imwrite(str(media_directory / name), np.full((40, 80, 3), 90, dtype=np.uint8))
-            session.failing_names[name] = RuntimeError("broken")
+            _ = cv2.imwrite(str(media_directory / f"d_{index}.png"), np.full((40, 80, 3), 90, dtype=np.uint8))
+        original_load: Callable[[PictureLoader, Sequence[FrameKey]], Generator[LoadedPicture]] = PictureLoader.load
+
+        def failing_load(loader: PictureLoader, keys: Sequence[FrameKey]) -> Generator[LoadedPicture]:
+            yield from itertools.islice(original_load(loader, keys), 4)
+            raise OSError("the disk went away")
+
+        monkeypatch.setattr(PictureLoader, "load", failing_load)
         output: Path = tmp_path / "out"
         with pytest.raises(BatchError, match="Infer All failed") as raised:
-            _ = self._run(tmp_path, [*self._image_arguments(media_directory), "--out", str(output)], session=session)
-        assert "d_2.png: RuntimeError: broken" in str(raised.value)
+            _ = self._run(tmp_path, [*self._image_arguments(media_directory), "--out", str(output)])
+        assert "OSError: the disk went away" in str(raised.value)
         assert {Path(row["media"]).name for row in self._rows_of(output / "results.csv")} == {
             "a_first.png",
             "b_second.png",
+            "d_0.png",
+            "d_1.png",
         }
 
     def test_nothing_is_exported_when_the_model_fails_on_every_picture(

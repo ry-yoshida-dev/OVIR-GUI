@@ -50,9 +50,11 @@ class InferenceEngine:
     again one after another.
 
     A picture the model fails on, or that does not fit the GPU even alone, is left out and reported with the end of the
-    job; the pictures of a failed mini-batch are recognized again one by one to find it. ``FAILURE_LIMIT`` failures in
-    a row are taken as a problem of the model and fail the job, as does a model that does not load. Failures in a row
-    are counted across background jobs of the same model, which may hold a single picture each.
+    job; the pictures of a failed mini-batch are recognized again one by one to find it. A model that failed on
+    ``FAILURE_LIMIT`` pictures without recognizing any is taken as broken and fails the job, as does one that does not
+    load. Once it recognized a picture, also in an earlier job, the pictures are at fault and any number is left out.
+    Pictures too large for the GPU tell nothing about the model and are not counted. The count goes on across
+    background jobs of the same model, which may hold a single picture each.
 
     Call ``stop`` and then ``join`` before the application quits.
     """
@@ -86,8 +88,9 @@ class InferenceEngine:
         self._inbox: SimpleQueue[InferenceJob | WorkerSignal | None] = SimpleQueue()
         # Used by the worker thread only.
         self._fitting_batch_sizes: dict[tuple[tuple[str, ...], int, int | None], int] = {}
-        self._failing_model: tuple[str, ...] | None = None
-        self._failures_in_a_row: int = 0
+        self._judged_model: tuple[str, ...] | None = None
+        self._is_model_proven: bool = False
+        self._unproven_failure_count: int = 0
         self._thread: Thread = Thread(target=self._work, name="inference-worker", daemon=True)
         self._thread.start()
 
@@ -356,9 +359,12 @@ class InferenceEngine:
         batch_images: list[Image.Image] = []
         batch_stamps: list[MediaStamp] = []
         batch_size: int = self._fitting_batch_sizes.get(self._batch_key(job.model), job.model.batch_size)
-        if job.purpose.is_foreground or self._failing_model != job.model.loading_signature():
-            self._failing_model = job.model.loading_signature()
-            self._failures_in_a_row = 0
+        if self._judged_model != job.model.loading_signature():
+            self._judged_model = job.model.loading_signature()
+            self._is_model_proven = False
+            self._unproven_failure_count = 0
+        if job.purpose.is_foreground:
+            self._unproven_failure_count = 0
         loader: PictureLoader = PictureLoader(dict(job.media))
         pictures: PictureReadAhead = PictureReadAhead(
             loader.load(job.frame_keys), batch_size * self.READ_AHEAD_BATCH_COUNT
@@ -457,7 +463,7 @@ class InferenceEngine:
                     LOGGER.warning("Recognizing %s pictures together failed; trying them one by one.", part_count)
                     single_until = end
                 continue
-            self._failures_in_a_row = 0
+            self._is_model_proven = True
             if is_reduction_unreported:
                 self._scheduler.dispatch(partial(self._on_batch_reduced, job, batch_size))
                 is_reduction_unreported = False
@@ -484,13 +490,14 @@ class InferenceEngine:
     def _leave_out(
         self, job: InferenceJob, frame_key: FrameKey, error: Exception, failed_pictures: list[FailedPicture]
     ) -> bool:
-        """Go on without a picture the model failed on; False once too many failed in a row, which fails the job."""
+        """Go on without a picture the model failed on; False once the model is taken as broken, which fails the job."""
         failed_picture: FailedPicture = FailedPicture(frame_key, self._reason_of(error))
         failed_pictures.append(failed_picture)
         job.control.advance(1)
-        self._failures_in_a_row += 1
-        if self._failures_in_a_row >= self.FAILURE_LIMIT:
-            self._failures_in_a_row = 0
+        if not self._is_model_proven and not isinstance(error, DeviceMemoryError):
+            self._unproven_failure_count += 1
+        if self._unproven_failure_count >= self.FAILURE_LIMIT:
+            self._unproven_failure_count = 0
             self._fail(job, failed_picture.text, failed_pictures)
             return False
         self._scheduler.dispatch(partial(self._on_progressed, job))
