@@ -43,7 +43,7 @@ export class ReviewFilter {
 
   overlapThresholdOf(className: string): number {
     return (
-      this.suppression.class_overlap_thresholds[className] ??
+      ownValueOf(this.suppression.class_overlap_thresholds, className) ??
       this.suppression.overlap_threshold
     );
   }

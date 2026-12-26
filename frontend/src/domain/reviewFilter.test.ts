@@ -121,6 +121,10 @@ describe("ReviewFilter.overlapThresholdOf", () => {
   });
 });
 
+it("gives a class named like a property of every object the shared overlap", () => {
+  expect(new ReviewFilter(thresholds(), suppression({ overlap_threshold: 0.6 })).overlapThresholdOf("constructor")).toBe(0.6);
+});
+
 describe("ReviewFilter.isReaching and reaching", () => {
   const filter = new ReviewFilter(thresholds({ class_minimums: { dog: 0.8 } }), suppression());
 

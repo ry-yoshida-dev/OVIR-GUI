@@ -332,7 +332,7 @@ function OverlapChartRows({
         }
       />
       {confidences.classes.map((entry) => {
-        const ownOverlap = suppression.class_overlap_thresholds[entry.className];
+        const ownOverlap = ownValueOf(suppression.class_overlap_thresholds, entry.className);
         return (
           <ScoreChartRow
             key={entry.className}
