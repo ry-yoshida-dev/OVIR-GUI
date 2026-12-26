@@ -1,11 +1,11 @@
 import logging
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
-from PIL import ExifTags, Image, ImageOps
+from PIL import ExifTags, Image
 
 from ...data_types import ImageSize
 from .brightness_scaling import BrightnessScaling
@@ -34,6 +34,15 @@ class LoadedImage:
 
     MAXIMUM_PIXEL_COUNT: ClassVar[int] = 500_000_000
     TRANSPOSING_ORIENTATIONS: ClassVar[frozenset[int]] = frozenset({5, 6, 7, 8})
+    UPRIGHT_TURNS: ClassVar[Mapping[int, Image.Transpose]] = {
+        2: Image.Transpose.FLIP_LEFT_RIGHT,
+        3: Image.Transpose.ROTATE_180,
+        4: Image.Transpose.FLIP_TOP_BOTTOM,
+        5: Image.Transpose.TRANSPOSE,
+        6: Image.Transpose.ROTATE_270,
+        7: Image.Transpose.TRANSVERSE,
+        8: Image.Transpose.ROTATE_90,
+    }
     SELF_TURNING_FORMAT: ClassVar[str] = "TIFF"
 
     path: Path
@@ -130,10 +139,14 @@ class LoadedImage:
             if shown_side is not None:
                 _ = source.draft("RGB", (shown_side, shown_side))
             _ = source.load()
-            if cls._orientation_of(source) is not None:
-                # Turned in place, the decoded pixels are copied only once, into the RGB image kept after closing.
-                _ = ImageOps.exif_transpose(source, in_place=True)
+            # Pillow could turn it as well, but fails where any other entry of the EXIF block is damaged.
+            orientation: int | None = cls._orientation_of(source)
+            turn: Image.Transpose | None = None if orientation is None else cls.UPRIGHT_TURNS.get(orientation)
             rgb_image: Image.Image = cls._rgb_of(source)
+            if turn is not None:
+                # Frees the decoded pixels, so that a large image is not held three times.
+                source.close()
+                rgb_image = rgb_image.transpose(turn)
         return cls(path=path, image=rgb_image)
 
     @staticmethod

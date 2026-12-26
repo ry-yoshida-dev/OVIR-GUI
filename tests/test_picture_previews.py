@@ -1,5 +1,7 @@
 import io
+import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -7,8 +9,9 @@ import pytest
 from fake_recognizer_session import FakeRecognizerSession
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from PIL import ExifTags, Image
+from PIL import ExifTags, Image, ImageOps
 
+from ovir_gui.data_types import ImageSize
 from ovir_gui.inference import DeviceAvailability, ModelSelector, PresetCatalog
 from ovir_gui.media import FrameKey, LoadedImage, PictureLoader, PictureTooLargeError
 from ovir_gui.web import EmbeddingPolicy, WebApplication
@@ -162,6 +165,55 @@ class TestTurnedPictures:
         info: PictureInfo = PicturePreviewCache().info_of(path)
         assert (info.width, info.height) == (40, 30)
         assert LoadedImage.open(path).image.size == (40, 30)
+
+    def test_picture_is_turned_when_another_exif_entry_is_damaged(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        path: Path = tmp_path / "turned.jpg"
+        exif: Image.Exif = Image.Exif()
+        exif[ExifTags.Base.Orientation] = 6
+        Image.new("RGB", (40, 30), "red").save(path, exif=exif)
+
+        def fail(_: Image.Exif, offset: int = 8) -> bytes:
+            raise ValueError("damaged entry")
+
+        monkeypatch.setattr(Image.Exif, "tobytes", fail)
+        assert LoadedImage.open(path).image.size == (30, 40)
+
+    def test_large_pictures_are_decoded_in_turn_for_their_info(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        paths: list[Path] = [tmp_path / f"{index}.png" for index in range(4)]
+        for path in paths:
+            Image.new("RGB", (40, 30)).save(path)
+        monkeypatch.setattr(PicturePreviewCache, "LARGE_PIXEL_COUNT", 100)
+        running: list[int] = []
+        largest_counts: list[int] = []
+        read = LoadedImage.upright_size_of
+
+        def counted(source: Image.Image) -> ImageSize:
+            running.append(1)
+            largest_counts.append(len(running))
+            time.sleep(0.02)
+            size: ImageSize = read(source)
+            _ = running.pop()
+            return size
+
+        monkeypatch.setattr(LoadedImage, "upright_size_of", counted)
+        with ThreadPoolExecutor(4) as threads:
+            assert len(list(threads.map(PicturePreviewCache().info_of, paths))) == 4
+        assert max(largest_counts) == 1
+
+    @pytest.mark.parametrize("orientation", range(1, 9))
+    def test_every_orientation_is_turned_as_pillow_does(self, tmp_path: Path, orientation: int) -> None:
+        path: Path = tmp_path / "turned.png"
+        exif: Image.Exif = Image.Exif()
+        exif[ExifTags.Base.Orientation] = orientation
+        pixels: np.ndarray = np.arange(6 * 4 * 3, dtype=np.uint8).reshape(4, 6, 3)
+        Image.fromarray(pixels).save(path, exif=exif)
+        with Image.open(path) as stored:
+            expected: Image.Image = ImageOps.exif_transpose(stored)
+        assert np.array_equal(np.asarray(LoadedImage.open(path).image), np.asarray(expected))
 
     @pytest.mark.parametrize("suffix", ["jpg", "png", "tif"])
     @pytest.mark.parametrize("mode", ["RGB", "L"])

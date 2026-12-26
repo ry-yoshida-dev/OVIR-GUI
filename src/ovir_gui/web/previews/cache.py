@@ -92,7 +92,7 @@ class PicturePreviewCache:
             cached: PictureInfo | None = self._infos.get(path)
         if cached is not None and cached.version == version:
             return cached
-        with LoadedImage.opened(path) as image:
+        with LoadedImage.opened(path) as image, self._large_picture_turn(image.width * image.height):
             size: ImageSize = LoadedImage.upright_size_of(image)
             is_brightness_adjusted: bool = BrightnessScaling.is_needed_for(image)
         info: PictureInfo = PictureInfo(
@@ -171,11 +171,14 @@ class PicturePreviewCache:
         return cls.IMAGE_MAX_SIDE if frame_index is None else cls.FRAME_MAX_SIDE
 
     def _decoding_turn(self, item: MediaItem, key: PreviewKey) -> AbstractContextManager[object]:
-        # Several gigabytes would be taken if a gallery decoded its orthophotos all at the same time.
         if key.frame_index is not None:
             return nullcontext()
         info: PictureInfo = self.info_of(item.path)
-        return self._large_picture_lock if info.width * info.height > self.LARGE_PIXEL_COUNT else nullcontext()
+        return self._large_picture_turn(info.width * info.height)
+
+    def _large_picture_turn(self, pixel_count: int) -> AbstractContextManager[object]:
+        # Several gigabytes would be taken if a gallery decoded its orthophotos all at the same time.
+        return self._large_picture_lock if pixel_count > self.LARGE_PIXEL_COUNT else nullcontext()
 
     @staticmethod
     def _pixels_of(item: MediaItem, key: PreviewKey) -> Image.Image:
