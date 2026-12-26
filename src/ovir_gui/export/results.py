@@ -1,4 +1,5 @@
 import contextlib
+import os
 import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -110,7 +111,7 @@ class ResultExporter:
             removed_count, replaced_count = pictures.targets.remove_created()
             raise ExportCancelled(removed_count, replaced_count) from None
         except Exception as error:
-            failed: ExportFailed = ExportFailed(str(error))
+            failed: ExportFailed = ExportFailed(self._reason_of(error))
             # What stopped the export, such as a drive that is gone, may stop the cleaning as well.
             failed.replaced_count = pictures.targets.replaced_count
             with contextlib.suppress(OSError):
@@ -234,6 +235,13 @@ class ResultExporter:
             pictures.prepare(frame_keys, export_format.picture_identity, Path(temporary))
             pictures.skip_missing()
             return self._write_format(items, task, options, class_names, pictures, ExportProgress())
+
+    @staticmethod
+    def _reason_of(error: Exception) -> str:
+        # The text of an OSError quotes its file as Python would, which doubles the backslashes of Windows paths.
+        if isinstance(error, OSError) and error.strerror and error.filename is not None:
+            return f"{error.strerror}: {os.fsdecode(error.filename)}"
+        return str(error)
 
     @staticmethod
     def _require_exportable(items: Sequence[ExportItem], task: RecognitionTask, options: ExportOptions) -> None:

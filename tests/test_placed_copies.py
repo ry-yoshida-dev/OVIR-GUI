@@ -101,8 +101,10 @@ class TestPlacedCopies:
         assert self._pictures(directory) == {"cat/a.png", "dog/a.png"}
         assert (report.outdated_removed_count, report.outdated_kept_count) == (0, 1)
 
-    @pytest.mark.parametrize("name", ["../sources/a.png", "loose.png", "/etc/hosts"])
+    @pytest.mark.parametrize("name", ["../sources/a.png", "loose.png", "{sources}/b.png"])
     def test_list_naming_other_files_removes_nothing(self, name: str, sources: Path, tmp_path: Path) -> None:
+        # The last name is absolute on every system.
+        name = name.format(sources=sources.as_posix())
         directory: Path = tmp_path / "out"
         _ = self._export(sources, directory, {"a": ("cat",)})
         _ = (directory / "loose.png").write_bytes(b"mine")

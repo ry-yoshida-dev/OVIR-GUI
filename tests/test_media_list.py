@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 import cv2
@@ -103,7 +102,7 @@ class TestMediaList:
         assert "could not open broken.mp4" in self.notifier.warning.text
 
     def test_file_whose_name_is_not_unicode_is_left_out_with_a_warning(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        assert not MediaCollection.is_nameable(self.media_directory / os.fsdecode(b"\x89\xe6.png"))
+        assert not MediaCollection.is_nameable(self.media_directory / b"\x89\xe6.png".decode(errors="surrogateescape"))
         assert MediaCollection.is_nameable(self.media_directory / "道.png")
         # Only Linux lets such a file be created, so another one is declared to be one.
         _ = cv2.imwrite(str(self.media_directory / "refused.png"), np.zeros((8, 8, 3), dtype=np.uint8))
