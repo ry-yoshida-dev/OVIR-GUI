@@ -28,7 +28,8 @@ class LoadedImage:
     path : Path
         Source file.
     image : Image.Image
-        RGB pixels given to the model; grayscale of more than 8 bits is scaled to the range of the picture.
+        RGB pixels given to the model; grayscale of more than 8 bits is scaled to the range of the picture, and
+        transparent parts are white.
     """
 
     MAXIMUM_PIXEL_COUNT: ClassVar[int] = 500_000_000
@@ -132,9 +133,20 @@ class LoadedImage:
             if cls._orientation_of(source) is not None:
                 # Turned in place, the decoded pixels are copied only once, into the RGB image kept after closing.
                 _ = ImageOps.exif_transpose(source, in_place=True)
-            is_deep: bool = BrightnessScaling.is_needed_for(source)
-            rgb_image: Image.Image = (BrightnessScaling.scaled(source) if is_deep else source).convert("RGB")
+            rgb_image: Image.Image = cls._rgb_of(source)
         return cls(path=path, image=rgb_image)
+
+    @staticmethod
+    def _rgb_of(source: Image.Image) -> Image.Image:
+        if BrightnessScaling.is_needed_for(source):
+            return BrightnessScaling.scaled(source).convert("RGB")
+        if not source.has_transparency_data:
+            return source.convert("RGB")
+        # Converted straight to RGB, transparent pixels would show the color stored under them, which is mostly black.
+        layered: Image.Image = source.convert("RGBA")
+        backed: Image.Image = Image.new("RGB", layered.size, "white")
+        backed.paste(layered, mask=layered)
+        return backed
 
     @staticmethod
     def _orientation_of(source: Image.Image) -> int | None:
