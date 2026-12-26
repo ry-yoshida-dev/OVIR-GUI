@@ -61,6 +61,7 @@ interface CanvasPaneProps {
   readonly onClearSelection: () => void;
   readonly onStepFrame: (step: number) => void;
   readonly onVideoPlayerFailed: (error: Error) => void;
+  readonly onRetryConversion: () => void;
   readonly onUploadRequested: () => void;
   readonly onBrowseRequested: () => void;
 }
@@ -98,6 +99,7 @@ export function CanvasPane({
   onClearSelection,
   onStepFrame,
   onVideoPlayerFailed,
+  onRetryConversion,
   onUploadRequested,
   onBrowseRequested,
 }: CanvasPaneProps): ReactNode {
@@ -237,6 +239,7 @@ export function CanvasPane({
                     isClassification={taskView.task === "classification"}
                     isPlaybackShown={!isVideoPlayerUsed}
                     onSeek={playback.onSeek}
+                    onRetryConversion={onRetryConversion}
                   />
                 )}
             </div>

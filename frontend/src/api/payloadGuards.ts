@@ -56,6 +56,7 @@ const isCurrentPicture = objectOf<Api.CurrentPicture>({
   fps: isNullableNumber,
   is_frame_rate_constant: isBoolean,
   playback: oneOf("none", "preparing", "ready", "failed"),
+  playback_failure: nullable(isString),
   timestamp: isNullableString,
   is_sampled: isBoolean,
   error: isNullableString,

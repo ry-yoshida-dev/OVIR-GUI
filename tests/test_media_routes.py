@@ -1,3 +1,4 @@
+import errno
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -9,8 +10,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx import Response
 
+from ovir_gui.data_types import JsonObject
 from ovir_gui.inference import DeviceAvailability, ModelSelector, PresetCatalog
-from ovir_gui.media import VideoInfo
+from ovir_gui.media import PlaybackProxyWriter, VideoInfo
 from ovir_gui.web import EmbeddingPolicy, WebApplication
 from ovir_gui.workspace import WorkspaceStores
 
@@ -116,6 +118,31 @@ class TestMediaRoutes:
         assert len(copies) == 1
         assert copies[0].read_bytes() == served
         assert VideoInfo.probe(copies[0]).frame_count == FRAME_COUNT
+
+    def test_failed_playable_copy_tells_why_and_is_retried(
+        self, client: TestClient, media_directory: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        path: str = str(media_directory / "clip.mp4")
+
+        def fail(*_: object) -> Path:
+            raise OSError(errno.ENOSPC, "No space left on device", path)
+
+        def settled() -> tuple[str, str | None]:
+            deadline: float = time.monotonic() + PLAYBACK_TIMEOUT_SECONDS
+            while time.monotonic() < deadline:
+                current: JsonObject = client.get("/api/state").json()["current"]
+                if current["playback"] != "preparing":
+                    return current["playback"], current["playback_failure"]
+                time.sleep(0.05)
+            raise TimeoutError("the copy is still being made")
+
+        assert client.post("/api/media/show", json={"path": path, "frame": 0}).is_success
+        with monkeypatch.context() as patched:
+            patched.setattr(PlaybackProxyWriter, "write", fail)
+            assert client.post("/api/media/playback", json={"path": path}).is_success
+            assert settled() == ("failed", "No space left on device")
+        assert client.post("/api/media/playback", json={"path": path}).is_success
+        assert settled() == ("ready", None)
 
     def test_image_has_no_playable_copy(self, client: TestClient, media_directory: Path) -> None:
         response: Response = client.post("/api/media/playback", json={"path": str(media_directory / "still.png")})

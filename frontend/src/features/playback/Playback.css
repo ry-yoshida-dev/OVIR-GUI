@@ -15,6 +15,17 @@
   flex-wrap: wrap;
 }
 
+/* As high as the warning with its button that takes its place, so that the picture above does not move. */
+.conversion-note {
+  display: flex;
+  align-items: center;
+  min-height: 37px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  background: var(--well);
+  font-size: var(--font-size-small);
+}
+
 .timeline {
   position: relative;
   width: 100%;

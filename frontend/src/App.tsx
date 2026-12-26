@@ -352,6 +352,7 @@ export function App(): ReactElement {
                 onClearSelection={clearSelection}
                 onStepFrame={playbackSync.stepFrame}
                 onVideoPlayerFailed={videoPlayer.onVideoPlayerFailed}
+                onRetryConversion={videoPlayer.onRetryConversion}
                 onUploadRequested={upload.chooseFiles}
                 onBrowseRequested={() => setOpenDialog({ kind: "browse" })}
               />

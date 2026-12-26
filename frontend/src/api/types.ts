@@ -48,6 +48,8 @@ export interface CurrentPicture {
   /** False when the frames of a video are shown at uneven times, which `FrameTimesPayload` tells. */
   readonly is_frame_rate_constant: boolean;
   readonly playback: PlaybackValue;
+  /** Why the video could not be converted for the browser; null unless `playback` is "failed". */
+  readonly playback_failure: string | null;
   readonly timestamp: string | null;
   readonly is_sampled: boolean;
   /** Why the file cannot be read; null when it can. */

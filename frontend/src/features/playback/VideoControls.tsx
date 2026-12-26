@@ -7,6 +7,7 @@ import { formatSeconds } from "@/domain/videoTime";
 import { NumberField } from "@/components/NumberField";
 import { useFrameTimes } from "./useFrameTimes";
 import { VideoTimeline } from "./VideoTimeline";
+import { WarningStrip } from "@/components/WarningStrip";
 
 interface VideoControlsProps {
   readonly current: CurrentPicture;
@@ -16,6 +17,7 @@ interface VideoControlsProps {
   readonly isClassification: boolean;
   readonly isPlaybackShown: boolean;
   readonly onSeek: (frame: number, isFinal: boolean) => void;
+  readonly onRetryConversion: () => void;
 }
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
@@ -23,7 +25,8 @@ const MINIMUM_PLAY_INTERVAL_MILLISECONDS = 60;
 const TIME_FRACTION_DIGITS = 2;
 
 /**
- * Timeline of the shown video and, while the browser cannot play it, the controls that step through its sampled frames.
+ * Timeline of the shown video and, while the browser cannot play it, the controls that step through its sampled frames
+ * and how far converting it for the browser is.
  */
 export function VideoControls({
   current,
@@ -33,6 +36,7 @@ export function VideoControls({
   isClassification: isTopClassBanded,
   isPlaybackShown,
   onSeek,
+  onRetryConversion,
 }: VideoControlsProps): ReactNode {
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -118,6 +122,16 @@ export function VideoControls({
         <NumberField value={frame} minimum={0} maximum={lastFrame} step={1} width={76} onCommit={(value) => onSeek(Math.round(value), true)} />
         <span className="small muted">/ {lastFrame}</span>
       </div>
+      )}
+      {isPlaybackShown && current.playback === "failed" && (
+        <WarningStrip action={<button onClick={onRetryConversion}>Retry</button>}>
+          Could not convert the video for playback: {current.playback_failure}
+        </WarningStrip>
+      )}
+      {isPlaybackShown && current.playback === "preparing" && (
+        <div className="conversion-note" role="status">
+          Converting the video for playback…
+        </div>
       )}
     </div>
   );

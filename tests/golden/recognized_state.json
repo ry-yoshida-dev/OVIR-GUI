@@ -80,6 +80,7 @@
     "name": "a_first.png",
     "path": "<tmp>/media/a_first.png",
     "playback": "none",
+    "playback_failure": null,
     "timestamp": null,
     "version": "<volatile>",
     "width": 64

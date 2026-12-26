@@ -80,6 +80,7 @@
     "name": "b_second.png",
     "path": "<tmp>/media/b_second.png",
     "playback": "none",
+    "playback_failure": null,
     "timestamp": null,
     "version": "<volatile>",
     "width": 80

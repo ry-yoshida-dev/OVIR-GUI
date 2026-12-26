@@ -18,7 +18,8 @@ class PlaybackPreparer:
 
     It also tells which file to play.
 
-    A copy is made once per video and cached in the data directory; a failed encoding is reported and can be retried.
+    A copy is made once per video and cached in the data directory. Why an encoding failed is kept, and the encoding
+    can be retried.
     Copies are encoded one at a time on a thread of their own, so a long encoding never holds up the threads serving
     previews and saves. Once the copies take more than ``COPY_BYTE_LIMIT``, the least recently played ones are
     deleted on that thread, but never those of the videos any task has open. Encoding a video no task has open any more
@@ -61,7 +62,7 @@ class PlaybackPreparer:
         # Replaced as a whole on the owning thread, so the encoding thread reads the latest one.
         self._open_paths: frozenset[Path] = frozenset()
         self._encodings: dict[Path, threading.Event] = {}
-        self._failed_paths: set[Path] = set()
+        self._failure_reasons: dict[Path, str] = {}
 
     def state_of(self, path: Path) -> PlaybackState:
         """
@@ -79,11 +80,27 @@ class PlaybackPreparer:
         """
         if path in self._encodings:
             return PlaybackState.PREPARING
-        if path in self._failed_paths:
+        if path in self._failure_reasons:
             return PlaybackState.FAILED
         if self._store.existing(path) is not None:
             return PlaybackState.READY
         return PlaybackState.NONE
+
+    def failure_of(self, path: Path) -> str | None:
+        """
+        Why the last attempt to encode a copy of an open video failed.
+
+        Parameters
+        ----------
+        path : Path
+            Open video.
+
+        Returns
+        -------
+        str | None
+            Reason written for people; ``None`` unless the state of the video is ``FAILED``.
+        """
+        return self._failure_reasons.get(path)
 
     def path_of(self, path: Path) -> Path:
         """
@@ -137,7 +154,7 @@ class PlaybackPreparer:
                 return
             case PlaybackState.NONE | PlaybackState.FAILED:
                 pass
-        self._failed_paths.discard(path)
+        _ = self._failure_reasons.pop(path, None)
         self._open_paths = frozenset(self._kept_sources())
         cancelled: threading.Event = threading.Event()
         self._encodings[path] = cancelled
@@ -208,5 +225,6 @@ class PlaybackPreparer:
                 raise error
 
     def _on_failed(self, path: Path, error: Exception) -> None:
-        self._failed_paths.add(path)
-        self._notifier.alert(f"Could not prepare a playable copy of {path.name}", str(error))
+        reason: str | None = error.strerror if isinstance(error, OSError) else None
+        self._failure_reasons[path] = reason or str(error) or type(error).__name__
+        self._notifier.inform(f"Could not prepare a playable copy of {path.name}.")

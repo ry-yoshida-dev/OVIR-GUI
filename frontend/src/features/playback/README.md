@@ -18,7 +18,7 @@ Video playback with findings.
 | [TimelineMark.tsx](TimelineMark.tsx) | One span of frames on the timeline. |
 | [TimelineMarks.tsx](TimelineMarks.tsx) | Inferred frames and class rows of the timeline. |
 | [usePlayedFrame.ts](usePlayedFrame.ts) | Frame in view, for the components that draw every played frame. |
-| [VideoControls.tsx](VideoControls.tsx) | Playback controls. |
+| [VideoControls.tsx](VideoControls.tsx) | Playback controls, and whether the video is being converted for the browser or why that failed. |
 | [VideoEventRow.tsx](VideoEventRow.tsx) | One event of a video in the event table. |
 | [VideoEventTable.tsx](VideoEventTable.tsx) | Events of a video, following playback. |
 | [VideoFindingsOverlay.tsx](VideoFindingsOverlay.tsx) | Findings drawn over the playing video, clickable, reporting the frame in view. |
