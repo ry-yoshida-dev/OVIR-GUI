@@ -253,7 +253,7 @@ class TestWorkspaceFlow:
             {"crop_image_format": "png", "crop_margin_percent": 25.0, **self._listed_images(client)},
         )
         golden.assert_matches("export_cropped_objects", written)
-        with (directory / "crops.csv").open(encoding="utf-8", newline="") as table_file:
+        with (directory / "crops.csv").open(encoding="utf-8-sig", newline="") as table_file:
             rows: list[dict[str, str]] = list(csv.DictReader(table_file))
         assert rows
         for row in rows:
@@ -574,7 +574,7 @@ class TestWorkspaceFlow:
             relative: str = path.relative_to(directory).as_posix()
             match path.suffix:
                 case ".csv" | ".txt":
-                    files[relative] = path.read_text("utf-8").splitlines()
+                    files[relative] = path.read_text("utf-8-sig").splitlines()
                 case ".json":
                     files[relative] = json.loads(path.read_text("utf-8"))
                 case _:

@@ -79,7 +79,7 @@ class TableExportWriter:
             else self._instance_rows(items)
         )
         target: Path = directory / self.CSV_NAME
-        with targets.writing(target) as partial, partial.open("w", newline="", encoding="utf-8") as file:
+        with targets.writing(target) as partial, partial.open("w", newline="", encoding=FindingCells.ENCODING) as file:
             csv.writer(file).writerows(rows)
         return target
 

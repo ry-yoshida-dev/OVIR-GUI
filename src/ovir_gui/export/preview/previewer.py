@@ -137,7 +137,7 @@ class LabelPreviewer:
 
     @staticmethod
     def _readable(path: Path) -> str:
-        text: str = path.read_text(encoding="utf-8")
+        text: str = path.read_text(encoding="utf-8-sig")
         if path.suffix.lower() != ".json":
             return text
         return json.dumps(json.loads(text), indent=2, ensure_ascii=False) + "\n"

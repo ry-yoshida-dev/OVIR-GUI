@@ -60,7 +60,7 @@ class ListedFindingsWriter:
         Returns
         -------
         bytes
-            UTF-8 CSV text with a header.
+            CSV text with a header in ``FindingCells.ENCODING``.
 
         Raises
         ------
@@ -92,4 +92,4 @@ class ListedFindingsWriter:
             )
         buffer: io.StringIO = io.StringIO()
         csv.writer(buffer).writerows(rows)
-        return buffer.getvalue().encode("utf-8")
+        return buffer.getvalue().encode(FindingCells.ENCODING)

@@ -93,7 +93,7 @@ class CroppedObjectWriter:
         table_path: Path = directory / self.TABLE_FILE_NAME
         with (
             pictures.targets.writing(table_path) as partial,
-            partial.open("w", encoding="utf-8", newline="") as table_file,
+            partial.open("w", encoding=FindingCells.ENCODING, newline="") as table_file,
         ):
             csv.writer(table_file).writerows([self.HEADER, *rows])
         written.append(table_path)

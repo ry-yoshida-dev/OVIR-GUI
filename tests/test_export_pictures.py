@@ -245,6 +245,18 @@ class TestExportPictures:
         with pytest.raises(FileNotFoundError):
             ExportTargets([]).make_directory(tmp_path / "out")
 
+    def test_tables_tell_excel_their_encoding(self, tmp_path: Path) -> None:
+        key: FrameKey = FrameKey(self._image(tmp_path / "a.jpg"))
+        for export_format in (ExportFormat.CSV, ExportFormat.CROPPED_OBJECTS):
+            for name, content in self._contents(self._exported(key, export_format, tmp_path / "out")).items():
+                if name.endswith(".csv"):
+                    assert content.startswith(b"\xef\xbb\xbf")
+                    assert "車" in content.decode("utf-8-sig")
+
+    def _exported(self, key: FrameKey, export_format: ExportFormat, directory: Path) -> Path:
+        _ = self._export([key], export_format, DETECTION, directory)
+        return directory
+
     def test_symbolic_link_stays_while_its_file_is_replaced(self, tmp_path: Path) -> None:
         output: Path = tmp_path / "out"
         output.mkdir()

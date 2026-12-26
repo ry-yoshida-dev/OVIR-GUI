@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import ClassVar
 
 from ..media import FrameKey
 from ..results import Finding
@@ -10,7 +11,8 @@ class FindingCells:
     Text of the cells that describe one finding in every exported CSV table.
 
     Every table writes them the same way: the confidence with six decimals, box corners with two, the area as whole
-    pixels, and an empty cell for a value the finding lacks.
+    pixels, and an empty cell for a value the finding lacks. The files are written in ``ENCODING``, whose byte order
+    mark tells Excel that they are UTF-8.
 
     Attributes
     ----------
@@ -21,6 +23,8 @@ class FindingCells:
     finding : Finding
         Finding described.
     """
+
+    ENCODING: ClassVar[str] = "utf-8-sig"
 
     frame_key: FrameKey
     seconds: float | None

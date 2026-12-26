@@ -460,7 +460,7 @@ class TestBatchRun:
 
     @staticmethod
     def _rows_of(path: Path) -> list[dict[str, str]]:
-        with path.open(encoding="utf-8", newline="") as table_file:
+        with path.open(encoding="utf-8-sig", newline="") as table_file:
             return list(csv.DictReader(table_file))
 
     @staticmethod
