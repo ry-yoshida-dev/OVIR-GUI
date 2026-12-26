@@ -74,4 +74,15 @@ describe("useMediaNavigation", () => {
     step(1);
     expect(shownPaths()).toEqual(["/b.png", "/d.png"]);
   });
+
+  it("goes on from the file asked for last when the answers arrive before the shown files", async () => {
+    const { step, answer, shownPaths, rerender } = rendered();
+    step(1);
+    step(1);
+    await answer(true);
+    await answer(true);
+    rerender({ currentPath: "/b.png" });
+    step(1);
+    expect(shownPaths()).toEqual(["/b.png", "/c.png", "/d.png"]);
+  });
 });

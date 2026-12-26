@@ -24,26 +24,25 @@ export function useMediaNavigation(
   const currentMediaIndex = orderedMedia.findIndex(
     (entry) => entry.path === currentPath,
   );
-  const requestedPath = useRef<string | null>(null);
-  const openRequestCount = useRef(0);
+  // Files asked for and not shown yet, in order; the server may have answered before the state shows them.
+  const requestedPaths = useRef<readonly string[]>([]);
   useEffect(() => {
-    if (currentPath === requestedPath.current || openRequestCount.current === 0) requestedPath.current = null;
+    const shownIndex = currentPath === null ? -1 : requestedPaths.current.indexOf(currentPath);
+    requestedPaths.current = shownIndex < 0 ? [] : requestedPaths.current.slice(shownIndex + 1);
   }, [currentPath]);
   const showMedia = useCallback(
     (path: string) => {
       clearSelection();
-      requestedPath.current = path;
-      openRequestCount.current += 1;
+      requestedPaths.current = [...requestedPaths.current, path];
       void show(path, null).then((isShown) => {
-        openRequestCount.current -= 1;
-        if (!isShown && requestedPath.current === path) requestedPath.current = null;
+        if (!isShown) requestedPaths.current = requestedPaths.current.filter((requested) => requested !== path);
       });
     },
     [clearSelection, show],
   );
   const navigate = useCallback(
     (step: number) => {
-      const requestedIndex = orderedMedia.findIndex((entry) => entry.path === requestedPath.current);
+      const requestedIndex = orderedMedia.findIndex((entry) => entry.path === requestedPaths.current.at(-1));
       const startIndex = requestedIndex < 0 ? currentMediaIndex : requestedIndex;
       const next = orderedMedia[clamp(startIndex + step, 0, orderedMedia.length - 1)];
       if (next !== undefined && next !== orderedMedia[startIndex]) showMedia(next.path);
