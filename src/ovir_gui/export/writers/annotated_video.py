@@ -23,11 +23,14 @@ class AnnotatedVideoWriter:
     Each frame shows the result of the latest exported frame at or before it, so a video sampled every few frames
     plays smoothly at its own frame rate. The files written have a constant frame rate, so the frames of a video whose
     frame rate varies are repeated, or left out where they follow faster than ``MAXIMUM_FPS``, to be shown at their
-    times.
+    times. Long still parts would be repeated hundreds of thousands of times, so the frame rate is lowered to write at
+    most ``MAXIMUM_REPETITION`` times the frames of the video, or ``UNLIMITED_FRAME_COUNT`` where that is more.
     """
 
     DIRECTORY_NAME: ClassVar[str] = "annotated"
     MAXIMUM_FPS: ClassVar[float] = 60.0
+    MAXIMUM_REPETITION: ClassVar[int] = 10
+    UNLIMITED_FRAME_COUNT: ClassVar[int] = 36_000
 
     def __init__(self, renderer: OverlayRenderer, progress: ExportProgress | None = None) -> None:
         """
@@ -102,11 +105,14 @@ class AnnotatedVideoWriter:
 
     @classmethod
     def _written_fps(cls, video: VideoInfo) -> float:
-        """Rate at which most frames of the video follow each other."""
+        """Rate at which most frames of the video follow each other, lower for a video with long still parts."""
         if video.frame_seconds is None:
             return video.fps
         interval: float = float(np.median(np.diff(video.frame_seconds)))
-        return max(video.fps, min(1.0 / interval, cls.MAXIMUM_FPS) if interval > 0.0 else cls.MAXIMUM_FPS)
+        fps: float = max(video.fps, min(1.0 / interval, cls.MAXIMUM_FPS) if interval > 0.0 else cls.MAXIMUM_FPS)
+        last_seconds: float = video.seconds_of(video.frame_count - 1)
+        largest_count: int = max(video.frame_count * cls.MAXIMUM_REPETITION, cls.UNLIMITED_FRAME_COUNT)
+        return min(fps, largest_count / last_seconds) if last_seconds > 0.0 else fps
 
     def _write_until(
         self,

@@ -1,5 +1,6 @@
 import shutil
 import struct
+from dataclasses import replace
 from pathlib import Path
 
 import cv2
@@ -11,6 +12,7 @@ from PIL import Image
 
 from ovir_gui.data_types import JsonObject, UInt8Array
 from ovir_gui.export import ExportFormat, ExportItem, ExportOptions, ResultExporter
+from ovir_gui.export.writers.annotated_video import AnnotatedVideoWriter
 from ovir_gui.inference import DeviceAvailability, ModelSelector, PresetCatalog
 from ovir_gui.media import FrameKey, MediaItem, VideoInfo
 from ovir_gui.media.video.frame_reader import VideoFrameReader
@@ -103,6 +105,15 @@ class TestVaryingFrameRate:
         run_lengths: bytes = struct.pack(">IIii", 0, 1, 2_000_000_000, 1)
         with pytest.raises(ValueError, match="a video has at most"):
             _ = Mp4FrameTimes._expanded(memoryview(run_lengths))
+
+    def test_long_still_part_lowers_the_frame_rate_of_the_annotated_video(self) -> None:
+        moving: tuple[float, ...] = tuple(index / 30 for index in range(100))
+        still: tuple[float, ...] = tuple(7200 + index / 30 for index in range(100))
+        video: VideoInfo = replace(VideoInfo.probe(VIDEO), frame_count=200, frame_seconds=(*moving, *still))
+        limit: int = AnnotatedVideoWriter.UNLIMITED_FRAME_COUNT
+        assert AnnotatedVideoWriter._written_fps(video) * video.seconds_of(199) <= limit + 1
+        usual: VideoInfo = replace(video, frame_seconds=tuple(index / 30 for index in range(200)))
+        assert AnnotatedVideoWriter._written_fps(usual) >= 29.9
 
     def test_annotated_video_shows_frames_at_their_times(self, tmp_path: Path) -> None:
         item: ExportItem = ExportItem(

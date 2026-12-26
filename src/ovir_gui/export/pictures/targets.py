@@ -4,6 +4,7 @@ import stat
 import tempfile
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager, suppress
+from errno import ENOENT
 from pathlib import Path
 from uuid import uuid4
 
@@ -64,12 +65,16 @@ class ExportTargets:
 
         Raises
         ------
+        FileNotFoundError
+            If not even the drive or network share of the folder exists.
         OSError
             If a folder cannot be created.
         """
         missing: list[Path] = []
         folder: Path = self._written_place_of(directory)
         while not folder.exists():
+            if folder.parent == folder:
+                raise FileNotFoundError(ENOENT, os.strerror(ENOENT), str(folder))
             missing.append(folder)
             folder = folder.parent
         for created in reversed(missing):

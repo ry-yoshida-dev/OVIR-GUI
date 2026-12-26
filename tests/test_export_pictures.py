@@ -28,6 +28,7 @@ from ovir_gui.export import (
 )
 from ovir_gui.export.pictures.files import PictureFiles
 from ovir_gui.export.pictures.names import PictureNames
+from ovir_gui.export.pictures.targets import ExportTargets
 from ovir_gui.export.placed_copies import PlacedCopies
 from ovir_gui.export.writers.annotated_image import AnnotatedImageWriter
 from ovir_gui.media import FrameKey, MediaItem
@@ -238,6 +239,11 @@ class TestExportPictures:
             assert str(earlier) in str(failed.value)
             assert failed.value.replaced_count == 0
             assert self._contents(output) == {relative.as_posix(): b"earlier export"}
+
+    def test_missing_drive_is_reported(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(Path, "exists", lambda path: False)
+        with pytest.raises(FileNotFoundError):
+            ExportTargets([]).make_directory(tmp_path / "out")
 
     def test_symbolic_link_stays_while_its_file_is_replaced(self, tmp_path: Path) -> None:
         output: Path = tmp_path / "out"
