@@ -1,3 +1,4 @@
+import shutil
 from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
@@ -8,6 +9,7 @@ from ...data_types import JsonValue
 from ...prompting import ExemplarBox, ObjectMark, PicturePrompts
 from ...results import RecognitionTask
 from ..files.task_settings import TaskSettingsFile
+from ..files.unreadable_name import UnreadableName
 from .codec import PicturePromptCodec
 
 
@@ -31,8 +33,9 @@ class PicturePromptStore:
         root_directory : Path
             Data directory holding the file.
         """
+        self._path: Path = root_directory / self.FILE_NAME
         self._file: TaskSettingsFile[PicturePrompts] = TaskSettingsFile(
-            root_directory / self.FILE_NAME, "picture prompts", self._prompts_of, self._content_of
+            self._path, "picture prompts", self._prompts_of, self._content_of
         )
 
     def load(self) -> dict[RecognitionTask, PicturePrompts]:
@@ -61,6 +64,24 @@ class PicturePromptStore:
             If the data directory or the file cannot be written.
         """
         self._file.save(prompts)
+
+    def keep_copy(self) -> Path:
+        """
+        Copy the file beside itself, e.g. before drawings are dropped with classes that could not be loaded.
+
+        Returns
+        -------
+        Path
+            The copy, ``<name>.unreadable-<time>`` as the classes it belongs to are named.
+
+        Raises
+        ------
+        OSError
+            If the file cannot be copied.
+        """
+        kept_path: Path = UnreadableName.of(self._path)
+        _ = shutil.copy2(self._path, kept_path)
+        return kept_path
 
     @staticmethod
     def _prompts_of(content: dict[str, JsonValue]) -> PicturePrompts:

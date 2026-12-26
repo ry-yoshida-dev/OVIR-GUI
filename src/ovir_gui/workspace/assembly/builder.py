@@ -290,26 +290,31 @@ class WorkspaceBuilder:
         remembered_prompts: dict[RecognitionTask, PicturePrompts] = self._stores.picture_prompt_store.load()
         default_classes: ClassSet = ClassSet(tuple(ClassDefinition.named(name) for name in self.DEFAULT_CLASS_NAMES))
         for task in RecognitionTask:
-            remembered_classes: ClassSet | None = self._remembered_classes(task)
+            remembered_classes: ClassSet | None = self._remembered_classes(task, remembered_prompts[task])
             workbench.restore(
                 task, default_classes if remembered_classes is None else remembered_classes, remembered_prompts[task]
             )
         return workbench
 
-    def _remembered_classes(self, task: RecognitionTask) -> ClassSet | None:
+    def _remembered_classes(self, task: RecognitionTask, prompts: PicturePrompts) -> ClassSet | None:
         try:
             return self._stores.class_list_store.load(task)
         except (OSError, ValueError) as error:
             try:
+                # The drawings of classes that are not listed any more are dropped, also from their file.
+                drawings_path: Path | None = (
+                    self._stores.picture_prompt_store.keep_copy() if prompts.exemplars or prompts.marks else None
+                )
                 kept_path: Path = self._stores.class_list_store.set_aside(task)
             except OSError as rename_error:
                 raise RuntimeError(
-                    f"The remembered classes of {task.value} cannot be read ({error}) nor set aside ({rename_error}); "
+                    f"The remembered classes of {task.value} cannot be read ({error}) nor kept aside ({rename_error}); "
                     + "close the program using them and start again."
                 ) from error
             self._warn_at_start(
                 f"Could not restore the classes of {task.value}, so it starts with the default ones: {error}. "
-                + f"The file was kept as {kept_path.name}."
+                + f"The file was kept as {kept_path.name}"
+                + ("." if drawings_path is None else f", and the drawings on the pictures as {drawings_path.name}.")
             )
             return None
 

@@ -5,10 +5,14 @@ from fake_recognizer_session import FakeRecognizerSession
 from manual_task_scheduler import ManualTaskScheduler
 
 from ovir_gui.inference import DeviceAvailability, ModelSelector, PresetCatalog
+from ovir_gui.media import FrameKey
+from ovir_gui.prompting import ExemplarBox, PicturePrompts
+from ovir_gui.results import RecognitionTask
 from ovir_gui.storage import (
     ClassThresholdStore,
     LabelModeStore,
     LicenseConsentStore,
+    PicturePromptStore,
     Session,
     SessionStore,
     TextTemplateStore,
@@ -50,6 +54,9 @@ class TestDamagedSettings:
     def test_damaged_classes_are_kept_beside_the_default_ones(self, tmp_path: Path) -> None:
         saved: Path = tmp_path / "last_classes_detection.ovirset"
         _ = saved.write_bytes(b"not an archive")
+        box: ExemplarBox = ExemplarBox(FrameKey(tmp_path / "a.png"), "zebra", 0.0, 0.0, 5.0, 5.0)
+        PicturePromptStore(tmp_path).save({RecognitionTask.DETECTION: PicturePrompts(exemplars=(box,))})
+        drawn: bytes = (tmp_path / PicturePromptStore.FILE_NAME).read_bytes()
         workspace: Workspace = Workspace(
             ModelSelector(PresetCatalog.from_packages(), DeviceAvailability.detect()),
             WorkspaceStores.in_directory(tmp_path),
@@ -62,6 +69,9 @@ class TestDamagedSettings:
             assert kept.read_bytes() == b"not an archive"
             warning: StatusMessage | None = workspace.notifier.warning
             assert warning is not None and kept.name in warning.text
+            [drawings] = list(tmp_path.glob("picture_prompts.json.unreadable-*"))
+            assert drawings.read_bytes() == drawn
+            assert drawings.name in warning.text
         finally:
             workspace.stop()
             _ = workspace.wait_until_stopped(10.0)
