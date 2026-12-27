@@ -5,6 +5,12 @@ All notable changes are recorded here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0.0, a minor version may break
 the API.
 
+## [Unreleased]
+
+### Changed
+
+- The access token of the printed address is checked by `AccessGuard` of the `web-auth-server` package.
+
 ## [0.1.0] - 2026-12-27
 
 ### Fixed

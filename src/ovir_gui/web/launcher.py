@@ -8,9 +8,9 @@ from collections.abc import Generator, Sequence
 from pathlib import Path
 from threading import Timer
 from typing import ClassVar
-from urllib.parse import quote
 
 import uvicorn
+from web_auth_server import AccessGuard
 
 from ..inference import DeviceAvailability, ModelSelector, PresetCatalog
 from ..workspace import WorkspaceStores
@@ -18,7 +18,6 @@ from .address_page import AddressPage
 from .application import WebApplication
 from .embedding.policy import EmbeddingPolicy
 from .launch_error import LaunchError
-from .middleware.access_guard import AccessGuard
 from .server_files.data_directory_lock import DataDirectoryLock
 
 
@@ -100,8 +99,7 @@ class WebLauncher:
             ``http://<host>:<port>/?token=<access token>``, naming ``localhost`` when listening on every interface.
         """
         shown_host: str = "localhost" if self._host in {"0.0.0.0", "::"} else self._host
-        token: str = quote(self._access_token, safe="")
-        return f"{self._origin_of(shown_host)}/?{AccessGuard.TOKEN_PARAMETER}={token}"
+        return AccessGuard.address(self._origin_of(shown_host), self._access_token)
 
     @property
     def notices(self) -> tuple[str, ...]:

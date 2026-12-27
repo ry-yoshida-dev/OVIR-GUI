@@ -8,13 +8,13 @@ from typing import ClassVar
 from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import HTMLResponse, JSONResponse
 from PIL import Image
+from web_auth_server import AccessGuard
 
 from ..inference import ModelSelector, RecognizerSession
 from ..workspace import Workspace, WorkspaceStores
 from .context import WebContext
 from .embedding.policy import EmbeddingPolicy
 from .interface_files import InterfaceFiles
-from .middleware.access_guard import AccessGuard
 from .middleware.framing_headers import FramingHeaders
 from .routes.classes import ClassRoutes
 from .routes.embedding import EmbeddingRoutes
@@ -52,6 +52,9 @@ class WebApplication:
         OSError,
         ModuleNotFoundError,
         Image.DecompressionBombError,
+    )
+    FORBIDDEN_MESSAGE: ClassVar[str] = (
+        "Open the address printed in the terminal where ovir-gui was started; it carries the access token."
     )
     MISSING_FRONTEND_PAGE: ClassVar[str] = (
         "<!doctype html><title>OVIR</title><h1>OVIR</h1>"
@@ -128,7 +131,12 @@ class WebApplication:
         application: FastAPI = FastAPI(
             title="OVIR", lifespan=self._lifespan, docs_url=None, redoc_url=None, openapi_url=None
         )
-        application.add_middleware(AccessGuard, token=self._access_token, cookie_name=self._cookie_name)
+        application.add_middleware(
+            AccessGuard,
+            token=self._access_token,
+            cookie_name=self._cookie_name,
+            forbidden_message=self.FORBIDDEN_MESSAGE,
+        )
         application.add_middleware(FramingHeaders, policy=self._embedding_policy)
         for error_type in self.CLIENT_ERRORS:
             application.add_exception_handler(error_type, self._client_error)
