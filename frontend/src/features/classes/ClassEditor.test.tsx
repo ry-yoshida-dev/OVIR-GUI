@@ -72,6 +72,21 @@ describe("ClassEditor", () => {
     expect(selectedText()).toContain("new2");
   });
 
+  it("keeps the name being typed when the class added before it shows", async () => {
+    const add = vi.spyOn(api, "addClassRow").mockResolvedValue(undefined);
+    const { rerender } = render(editorOf(["a", "b", "c"]));
+    fireEvent.click(rowOf("a"));
+    await addAfterSelection("new1");
+    fireEvent.keyDown(screen.getByRole("tree"), { key: "Enter" });
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "new2" } });
+    rerender(editorOf(["a", "new1", "b", "c"]));
+    const input = screen.getByRole<HTMLInputElement>("textbox");
+    expect(input.value).toBe("new2");
+    expect(document.activeElement).toBe(input);
+    await act(async () => void fireEvent.keyDown(input, { key: "Enter" }));
+    expect(add).toHaveBeenLastCalledWith("new2", null, 2);
+  });
+
   it("scrolls to a row when it is selected, not when the classes are shown anew", () => {
     const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
     const { rerender } = render(editorOf(["a", "b", "c"]));

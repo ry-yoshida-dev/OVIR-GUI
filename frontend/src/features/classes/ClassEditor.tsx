@@ -422,9 +422,13 @@ export function ClassEditor({
   // Positions after the last class, which a class just added and not shown yet gives, count as the end.
   const isAddingClassAt = (position: number) =>
     editing?.kind === "new-class" && Math.min(editing.position, classes.length) === position;
+  /**
+   * Row typing a new class. Its key is the same wherever it is drawn among the classes, so what is being typed stays when
+   * the classes around it change, as when the one added just before shows.
+   */
   const newClassRow = (position: number) =>
     isAddingClassAt(position) ? (
-      <div className="tree-row">
+      <div key="new-class" className="tree-row">
         <span className="toggle" />
         <span className="swatch" style={{ background: SWATCH_FALLBACK_COLOR }} />
         {renderEditing("class or class: prompt, prompt")}
@@ -533,10 +537,10 @@ export function ClassEditor({
         }}
         onDrop={(event) => void onDrop(event)}
       >
-        {classRunsOf(classes.length, isDrawnWhole).map(({ first, count, isWhole }) => {
+        {classRunsOf(classes.length, isDrawnWhole).flatMap(({ first, count, isWhole }) => {
           const entry = classes[first];
           const classIndex = first;
-          if (entry === undefined) return null;
+          if (entry === undefined) return [];
           if (!isWhole)
             return (
               <CollapsedClassRows
@@ -557,9 +561,9 @@ export function ClassEditor({
             editing?.kind === "new-phrase" &&
             editing.classIndex === classIndex &&
             editing.position >= entry.phrases.length;
-          return (
+          return [
+            newClassRow(classIndex),
             <div key={`${classIndex}:${entry.name}`}>
-              {newClassRow(classIndex)}
               {renderClassRow(entry, classIndex)}
               {isExpanded &&
                 entry.phrases.map((phrase, phraseIndex) => (
@@ -649,10 +653,9 @@ export function ClassEditor({
                   </button>
                 </div>
               )}
-            </div>
-          );
-        })}
-        {newClassRow(classes.length)}
+            </div>,
+          ];
+        }).concat(newClassRow(classes.length))}
         {!isAddingClassAt(classes.length) && (
           <button
             className="ghost tree-add-class"
