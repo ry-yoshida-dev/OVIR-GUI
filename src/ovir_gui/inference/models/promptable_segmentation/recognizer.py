@@ -54,7 +54,7 @@ class PromptableSegmentationRecognizer(Recognizer[PromptableSegmentationModel]):
         return [self._segment(picture, prompt) for picture in pictures]
 
     def _segment(self, picture: KeyedPicture, prompt: LabeledPrompt) -> FrameResult:
-        image_size: ImageSize = ImageSize(width=picture.image.width, height=picture.image.height)
+        image_size: ImageSize = ImageSize.from_image(picture.image)
         marks: list[ObjectMark] = []
         object_prompts: list[ObjectPrompt] = []
         for mark in prompt.frame_prompt_of(picture.frame_key).marks:

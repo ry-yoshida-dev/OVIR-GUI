@@ -80,7 +80,7 @@ class ClassificationRecognizer(Recognizer[ClassificationModel]):
         return [
             FrameResult(
                 task=RecognitionTask.CLASSIFICATION,
-                image_size=ImageSize(width=image.width, height=image.height),
+                image_size=ImageSize.from_image(image),
                 class_scores=ClassificationScorer.labeled_scores(
                     logit_layout,
                     ClassScores(

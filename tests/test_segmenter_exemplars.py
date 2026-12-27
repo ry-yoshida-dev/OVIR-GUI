@@ -73,9 +73,8 @@ class TestSegmenterExemplars:
         assert QueryKind.EXEMPLAR in model.supported_query_kinds
         return model
 
-    def test_pictures_are_grouped_by_their_exemplar_classes(
-        self, model: SegmentationModel, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    @pytest.fixture
+    def segmenter(self, monkeypatch: pytest.MonkeyPatch) -> RecordingSegmenter:
         segmenter: RecordingSegmenter = RecordingSegmenter(
             SegmenterSettings(
                 backend=SegmenterBackend.SAM3,
@@ -88,6 +87,11 @@ class TestSegmenterExemplars:
             return segmenter
 
         monkeypatch.setattr(SegmenterSettings, "build", build)
+        return segmenter
+
+    def test_pictures_are_grouped_by_their_exemplar_classes(
+        self, model: SegmentationModel, segmenter: RecordingSegmenter
+    ) -> None:
         boxed: FrameKey = FrameKey(Path("/media/boxed.png"))
         plain: FrameKey = FrameKey(Path("/media/plain.png"))
         prompt: LabeledPrompt = LabeledPrompt(
@@ -121,3 +125,21 @@ class TestSegmenterExemplars:
         assert dog is not None and dog.is_text_ignored and dog.negative_boxes is None
         assert car is not None and not car.is_text_ignored and car.positive_boxes is None
         assert segmenter.calls[1][1] == [None]
+
+    def test_a_picture_without_queried_classes_is_not_segmented(
+        self, model: SegmentationModel, segmenter: RecordingSegmenter
+    ) -> None:
+        prompt: LabeledPrompt = LabeledPrompt(
+            classes=(PromptClass(name="dog", phrases=(), visual_examples=(), is_exemplar_queried=True),),
+            class_signature=PromptSignature(
+                (QueriedClass(name="dog", phrases=frozenset(), reference_boxes=frozenset()),)
+            ),
+            query_kinds=model.supported_query_kinds,
+            picture_prompts=PicturePrompts(
+                exemplars=(ExemplarBox(FrameKey(Path("/media/other.png")), "dog", 2.0, 2.0, 12.0, 12.0),)
+            ),
+        )
+        picture: KeyedPicture = KeyedPicture(FrameKey(Path("/media/plain.png")), Image.new("RGB", (IMAGE_SIDE, 16)))
+        results = SegmentationRecognizer(model).recognize([picture], prompt)
+        assert [(result.image_size, result.instances) for result in results] == [(ImageSize(IMAGE_SIDE, 16), ())]
+        assert not segmenter.calls

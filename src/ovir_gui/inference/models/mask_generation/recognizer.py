@@ -2,7 +2,6 @@ from collections.abc import Sequence
 
 from open_vocabulary_segmentation import AutomaticMaskGenerator, MaskGenerationResult
 
-from ....data_types import ImageSize
 from ....media import KeyedPicture
 from ....prompting import LabeledPrompt
 from ....results import FrameResult
@@ -36,9 +35,7 @@ class MaskGenerationRecognizer(Recognizer[MaskGenerationModel]):
 
     @staticmethod
     def _convert(result: MaskGenerationResult) -> FrameResult:
-        instances: MaskInstances = MaskInstances(
-            ImageSize(width=result.image_size.width, height=result.image_size.height)
-        )
+        instances: MaskInstances = MaskInstances(result.image_size)
         for region in result.sort_by_score():
             instances.add(
                 region.mask,

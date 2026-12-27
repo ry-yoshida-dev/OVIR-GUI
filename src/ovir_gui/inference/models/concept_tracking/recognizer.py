@@ -65,7 +65,7 @@ class ConceptTrackingRecognizer(Recognizer[ConceptTrackingModel]):
         return results
 
     def _track(self, picture: KeyedPicture, prompt: LabeledPrompt) -> FrameResult:
-        image_size: ImageSize = ImageSize(width=picture.image.width, height=picture.image.height)
+        image_size: ImageSize = ImageSize.from_image(picture.image)
         if not prompt.classes:
             return MaskInstances(image_size).result()
         if self._stream is None or not self._position.is_continued_by(picture.frame_key, prompt):

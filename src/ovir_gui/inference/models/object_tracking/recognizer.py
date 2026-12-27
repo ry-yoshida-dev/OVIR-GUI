@@ -48,7 +48,7 @@ class ObjectTrackingRecognizer(Recognizer[ObjectTrackingModel]):
         if not self._position.is_continued_by(picture.frame_key, prompt):
             self._stream = None
         self._position.advance(picture.frame_key, prompt)
-        image_size: ImageSize = ImageSize(width=picture.image.width, height=picture.image.height)
+        image_size: ImageSize = ImageSize.from_image(picture.image)
         frame_prompts: dict[int, ObjectPrompt] = {}
         for mark in prompt.frame_prompt_of(picture.frame_key).marks:
             object_prompt: ObjectPrompt | None = self._prompts.build(mark)

@@ -75,7 +75,7 @@ class PictureShrinking:
         """
         shrunk: list[KeyedPicture] = []
         for picture in pictures:
-            size: ImageSize = ImageSize(width=picture.image.width, height=picture.image.height)
+            size: ImageSize = ImageSize.from_image(picture.image)
             target: ImageSize = self.shrunk_size(size)
             if target == size:
                 shrunk.append(picture)
@@ -131,14 +131,14 @@ class PictureShrinking:
             Results whose size, boxes and masks are those of the full pictures.
         """
         return tuple(
-            self._enlarged_result(result, ImageSize(width=picture.image.width, height=picture.image.height))
+            self._enlarged_result(result, ImageSize.from_image(picture.image))
             for result, picture in zip(results, pictures, strict=True)
         )
 
     def _scales_of(self, pictures: Sequence[KeyedPicture]) -> dict[Path, tuple[float, float]]:
         scales: dict[Path, tuple[float, float]] = {}
         for picture in pictures:
-            size: ImageSize = ImageSize(width=picture.image.width, height=picture.image.height)
+            size: ImageSize = ImageSize.from_image(picture.image)
             target: ImageSize = self.shrunk_size(size)
             if target != size:
                 scales[picture.frame_key.path] = (target.width / size.width, target.height / size.height)

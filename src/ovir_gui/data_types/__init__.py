@@ -1,11 +1,11 @@
-from array_type import BoolArray, Float64Array, Int32Array, Int64Array, UInt8Array
+from array_type import BoolArray, Float64Array, FloatArray, Int32Array, Int64Array, UInt8Array
 from file_handler import JsonObject, JsonValue
-
-from .image_size import ImageSize
+from image_size import ImageSize
 
 __all__ = [
     "BoolArray",
     "Float64Array",
+    "FloatArray",
     "ImageSize",
     "Int32Array",
     "Int64Array",

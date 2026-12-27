@@ -5,6 +5,7 @@ import numpy as np
 from geometry import Box2DFormat, Boxes2D
 from open_vocabulary_detector import Prompt, PromptQuery, TextQuery, VisualQuery, VisualReference
 
+from ...data_types import FloatArray
 from ...prompting import LabeledPrompt, VisualExample
 
 
@@ -67,7 +68,7 @@ class DetectorPromptBuilder:
 
     @staticmethod
     def _query_of(example: VisualExample) -> VisualQuery:
-        boxes: Boxes2D = Boxes2D.register(
+        boxes: Boxes2D[FloatArray] = Boxes2D.register(
             value=np.array(example.boxes, dtype=np.float64).reshape(-1, 4), box2d_format=Box2DFormat.XYXY
         )
         return VisualQuery(references=(VisualReference(image=example.pixels, boxes=boxes),))

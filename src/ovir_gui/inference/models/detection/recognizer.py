@@ -46,7 +46,7 @@ class DetectionRecognizer(Recognizer[DetectionModel]):
         class_ids: list[int] = [int(class_id) for class_id in result.class_ids.tolist()]
         query_ids: list[int] = [int(query_id) for query_id in result.query_ids.tolist()]
         confidences: list[float] = [float(confidence) for confidence in result.confidences.tolist()]
-        image_size: ImageSize = ImageSize(width=result.image_size.width, height=result.image_size.height)
+        image_size: ImageSize = result.image_size
         # Models place boxes of objects cut off by the picture partly outside, which training tools refuse.
         boxes: list[PixelBox] = [PixelBox.of(corners).clipped_to(image_size) for corners in xyxy]
         return FrameResult(

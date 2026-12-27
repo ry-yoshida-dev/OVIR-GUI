@@ -13,7 +13,7 @@ from open_vocabulary_segmentation import (
 )
 from open_vocabulary_segmentation.backends.box_prompted import BoxPromptedSegmenter
 
-from ....data_types import ImageSize
+from ....data_types import FloatArray, ImageSize
 from ....media import KeyedPicture
 from ....prompting import ExemplarBox, FramePrompt, LabeledPrompt, PromptClass
 from ....results import FrameResult
@@ -96,10 +96,7 @@ class SegmentationRecognizer(Recognizer[SegmentationModel]):
 
     def _segment_group(self, pictures: Sequence[KeyedPicture], prompt: LabeledPrompt) -> list[FrameResult]:
         if not prompt.classes:
-            return [
-                MaskInstances(ImageSize(width=picture.image.width, height=picture.image.height)).result()
-                for picture in pictures
-            ]
+            return [MaskInstances(ImageSize.from_image(picture.image)).result() for picture in pictures]
         library_prompt: Prompt = self._prompts.build(prompt)
         exemplars: list[ImageExemplars | None] | None = (
             [self._exemplars_of(prompt, prompt.frame_prompt_of(picture.frame_key)) for picture in pictures]
@@ -123,8 +120,8 @@ class SegmentationRecognizer(Recognizer[SegmentationModel]):
     @classmethod
     def _class_exemplars(cls, prompt_class: PromptClass, frame_prompt: FramePrompt) -> BoxExemplars | None:
         boxes: tuple[ExemplarBox, ...] = frame_prompt.exemplars_of(prompt_class.name)
-        positive_boxes: Boxes2D | None = cls._boxes_of([box for box in boxes if box.is_positive])
-        negative_boxes: Boxes2D | None = cls._boxes_of([box for box in boxes if not box.is_positive])
+        positive_boxes: Boxes2D[FloatArray] | None = cls._boxes_of([box for box in boxes if box.is_positive])
+        negative_boxes: Boxes2D[FloatArray] | None = cls._boxes_of([box for box in boxes if not box.is_positive])
         if positive_boxes is None and negative_boxes is None:
             return None
         if prompt_class.is_exemplar_only and positive_boxes is None:
@@ -136,7 +133,7 @@ class SegmentationRecognizer(Recognizer[SegmentationModel]):
         )
 
     @staticmethod
-    def _boxes_of(boxes: Sequence[ExemplarBox]) -> Boxes2D | None:
+    def _boxes_of(boxes: Sequence[ExemplarBox]) -> Boxes2D[FloatArray] | None:
         if not boxes:
             return None
         return Boxes2D.register(
@@ -145,9 +142,7 @@ class SegmentationRecognizer(Recognizer[SegmentationModel]):
 
     @staticmethod
     def _convert(result: SegmentationResult, prompt_labels: tuple[str, ...]) -> FrameResult:
-        instances: MaskInstances = MaskInstances(
-            ImageSize(width=result.image_size.width, height=result.image_size.height)
-        )
+        instances: MaskInstances = MaskInstances(result.image_size)
         class_ids: list[int] = [int(class_id) for class_id in result.class_ids]
         query_ids: list[int] = [int(query_id) for query_id in result.query_ids]
         for mask, class_id, query_id, confidence in zip(
