@@ -35,7 +35,7 @@ dependencies = [
     "classification-format>=0.0.1",
     "object-detection-format>=0.0.1",
     "segmentation-format>=0.0.1",
-    "video-handler>=0.0.2",
+    "video-handler>=0.1.0",
     "time-series-iterator>=0.0.1",
     "open-vocabulary-classification>=0.0.1",
     "open-vocabulary-detector>=0.0.1",
@@ -104,7 +104,7 @@ known-first-party = ["ovir_gui"]
 [tool.uv]
 exclude-newer = "7 days"
 # The package index of the own packages records no upload times.
-exclude-newer-package = {array-type = false, cartesian-axis-3d = false, classification-format = false, dataclass-initializer = false, edit-history = false, ffmpeg-installer = false, file-handler = false, geometry = false, handedness-rotation = false, id-manager = false, image-container = false, inference-engine = false, object-detection-format = false, open-vocabulary-classification = false, open-vocabulary-detector = false, open-vocabulary-segmentation = false, progress-bar = false, rotation = false, segmentation-format = false, time-series-iterator = false, torch-modules = false, units = false, video-handler = false}
+exclude-newer-package = {array-type = false, cartesian-axis-3d = false, classification-format = false, dataclass-initializer = false, edit-history = false, ffmpeg-installer = false, file-handler = false, geometry = false, handedness-rotation = false, id-manager = false, image-container = false, inference-engine = false, object-detection-format = false, open-vocabulary-classification = false, open-vocabulary-detector = false, open-vocabulary-segmentation = false, parameter-validator = false, progress-bar = false, rotation = false, segmentation-format = false, time-series-iterator = false, torch-modules = false, units = false, video-handler = false}
 
 # On Linux, torch and torchcodec come from the PyTorch CUDA 13.2 index, so torchcodec can use the GPU and the two
 # builds always match. Elsewhere they come from PyPI.
