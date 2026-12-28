@@ -7,6 +7,8 @@ the API.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
 ### Changed
 
 - Classification, detection and segmentation run on `open-vocabulary-classification` 0.3.0, `open-vocabulary-detector`
