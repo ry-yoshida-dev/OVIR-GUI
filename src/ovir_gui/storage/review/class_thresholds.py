@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
-from file_handler import JsonFields
+from file_handler import JsonFieldReader
 
 from ...data_types import JsonValue
 from ...results import RecognitionTask
@@ -86,15 +86,18 @@ class ClassThresholdStore:
 
     @staticmethod
     def _thresholds_of(content: dict[str, JsonValue]) -> ClassThresholds:
-        class_minimums: dict[str, JsonValue] = JsonFields.object_of(content.get("classes", {}), "classes")
-        prompt_minimums: dict[str, JsonValue] = JsonFields.object_of(content.get("prompts", {}), "prompts")
+        class_minimums: dict[str, JsonValue] = JsonFieldReader.object_of(content.get("classes", {}), "classes")
+        prompt_minimums: dict[str, JsonValue] = JsonFieldReader.object_of(content.get("prompts", {}), "prompts")
         return ClassThresholds(
-            JsonFields.number_of(content.get("default", 0.0), "default"),
-            {class_name: JsonFields.number_of(minimum, class_name) for class_name, minimum in class_minimums.items()},
+            JsonFieldReader.number_of(content.get("default", 0.0), "default"),
+            {
+                class_name: JsonFieldReader.number_of(minimum, class_name)
+                for class_name, minimum in class_minimums.items()
+            },
             {
                 class_name: {
-                    prompt: JsonFields.number_of(minimum, prompt)
-                    for prompt, minimum in JsonFields.object_of(by_prompt, class_name).items()
+                    prompt: JsonFieldReader.number_of(minimum, prompt)
+                    for prompt, minimum in JsonFieldReader.object_of(by_prompt, class_name).items()
                 }
                 for class_name, by_prompt in prompt_minimums.items()
             },

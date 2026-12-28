@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import ClassVar
 
-from file_handler import JsonFields
+from file_handler import JsonFieldReader
 
 from ..data_types import JsonValue
 from .files.lenient_json import LenientJsonFile
@@ -42,8 +42,8 @@ class TextTemplateStore:
         if content is None or self.KEY not in content:
             return None
         try:
-            listed: list[JsonValue] = JsonFields.list_of(content[self.KEY], self.KEY)
-            return tuple(JsonFields.string_of(template, "template") for template in listed)
+            listed: list[JsonValue] = JsonFieldReader.list_of(content[self.KEY], self.KEY)
+            return tuple(JsonFieldReader.string_of(template, "template") for template in listed)
         except TypeError:
             return None
 

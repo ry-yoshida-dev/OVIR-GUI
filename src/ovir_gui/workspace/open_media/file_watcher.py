@@ -14,7 +14,7 @@ from .file_readings import FileReadings
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
 
-class OpenFileWatch:
+class OpenFileWatcher:
     """
     Notices open files that are replaced on disk, whose results no longer apply.
 
@@ -32,7 +32,7 @@ class OpenFileWatch:
         on_changed: Callable[[frozenset[Path]], None],
     ) -> None:
         """
-        Prepare the watch; nothing is read before ``start``.
+        Prepare the watcher; nothing is read before ``start``.
 
         Parameters
         ----------

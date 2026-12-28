@@ -1,21 +1,25 @@
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
 import pytest
+from license_kit import License
+from model_downloader import WeightsSettings
 from open_vocabulary_segmentation import (
+    DetectionThresholds,
     ImageExemplars,
-    ImageSize,
     OpenVocabularySegmenter,
     Prompt,
     PromptKind,
     SegmentationResult,
-    SegmentationThresholds,
     SegmenterBackend,
+    SegmenterLoader,
     SegmenterSettings,
 )
 from PIL import Image
 
+from ovir_gui.data_types import ImageSize
 from ovir_gui.inference import ModelRegistry, PresetCatalog, RecognitionModel, SegmentationModel
 from ovir_gui.inference.models.segmentation.recognizer import SegmentationRecognizer
 from ovir_gui.media import FrameKey, KeyedPicture
@@ -33,6 +37,7 @@ from ovir_gui.results import RecognitionTask
 IMAGE_SIDE = 32
 
 
+@dataclass(eq=False)
 class RecordingSegmenter(OpenVocabularySegmenter):
     """
     SAM 3 stand-in recording the classes and exemplars of every mini-batch, finding nothing.
@@ -40,9 +45,7 @@ class RecordingSegmenter(OpenVocabularySegmenter):
 
     BACKENDS: ClassVar[frozenset[SegmenterBackend]] = frozenset({SegmenterBackend.SAM3})
 
-    def __init__(self, settings: SegmenterSettings) -> None:
-        super().__init__(settings)
-        self.calls: list[tuple[tuple[str, ...], list[ImageExemplars | None]]] = []
+    calls: list[tuple[tuple[str, ...], list[ImageExemplars | None]]] = field(default_factory=list)
 
     @property
     def supported_prompt_kinds(self) -> frozenset[PromptKind]:
@@ -78,15 +81,16 @@ class TestSegmenterExemplars:
         segmenter: RecordingSegmenter = RecordingSegmenter(
             SegmenterSettings(
                 backend=SegmenterBackend.SAM3,
-                weights_path="facebook/sam3",
-                thresholds=SegmentationThresholds(confidence_threshold=0.5, nms_iou_threshold=None),
-            )
+                weights=WeightsSettings(name="facebook/sam3"),
+                thresholds=DetectionThresholds(confidence_threshold=0.5, nms_iou_threshold=None),
+            ),
+            License.MIT,
         )
 
-        def build(settings: SegmenterSettings) -> OpenVocabularySegmenter:
+        def load(settings: SegmenterSettings) -> OpenVocabularySegmenter:
             return segmenter
 
-        monkeypatch.setattr(SegmenterSettings, "build", build)
+        monkeypatch.setattr(SegmenterLoader, "load", load)
         return segmenter
 
     def test_pictures_are_grouped_by_their_exemplar_classes(

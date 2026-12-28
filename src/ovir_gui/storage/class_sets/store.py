@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar
 
-from file_handler import AtomicFile, FileName
+from file_handler import AtomicFile, FileNameSanitizer
 from PIL import Image
 
 from .archive import ClassSetArchive
@@ -62,7 +62,9 @@ class ClassSetStore:
                 (
                     path.stem
                     for path in self.class_set_directory.iterdir()
-                    if path.is_file() and ClassSetArchive.is_archive_path(path) and FileName.is_plain(path.stem)
+                    if path.is_file()
+                    and ClassSetArchive.is_archive_path(path)
+                    and FileNameSanitizer.is_plain(path.stem)
                 ),
                 key=str.casefold,
             )
@@ -282,7 +284,7 @@ class ClassSetStore:
         stripped_name: str = name.strip()
         if not stripped_name:
             raise ValueError("Class set name must not be blank.")
-        if not FileName.is_plain(stripped_name):
+        if not FileNameSanitizer.is_plain(stripped_name):
             raise ValueError(f"Class set name must be a plain file name without a leading dot: {stripped_name!r}")
         path: Path = self.class_set_directory / f"{stripped_name}{ClassSetArchive.SUFFIX}"
         if not path.is_file() and self.class_set_directory.is_dir():

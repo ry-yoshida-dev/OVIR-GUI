@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import ClassVar
 
-from file_handler import FileName
+from file_handler import FileNameSanitizer
 
 from ...results import PixelBox
 from ..choices.crop import CropOptions
@@ -82,7 +82,7 @@ class CroppedObjectWriter:
                 region: PixelBox | None = self._crop_options.pixel_region(instance.box, picture.width, picture.height)
                 if region is None:
                     continue
-                folder: Path = crop_directory / FileName.cleaned(instance.class_name)
+                folder: Path = crop_directory / FileNameSanitizer.cleaned(instance.class_name)
                 suffix: str = self._crop_options.image_format.suffix
                 target: Path = pictures.targets.claim(folder / f"{name}_{index + 1:03d}{suffix}")
                 with pictures.targets.writing(target) as partial:

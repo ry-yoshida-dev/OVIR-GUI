@@ -5,7 +5,7 @@ from ..results import RecognitionTask
 from ..vocabulary import ClassListFile
 from .class_sets.archive import ClassSetArchive
 from .class_sets.classes import ClassSet
-from .files.unreadable_name import UnreadableName
+from .files.unreadable_file_namer import UnreadableFileNamer
 
 
 class ClassListStore:
@@ -80,7 +80,7 @@ class ClassListStore:
         """
         archive_path: Path = self._path_of(task, ClassSetArchive.SUFFIX)
         path: Path = archive_path if archive_path.is_file() else self._path_of(task, self.LIST_SUFFIX)
-        return path.rename(UnreadableName.of(path))
+        return path.rename(UnreadableFileNamer.of(path))
 
     def save(self, task: RecognitionTask, class_set: ClassSet) -> None:
         """

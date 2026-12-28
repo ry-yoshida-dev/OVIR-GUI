@@ -8,6 +8,7 @@ Classification with `open_vocabulary_classification`: `ClassificationModel` hold
 
 | Component | Description |
 | --- | --- |
+| [image_pooling.py](./image_pooling.py) | `ImagePooling` names how the image embedding is pooled in profiles and sessions, offers the poolings of a classifier family and applies one to the encoder settings. |
 | [model_overrides.py](./model_overrides.py) | `ClassificationOverrides` holds the values of a preset changed in the model settings: pooling, tiling, text templates, aggregation and batch size. |
 | [prompt_builder.py](./prompt_builder.py) | `ClassifierPromptBuilder` turns the phrases and visual examples of every class of a `LabeledPrompt` into the `open_vocabulary_classification` prompt, which fills them into the text templates. |
 | [query_layout.py](./query_layout.py) | `ClassifierQueryLayout` holds the library prompt of a classifier with the prompt label of every query, and names the text vectors of the library as the `LogitLayout` of the results. |

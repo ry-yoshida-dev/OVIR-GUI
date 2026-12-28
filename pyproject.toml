@@ -31,22 +31,25 @@ dependencies = [
     "huggingface-hub>=2.4,<2.5",
     "httpx2",
     "dataclass-initializer>=0.2.0",
-    "geometry>=0.3.1",
-    "image-size>=0.1.0",
+    "geometry>=0.4.0",
+    "image-encoding>=0.2.0",
+    "image-tools>=0.1.1",
+    "inference-engine>=0.5.0",
+    "model-downloader>=0.5.0",
     "classification-format>=0.0.1",
     "object-detection-format>=0.0.1",
     "segmentation-format>=0.0.1",
-    "video-handler>=0.1.0",
+    "video-handler>=0.2.0",
     "time-series-iterator>=0.0.1",
-    "open-vocabulary-classification>=0.1.0",
-    "open-vocabulary-detector>=0.1.0",
+    "open-vocabulary-classification>=0.2.0",
+    "open-vocabulary-detector>=0.2.0",
     # EdgeTAM presets are listed with the others, so the timm their backbone needs is installed with them.
-    "open-vocabulary-segmentation[edgetam]>=0.1.0",
+    "open-vocabulary-segmentation[edgetam]>=0.2.0",
     "edit-history>=0.0.1",
-    "file-handler>=0.3.1",
-    "ffmpeg-installer>=0.0.1",
+    "file-handler>=0.4.0",
+    "ffmpeg-installer>=0.1.0",
     "array-type>=0.1.0",
-    "web-auth-server>=0.2.0",
+    "web-auth-server>=0.3.0",
 ]
 
 [project.scripts]
@@ -59,7 +62,7 @@ Homepage = "https://github.com/ry-yoshida-dev/OVIR-GUI"
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "httpx", "mypy", "basedpyright", "ruff"]
 ultralytics = [
-    "open-vocabulary-detector[ultralytics]>=0.1.0",
+    "open-vocabulary-detector[ultralytics]>=0.2.0",
     # The CLIP that open-vocabulary-detector[ultralytics] installs from GitHub; uv takes such URLs from direct
     # requirements only.
     "clip @ git+https://github.com/ultralytics/CLIP.git",
@@ -106,7 +109,7 @@ known-first-party = ["ovir_gui"]
 [tool.uv]
 exclude-newer = "7 days"
 # The package index of the own packages records no upload times.
-exclude-newer-package = {array-type = false, array-utility = false, cartesian-axis-3d = false, classification-format = false, color = false, dataclass-initializer = false, dictconfig-handler = false, edit-history = false, ffmpeg-installer = false, file-downloader = false, file-handler = false, geometry = false, handedness-rotation = false, hugging-face-account = false, id-manager = false, image-container = false, image-drawing = false, image-encoding = false, image-size = false, inference-engine = false, license-kit = false, model-downloader = false, object-detection-format = false, open-vocabulary-classification = false, open-vocabulary-detector = false, open-vocabulary-segmentation = false, parameter-validator = false, progress-bar = false, rotation = false, segmentation-format = false, time-series-iterator = false, torch-modules = false, units = false, video-handler = false, web-auth-server = false}
+exclude-newer-package = {array-type = false, array-utility = false, cartesian-axis-3d = false, classification-format = false, color = false, dataclass-initializer = false, dictconfig-handler = false, edit-history = false, ffmpeg-installer = false, file-downloader = false, file-handler = false, geometry = false, handedness-rotation = false, hugging-face-account = false, id-manager = false, image-container = false, image-drawing = false, image-encoding = false, image-tools = false, inference-engine = false, license-kit = false, model-downloader = false, model-loader = false, object-detection-format = false, open-vocabulary-classification = false, open-vocabulary-detector = false, open-vocabulary-segmentation = false, parameter-validator = false, progress-bar = false, rotation = false, segmentation-format = false, time-series-iterator = false, torch-modules = false, units = false, video-handler = false, web-auth-server = false}
 
 # On Linux, torch and torchcodec come from the PyTorch CUDA 13.2 index, so torchcodec can use the GPU and the two
 # builds always match. Elsewhere they come from PyPI.
@@ -132,7 +135,10 @@ edit-history = { index = "ry-yoshida-dev" }
 ffmpeg-installer = { index = "ry-yoshida-dev" }
 file-handler = { index = "ry-yoshida-dev" }
 geometry = { index = "ry-yoshida-dev" }
-image-size = { index = "ry-yoshida-dev" }
+image-encoding = { index = "ry-yoshida-dev" }
+image-tools = { index = "ry-yoshida-dev" }
+inference-engine = { index = "ry-yoshida-dev" }
+model-downloader = { index = "ry-yoshida-dev" }
 object-detection-format = { index = "ry-yoshida-dev" }
 open-vocabulary-classification = { index = "ry-yoshida-dev" }
 open-vocabulary-detector = { index = "ry-yoshida-dev" }

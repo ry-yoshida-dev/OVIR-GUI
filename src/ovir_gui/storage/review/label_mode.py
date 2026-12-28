@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import ClassVar
 
-from file_handler import JsonFields
+from file_handler import JsonFieldReader
 
 from ...data_types import JsonValue
 from ...results import LabelMode
@@ -43,7 +43,7 @@ class LabelModeStore:
         if content is None or self.KEY not in content:
             return None
         try:
-            return LabelMode(JsonFields.string_of(content[self.KEY], self.KEY))
+            return LabelMode(JsonFieldReader.string_of(content[self.KEY], self.KEY))
         except (TypeError, ValueError):
             return None
 

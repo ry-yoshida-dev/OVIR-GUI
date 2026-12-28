@@ -4,9 +4,9 @@ from pathlib import Path
 from typing import ClassVar
 
 
-class AbandonedPartials:
+class AbandonedPartialRemover:
     """
-    Partial files whose writing was cut off, such as by a crash, so that nothing removed them.
+    Deletes partial files whose writing was cut off, such as by a crash, so that nothing removed them.
 
     The server may already be writing new ones, so a file counts as abandoned only once it has not been written to for
     ``ABANDONED_SECONDS``.

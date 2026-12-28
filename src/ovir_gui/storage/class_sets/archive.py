@@ -5,7 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import ClassVar
 
-from file_handler import AtomicFile, JsonFields
+from file_handler import AtomicFile, JsonFieldReader
 from PIL import Image
 
 from ...data_types import JsonValue
@@ -144,8 +144,8 @@ class ClassSetArchive:
         """
 
         def image_from(archive: zipfile.ZipFile, manifest: dict[str, JsonValue]) -> Image.Image:
-            for value in JsonFields.list_of(manifest.get("reference_images"), "reference_images"):
-                entry: dict[str, JsonValue] = JsonFields.object_of(value, "reference image")
+            for value in JsonFieldReader.list_of(manifest.get("reference_images"), "reference_images"):
+                entry: dict[str, JsonValue] = JsonFieldReader.object_of(value, "reference image")
                 if entry.get("digest") == digest:
                     return self._read_image(archive, entry).pixels
             raise ValueError(f"{self._path.name} holds no reference image with the digest {digest}.")
@@ -161,30 +161,32 @@ class ClassSetArchive:
 
     def _summary_from(self, archive: zipfile.ZipFile, manifest: dict[str, JsonValue]) -> ClassSetSummary:
         classes: tuple[ClassDefinition, ...] = tuple(
-            self._class_of(JsonFields.object_of(entry, "class"))
-            for entry in JsonFields.list_of(manifest.get("classes"), "classes")
+            self._class_of(JsonFieldReader.object_of(entry, "class"))
+            for entry in JsonFieldReader.list_of(manifest.get("classes"), "classes")
         )
         return ClassSetSummary(
             class_names=tuple(definition.name for definition in classes),
             phrase_count=sum(len(definition.text_queries) for definition in classes),
-            reference_image_count=len(JsonFields.list_of(manifest.get("reference_images"), "reference_images")),
+            reference_image_count=len(JsonFieldReader.list_of(manifest.get("reference_images"), "reference_images")),
         )
 
     def _class_set_from(self, archive: zipfile.ZipFile, manifest: dict[str, JsonValue]) -> ClassSet:
         reference_images: list[ReferenceImage] = []
         reference_pixels: dict[ReferenceImage, Image.Image] = {}
-        for entry in JsonFields.list_of(manifest.get("reference_images"), "reference_images"):
-            stored: StoredReferenceImage = self._read_image(archive, JsonFields.object_of(entry, "reference image"))
+        for entry in JsonFieldReader.list_of(manifest.get("reference_images"), "reference_images"):
+            stored: StoredReferenceImage = self._read_image(
+                archive, JsonFieldReader.object_of(entry, "reference image")
+            )
             reference_images.append(stored.reference_image)
             reference_pixels[stored.reference_image] = stored.pixels
         return ClassSet(
             classes=tuple(
-                self._class_of(JsonFields.object_of(entry, "class"))
-                for entry in JsonFields.list_of(manifest.get("classes"), "classes")
+                self._class_of(JsonFieldReader.object_of(entry, "class"))
+                for entry in JsonFieldReader.list_of(manifest.get("classes"), "classes")
             ),
             reference_boxes=tuple(
-                self._box_of(JsonFields.object_of(entry, "reference box"), reference_images)
-                for entry in JsonFields.list_of(manifest.get("reference_boxes"), "reference_boxes")
+                self._box_of(JsonFieldReader.object_of(entry, "reference box"), reference_images)
+                for entry in JsonFieldReader.list_of(manifest.get("reference_boxes"), "reference_boxes")
             ),
             reference_pixels=reference_pixels,
         )
@@ -251,11 +253,11 @@ class ClassSetArchive:
 
     def _read_image(self, archive: zipfile.ZipFile, entry: dict[str, JsonValue]) -> StoredReferenceImage:
         reference_image: ReferenceImage = ReferenceImage(
-            name=JsonFields.string_of(entry.get("name"), "reference image name"),
-            digest=JsonFields.string_of(entry.get("digest"), "reference image digest"),
+            name=JsonFieldReader.string_of(entry.get("name"), "reference image name"),
+            digest=JsonFieldReader.string_of(entry.get("digest"), "reference image digest"),
         )
         with Image.open(
-            io.BytesIO(archive.read(JsonFields.string_of(entry.get("file"), "reference image file")))
+            io.BytesIO(archive.read(JsonFieldReader.string_of(entry.get("file"), "reference image file")))
         ) as source:
             pixels: Image.Image = source.convert("RGB")
         if ReferenceImage.digest_of(pixels) != reference_image.digest:
@@ -264,9 +266,10 @@ class ClassSetArchive:
 
     def _class_of(self, entry: dict[str, JsonValue]) -> ClassDefinition:
         return ClassDefinition(
-            name=JsonFields.string_of(entry.get("name"), "class name"),
+            name=JsonFieldReader.string_of(entry.get("name"), "class name"),
             text_queries=tuple(
-                JsonFields.string_of(phrase, "phrase") for phrase in JsonFields.list_of(entry.get("phrases"), "phrases")
+                JsonFieldReader.string_of(phrase, "phrase")
+                for phrase in JsonFieldReader.list_of(entry.get("phrases"), "phrases")
             ),
         )
 
@@ -278,10 +281,10 @@ class ClassSetArchive:
             or not (0 <= image_index < len(reference_images))
         ):
             raise ValueError(f"Reference box image must index reference_images. got {image_index!r}")
-        left, top, right, bottom = JsonFields.numbers_of(entry.get("xyxy"), "reference box xyxy", 4)
+        left, top, right, bottom = JsonFieldReader.numbers_of(entry.get("xyxy"), "reference box xyxy", 4)
         return ReferenceBox(
             reference_image=reference_images[image_index],
-            class_name=JsonFields.string_of(entry.get("class_name"), "reference box class_name"),
+            class_name=JsonFieldReader.string_of(entry.get("class_name"), "reference box class_name"),
             left=left,
             top=top,
             right=right,

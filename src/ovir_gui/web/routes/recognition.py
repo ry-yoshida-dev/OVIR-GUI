@@ -2,6 +2,7 @@ import asyncio
 from pathlib import Path
 from typing import ClassVar
 
+from dataclass_initializer import DataclassInitializer
 from fastapi import APIRouter, Response
 from open_vocabulary_classification import AggregationStep, PromptAggregation
 
@@ -134,8 +135,10 @@ class RecognitionRoutes:
                     text_templates=None if body.text_templates is None else tuple(body.text_templates),
                     aggregation=None
                     if body.aggregation is None
-                    else PromptAggregation.of(
-                        [AggregationStep.from_mapping(step.model_dump()) for step in body.aggregation]
+                    else PromptAggregation(
+                        tuple(
+                            DataclassInitializer.build(AggregationStep, step.model_dump()) for step in body.aggregation
+                        )
                     ),
                     batch_size=body.batch_size,
                     picture_long_side_limit=body.picture_long_side_limit,

@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
-from file_handler import JsonFields
+from file_handler import JsonFieldReader
 
 from ...data_types import JsonValue
 from ...results import RecognitionTask
@@ -62,11 +62,16 @@ class DuplicateSuppressionStore:
 
     @staticmethod
     def _suppression_of(content: dict[str, JsonValue]) -> DuplicateSuppression:
-        class_overlaps: dict[str, JsonValue] = JsonFields.object_of(content.get("classes", {}), "classes")
+        class_overlaps: dict[str, JsonValue] = JsonFieldReader.object_of(content.get("classes", {}), "classes")
         return DuplicateSuppression(
-            JsonFields.boolean_of(content.get("enabled", False), "enabled"),
-            JsonFields.number_of(content.get("overlap", DuplicateSuppression.DEFAULT_OVERLAP_THRESHOLD), "overlap"),
-            {class_name: JsonFields.number_of(overlap, class_name) for class_name, overlap in class_overlaps.items()},
+            JsonFieldReader.boolean_of(content.get("enabled", False), "enabled"),
+            JsonFieldReader.number_of(
+                content.get("overlap", DuplicateSuppression.DEFAULT_OVERLAP_THRESHOLD), "overlap"
+            ),
+            {
+                class_name: JsonFieldReader.number_of(overlap, class_name)
+                for class_name, overlap in class_overlaps.items()
+            },
         )
 
     @staticmethod

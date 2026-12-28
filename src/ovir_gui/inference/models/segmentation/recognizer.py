@@ -10,6 +10,7 @@ from open_vocabulary_segmentation import (
     Prompt,
     PromptableSegmenter,
     SegmentationResult,
+    SegmenterLoader,
 )
 from open_vocabulary_segmentation.backends.box_prompted import BoxPromptedSegmenter
 
@@ -18,8 +19,8 @@ from ....media import KeyedPicture
 from ....prompting import ExemplarBox, FramePrompt, LabeledPrompt, PromptClass
 from ....results import FrameResult
 from ...recognition_parts.detector_prompt_builder import DetectorPromptBuilder
-from ...recognition_parts.marked_objects import MarkedObjects
-from ...recognition_parts.mask_instances import MaskInstances
+from ...recognition_parts.marked_object_recognizer import MarkedObjectRecognizer
+from ...recognition_parts.mask_instance_collector import MaskInstanceCollector
 from ..promptable_segmentation.recognition_model import PromptableSegmentationModel
 from ..promptable_segmentation.recognizer import PromptableSegmentationRecognizer
 from ..recognizer import Recognizer
@@ -49,9 +50,9 @@ class SegmentationRecognizer(Recognizer[SegmentationModel]):
             Settings to load.
         """
         super().__init__(model, SegmentationModel)
-        self._segmenter: OpenVocabularySegmenter = model.settings.build()
+        self._segmenter: OpenVocabularySegmenter = SegmenterLoader.load(model.settings)
         self._prompts: DetectorPromptBuilder = DetectorPromptBuilder()
-        self._marked_objects: MarkedObjects[PromptableSegmentationModel] = MarkedObjects(
+        self._marked_object_recognizer: MarkedObjectRecognizer[PromptableSegmentationModel] = MarkedObjectRecognizer(
             model.mark_model, self._load_mark_recognizer
         )
 
@@ -61,7 +62,7 @@ class SegmentationRecognizer(Recognizer[SegmentationModel]):
         if isinstance(self._segmenter, BoxPromptedSegmenter) and box_detector_settings is not None:
             self._segmenter.box_detector.settings = box_detector_settings
             self._segmenter.mask_segmenter.settings = self._model.settings.promptable_settings()
-        self._marked_objects.adopt(self._model.mark_model)
+        self._marked_object_recognizer.adopt(self._model.mark_model)
 
     def recognize(self, pictures: Sequence[KeyedPicture], prompt: LabeledPrompt) -> list[FrameResult]:
         """Segment the instances of the prompt and the marked objects on some pictures."""
@@ -73,7 +74,7 @@ class SegmentationRecognizer(Recognizer[SegmentationModel]):
             group: list[KeyedPicture] = [pictures[index] for index in indices]
             results.update(zip(indices, self._segment_group(group, prompt.restricted_to(class_names)), strict=True))
         return [
-            self._marked_objects.added_to(results[index], picture, prompt)
+            self._marked_object_recognizer.added_to(results[index], picture, prompt)
             if prompt.frame_prompt_of(picture.frame_key).marks
             else results[index]
             for index, picture in enumerate(pictures)
@@ -96,7 +97,7 @@ class SegmentationRecognizer(Recognizer[SegmentationModel]):
 
     def _segment_group(self, pictures: Sequence[KeyedPicture], prompt: LabeledPrompt) -> list[FrameResult]:
         if not prompt.classes:
-            return [MaskInstances(ImageSize.from_image(picture.image)).result() for picture in pictures]
+            return [MaskInstanceCollector(ImageSize.from_image(picture.image)).result() for picture in pictures]
         library_prompt: Prompt = self._prompts.build(prompt)
         exemplars: list[ImageExemplars | None] | None = (
             [self._exemplars_of(prompt, prompt.frame_prompt_of(picture.frame_key)) for picture in pictures]
@@ -142,7 +143,7 @@ class SegmentationRecognizer(Recognizer[SegmentationModel]):
 
     @staticmethod
     def _convert(result: SegmentationResult, prompt_labels: tuple[str, ...]) -> FrameResult:
-        instances: MaskInstances = MaskInstances(result.image_size)
+        collector: MaskInstanceCollector = MaskInstanceCollector(result.image_size)
         class_ids: list[int] = [int(class_id) for class_id in result.class_ids]
         query_ids: list[int] = [int(query_id) for query_id in result.query_ids]
         for mask, class_id, query_id, confidence in zip(
@@ -152,5 +153,5 @@ class SegmentationRecognizer(Recognizer[SegmentationModel]):
             result.confidences.tolist(),
             strict=True,
         ):
-            instances.add(mask, result.class_names[class_id], prompt_labels[query_id], confidence)
-        return instances.result()
+            collector.add(mask, result.class_names[class_id], prompt_labels[query_id], confidence)
+        return collector.result()

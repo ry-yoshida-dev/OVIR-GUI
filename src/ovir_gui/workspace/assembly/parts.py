@@ -7,9 +7,9 @@ from ..classes.picture_prompt_editor import PicturePromptEditor
 from ..classes.workbench import ClassWorkbench
 from ..exporting.coordinator import ExportCoordinator
 from ..jobs.background_planner import BackgroundPlanner
-from ..jobs.runner import InferenceRunner
+from ..jobs.coordinator import InferenceCoordinator
 from ..messages.status_notifier import StatusNotifier
-from ..open_media.file_watch import OpenFileWatch
+from ..open_media.file_watcher import OpenFileWatcher
 from ..open_media.media_list import MediaList
 from ..playback.preparer import PlaybackPreparer
 from ..recognition.model_choice import ModelChoice
@@ -19,7 +19,7 @@ from ..result_read_model import ResultReadModel
 from ..review.profiles import ResultProfiles
 from ..review.settings import ReviewSettings
 from ..saved_results import SavedResults
-from ..scheduling.deferred_save import DeferredSave
+from ..scheduling.deferred_saver import DeferredSaver
 from ..session_mapper import SessionMapper
 from ..working_state import WorkingState
 
@@ -39,12 +39,12 @@ class WorkspaceParts:
         Task and the choices of each task.
     library : ResultLibrary
         Stored results.
-    results_save : DeferredSave[ResultsSnapshot]
-        Save of the results.
+    results_saver : DeferredSaver[ResultsSnapshot]
+        Saver of the results.
     saved_results : SavedResults
         Saved results of the media files, read as the files are opened.
-    class_saves : dict[RecognitionTask, DeferredSave[ClassSet]]
-        Save of the classes of each task with their reference images.
+    class_savers : dict[RecognitionTask, DeferredSaver[ClassSet]]
+        Saver of the classes of each task with their reference images.
     review : ReviewSettings
         Criteria findings must pass.
     text_templates : TextTemplateLibrary
@@ -65,11 +65,11 @@ class WorkspaceParts:
         Exports of the results.
     profiles : ResultProfiles
         Shown and compared profiles.
-    jobs : InferenceRunner
+    jobs : InferenceCoordinator
         Recognition jobs.
     media_list : MediaList
         Opening and closing of media.
-    file_watch : OpenFileWatch
+    file_watcher : OpenFileWatcher
         Notices open files replaced on disk.
     picture_prompts : PicturePromptEditor
         Editing of the drawings.
@@ -79,9 +79,9 @@ class WorkspaceParts:
     working: WorkingState
     settings: RecognitionSettings
     library: ResultLibrary
-    results_save: DeferredSave[ResultsSnapshot]
+    results_saver: DeferredSaver[ResultsSnapshot]
     saved_results: SavedResults
-    class_saves: dict[RecognitionTask, DeferredSave[ClassSet]]
+    class_savers: dict[RecognitionTask, DeferredSaver[ClassSet]]
     review: ReviewSettings
     text_templates: TextTemplateLibrary
     workbench: ClassWorkbench
@@ -92,7 +92,7 @@ class WorkspaceParts:
     session: SessionMapper
     exports: ExportCoordinator
     profiles: ResultProfiles
-    jobs: InferenceRunner
+    jobs: InferenceCoordinator
     media_list: MediaList
-    file_watch: OpenFileWatch
+    file_watcher: OpenFileWatcher
     picture_prompts: PicturePromptEditor

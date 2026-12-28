@@ -8,7 +8,7 @@ from ..storage import RestoredMedia, ResultsSnapshot, ResultsStore, SetAsidePart
 from ..wording import CountedNoun
 from .messages.status_notifier import StatusNotifier
 from .messages.topic import WorkspaceTopic
-from .scheduling.deferred_save import DeferredSave
+from .scheduling.deferred_saver import DeferredSaver
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ class SavedResults:
         self,
         store: ResultsStore,
         library: ResultLibrary,
-        results_save: DeferredSave[ResultsSnapshot],
+        results_saver: DeferredSaver[ResultsSnapshot],
         notifier: StatusNotifier,
     ) -> None:
         """
@@ -38,14 +38,14 @@ class SavedResults:
             Saved results.
         library : ResultLibrary
             Live results of every profile.
-        results_save : DeferredSave[ResultsSnapshot]
+        results_saver : DeferredSaver[ResultsSnapshot]
             Writes the results once some were forgotten.
         notifier : StatusNotifier
             Views told about damaged results.
         """
         self._store: ResultsStore = store
         self._library: ResultLibrary = library
-        self._results_save: DeferredSave[ResultsSnapshot] = results_save
+        self._results_saver: DeferredSaver[ResultsSnapshot] = results_saver
         self._notifier: StatusNotifier = notifier
         self._restored_paths: set[Path] = set()
 
@@ -119,7 +119,7 @@ class SavedResults:
                 + f"{', '.join(sorted({parts.directory.name for parts in replaced_parts}))}.",
                 is_warning=True,
             )
-        self._results_save.schedule()
+        self._results_saver.schedule()
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
 
     def _add(self, restored: RestoredMedia, paths: Collection[Path]) -> None:
@@ -150,7 +150,7 @@ class SavedResults:
             for path in paths:
                 is_changed = self._library.catalog_of(profile).remove_media(path) or is_changed
         self._store.forget_media(paths)
-        self._results_save.schedule()
+        self._results_saver.schedule()
         return is_changed
 
     def forget_profiles(self, profiles: Collection[ModelProfile]) -> None:
@@ -165,7 +165,7 @@ class SavedResults:
         for profile in profiles:
             self._library.remove(profile)
         self._store.forget_profiles(profiles)
-        self._results_save.schedule()
+        self._results_saver.schedule()
 
     def _report_damaged(self, damaged: SetAsideParts) -> None:
         count: int = len(damaged.part_paths)

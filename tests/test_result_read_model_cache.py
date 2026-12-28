@@ -32,7 +32,7 @@ from ovir_gui.workspace import (
     WorkingState,
     WorkspaceStores,
 )
-from ovir_gui.workspace.counting.finding_tally import FindingTally
+from ovir_gui.workspace.counting.finding_counter import FindingCounter
 
 
 class TestResultReadModelCache:
@@ -92,7 +92,7 @@ class TestResultReadModelCache:
 
     @pytest.mark.parametrize("seed", range(4))
     def test_counting_ahead_gives_the_same_counts(self, seed: int, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(FindingTally, "PROMPT_COUNT_LIMIT", 0)
+        monkeypatch.setattr(FindingCounter, "PROMPT_COUNT_LIMIT", 0)
         random: Random = Random(seed)
         counted_count: int = 0
         late: Callable[[], None] | None = None

@@ -1,8 +1,10 @@
 import copy
 from abc import ABC, abstractmethod
 from collections.abc import Callable
+from dataclasses import replace
 from typing import TYPE_CHECKING, ClassVar, Self
 
+from inference_engine import Device, Precision, RuntimeSettings
 from omegaconf import DictConfig
 from open_vocabulary_classification import PromptAggregation, ScoreActivation
 
@@ -19,6 +21,7 @@ from ..presets.model import ModelPreset
 from ..presets.selection import ModelSelection
 from ..profiles.model import ModelProfile
 from ..profiles.option import ProfileOption
+from ..weights.declared import DeclaredWeights
 from .model_overrides import ModelOverrides
 
 if TYPE_CHECKING:
@@ -159,7 +162,7 @@ class RecognitionModel(ABC):
     @property
     @abstractmethod
     def _engine_settings(self) -> EngineSettings:
-        """Library settings holding the checkpoint, device and precision."""
+        """Library settings holding the checkpoint and how it runs."""
 
     @property
     def weights_path(self) -> str:
@@ -169,9 +172,9 @@ class RecognitionModel(ABC):
         Returns
         -------
         str
-            Hub id or local path.
+            Hub id, or the file name of an Ultralytics checkpoint.
         """
-        return self._engine_settings.weights_path
+        return DeclaredWeights.path_of(self._engine_settings.weights)
 
     @property
     def downloaded_weights_paths(self) -> tuple[str, ...]:
@@ -195,7 +198,7 @@ class RecognitionModel(ABC):
         ComputeDevice
             Requested device.
         """
-        return ComputeDevice(self._engine_settings.device.value)
+        return ComputeDevice(self._engine_settings.execution.device.value)
 
     @property
     def precision(self) -> ComputePrecision:
@@ -207,7 +210,7 @@ class RecognitionModel(ABC):
         ComputePrecision
             Requested precision.
         """
-        return ComputePrecision(self._engine_settings.precision.value)
+        return ComputePrecision(self._engine_settings.execution.precision.value)
 
     @property
     def supported_precisions(self) -> tuple[ComputePrecision, ...]:
@@ -516,6 +519,36 @@ class RecognitionModel(ABC):
         if not isinstance(overrides, kind):
             raise TypeError(f"{kind.__name__} are needed. got {type(overrides).__name__}")
         return overrides
+
+    @staticmethod
+    def execution_of(
+        execution: RuntimeSettings, device: ComputeDevice, precision: ComputePrecision, batch_size: int | None = None
+    ) -> RuntimeSettings:
+        """
+        Change what the user can choose of how a library runs a model.
+
+        Parameters
+        ----------
+        execution : RuntimeSettings
+            Execution of the preset.
+        device : ComputeDevice
+            Device to run on.
+        precision : ComputePrecision
+            Floating-point type to run in.
+        batch_size : int | None
+            Images per forward pass; ``None`` keeps the preset's.
+
+        Returns
+        -------
+        RuntimeSettings
+            Copy with the choices applied.
+        """
+        return replace(
+            execution,
+            device=Device(device.value),
+            precision=Precision(precision.value),
+            batch_size=execution.batch_size if batch_size is None else batch_size,
+        )
 
     @abstractmethod
     def customized(self, setup: ModelSetup, box_detector_of: Callable[[str], "DetectionModel"]) -> "RecognitionModel":

@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 
 import numpy as np
-from open_vocabulary_detector import DetectionResult, OpenVocabularyDetector, Prompt
+from open_vocabulary_detector import DetectionResult, DetectorLoader, OpenVocabularyDetector, Prompt
 
 from ....data_types import ImageSize
 from ....media import KeyedPicture
@@ -25,7 +25,7 @@ class DetectionRecognizer(Recognizer[DetectionModel]):
             Settings to load.
         """
         super().__init__(model, DetectionModel)
-        self._detector: OpenVocabularyDetector = model.settings.build()
+        self._detector: OpenVocabularyDetector = DetectorLoader.load(model.settings)
         self._prompts: DetectorPromptBuilder = DetectorPromptBuilder()
 
     def _apply_model(self) -> None:

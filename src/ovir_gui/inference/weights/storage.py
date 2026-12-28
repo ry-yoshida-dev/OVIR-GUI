@@ -10,6 +10,7 @@ from huggingface_hub import CachedRepoInfo, HFCacheInfo, scan_cache_dir, try_to_
 from huggingface_hub.constants import HF_HUB_CACHE
 from pydantic import TypeAdapter, ValidationError
 
+from .declared import DeclaredWeights
 from .hub_snapshot import HubSnapshot
 from .stored import StoredWeights
 
@@ -100,6 +101,8 @@ class WeightsStorage:
         """
         if weights_path.endswith(self.ULTRALYTICS_SUFFIX):
             return self._ultralytics_file_of(weights_path) is not None
+        if DeclaredWeights.is_declared(weights_path):
+            return DeclaredWeights.is_stored(weights_path, self._hub_cache_directory)
         config_file: object = try_to_load_from_cache(
             weights_path, HubSnapshot.CONFIG_NAME, cache_dir=self._hub_cache_directory
         )

@@ -10,6 +10,32 @@ the API.
 ### Changed
 
 - The access token of the printed address is checked by `AccessGuard` of the `web-auth-server` package.
+- Classification, detection and segmentation run on `open-vocabulary-classification`, `open-vocabulary-detector` and
+  `open-vocabulary-segmentation` 0.2.0. The presets, saved data and results are unchanged. These libraries load most
+  checkpoints at one declared revision and check their files, so a checkpoint cached at another revision is downloaded
+  again. Pictures are resized for classification on the device of the model, so scores on a GPU differ slightly.
+- `ovir_gui.data_types.ImageSize` is that of the `image-tools` package, which replaces `image-size`.
+- **Breaking:** classes of `ovir_gui` are named after what they do, and their modules with them. The interface, the options
+  and saved data are unchanged.
+
+  | In `ovir_gui` | Before | After |
+  | ------------- | ------ | ----- |
+  | `batch.output_folder_checker` | `OutputFolderCheck` | `OutputFolderChecker` |
+  | `batch` | `SettingsTransfer` | `SettingsCopier` |
+  | `inference` | `AppleGpuMemoryLimit` | `AppleGpuMemoryLimiter` |
+  | `inference.execution.picture_shrinker` | `PictureShrinking` | `PictureShrinker` |
+  | `inference.model_settings.mark_model_resolver` | `MarkReading` | `MarkModelResolver` |
+  | `inference.recognition_parts.marked_object_recognizer` | `MarkedObjects` | `MarkedObjectRecognizer` |
+  | `inference.recognition_parts.mask_instance_collector` | `MaskInstances` | `MaskInstanceCollector` |
+  | `media` | `BrightnessScaling` | `BrightnessScaler` |
+  | `media` | `PictureReadAhead` | `PicturePrefetcher` |
+  | `storage.files.abandoned_partial_remover` | `AbandonedPartials` | `AbandonedPartialRemover` |
+  | `storage.files.unreadable_file_namer` | `UnreadableName` | `UnreadableFileNamer` |
+  | `storage.results.capturer` | `ResultsCapture` | `ResultsCapturer` |
+  | `workspace` | `DeferredSave` | `DeferredSaver` |
+  | `workspace` | `InferenceRunner` | `InferenceCoordinator` |
+  | `workspace.counting.finding_counter` | `FindingTally` | `FindingCounter` |
+  | `workspace.open_media.file_watcher` | `OpenFileWatch` | `OpenFileWatcher` |
 
 ## [0.1.0] - 2026-12-27
 

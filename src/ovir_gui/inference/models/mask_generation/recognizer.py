@@ -1,11 +1,12 @@
 from collections.abc import Sequence
+from dataclasses import replace
 
-from open_vocabulary_segmentation import AutomaticMaskGenerator, MaskGenerationResult
+from open_vocabulary_segmentation import AutomaticMaskGenerator, MaskGenerationResult, MaskGeneratorLoader
 
 from ....media import KeyedPicture
 from ....prompting import LabeledPrompt
 from ....results import FrameResult
-from ...recognition_parts.mask_instances import MaskInstances
+from ...recognition_parts.mask_instance_collector import MaskInstanceCollector
 from ..recognizer import Recognizer
 from .recognition_model import MaskGenerationModel
 
@@ -23,10 +24,10 @@ class MaskGenerationRecognizer(Recognizer[MaskGenerationModel]):
             Settings to load.
         """
         super().__init__(model, MaskGenerationModel)
-        self._generator: AutomaticMaskGenerator = model.settings.build()
+        self._generator: AutomaticMaskGenerator = MaskGeneratorLoader.load(model.settings)
 
     def _apply_model(self) -> None:
-        self._generator.options = self._model.settings.options
+        self._generator = replace(self._generator, options=self._model.settings.options)
 
     def recognize(self, pictures: Sequence[KeyedPicture], prompt: LabeledPrompt) -> list[FrameResult]:
         """Segment every region of some pictures, whatever the prompt."""
@@ -35,12 +36,12 @@ class MaskGenerationRecognizer(Recognizer[MaskGenerationModel]):
 
     @staticmethod
     def _convert(result: MaskGenerationResult) -> FrameResult:
-        instances: MaskInstances = MaskInstances(result.image_size)
+        collector: MaskInstanceCollector = MaskInstanceCollector(result.image_size)
         for region in result.sort_by_score():
-            instances.add(
+            collector.add(
                 region.mask,
                 MaskGenerationModel.REGION_CLASS_NAME,
                 MaskGenerationModel.PROMPT_LABEL,
                 float(region.score),
             )
-        return instances.result()
+        return collector.result()

@@ -38,9 +38,9 @@ from ..workspace import (
 )
 from .calling_thread_scheduler import CallingThreadScheduler
 from .error import BatchError
-from .output_folder_check import OutputFolderCheck
+from .output_folder_checker import OutputFolderChecker
 from .progress_reporter import ProgressReporter
-from .settings_transfer import SettingsTransfer
+from .settings_copier import SettingsCopier
 
 
 class BatchRunner:
@@ -168,7 +168,7 @@ class BatchRunner:
         if not source.is_dir():
             return f"Settings: defaults, as {source} holds no saved settings."
         try:
-            self._unread_classes = SettingsTransfer(WorkspaceStores.in_directory(source), stores).copy()
+            self._unread_classes = SettingsCopier(WorkspaceStores.in_directory(source), stores).copy()
         except OSError as error:
             raise BatchError(f"Cannot copy the settings saved in {source}: {error}") from error
         return f"Settings: saved by the GUI in {source}."
@@ -289,7 +289,7 @@ class BatchRunner:
     def _require_writable_output(self) -> None:
         for directory in self._output_directories.values():
             try:
-                OutputFolderCheck(directory).require_writable()
+                OutputFolderChecker(directory).require_writable()
             except OSError as error:
                 raise BatchError(f"Cannot write to the output folder {directory}: {error}") from error
 

@@ -8,7 +8,7 @@ from typing import ClassVar
 from PIL import Image
 
 from ...data_types import ImageSize
-from ...media import BrightnessScaling, LoadedImage, MediaItem, VideoFrameReader
+from ...media import BrightnessScaler, LoadedImage, MediaItem, VideoFrameReader
 from .image import ImagePreview
 from .key import PreviewKey
 from .latest import LatestPreviews
@@ -94,7 +94,7 @@ class PicturePreviewCache:
             return cached
         with LoadedImage.opened(path) as image, self._large_picture_turn(image.width * image.height):
             size: ImageSize = LoadedImage.upright_size_of(image)
-            is_brightness_adjusted: bool = BrightnessScaling.is_needed_for(image)
+            is_brightness_adjusted: bool = BrightnessScaler.is_needed_for(image)
         info: PictureInfo = PictureInfo(
             version=version, width=size.width, height=size.height, is_brightness_adjusted=is_brightness_adjusted
         )

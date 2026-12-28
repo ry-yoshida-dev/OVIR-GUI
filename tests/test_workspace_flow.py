@@ -22,7 +22,7 @@ from ovir_gui.results import Finding
 from ovir_gui.review import ReviewFilter
 from ovir_gui.web import EmbeddingPolicy, WebApplication
 from ovir_gui.workspace import WorkspaceStores
-from ovir_gui.workspace.counting.finding_tally import FindingTally
+from ovir_gui.workspace.counting.finding_counter import FindingCounter
 
 ACCESS_TOKEN = "test-token"
 FRAME_COUNT = 12
@@ -86,7 +86,7 @@ class TestWorkspaceFlow:
     def test_findings_are_reviewed_away_from_the_event_loop(
         self, client: TestClient, media_directory: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setattr(FindingTally, "PROMPT_COUNT_LIMIT", 0)
+        monkeypatch.setattr(FindingCounter, "PROMPT_COUNT_LIMIT", 0)
         thread_names: list[str] = []
         passing_indices: Callable[[ReviewFilter, Sequence[Finding]], frozenset[int]] = ReviewFilter.passing_indices
 

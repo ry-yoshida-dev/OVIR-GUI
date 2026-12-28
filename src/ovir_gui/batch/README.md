@@ -11,7 +11,7 @@ Batch run of `ovir-gui run`: `BatchRunner` drives a `Workspace` without the web 
 | [calling_thread_scheduler.py](./calling_thread_scheduler.py) | `CallingThreadScheduler` is the `TaskScheduler` running the workspace on the thread waiting for it, with blocking work on a thread pool. |
 | [delayed_call.py](./delayed_call.py) | `DelayedCall` is a callback of the scheduler waiting for its time, which can be cancelled. |
 | [error.py](./error.py) | `BatchError` tells why a run could not recognize or export, worded for the terminal. |
-| [output_folder_check.py](./output_folder_check.py) | `OutputFolderCheck` finds out whether files can be written to a folder, leaving nothing behind. |
+| [output_folder_checker.py](./output_folder_checker.py) | `OutputFolderChecker` finds out whether files can be written to a folder, leaving nothing behind. |
 | [progress_reporter.py](./progress_reporter.py) | `ProgressReporter` prints the status, activity and job progress of the workspace and keeps the errors it reports. |
 | [runner.py](./runner.py) | `BatchRunner` applies the options over the saved settings, opens the media, recognizes every picture and exports them. |
-| [settings_transfer.py](./settings_transfer.py) | `SettingsTransfer` copies the GUI's saved settings, without its open media and results, into the run's data directory. |
+| [settings_copier.py](./settings_copier.py) | `SettingsCopier` copies the GUI's saved settings, without its open media and results, into the run's data directory. |

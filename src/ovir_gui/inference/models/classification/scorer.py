@@ -3,7 +3,7 @@ from dataclasses import replace
 from open_vocabulary_classification import (
     ClassScores,
     EntryLabel,
-    LogitAggregation,
+    LogitAggregator,
     PromptAggregation,
     ScoreActivation,
 )
@@ -34,7 +34,7 @@ class ClassificationScorer:
         """
         self._aggregation: PromptAggregation = aggregation
         self._activation: ScoreActivation = activation
-        self._prepared: dict[LogitLayout, LogitAggregation] = {}
+        self._prepared: dict[LogitLayout, LogitAggregator] = {}
 
     def class_scores(self, logits: ClassifierLogits) -> tuple[ClassScore, ...]:
         """
@@ -50,17 +50,17 @@ class ClassificationScorer:
         tuple[ClassScore, ...]
             Scores in class order.
         """
-        aggregation: LogitAggregation | None = self._prepared.get(logits.layout)
-        if aggregation is None:
-            aggregation = LogitAggregation(
+        aggregator: LogitAggregator | None = self._prepared.get(logits.layout)
+        if aggregator is None:
+            aggregator = LogitAggregator(
                 tuple(
                     EntryLabel(embedding.class_index, embedding.prompt_index, embedding.template)
                     for embedding in logits.layout.embeddings
                 ),
                 self._aggregation,
             )
-            self._prepared[logits.layout] = aggregation
-        return self.labeled_scores(logits.layout, ClassScores.of(aggregation, logits.values, self._activation))
+            self._prepared[logits.layout] = aggregator
+        return self.labeled_scores(logits.layout, aggregator.score(logits.values, self._activation))
 
     @staticmethod
     def labeled_scores(layout: LogitLayout, scores: ClassScores) -> tuple[ClassScore, ...]:

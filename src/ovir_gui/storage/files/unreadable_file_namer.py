@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import ClassVar
 
 
-class UnreadableName:
+class UnreadableFileNamer:
     """Names saved files that could not be loaded, keeping them beside their original name."""
 
     TIME_FORMAT: ClassVar[str] = "%Y%m%d-%H%M%S"

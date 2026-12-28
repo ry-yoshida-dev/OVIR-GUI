@@ -3,7 +3,7 @@ from collections.abc import MutableMapping
 from typing import ClassVar
 
 
-class AppleGpuMemoryLimit:
+class AppleGpuMemoryLimiter:
     """
     Caps the memory PyTorch's MPS backend may take on Apple Silicon, so a batch too large for the GPU fails fast.
 

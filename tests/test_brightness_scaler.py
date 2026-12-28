@@ -7,7 +7,7 @@ from PIL import Image
 from ovir_gui.media import LoadedImage
 
 
-class TestBrightnessScaling:
+class TestBrightnessScaler:
     """
     Grayscale pictures of more than 8 bits per pixel keep their shades, and 8-bit ones are left unchanged.
     """
@@ -36,7 +36,7 @@ class TestBrightnessScaling:
     def test_picture_of_several_blocks_is_scaled_as_a_whole(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setattr("ovir_gui.media.loading.brightness_scaling.BrightnessScaling.BLOCK_PIXEL_COUNT", 4)
+        monkeypatch.setattr("ovir_gui.media.loading.brightness_scaler.BrightnessScaler.BLOCK_PIXEL_COUNT", 4)
         path: Path = tmp_path / "tall.png"
         Image.fromarray((np.arange(256, dtype=np.uint16) * 200).reshape(128, 2)).save(path)
         assert self._shades_of(path) == list(range(256))

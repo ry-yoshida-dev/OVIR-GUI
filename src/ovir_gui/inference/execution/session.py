@@ -13,7 +13,7 @@ from ..model_hub.offline_switch import HubOfflineSwitch
 from ..models.recognition_model import RecognitionModel
 from ..models.recognizer import Recognizer
 from .outcome import RecognitionOutcome
-from .picture_shrinking import PictureShrinking
+from .picture_shrinker import PictureShrinker
 
 
 class RecognizerSession:
@@ -121,15 +121,15 @@ class RecognizerSession:
         results: tuple[FrameResult, ...] | None = None
         memory_error_message: str = ""
         limit: int | None = model.picture_long_side_limit
-        shrinking: PictureShrinking | None = None if limit is None else PictureShrinking(limit)
+        shrinker: PictureShrinker | None = None if limit is None else PictureShrinker(limit)
         try:
             with HubOfflineSwitch.loading_later(self._is_loaded_offline):
-                if shrinking is None:
+                if shrinker is None:
                     results = tuple(recognizer.recognize(pictures, prompt))
                 else:
-                    results = shrinking.enlarged_results(
+                    results = shrinker.enlarged_results(
                         recognizer.recognize(
-                            shrinking.shrunk_pictures(pictures), shrinking.shrunk_prompt(prompt, pictures)
+                            shrinker.shrunk_pictures(pictures), shrinker.shrunk_prompt(prompt, pictures)
                         ),
                         pictures,
                     )

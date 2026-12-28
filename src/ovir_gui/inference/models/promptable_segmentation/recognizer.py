@@ -7,13 +7,14 @@ from open_vocabulary_segmentation import (
     ObjectPrompt,
     ObjectSegmentationResult,
     PromptableSegmenter,
+    PromptableSegmenterLoader,
 )
 
 from ....data_types import ImageSize
 from ....media import FrameKey, KeyedPicture
 from ....prompting import LabeledPrompt, ObjectMark, ReferenceImage
 from ....results import FrameResult
-from ...recognition_parts.mask_instances import MaskInstances
+from ...recognition_parts.mask_instance_collector import MaskInstanceCollector
 from ...recognition_parts.object_prompt_builder import ObjectPromptBuilder
 from ..recognizer import Recognizer
 from .recognition_model import PromptableSegmentationModel
@@ -42,7 +43,9 @@ class PromptableSegmentationRecognizer(Recognizer[PromptableSegmentationModel]):
             to load one.
         """
         super().__init__(model, PromptableSegmentationModel)
-        self._segmenter: PromptableSegmenter = model.settings.build() if segmenter is None else segmenter
+        self._segmenter: PromptableSegmenter = (
+            PromptableSegmenterLoader.load(model.settings) if segmenter is None else segmenter
+        )
         self._prompts: ObjectPromptBuilder = ObjectPromptBuilder(model.supported_elements)
         self._encodings: OrderedDict[FrameKey, tuple[str, EncodedImage]] = OrderedDict()
 
@@ -63,13 +66,13 @@ class PromptableSegmentationRecognizer(Recognizer[PromptableSegmentationModel]):
                 marks.append(mark)
                 object_prompts.append(object_prompt)
         if not object_prompts:
-            return MaskInstances(image_size).result()
+            return MaskInstanceCollector(image_size).result()
         result: ObjectSegmentationResult = self._segmenter.segment(self._encoding_of(picture), object_prompts)
-        instances: MaskInstances = MaskInstances(image_size)
+        collector: MaskInstanceCollector = MaskInstanceCollector(image_size)
         for segmentation in result.best_per_prompt():
             segmented: ObjectMark = marks[segmentation.prompt_index]
-            instances.add(segmentation.mask, segmented.class_name, segmented.label, float(segmentation.score))
-        return instances.result()
+            collector.add(segmentation.mask, segmented.class_name, segmented.label, float(segmentation.score))
+        return collector.result()
 
     def _encoding_of(self, picture: KeyedPicture) -> EncodedImage:
         digest: str = ReferenceImage.digest_of(picture.image)

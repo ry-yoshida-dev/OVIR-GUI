@@ -5,10 +5,8 @@ from typing import TYPE_CHECKING, ClassVar, Self
 from dataclass_initializer import DataclassInitializer
 from omegaconf import DictConfig
 from open_vocabulary_segmentation import (
-    Device,
     MaskGenerationOptions,
     MaskGeneratorSettings,
-    Precision,
     PromptableSegmenterSettings,
 )
 
@@ -161,8 +159,7 @@ class MaskGenerationModel(RecognitionModel):
         )
         segmenter: PromptableSegmenterSettings = replace(
             self._settings.segmenter,
-            device=Device(setup.device.value),
-            precision=Precision(setup.precision.value),
+            execution=self.execution_of(self._settings.segmenter.execution, setup.device, setup.precision),
         )
         return MaskGenerationModel(self.preset, replace(self._settings, segmenter=segmenter, options=options))
 

@@ -24,7 +24,7 @@ from ovir_gui.storage.results.folder import ResultsFolder
 from ovir_gui.web import EmbeddingPolicy, WebApplication
 from ovir_gui.workspace import StatusNotifier, WorkspaceStores
 from ovir_gui.workspace.saved_results import SavedResults
-from ovir_gui.workspace.scheduling.deferred_save import DeferredSave
+from ovir_gui.workspace.scheduling.deferred_saver import DeferredSaver
 
 ACCESS_TOKEN = "test-token"
 
@@ -240,10 +240,10 @@ class TestSavedResults:
     @staticmethod
     def _saved_results(store: ResultsStore, library: ResultLibrary) -> SavedResults:
         notifier: StatusNotifier = StatusNotifier()
-        save: DeferredSave[ResultsSnapshot] = DeferredSave(
+        saver: DeferredSaver[ResultsSnapshot] = DeferredSaver(
             ManualTaskScheduler(), 1.0, lambda: store.snapshot(library), store.write, lambda error: None
         )
-        return SavedResults(store, library, save, notifier)
+        return SavedResults(store, library, saver, notifier)
 
     def _digest(self, name: str) -> str:
         return hashlib.sha256(os.fsencode(self.folder / name)).hexdigest()[: ResultsFolder.DIGEST_LENGTH]

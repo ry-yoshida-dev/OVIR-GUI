@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import ClassVar
 
-from file_handler import JsonFields
+from file_handler import JsonFieldReader
 
 from ..data_types import JsonValue
 from .files.lenient_json import LenientJsonFile
@@ -42,7 +42,7 @@ class ModelUnloadingStore:
         if content is None or content.get(self.KEY) is None:
             return None
         try:
-            minutes: int = JsonFields.integer_of(content[self.KEY], self.KEY)
+            minutes: int = JsonFieldReader.integer_of(content[self.KEY], self.KEY)
         except (TypeError, ValueError):
             return None
         return minutes if minutes > 0 else None

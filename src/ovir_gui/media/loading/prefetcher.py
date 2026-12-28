@@ -9,7 +9,7 @@ from PIL import Image
 from .picture import LoadedPicture
 
 
-class PictureReadAhead:
+class PicturePrefetcher:
     """
     Reads pictures on a thread of its own ahead of their use, handing them over in their order.
 
@@ -50,7 +50,7 @@ class PictureReadAhead:
         self._is_closed: bool = False
         self._is_exhausted: bool = False
         self._error: Exception | None = None
-        self._thread: Thread = Thread(target=self._read, name="picture-read-ahead", daemon=True)
+        self._thread: Thread = Thread(target=self._read, name="picture-prefetcher", daemon=True)
         self._thread.start()
 
     def __iter__(self) -> Iterator[LoadedPicture]:
@@ -60,7 +60,7 @@ class PictureReadAhead:
         Returns
         -------
         Iterator[LoadedPicture]
-            This read-ahead.
+            This prefetcher.
         """
         return self
 
@@ -96,12 +96,12 @@ class PictureReadAhead:
 
     def __enter__(self) -> Self:
         """
-        Use the read-ahead in a ``with`` block, which closes it.
+        Use the prefetcher in a ``with`` block, which closes it.
 
         Returns
         -------
         Self
-            This read-ahead.
+            This prefetcher.
         """
         return self
 
@@ -109,7 +109,7 @@ class PictureReadAhead:
         self, error_type: type[BaseException] | None, error: BaseException | None, traceback: TracebackType | None
     ) -> None:
         """
-        Close the read-ahead.
+        Close the prefetcher.
 
         Parameters
         ----------

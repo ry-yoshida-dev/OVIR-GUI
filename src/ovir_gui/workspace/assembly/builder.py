@@ -15,12 +15,12 @@ from ..classes.workbench import ClassWorkbench
 from ..exporting.coordinator import ExportCoordinator
 from ..jobs.access_wait import WeightsAccessWait
 from ..jobs.background_planner import BackgroundPlanner
+from ..jobs.coordinator import InferenceCoordinator
 from ..jobs.engine import InferenceEngine
 from ..jobs.outcome_handler import InferenceOutcomeHandler
-from ..jobs.runner import InferenceRunner
 from ..messages.status_message import StatusMessage
 from ..messages.status_notifier import StatusNotifier
-from ..open_media.file_watch import OpenFileWatch
+from ..open_media.file_watcher import OpenFileWatcher
 from ..open_media.media_list import MediaList
 from ..playback.preparer import PlaybackPreparer
 from ..recognition.model_choice import ModelChoice
@@ -30,7 +30,7 @@ from ..result_read_model import ResultReadModel
 from ..review.profiles import ResultProfiles
 from ..review.settings import ReviewSettings
 from ..saved_results import SavedResults
-from ..scheduling.deferred_save import DeferredSave
+from ..scheduling.deferred_saver import DeferredSaver
 from ..scheduling.task_scheduler import TaskScheduler
 from ..session_mapper import SessionMapper
 from ..stores import WorkspaceStores
@@ -114,12 +114,12 @@ class WorkspaceBuilder:
         """
         stores: WorkspaceStores = self._stores
         library: ResultLibrary = self._load_results()
-        results_save: DeferredSave[ResultsSnapshot] = self._deferred_save(
+        results_saver: DeferredSaver[ResultsSnapshot] = self._deferred_saver(
             lambda: stores.results_store.snapshot(library),
             lambda snapshot: self._write_results(snapshot, saved_results),
             "Could not save the results",
         )
-        saved_results: SavedResults = SavedResults(stores.results_store, library, results_save, self._notifier)
+        saved_results: SavedResults = SavedResults(stores.results_store, library, results_saver, self._notifier)
         review: ReviewSettings = ReviewSettings(
             stores.class_threshold_store,
             stores.duplicate_suppression_store,
@@ -174,7 +174,7 @@ class WorkspaceBuilder:
             read_model,
             self._planner,
             self._notifier,
-            results_save,
+            results_saver,
             saved_results,
             models.current_model,
             lambda: jobs.interrupt_background(),
@@ -189,11 +189,11 @@ class WorkspaceBuilder:
             self._planner,
             access_wait,
             self._notifier,
-            results_save,
+            results_saver,
             lambda: jobs.is_worker_idle,
             lambda: jobs.continue_background(),
         )
-        jobs: InferenceRunner = InferenceRunner(
+        jobs: InferenceCoordinator = InferenceCoordinator(
             InferenceEngine(self._scheduler, outcome_handler, self._recognizer_session),
             self._planner,
             access_wait,
@@ -223,9 +223,9 @@ class WorkspaceBuilder:
             working=self._working,
             settings=self._settings,
             library=library,
-            results_save=results_save,
+            results_saver=results_saver,
             saved_results=saved_results,
-            class_saves={task: self._class_save(workbench, task) for task in RecognitionTask},
+            class_savers={task: self._class_saver(workbench, task) for task in RecognitionTask},
             review=review,
             text_templates=TextTemplateLibrary(stores.text_template_store, self._model_selector, self._notifier),
             workbench=workbench,
@@ -249,7 +249,7 @@ class WorkspaceBuilder:
                 self._settings_changed,
                 workbench.forget_drawing_steps_except,
             ),
-            file_watch=OpenFileWatch(
+            file_watcher=OpenFileWatcher(
                 self._scheduler, self._working, self._notifier, lambda changed: self._files_changed(changed, jobs)
             ),
             picture_prompts=PicturePromptEditor(
@@ -264,7 +264,7 @@ class WorkspaceBuilder:
             ),
         )
 
-    def _files_changed(self, changed: frozenset[Path], jobs: InferenceRunner) -> None:
+    def _files_changed(self, changed: frozenset[Path], jobs: InferenceCoordinator) -> None:
         # A replaced file may be readable now.
         self._planner.forget_failures_on(changed)
         jobs.continue_background()
@@ -330,17 +330,17 @@ class WorkspaceBuilder:
         earlier: StatusMessage | None = self._notifier.warning
         self._notifier.inform(message if earlier is None else f"{earlier.text}\n{message}", is_warning=True)
 
-    def _class_save(self, workbench: ClassWorkbench, task: RecognitionTask) -> DeferredSave[ClassSet]:
-        return self._deferred_save(
+    def _class_saver(self, workbench: ClassWorkbench, task: RecognitionTask) -> DeferredSaver[ClassSet]:
+        return self._deferred_saver(
             partial(workbench.class_set_of, task),
             partial(self._stores.class_list_store.save, task),
             "Could not remember the classes",
         )
 
-    def _deferred_save[SnapshotT](
+    def _deferred_saver[SnapshotT](
         self, snapshot: Callable[[], SnapshotT], write: Callable[[SnapshotT], None], failure_text: str
-    ) -> DeferredSave[SnapshotT]:
-        return DeferredSave(
+    ) -> DeferredSaver[SnapshotT]:
+        return DeferredSaver(
             self._scheduler,
             self.SAVE_DELAY_SECONDS,
             snapshot,

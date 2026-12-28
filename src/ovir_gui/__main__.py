@@ -1,6 +1,6 @@
 import sys
 
-from ffmpeg_installer import FFmpegStartupCheck
+from ffmpeg_installer import FFmpegStartupPreparer
 
 from .cli import CommandLine, LaunchOptions, RunOptions
 from .external_programs import FFMPEG_INSTALLATION, FFMPEG_STARTUP_MESSAGES
@@ -32,13 +32,13 @@ def launch_web(options: LaunchOptions) -> None:
     options : LaunchOptions
         What the command line asks to start.
     """
-    FFmpegStartupCheck.of_current_process(FFMPEG_STARTUP_MESSAGES, installation=FFMPEG_INSTALLATION).run(
+    FFmpegStartupPreparer.of_current_process(FFMPEG_STARTUP_MESSAGES, installation=FFMPEG_INSTALLATION).run(
         options.is_ffmpeg_download_requested
     )
-    from .inference import AppleGpuMemoryLimit
+    from .inference import AppleGpuMemoryLimiter
     from .web import LaunchError, WebLauncher
 
-    AppleGpuMemoryLimit.apply()
+    AppleGpuMemoryLimiter.apply()
 
     try:
         WebLauncher(
@@ -64,9 +64,9 @@ def run_batch(options: RunOptions) -> None:
         What to recognize and export.
     """
     from .batch import BatchError, BatchRunner
-    from .inference import AppleGpuMemoryLimit
+    from .inference import AppleGpuMemoryLimiter
 
-    AppleGpuMemoryLimit.apply()
+    AppleGpuMemoryLimiter.apply()
     try:
         _ = BatchRunner(options).run()
     except BatchError as error:

@@ -8,7 +8,7 @@ from ...review import ReviewFilter
 from .file_cache import FileCache
 
 
-class FindingTally:
+class FindingCounter:
     """
     Counts findings over the results of each file of one profile.
 

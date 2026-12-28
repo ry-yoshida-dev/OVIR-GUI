@@ -2,7 +2,7 @@ from dataclasses import replace
 from unittest.mock import MagicMock
 
 import pytest
-from open_vocabulary_segmentation import SegmenterSettings
+from open_vocabulary_segmentation import SegmenterLoader
 from open_vocabulary_segmentation.backends.box_prompted import BoxPromptedSegmenter
 
 from ovir_gui.inference import (
@@ -32,15 +32,17 @@ class TestRecognitionModels:
         self, selector: ModelSelector, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         segmenter: MagicMock = MagicMock(spec=BoxPromptedSegmenter)
-        monkeypatch.setattr(SegmenterSettings, "build", lambda settings: segmenter)
+        segmenter.box_detector = MagicMock()
+        segmenter.mask_segmenter = MagicMock()
+        monkeypatch.setattr(SegmenterLoader, "load", lambda settings: segmenter)
         setup: ModelSetup = selector.preset_setup(RecognitionTask.SEGMENTATION, "sam2", "hiera_tiny")
         model: RecognitionModel = selector.model_of(replace(setup, overrides=setup.overrides.with_batch_size(2)))
         assert isinstance(model, SegmentationModel)
         recognizer: SegmentationRecognizer = SegmentationRecognizer(model)
         recognizer.adopt(selector.model_of(replace(setup, overrides=setup.overrides.with_batch_size(8))))
-        assert segmenter.settings.batch_size == 8
-        assert segmenter.box_detector.settings.batch_size == 8
-        assert segmenter.mask_segmenter.settings.batch_size == 8
+        assert segmenter.settings.execution.batch_size == 8
+        assert segmenter.box_detector.settings.execution.batch_size == 8
+        assert segmenter.mask_segmenter.settings.execution.batch_size == 8
 
     def test_mask_generation_offers_no_batch_size(self, selector: ModelSelector) -> None:
         usages = selector.usages_of("sam2", "hiera_tiny")

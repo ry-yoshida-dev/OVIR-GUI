@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from fake_object_tracking_recognizer import FakeObjectTrackingRecognizer
+from open_vocabulary_segmentation import ConceptTrackerLoader
 from PIL import Image
 
 from ovir_gui.inference import ModelRegistry, PresetCatalog, RecognizerSession
@@ -45,7 +46,7 @@ class TestConceptTracking:
             return FakeObjectTrackingRecognizer.result_of("person", 0.5)
 
         module: str = "ovir_gui.inference.models.concept_tracking.recognizer"
-        monkeypatch.setattr(type(model.settings), "build", no_tracker)
+        monkeypatch.setattr(ConceptTrackerLoader, "load", no_tracker)
         monkeypatch.setattr(f"{module}.ConceptTrackingRecognizer._track", tracked)
         monkeypatch.setattr(f"{module}.ObjectTrackingRecognizer", FakeObjectTrackingRecognizer)
         monkeypatch.setattr(FakeObjectTrackingRecognizer, "loaded_count", 0)
@@ -89,10 +90,10 @@ class TestConceptTracking:
         for values in (instances.class_ids, instances.query_ids, instances.confidences):
             values.tolist.return_value = []
 
-        def build(settings: object) -> MagicMock:
+        def load(settings: object) -> MagicMock:
             return tracker
 
-        monkeypatch.setattr(type(model.settings), "build", build)
+        monkeypatch.setattr(ConceptTrackerLoader, "load", load)
         return tracker
 
     @staticmethod

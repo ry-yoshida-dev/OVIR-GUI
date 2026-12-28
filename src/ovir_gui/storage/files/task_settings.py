@@ -1,7 +1,7 @@
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from file_handler import JsonFields
+from file_handler import JsonFieldReader
 
 from ...data_types import JsonValue
 from ...results import RecognitionTask
@@ -64,7 +64,7 @@ class TaskSettingsFile[SettingsT]:
             if entry is None:
                 continue
             try:
-                settings[task] = self._settings_of(JsonFields.object_of(entry, task.value))
+                settings[task] = self._settings_of(JsonFieldReader.object_of(entry, task.value))
             except (TypeError, ValueError):
                 continue
         return settings

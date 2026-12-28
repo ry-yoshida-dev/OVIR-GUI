@@ -8,7 +8,7 @@ from typing import ClassVar
 from PIL import ExifTags, Image
 
 from ...data_types import ImageSize
-from .brightness_scaling import BrightnessScaling
+from .brightness_scaler import BrightnessScaler
 from .too_large import PictureTooLargeError
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
@@ -151,8 +151,8 @@ class LoadedImage:
 
     @staticmethod
     def _rgb_of(source: Image.Image) -> Image.Image:
-        if BrightnessScaling.is_needed_for(source):
-            return BrightnessScaling.scaled(source).convert("RGB")
+        if BrightnessScaler.is_needed_for(source):
+            return BrightnessScaler.scaled(source).convert("RGB")
         if not source.has_transparency_data:
             return source.convert("RGB")
         # Converted straight to RGB, transparent pixels would show the color stored under them, which is mostly black.

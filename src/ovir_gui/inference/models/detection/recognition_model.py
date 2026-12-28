@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, ClassVar, Self
 
 from dataclass_initializer import DataclassInitializer
 from omegaconf import DictConfig
-from open_vocabulary_detector import DetectionThresholds, DetectorBackend, DetectorSettings, Device, Precision
+from open_vocabulary_detector import DetectionThresholds, DetectorBackend, DetectorSettings
 
 from ....prompting import QueryKind
 from ....results import RecognitionTask
@@ -122,7 +122,7 @@ class DetectionModel(RecognitionModel):
     @property
     def batch_size(self) -> int:
         """Images per forward pass of the settings."""
-        return self._settings.batch_size
+        return self._settings.execution.batch_size
 
     @property
     def supported_query_kinds(self) -> frozenset[QueryKind]:
@@ -145,7 +145,7 @@ class DetectionModel(RecognitionModel):
         """NMS threshold and batch size of the settings."""
         return DetectionOverrides(
             nms_iou_threshold=self._settings.thresholds.nms_iou_threshold,
-            batch_size=self._settings.batch_size,
+            batch_size=self._settings.execution.batch_size,
         )
 
     @property
@@ -183,10 +183,10 @@ class DetectionModel(RecognitionModel):
             self.preset,
             replace(
                 self._settings,
-                device=Device(setup.device.value),
-                precision=Precision(setup.precision.value),
                 thresholds=thresholds,
-                batch_size=self._settings.batch_size if overrides.batch_size is None else overrides.batch_size,
+                execution=self.execution_of(
+                    self._settings.execution, setup.device, setup.precision, overrides.batch_size
+                ),
             ),
         )
 

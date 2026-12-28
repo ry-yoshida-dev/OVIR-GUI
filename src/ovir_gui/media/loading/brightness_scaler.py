@@ -4,7 +4,7 @@ import numpy as np
 from PIL import Image
 
 
-class BrightnessScaling:
+class BrightnessScaler:
     """
     Fits grayscale pictures of more than 8 bits per pixel, e.g. satellite, medical or thermal ones, into 8 bits.
 

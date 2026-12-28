@@ -3,7 +3,7 @@ from typing import ClassVar
 from uuid import uuid4
 
 
-class OutputFolderCheck:
+class OutputFolderChecker:
     """
     Finds out whether files can be written to a folder before the work producing them starts.
 

@@ -13,7 +13,7 @@ from ...results import FrameResult, InstanceMask, PixelBox, RecognizedInstance
 
 
 @dataclass(frozen=True)
-class PictureShrinking:
+class PictureShrinker:
     """
     Shrinks pictures whose long side exceeds a limit before recognition and maps the results back to their full size.
 

@@ -6,7 +6,7 @@ from ..storage import ClassSet, Session
 from ..workspace import WorkspaceStores
 
 
-class SettingsTransfer:
+class SettingsCopier:
     """
     Copies the settings the GUI saved in its data directory into the data directory of a batch run.
 

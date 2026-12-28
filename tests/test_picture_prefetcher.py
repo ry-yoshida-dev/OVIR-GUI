@@ -6,8 +6,8 @@ import pytest
 from observed_condition import ObservedCondition
 from PIL import Image
 
-from ovir_gui.media import FrameKey, LoadedPicture, MediaStamp, PictureReadAhead
-from ovir_gui.media.loading import read_ahead as read_ahead_module
+from ovir_gui.media import FrameKey, LoadedPicture, MediaStamp, PicturePrefetcher
+from ovir_gui.media.loading import prefetcher as prefetcher_module
 
 STAMP: MediaStamp = MediaStamp(mtime_ns=1, size=1)
 
@@ -40,18 +40,18 @@ class CountedPictures:
 
 def observed_reading(monkeypatch: pytest.MonkeyPatch) -> ObservedCondition:
     """
-    Let the next read-ahead tell when its reading thread is parked, i.e. waits for room and reads nothing more.
+    Let the next prefetcher tell when its reading thread is parked, i.e. waits for room and reads nothing more.
     """
-    condition: ObservedCondition = ObservedCondition("picture-read-ahead")
-    monkeypatch.setattr(read_ahead_module, "Condition", lambda: condition)
+    condition: ObservedCondition = ObservedCondition("picture-prefetcher")
+    monkeypatch.setattr(prefetcher_module, "Condition", lambda: condition)
     return condition
 
 
 def is_reading_thread_alive() -> bool:
-    return any(thread.name == "picture-read-ahead" for thread in threading.enumerate())
+    return any(thread.name == "picture-prefetcher" for thread in threading.enumerate())
 
 
-class TestPictureReadAhead:
+class TestPicturePrefetcher:
     """
     Pictures are read on a thread of their own in their order, a bounded number ahead, and closing stops the reading
     at once without leaving the thread behind; a reading error reaches the user after the pictures before it.
@@ -59,71 +59,71 @@ class TestPictureReadAhead:
 
     def test_pictures_are_handed_over_in_their_order(self) -> None:
         pictures: CountedPictures = CountedPictures(25)
-        with PictureReadAhead(pictures.generate(), 3) as read_ahead:
-            names: list[str] = [picture.frame_key.path.name for picture in read_ahead]
+        with PicturePrefetcher(pictures.generate(), 3) as prefetcher:
+            names: list[str] = [picture.frame_key.path.name for picture in prefetcher]
         assert names == [f"{index}.png" for index in range(25)]
-        assert pictures.reading_thread_names == {"picture-read-ahead"}
+        assert pictures.reading_thread_names == {"picture-prefetcher"}
         assert pictures.is_closed
         assert not is_reading_thread_alive()
 
     def test_no_more_than_the_held_count_is_read_ahead(self, monkeypatch: pytest.MonkeyPatch) -> None:
         reading: ObservedCondition = observed_reading(monkeypatch)
         pictures: CountedPictures = CountedPictures(None)
-        with PictureReadAhead(pictures.generate(), 4) as read_ahead:
+        with PicturePrefetcher(pictures.generate(), 4) as prefetcher:
             reading.wait_until_parked(1)
             assert pictures.read_count == 4
-            _ = next(read_ahead)
+            _ = next(prefetcher)
             reading.wait_until_parked(2)
             assert pictures.read_count == 5
 
     def test_held_count_can_shrink_while_reading(self, monkeypatch: pytest.MonkeyPatch) -> None:
         reading: ObservedCondition = observed_reading(monkeypatch)
         pictures: CountedPictures = CountedPictures(None)
-        with PictureReadAhead(pictures.generate(), 4) as read_ahead:
+        with PicturePrefetcher(pictures.generate(), 4) as prefetcher:
             reading.wait_until_parked(1)
             # Every step wakes the parked reading thread once; it parks again without reading while 2 or more wait.
-            read_ahead.hold_at_most(2)
+            prefetcher.hold_at_most(2)
             reading.wait_until_parked(2)
             for parked_count in (3, 4):
-                _ = next(read_ahead)
+                _ = next(prefetcher)
                 reading.wait_until_parked(parked_count)
             assert pictures.read_count == 4
-            _ = next(read_ahead)
+            _ = next(prefetcher)
             reading.wait_until_parked(5)
             assert pictures.read_count == 5
             with pytest.raises(ValueError, match="held_count"):
-                read_ahead.hold_at_most(0)
+                prefetcher.hold_at_most(0)
 
     def test_large_pictures_are_read_ahead_one_at_a_time(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(PictureReadAhead, "MAXIMUM_HELD_BYTES", 100)
+        monkeypatch.setattr(PicturePrefetcher, "MAXIMUM_HELD_BYTES", 100)
         reading: ObservedCondition = observed_reading(monkeypatch)
         pictures: CountedPictures = CountedPictures(None, side=8)
-        with PictureReadAhead(pictures.generate(), 4) as read_ahead:
+        with PicturePrefetcher(pictures.generate(), 4) as prefetcher:
             reading.wait_until_parked(1)
             assert pictures.read_count == 1
-            _ = next(read_ahead)
+            _ = next(prefetcher)
             reading.wait_until_parked(2)
             assert pictures.read_count == 2
 
     def test_closing_stops_the_reading_without_taking_the_rest(self) -> None:
         pictures: CountedPictures = CountedPictures(None)
-        read_ahead: PictureReadAhead = PictureReadAhead(pictures.generate(), 2)
-        _ = next(read_ahead)
-        read_ahead.close()
+        prefetcher: PicturePrefetcher = PicturePrefetcher(pictures.generate(), 2)
+        _ = next(prefetcher)
+        prefetcher.close()
         assert pictures.is_closed
         assert not is_reading_thread_alive()
         assert pictures.read_count <= 3
         with pytest.raises(StopIteration):
-            _ = next(read_ahead)
+            _ = next(prefetcher)
 
     def test_reading_error_follows_the_pictures_read_before_it(self) -> None:
         pictures: CountedPictures = CountedPictures(10, failing_after=3)
         taken: list[str] = []
-        with PictureReadAhead(pictures.generate(), 2) as read_ahead, pytest.raises(OSError, match="disk went away"):
-            taken.extend(picture.frame_key.path.name for picture in read_ahead)
+        with PicturePrefetcher(pictures.generate(), 2) as prefetcher, pytest.raises(OSError, match="disk went away"):
+            taken.extend(picture.frame_key.path.name for picture in prefetcher)
         assert taken == ["0.png", "1.png", "2.png"]
         assert not is_reading_thread_alive()
 
     def test_held_count_must_be_positive(self) -> None:
         with pytest.raises(ValueError, match="held_count"):
-            _ = PictureReadAhead(CountedPictures(1).generate(), 0)
+            _ = PicturePrefetcher(CountedPictures(1).generate(), 0)

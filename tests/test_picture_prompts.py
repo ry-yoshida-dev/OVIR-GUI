@@ -8,7 +8,7 @@ from PIL import Image
 
 from ovir_gui.data_types import ImageSize
 from ovir_gui.inference import ModelProfile, StreamPosition
-from ovir_gui.inference.execution.picture_shrinking import PictureShrinking
+from ovir_gui.inference.execution.picture_shrinker import PictureShrinker
 from ovir_gui.media import FrameKey, KeyedPicture, MediaStamp
 from ovir_gui.prompting import (
     ExemplarBox,
@@ -262,11 +262,11 @@ class TestStreamPosition:
         video: Path = Path("/media/clip.mp4")
         prompt: LabeledPrompt = LabeledPrompt(classes=(), class_signature=PromptSignature(()), query_kinds=frozenset())
         position: StreamPosition = StreamPosition()
-        shrinking: PictureShrinking = PictureShrinking(long_side_limit=8)
+        shrinker: PictureShrinker = PictureShrinker(long_side_limit=8)
         frames: list[KeyedPicture] = [
             KeyedPicture(FrameKey(video, index), Image.new("RGB", (32, 16))) for index in range(2)
         ]
-        shrunk: list[LabeledPrompt] = [shrinking.shrunk_prompt(prompt, [frame]) for frame in frames]
+        shrunk: list[LabeledPrompt] = [shrinker.shrunk_prompt(prompt, [frame]) for frame in frames]
         assert shrunk[0] is not shrunk[1]
         position.advance(frames[0].frame_key, shrunk[0])
         assert position.is_continued_by(frames[1].frame_key, shrunk[1])

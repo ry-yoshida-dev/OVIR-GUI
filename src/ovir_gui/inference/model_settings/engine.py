@@ -1,22 +1,18 @@
 from typing import Protocol
 
-from open_vocabulary_detector import Device, Precision
+from inference_engine import RuntimeSettings
+from model_downloader import WeightsSettings
 
 
 class EngineSettings(Protocol):
-    """Part of the settings every model library shares: which checkpoint runs where and in which precision."""
+    """Part of the settings every model library shares: which checkpoint runs, and how it runs."""
 
     @property
-    def weights_path(self) -> str:
-        """Hub id or local path of the checkpoint."""
+    def weights(self) -> WeightsSettings:
+        """Checkpoint to load, by its name in the library or its hub id."""
         ...
 
     @property
-    def device(self) -> Device:
-        """Device the model runs on."""
-        ...
-
-    @property
-    def precision(self) -> Precision:
-        """Floating-point type the model runs in."""
+    def execution(self) -> RuntimeSettings:
+        """Device, precision and batch size the model runs with."""
         ...

@@ -9,9 +9,9 @@ from ..models.recognition_model import RecognitionModel
 from ..models.recognizer import Recognizer
 
 
-class MarkedObjects[ModelT: RecognitionModel]:
+class MarkedObjectRecognizer[ModelT: RecognitionModel]:
     """
-    Objects marked on the pictures, reported together with the instances of the class queries.
+    Recognizes the objects marked on the pictures and adds them to the instances of the class queries.
 
     The model reading the marks is loaded the first time a picture needs it, as it may take about as much memory as
     the model reading the class queries. It loads offline when the model reading the class queries did, as the

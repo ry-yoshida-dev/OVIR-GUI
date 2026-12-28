@@ -65,7 +65,7 @@ class TestResultLibrary:
             read_model=MagicMock(),
             planner=MagicMock(),
             notifier=MagicMock(),
-            results_save=MagicMock(),
+            results_saver=MagicMock(),
             saved_results=MagicMock(),
             current_model=MagicMock(),
             interrupt_background=MagicMock(),

@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, ClassVar, Self
 
 from dataclass_initializer import DataclassInitializer
 from omegaconf import DictConfig
-from open_vocabulary_segmentation import Device, Precision, PromptableSegmenterSettings, PromptElement
+from open_vocabulary_segmentation import PromptableSegmenterSettings, PromptElement
 
 from ....prompting import PromptMode, QueryKind
 from ....results import RecognitionTask
@@ -103,7 +103,7 @@ class PromptableSegmentationModel(RecognitionModel):
     @property
     def batch_size(self) -> int:
         """Images per forward pass of the settings."""
-        return self._settings.batch_size
+        return self._settings.execution.batch_size
 
     @property
     def supported_query_kinds(self) -> frozenset[QueryKind]:
@@ -123,7 +123,7 @@ class PromptableSegmentationModel(RecognitionModel):
     @property
     def overrides(self) -> PromptableSegmentationOverrides:
         """Batch size of the settings."""
-        return PromptableSegmentationOverrides(batch_size=self._settings.batch_size)
+        return PromptableSegmentationOverrides(batch_size=self._settings.execution.batch_size)
 
     @property
     def usage_description(self) -> str:
@@ -165,9 +165,7 @@ class PromptableSegmentationModel(RecognitionModel):
         )
         settings: PromptableSegmenterSettings = replace(
             self._settings,
-            device=Device(setup.device.value),
-            precision=Precision(setup.precision.value),
-            batch_size=self._settings.batch_size if overrides.batch_size is None else overrides.batch_size,
+            execution=self.execution_of(self._settings.execution, setup.device, setup.precision, overrides.batch_size),
         )
         return PromptableSegmentationModel(self.preset, settings)
 

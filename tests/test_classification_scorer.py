@@ -11,7 +11,7 @@ from open_vocabulary_classification import (
     AggregationUnit,
     ClassificationResult,
     EmbeddingLayout,
-    LogitAggregation,
+    LogitAggregator,
     PromptAggregation,
     ScoreActivation,
     TextQuery,
@@ -45,17 +45,17 @@ def aggregation(*specifications: str) -> PromptAggregation:
     for specification in specifications:
         unit, timing, method = specification.split(":")
         steps.append(AggregationStep(AggregationUnit(unit), AggregationTiming(timing), AggregationMethod(method)))
-    return PromptAggregation.of(steps)
+    return PromptAggregation(tuple(steps))
 
 
-EVERY_SENTENCE: PromptAggregation = PromptAggregation.of([])
+EVERY_SENTENCE: PromptAggregation = PromptAggregation(())
 
 
 def logits(
     embedding: PromptAggregation = EVERY_SENTENCE, sentence_logits: NDArray[np.float64] = LOGITS
 ) -> ClassifierLogits:
     query_layout: ClassifierQueryLayout = ClassifierPromptBuilder().build(PROMPT)
-    layout: EmbeddingLayout = EmbeddingLayout.of(query_layout.prompt, TEMPLATES, embedding)
+    layout: EmbeddingLayout = EmbeddingLayout(query_layout.prompt, TEMPLATES, embedding)
     return ClassifierLogits(
         layout=query_layout.logit_layout_of(layout, PROMPT, logit_scale=1.0, logit_bias=0.0),
         values=sentence_logits[: len(layout)],
@@ -107,15 +107,14 @@ class TestClassificationScorer:
     def test_scores_match_the_classifier_with_the_same_aggregation(self) -> None:
         steps: PromptAggregation = aggregation("template_and_prompt:similarity:median")
         query_layout: ClassifierQueryLayout = ClassifierPromptBuilder().build(PROMPT)
-        layout: EmbeddingLayout = EmbeddingLayout.of(query_layout.prompt, TEMPLATES, steps)
+        layout: EmbeddingLayout = EmbeddingLayout(query_layout.prompt, TEMPLATES, steps)
         result: ClassificationResult = ClassificationResult(
             layout=layout,
-            aggregation=LogitAggregation.of(layout),
             embedding_logits=LOGITS,
-            score_activation=ScoreActivation.SIGMOID,
+            class_scores=LogitAggregator(layout.entries, steps).score(LOGITS, ScoreActivation.SIGMOID),
         )
         scores: tuple[ClassScore, ...] = scores_of(steps, ScoreActivation.SIGMOID)
-        assert [score.score for score in scores] == pytest.approx(result.scores.tolist())
+        assert [score.score for score in scores] == pytest.approx(result.class_scores.scores.tolist())
 
     def test_merged_prompts_report_no_matched_prompt(self) -> None:
         merged: ClassifierLogits = logits(aggregation("prompt:embedding:mean"), np.array([1.0, 2.0, 0.0, -1.0]))

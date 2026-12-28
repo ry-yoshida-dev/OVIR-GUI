@@ -4,9 +4,9 @@ from typing import ClassVar
 
 from ...inference import ModelProfile
 from ...result_library import ResultLibrary
-from ..files.unreadable_name import UnreadableName
+from ..files.unreadable_file_namer import UnreadableFileNamer
 from .archive import ResultsArchive
-from .capture import ResultsCapture
+from .capturer import ResultsCapturer
 from .folder import ResultsFolder
 from .manifest_reader import ResultsManifestReader
 from .restored_media import RestoredMedia
@@ -39,7 +39,7 @@ class ResultsStore:
         """
         self._folder: ResultsFolder = ResultsFolder(root_directory / self.DIRECTORY_NAME)
         self._earlier_archive: ResultsArchive = ResultsArchive(root_directory / self.EARLIER_FILE_NAME)
-        self._capture: ResultsCapture = ResultsCapture()
+        self._capturer: ResultsCapturer = ResultsCapturer()
 
     @property
     def path(self) -> Path:
@@ -190,10 +190,10 @@ class ResultsStore:
         """
         archive_path: Path = self._earlier_archive.path
         if not self._folder.is_saved and archive_path.is_file():
-            return archive_path.rename(UnreadableName.of(archive_path))
+            return archive_path.rename(UnreadableFileNamer.of(archive_path))
         kept_path: Path = self._folder.set_aside()
         if archive_path.is_file():
-            _ = archive_path.rename(UnreadableName.of(archive_path))
+            _ = archive_path.rename(UnreadableFileNamer.of(archive_path))
         return kept_path
 
     def snapshot(self, library: ResultLibrary) -> ResultsSnapshot:
@@ -213,7 +213,7 @@ class ResultsStore:
         ResultsSnapshot
             Detached copy ready for ``write``.
         """
-        return self._capture.capture(library)
+        return self._capturer.capture(library)
 
     def write(self, snapshot: ResultsSnapshot) -> None:
         """

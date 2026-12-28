@@ -6,9 +6,9 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import ClassVar
 
-from file_handler import FileName
+from file_handler import FileNameSanitizer
 
-from ..files.abandoned_partials import AbandonedPartials
+from ..files.abandoned_partial_remover import AbandonedPartialRemover
 
 
 class PlaybackStore:
@@ -57,7 +57,7 @@ class PlaybackStore:
         status: os.stat_result = source.stat()
         identity: str = f"{source.resolve()}|{status.st_size}|{status.st_mtime_ns}"
         digest: str = hashlib.sha256(identity.encode()).hexdigest()[:24]
-        return self._directory / f"{FileName.shortened(source.stem)}-{digest}{self.SUFFIX}"
+        return self._directory / f"{FileNameSanitizer.shortened(source.stem)}-{digest}{self.SUFFIX}"
 
     def existing(self, source: Path) -> Path | None:
         """
@@ -128,7 +128,7 @@ class PlaybackStore:
         OSError
             If a file cannot be read or deleted.
         """
-        return AbandonedPartials.remove(self._directory, self.PARTIAL_PATTERN)
+        return AbandonedPartialRemover.remove(self._directory, self.PARTIAL_PATTERN)
 
     def keep_within(self, byte_limit: int, kept_sources: Iterable[Path]) -> int:
         """

@@ -2,7 +2,7 @@ from ...data_types import BoolArray, ImageSize
 from ...results import FrameResult, InstanceMask, RecognitionTask, RecognizedInstance
 
 
-class MaskInstances:
+class MaskInstanceCollector:
     """Collects the masks a library model found on one picture into its ``FrameResult``, leaving out empty masks."""
 
     def __init__(self, image_size: ImageSize) -> None:

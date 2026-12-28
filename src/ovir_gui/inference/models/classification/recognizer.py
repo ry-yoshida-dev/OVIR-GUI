@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 
 import numpy as np
-from open_vocabulary_classification import ClassificationResult, ClassScores, ImageTiling, OpenVocabularyClassifier
+from open_vocabulary_classification import ClassificationResult, ClassifierLoader, ImageTiler, OpenVocabularyClassifier
 from PIL import Image
 
 from ....data_types import Float64Array, ImageSize
@@ -28,7 +28,7 @@ class ClassificationRecognizer(Recognizer[ClassificationModel]):
             Settings to load.
         """
         super().__init__(model, ClassificationModel)
-        self._classifier: OpenVocabularyClassifier = model.settings.build()
+        self._classifier: OpenVocabularyClassifier = ClassifierLoader.load(model.settings)
         self._prompts: ClassifierPromptBuilder = ClassifierPromptBuilder()
         self._native_label_mode: LabelMode = ClassificationModel.native_label_mode_of(model.backend)
         self._logit_layout: LogitLayout | None = None
@@ -44,7 +44,7 @@ class ClassificationRecognizer(Recognizer[ClassificationModel]):
             return self._classifier.classify_images(images, query_layout.prompt)
         views: Float64Array = np.concatenate(
             [
-                self._classifier.embed_images(images, ImageTiling(grid_size=size, is_full_image_included=index == 0))
+                self._classifier.embed_images(images, ImageTiler(grid_size=size, is_full_image_included=index == 0))
                 for index, size in enumerate(grid_sizes)
             ],
             axis=1,
@@ -81,14 +81,7 @@ class ClassificationRecognizer(Recognizer[ClassificationModel]):
             FrameResult(
                 task=RecognitionTask.CLASSIFICATION,
                 image_size=ImageSize.from_image(image),
-                class_scores=ClassificationScorer.labeled_scores(
-                    logit_layout,
-                    ClassScores(
-                        class_logits=result.class_logits,
-                        matched_entry_ids=result.matched_entry_ids,
-                        scores=result.scores,
-                    ),
-                ),
+                class_scores=ClassificationScorer.labeled_scores(logit_layout, result.class_scores),
                 native_label_mode=self._native_label_mode,
                 embedding_logits=ClassifierLogits(layout=logit_layout, values=result.embedding_logits),
                 score_aggregation=self._model.aggregation,

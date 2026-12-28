@@ -7,7 +7,7 @@ from .captured_catalog import CapturedCatalog
 from .snapshot import ResultsSnapshot
 
 
-class ResultsCapture:
+class ResultsCapturer:
     """
     Captures the results for writing on the thread owning them, taking again only what changed since the last capture.
 

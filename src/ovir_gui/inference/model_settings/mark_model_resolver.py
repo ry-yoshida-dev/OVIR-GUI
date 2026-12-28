@@ -12,9 +12,9 @@ if TYPE_CHECKING:
     from ..models.detection.recognition_model import DetectionModel
 
 
-class MarkReading:
+class MarkModelResolver:
     """
-    How a model reading class queries also reads object marks, with the model of its family that takes marks.
+    Resolves the model reading object marks for a model reading class queries: the one of its family that takes marks.
 
     The segmenters and the concept tracker find that model the same way and run it on their own device and precision;
     only the kind of mark model and the overrides it runs with differ.

@@ -4,7 +4,7 @@ import zlib
 from collections.abc import Callable
 from pathlib import Path
 
-from file_handler import JsonFields
+from file_handler import JsonFieldReader
 
 from ...data_types import JsonValue
 
@@ -55,8 +55,8 @@ class ZipManifest:
         name: str = self._path.name
         try:
             with zipfile.ZipFile(self._path) as archive:
-                manifest: dict[str, JsonValue] = JsonFields.object_of(
-                    JsonFields.parse(archive.read(self._manifest_name).decode("utf-8")), "manifest"
+                manifest: dict[str, JsonValue] = JsonFieldReader.object_of(
+                    JsonFieldReader.parse(archive.read(self._manifest_name).decode("utf-8")), "manifest"
                 )
                 return reader(archive, manifest)
         except zipfile.BadZipFile as error:

@@ -1,3 +1,5 @@
+from dataclasses import asdict
+
 from open_vocabulary_classification import AggregationMethod, PromptAggregation
 
 from ...data_types import JsonObject, JsonValue
@@ -251,4 +253,4 @@ class ModelPanelBuilder:
 
     @staticmethod
     def _steps(aggregation: PromptAggregation) -> JsonValue:
-        return [dict[str, JsonValue](step.to_mapping()) for step in aggregation.steps]
+        return [dict[str, JsonValue](asdict(step)) for step in aggregation.steps]

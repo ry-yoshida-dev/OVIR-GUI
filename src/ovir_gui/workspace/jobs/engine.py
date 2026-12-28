@@ -17,7 +17,7 @@ from ...inference import (
     RecognizerSession,
     WeightsAccessError,
 )
-from ...media import FrameKey, KeyedPicture, MediaStamp, PictureLoader, PictureReadAhead
+from ...media import FrameKey, KeyedPicture, MediaStamp, PictureLoader, PicturePrefetcher
 from ..scheduling.task_scheduler import TaskScheduler
 from .failed_picture import FailedPicture
 from .inference import InferenceJob
@@ -38,14 +38,14 @@ class InferenceEngine:
     foreground job is requested, and a foreground job requested while it runs interrupts it after the current
     mini-batch and starts right after. Jobs are processed in mini-batches of the model's batch size; results are
     reported per mini-batch, so a long video fills in as it is recognized. The pictures of up to
-    ``READ_AHEAD_BATCH_COUNT`` mini-batches are decoded ahead on a thread of their own while a mini-batch is recognized,
+    ``PREFETCHED_BATCH_COUNT`` mini-batches are decoded ahead on a thread of their own while a mini-batch is recognized,
     so the model does not wait for them; that thread ends with the job. A job whose model needs weights the Hugging
     Face account may not download yet stops before loading it and is reported apart from failures. With an idle time
     set, the worker unloads the model once no job came for that long, handing its GPU memory back; the next job loads it
     again.
 
     When the GPU runs out of memory, the same pictures are recognized again in mini-batches half as large, down to one
-    picture. The size that fits is reported once and kept, with the read-ahead shrunk to match, for the rest of the job
+    picture. The size that fits is reported once and kept, with the prefetcher shrunk to match, for the rest of the job
     and for later jobs of the same model, batch size and picture size limit, so background jobs do not run out of memory
     again one after another.
 
@@ -61,7 +61,7 @@ class InferenceEngine:
     """
 
     STALL_WARNING_SECONDS: ClassVar[float] = 30.0
-    READ_AHEAD_BATCH_COUNT: ClassVar[int] = 2
+    PREFETCHED_BATCH_COUNT: ClassVar[int] = 2
     FAILURE_LIMIT: ClassVar[int] = 3
     PROVEN_FAILURE_LIMIT: ClassVar[int] = 50
 
@@ -368,8 +368,8 @@ class InferenceEngine:
         if job.purpose.is_foreground:
             self._failure_count = 0
         loader: PictureLoader = PictureLoader(dict(job.media))
-        pictures: PictureReadAhead = PictureReadAhead(
-            loader.load(job.frame_keys), batch_size * self.READ_AHEAD_BATCH_COUNT
+        pictures: PicturePrefetcher = PicturePrefetcher(
+            loader.load(job.frame_keys), batch_size * self.PREFETCHED_BATCH_COUNT
         )
         try:
             for loaded in pictures:
@@ -391,7 +391,7 @@ class InferenceEngine:
                         return
                     if fitting_size < batch_size:
                         batch_size = fitting_size
-                        pictures.hold_at_most(batch_size * self.READ_AHEAD_BATCH_COUNT)
+                        pictures.hold_at_most(batch_size * self.PREFETCHED_BATCH_COUNT)
                     batch_keys, batch_images, batch_stamps = [], [], []
             if (
                 batch_images

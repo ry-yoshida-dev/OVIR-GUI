@@ -3,13 +3,13 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
-from file_handler import JsonFields
+from file_handler import JsonFieldReader
 
 from ...data_types import JsonValue
 from ...prompting import ExemplarBox, ObjectMark, PicturePrompts
 from ...results import RecognitionTask
 from ..files.task_settings import TaskSettingsFile
-from ..files.unreadable_name import UnreadableName
+from ..files.unreadable_file_namer import UnreadableFileNamer
 from .codec import PicturePromptCodec
 
 
@@ -79,14 +79,14 @@ class PicturePromptStore:
         OSError
             If the file cannot be copied.
         """
-        kept_path: Path = UnreadableName.of(self._path)
+        kept_path: Path = UnreadableFileNamer.of(self._path)
         _ = shutil.copy2(self._path, kept_path)
         return kept_path
 
     @staticmethod
     def _prompts_of(content: dict[str, JsonValue]) -> PicturePrompts:
-        exemplar_values: list[JsonValue] = JsonFields.list_of(content.get("exemplars", []), "exemplars")
-        mark_values: list[JsonValue] = JsonFields.list_of(content.get("marks", []), "marks")
+        exemplar_values: list[JsonValue] = JsonFieldReader.list_of(content.get("exemplars", []), "exemplars")
+        mark_values: list[JsonValue] = JsonFieldReader.list_of(content.get("marks", []), "marks")
         exemplars: list[ExemplarBox] = []
         for value in exemplar_values:
             try:

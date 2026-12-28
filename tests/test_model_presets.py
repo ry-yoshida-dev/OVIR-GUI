@@ -99,7 +99,7 @@ class TestModelPresets:
             replace(model.as_setup(), precision=precision), selector.box_detector_model
         )
         assert customized.precision is precision
-        assert customized.settings.precision.value == precision.value
+        assert customized.settings.execution.precision.value == precision.value
 
     @pytest.mark.parametrize(
         "preset",
@@ -114,7 +114,7 @@ class TestModelPresets:
                 replace(model.as_setup(), precision=precision), selector.box_detector_model
             )
             assert customized.precision is precision
-            assert customized.settings.precision.value == precision.value
+            assert customized.settings.execution.precision.value == precision.value
 
     @pytest.mark.parametrize("backend", ["yolo_world", "yoloe"])
     def test_ultralytics_detectors_offer_no_bfloat16(self, backend: str) -> None:
@@ -143,7 +143,7 @@ class TestModelPresets:
         )
         box_detector: DetectorSettings | None = customized.settings.box_detector
         assert box_detector is not None
-        assert box_detector.precision.value == expected.value
+        assert box_detector.execution.precision.value == expected.value
 
     @pytest.mark.parametrize("preset", CATALOG.presets, ids=lambda preset: preset.label)
     def test_batch_size_is_applied_without_changing_profile(self, preset: ModelPreset) -> None:

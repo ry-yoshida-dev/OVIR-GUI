@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import ClassVar
 
-from file_handler import FileName
+from file_handler import FileNameSanitizer
 
 from ..pictures.files import PictureFiles
 from ..pictures.item import ExportItem
@@ -61,7 +61,7 @@ class ClassFolderWriter:
             if source is None:
                 continue
             folder_names: tuple[str, ...] = (
-                tuple(FileName.cleaned(label) for label in item.labels)
+                tuple(FileNameSanitizer.cleaned(label) for label in item.labels)
                 if item.labels
                 else (self.UNLABELED_DIRECTORY_NAME,)
             )

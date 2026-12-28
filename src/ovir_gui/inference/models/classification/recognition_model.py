@@ -2,17 +2,15 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING, ClassVar, Self
 
-from omegaconf import DictConfig, ListConfig, OmegaConf
+from dataclass_initializer import DataclassInitializer
+from image_encoding import EncoderBackend, EncoderSettings
+from omegaconf import DictConfig
 from open_vocabulary_classification import (
     AggregationMethod,
     AggregationStep,
     AggregationTiming,
     AggregationUnit,
-    ClassifierBackend,
     ClassifierSettings,
-    Device,
-    ImagePooling,
-    Precision,
     PromptAggregation,
     ScoreActivation,
 )
@@ -27,6 +25,7 @@ from ...presets.model import ModelPreset
 from ...profiles.option import ProfileOption
 from ..model_overrides import ModelOverrides
 from ..recognition_model import RecognitionModel
+from .image_pooling import ImagePooling
 from .model_overrides import ClassificationOverrides
 
 if TYPE_CHECKING:
@@ -76,17 +75,11 @@ class ClassificationModel(RecognitionModel):
     @classmethod
     def _of_section(cls, preset: ModelPreset, section: DictConfig) -> Self:
         """Build the classifier settings of the ``classifier`` section."""
-        values: dict[str, object] = {
-            str(key): OmegaConf.to_container(value, resolve=True)
-            if isinstance(value, DictConfig | ListConfig)
-            else value
-            for key, value in section.items_ex(resolve=True)
-        }
-        return cls(preset, ClassifierSettings.from_mapping(values))
+        return cls(preset, DataclassInitializer.build(ClassifierSettings, section))
 
     @property
     def _declared_backend(self) -> str:
-        return self._settings.backend.value
+        return self._settings.encoder.backend.value
 
     @classmethod
     def traits_of(cls, backend: str) -> BackendTraits:
@@ -108,7 +101,7 @@ class ClassificationModel(RecognitionModel):
         tuple[str, ...]
             Pooling values, sorted.
         """
-        return tuple(sorted(pooling.value for pooling in ClassifierBackend(backend).supported_image_poolings))
+        return tuple(sorted(pooling.value for pooling in ImagePooling.offered_by(EncoderBackend(backend))))
 
     @staticmethod
     def score_activation_of(backend: str) -> ScoreActivation:
@@ -130,7 +123,7 @@ class ClassificationModel(RecognitionModel):
         ValueError
             If the family is unknown.
         """
-        return ClassifierBackend(backend).score_activation
+        return ScoreActivation.of(EncoderBackend(backend))
 
     @staticmethod
     def native_label_mode_of(backend: str) -> LabelMode:
@@ -172,12 +165,12 @@ class ClassificationModel(RecognitionModel):
 
     @property
     def _engine_settings(self) -> EngineSettings:
-        return self._settings
+        return self._settings.encoder
 
     @property
     def batch_size(self) -> int:
         """Images per forward pass of the settings."""
-        return self._settings.batch_size
+        return self._settings.encoder.execution.batch_size
 
     @property
     def supported_query_kinds(self) -> frozenset[QueryKind]:
@@ -200,7 +193,7 @@ class ClassificationModel(RecognitionModel):
     def options(self) -> tuple[ProfileOption, ...]:
         """Pooling, text templates, tiling and the steps on text vectors."""
         return (
-            ProfileOption("Pooling", self._settings.image_pooling.value),
+            ProfileOption("Pooling", self._image_pooling.value),
             ProfileOption("Templates", " | ".join(self._settings.text_templates)),
             ProfileOption(
                 "Tiling",
@@ -259,6 +252,10 @@ class ClassificationModel(RecognitionModel):
             case AggregationMethod.LOGSUMEXP:
                 return "LogSumExp"
 
+    @property
+    def _image_pooling(self) -> ImagePooling:
+        return ImagePooling.of(self._settings.encoder)
+
     def _text_vector_options(self) -> tuple[ProfileOption, ...]:
         steps: tuple[AggregationStep, ...] = self._settings.aggregation.steps_at(AggregationTiming.EMBEDDING)
         if not steps:
@@ -299,7 +296,7 @@ class ClassificationModel(RecognitionModel):
         ScoreActivation
             Softmax over the candidates (CLIP) or sigmoid of every candidate (SigLIP).
         """
-        return self._settings.backend.score_activation
+        return ScoreActivation.of(self._settings.encoder.backend)
 
     @property
     def aggregation(self) -> PromptAggregation:
@@ -315,17 +312,17 @@ class ClassificationModel(RecognitionModel):
 
     def loading_signature(self) -> tuple[str, ...]:
         """Add the image pooling, which is part of the loaded model."""
-        return (*super().loading_signature(), self._settings.image_pooling.value)
+        return (*super().loading_signature(), self._image_pooling.value)
 
     @property
     def overrides(self) -> ClassificationOverrides:
         """Pooling, tiling, text templates, aggregation and batch size of the settings."""
         return ClassificationOverrides(
-            image_pooling=self._settings.image_pooling.value,
+            image_pooling=self._image_pooling.value,
             tiling_grid_sizes=self._tiling_grid_sizes,
             text_templates=self._settings.text_templates,
             aggregation=self._settings.aggregation,
-            batch_size=self._settings.batch_size,
+            batch_size=self._settings.encoder.execution.batch_size,
         )
 
     def fitted(self, overrides: ModelOverrides) -> ClassificationOverrides:
@@ -364,20 +361,23 @@ class ClassificationModel(RecognitionModel):
         """
         overrides: ClassificationOverrides = self.own_overrides(setup.overrides, ClassificationOverrides)
         pooling: ImagePooling = (
-            self._settings.image_pooling if overrides.image_pooling is None else ImagePooling(overrides.image_pooling)
+            self._image_pooling if overrides.image_pooling is None else ImagePooling(overrides.image_pooling)
+        )
+        encoder: EncoderSettings = replace(
+            pooling.applied_to(self._settings.encoder),
+            execution=self.execution_of(
+                self._settings.encoder.execution, setup.device, setup.precision, overrides.batch_size
+            ),
         )
         return ClassificationModel(
             self.preset,
             replace(
                 self._settings,
-                device=Device(setup.device.value),
-                precision=Precision(setup.precision.value),
-                image_pooling=pooling,
+                encoder=encoder,
                 text_templates=self._settings.text_templates
                 if overrides.text_templates is None
                 else overrides.text_templates,
                 aggregation=self._settings.aggregation if overrides.aggregation is None else overrides.aggregation,
-                batch_size=self._settings.batch_size if overrides.batch_size is None else overrides.batch_size,
             ),
             overrides.tiling_grid_sizes,
         )

@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, ClassVar, Self
 
 from dataclass_initializer import DataclassInitializer
 from omegaconf import DictConfig
-from open_vocabulary_segmentation import Device, ObjectTrackerSettings, Precision, PromptElement
+from open_vocabulary_segmentation import ObjectTrackerSettings, PromptElement
 
 from ....prompting import PromptMode, QueryKind
 from ....results import RecognitionTask
@@ -153,7 +153,7 @@ class ObjectTrackingModel(RecognitionModel):
         """
         overrides: ObjectTrackingOverrides = self.own_overrides(setup.overrides, ObjectTrackingOverrides)
         settings: ObjectTrackerSettings = replace(
-            self._settings, device=Device(setup.device.value), precision=Precision(setup.precision.value)
+            self._settings, execution=self.execution_of(self._settings.execution, setup.device, setup.precision)
         )
         minimum_presence: float = (
             self.minimum_presence if overrides.minimum_presence is None else overrides.minimum_presence

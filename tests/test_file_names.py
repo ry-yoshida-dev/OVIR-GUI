@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from file_handler import FileName
+from file_handler import FileNameSanitizer
 
 from ovir_gui.storage import PlaybackStore
 from ovir_gui.vocabulary import ClassDefinition, ClassListFile
@@ -19,9 +19,9 @@ class TestFileNames:
         _ = copy.with_name(f".{copy.name}.partial").write_bytes(b"copy")
 
     def test_class_names_become_folder_names(self) -> None:
-        assert FileName.cleaned("cat") == "cat"
-        assert FileName.is_plain(FileName.cleaned("a/b?"))
-        assert FileName.is_plain(FileName.cleaned(".."))
+        assert FileNameSanitizer.cleaned("cat") == "cat"
+        assert FileNameSanitizer.is_plain(FileNameSanitizer.cleaned("a/b?"))
+        assert FileNameSanitizer.is_plain(FileNameSanitizer.cleaned(".."))
 
     def test_class_list_with_a_byte_order_mark_is_read(self, tmp_path: Path) -> None:
         path: Path = tmp_path / "classes.txt"

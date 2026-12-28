@@ -4,11 +4,11 @@ from .inference_mode import InferenceMode
 from .item import MediaItem
 from .keyed_picture import KeyedPicture
 from .kind import MediaKind
-from .loading.brightness_scaling import BrightnessScaling
+from .loading.brightness_scaler import BrightnessScaler
 from .loading.image import LoadedImage
 from .loading.loader import PictureLoader
 from .loading.picture import LoadedPicture
-from .loading.read_ahead import PictureReadAhead
+from .loading.prefetcher import PicturePrefetcher
 from .loading.too_large import PictureTooLargeError
 from .stamp import MediaStamp
 from .video.frame_reader import VideoFrameReader
@@ -17,7 +17,7 @@ from .video.playback_proxy_writer import PlaybackProxyWriter
 from .video.sampling import VideoSampling
 
 __all__ = [
-    "BrightnessScaling",
+    "BrightnessScaler",
     "FrameKey",
     "InferenceMode",
     "KeyedPicture",
@@ -28,7 +28,7 @@ __all__ = [
     "MediaKind",
     "MediaStamp",
     "PictureLoader",
-    "PictureReadAhead",
+    "PicturePrefetcher",
     "PictureTooLargeError",
     "PlaybackProxyWriter",
     "VideoFrameReader",

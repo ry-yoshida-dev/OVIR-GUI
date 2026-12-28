@@ -3,13 +3,11 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from dataclass_initializer import DataclassInitializer
+from inference_engine import RuntimeSettings
 from omegaconf import DictConfig, OmegaConf
 from open_vocabulary_segmentation import (
     DetectionThresholds,
     DetectorSettings,
-    Device,
-    Precision,
-    SegmentationThresholds,
     SegmenterBackend,
     SegmenterSettings,
 )
@@ -19,13 +17,14 @@ from ....results import RecognitionTask
 from ...compute.precision import ComputePrecision
 from ...licensing.dependency import LicensedDependency
 from ...model_settings.engine import EngineSettings
-from ...model_settings.mark_reading import MarkReading
+from ...model_settings.mark_model_resolver import MarkModelResolver
 from ...model_settings.setup import ModelSetup
 from ...model_settings.threshold_controls import ThresholdControls
 from ...presets.backend_traits import BackendTraits
 from ...presets.model import ModelPreset
 from ...presets.segmentation_mode import SegmentationMode
 from ...profiles.option import ProfileOption
+from ...weights.declared import DeclaredWeights
 from ..detection.recognition_model import DetectionModel
 from ..model_overrides import ModelOverrides
 from ..promptable_segmentation.model_overrides import PromptableSegmentationOverrides
@@ -87,26 +86,14 @@ class SegmentationModel(RecognitionModel):
     @classmethod
     def _of_section(cls, preset: ModelPreset, section: DictConfig) -> Self:
         """Build the segmenter settings of the ``segmenter`` section, including its nested box detector."""
+        # DataclassInitializer builds no optional nested section, so the box detector is built on its own.
         box_section: object = section.get(cls.BOX_DETECTOR_KEY)
-        flat_section: DictConfig = OmegaConf.masked_copy(
-            section, [str(key) for key in section if key not in {cls.BOX_DETECTOR_KEY, "thresholds"}]
+        settings: SegmenterSettings = DataclassInitializer.build(
+            SegmenterSettings,
+            OmegaConf.masked_copy(section, [str(key) for key in section if key != cls.BOX_DETECTOR_KEY]),
         )
-        backend: SegmenterBackend = SegmenterBackend(str(flat_section["backend"]))
-        thresholds_section: object = section.get("thresholds")
-        if not isinstance(thresholds_section, DictConfig):
-            raise TypeError(f"{preset.label}: 'thresholds' must be a mapping")
-        box_detector: DetectorSettings | None = (
-            DataclassInitializer.build(DetectorSettings, box_section) if isinstance(box_section, DictConfig) else None
-        )
-        settings: SegmenterSettings = SegmenterSettings(
-            backend=backend,
-            weights_path=str(flat_section["weights_path"]),
-            thresholds=DataclassInitializer.build(SegmentationThresholds, thresholds_section),
-            box_detector=box_detector,
-            batch_size=int(flat_section.get("batch_size", 4)),
-            device=Device(str(flat_section.get("device", Device.AUTO.value))),
-            precision=Precision(str(flat_section.get("precision", Precision.FLOAT32.value))),
-        )
+        if isinstance(box_section, DictConfig):
+            settings = replace(settings, box_detector=DataclassInitializer.build(DetectorSettings, box_section))
         return cls(preset, settings, None)
 
     @property
@@ -151,8 +138,8 @@ class SegmentationModel(RecognitionModel):
         """Checkpoints of the segmenter, its box detector and the model reading the marks."""
         box_detector: DetectorSettings | None = self._settings.box_detector
         mark_paths: tuple[str, ...] = () if self._mark_model is None else self._mark_model.downloaded_weights_paths
-        box_paths: tuple[str, ...] = () if box_detector is None else (box_detector.weights_path,)
-        return tuple(dict.fromkeys((self._settings.weights_path, *box_paths, *mark_paths)))
+        box_paths: tuple[str, ...] = () if box_detector is None else (DeclaredWeights.path_of(box_detector.weights),)
+        return tuple(dict.fromkeys((self.weights_path, *box_paths, *mark_paths)))
 
     @property
     def is_point_supported(self) -> bool:
@@ -229,7 +216,7 @@ class SegmentationModel(RecognitionModel):
             return ""
         if self._box_detector_label is not None:
             return self._box_detector_label
-        return f"{box_detector.backend.value} {box_detector.weights_path}"
+        return f"{box_detector.backend.value} {DeclaredWeights.path_of(box_detector.weights)}"
 
     @property
     def _engine_settings(self) -> EngineSettings:
@@ -238,12 +225,12 @@ class SegmentationModel(RecognitionModel):
     @property
     def batch_size(self) -> int:
         """Images per forward pass of the settings."""
-        return self._settings.batch_size
+        return self._settings.execution.batch_size
 
     @property
     def supported_query_kinds(self) -> frozenset[QueryKind]:
         """Query kinds of the segmenter or its box detector, and object marks with a promptable segmenter."""
-        return self._class_query_kinds() | MarkReading.query_kinds(self._mark_model)
+        return self._class_query_kinds() | MarkModelResolver.query_kinds(self._mark_model)
 
     def _class_query_kinds(self) -> frozenset[QueryKind]:
         box_detector: DetectorSettings | None = self._settings.box_detector
@@ -282,9 +269,9 @@ class SegmentationModel(RecognitionModel):
         return (
             *super().loading_signature(),
             box_detector.backend.value,
-            box_detector.weights_path,
-            box_detector.device.value,
-            box_detector.precision.value,
+            DeclaredWeights.path_of(box_detector.weights),
+            box_detector.execution.device.value,
+            box_detector.execution.precision.value,
         )
 
     @property
@@ -293,7 +280,7 @@ class SegmentationModel(RecognitionModel):
         return SegmentationOverrides(
             nms_iou_threshold=self._settings.thresholds.nms_iou_threshold,
             box_detector_label=self._box_detector_label,
-            batch_size=self._settings.batch_size,
+            batch_size=self._settings.execution.batch_size,
         )
 
     @property
@@ -351,24 +338,24 @@ class SegmentationModel(RecognitionModel):
             if overrides.box_detector_label is None or not self.is_box_prompted
             else box_detector_of(overrides.box_detector_label)
         )
-        batch_size: int = self._settings.batch_size if overrides.batch_size is None else overrides.batch_size
+        execution: RuntimeSettings = self.execution_of(
+            self._settings.execution, setup.device, setup.precision, overrides.batch_size
+        )
         return SegmentationModel(
             preset=self.preset,
             settings=replace(
                 self._settings,
-                device=Device(setup.device.value),
-                precision=Precision(setup.precision.value),
-                thresholds=SegmentationThresholds(
+                thresholds=DetectionThresholds(
                     confidence_threshold=min(
                         self._settings.thresholds.confidence_threshold, DetectionModel.CONFIDENCE_FLOOR
                     ),
                     nms_iou_threshold=overrides.nms_iou_threshold,
                 ),
-                box_detector=self._customized_box_detector(setup, box_model, batch_size),
-                batch_size=batch_size,
+                box_detector=self._customized_box_detector(setup, box_model, execution.batch_size),
+                execution=execution,
             ),
             box_detector_label=None if box_model is None else box_model.preset.label,
-            mark_model=MarkReading.customized(
+            mark_model=MarkModelResolver.customized(
                 self._mark_model,
                 setup,
                 PromptableSegmentationOverrides(batch_size=overrides.batch_size),
@@ -378,7 +365,7 @@ class SegmentationModel(RecognitionModel):
 
     def with_marks_read_by(self, model_of: Callable[[str], RecognitionModel | None]) -> "SegmentationModel":
         """Also segment the objects marked on the pictures with the promptable segmenter of the family, if shipped."""
-        mark_model: PromptableSegmentationModel | None = MarkReading.found(
+        mark_model: PromptableSegmentationModel | None = MarkModelResolver.found(
             self.backend, model_of, PromptableSegmentationModel
         )
         return self if mark_model is None else self.with_mark_model(mark_model)
@@ -396,13 +383,11 @@ class SegmentationModel(RecognitionModel):
         )
         return replace(
             box_detector,
-            device=Device(setup.device.value),
-            precision=Precision(precision.value),
             thresholds=DetectionThresholds(
                 confidence_threshold=min(box_detector.thresholds.confidence_threshold, DetectionModel.CONFIDENCE_FLOOR),
                 nms_iou_threshold=box_detector.thresholds.nms_iou_threshold,
             ),
-            batch_size=batch_size,
+            execution=self.execution_of(box_detector.execution, setup.device, precision, batch_size),
         )
 
     def build_recognizer(self) -> "Recognizer[SegmentationModel]":

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Recognition jobs: `InferenceRunner` starts foreground jobs at the user's request and background jobs chosen by `BackgroundPlanner`, `InferenceEngine` runs them on one worker thread, and `InferenceOutcomeHandler` stores what they report. `JobControl`, `RunProgress` and `JobSummary` describe a job while it runs and after it ends.
+Recognition jobs: `InferenceCoordinator` starts foreground jobs at the user's request and background jobs chosen by `BackgroundPlanner`, `InferenceEngine` runs them on one worker thread, and `InferenceOutcomeHandler` stores what they report. `JobControl`, `RunProgress` and `JobSummary` describe a job while it runs and after it ends.
 
 ## Components
 
@@ -18,6 +18,6 @@ Recognition jobs: `InferenceRunner` starts foreground jobs at the user's request
 | [outcome_handler.py](./outcome_handler.py) | `InferenceOutcomeHandler` is the `InferenceListener` of the workspace: it stores recognized results, reports progress and job ends, and continues in the background. |
 | [progress.py](./progress.py) | `RunProgress` is the progress of a running job, foreground or background. |
 | [purpose.py](./purpose.py) | `JobPurpose` enumerates why a recognition job runs. |
-| [runner.py](./runner.py) | `InferenceRunner` starts foreground jobs at the user's request and background jobs whenever the engine is idle. |
+| [coordinator.py](./coordinator.py) | `InferenceCoordinator` starts foreground jobs at the user's request and background jobs whenever the engine is idle. |
 | [summary.py](./summary.py) | `JobSummary` describes how a job ended. |
 | [worker_signal.py](./worker_signal.py) | `WorkerSignal` enumerates the requests other than jobs sent to the worker of the `InferenceEngine`. |

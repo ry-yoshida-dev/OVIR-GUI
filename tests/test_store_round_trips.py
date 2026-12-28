@@ -87,14 +87,14 @@ class TestStoreRoundTrips:
                     device=ComputeDevice.CPU,
                     precision=ComputePrecision.FLOAT32,
                     tiling_grid_sizes=(2, 4),
-                    aggregation=PromptAggregation.of(
-                        [
+                    aggregation=PromptAggregation(
+                        (
                             AggregationStep(
                                 AggregationUnit.TEMPLATE_AND_PROMPT,
                                 AggregationTiming.SIMILARITY,
                                 AggregationMethod.LOGSUMEXP,
-                            )
-                        ]
+                            ),
+                        )
                     ),
                 ),
             },
@@ -430,9 +430,9 @@ class TestStoreRoundTrips:
 
     @staticmethod
     def _similarity_aggregation(method: AggregationMethod) -> PromptAggregation:
-        return PromptAggregation.of(
-            [
+        return PromptAggregation(
+            (
                 AggregationStep(AggregationUnit.TEMPLATE, AggregationTiming.SIMILARITY, method),
                 AggregationStep(AggregationUnit.PROMPT, AggregationTiming.SIMILARITY, AggregationMethod.MAX),
-            ]
+            )
         )

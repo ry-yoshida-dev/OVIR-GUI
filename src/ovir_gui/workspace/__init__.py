@@ -13,6 +13,7 @@ from .exporting.request import ExportRequest
 from .facade import Workspace
 from .jobs.background_planner import BackgroundPlanner
 from .jobs.control import JobControl
+from .jobs.coordinator import InferenceCoordinator
 from .jobs.engine import InferenceEngine
 from .jobs.failed_picture import FailedPicture
 from .jobs.inference import InferenceJob
@@ -20,7 +21,6 @@ from .jobs.listener import InferenceListener
 from .jobs.outcome_handler import InferenceOutcomeHandler
 from .jobs.progress import RunProgress
 from .jobs.purpose import JobPurpose
-from .jobs.runner import InferenceRunner
 from .jobs.summary import JobSummary
 from .messages.action_reply import ActionReply
 from .messages.action_status import ActionStatus
@@ -48,7 +48,7 @@ from .result_read_model import ResultReadModel
 from .review.profiles import ResultProfiles
 from .review.settings import ReviewSettings
 from .saved_results import SavedResults
-from .scheduling.deferred_save import DeferredSave
+from .scheduling.deferred_saver import DeferredSaver
 from .scheduling.scheduled_call import ScheduledCall
 from .scheduling.task_scheduler import TaskScheduler
 from .session_mapper import SessionMapper
@@ -63,18 +63,18 @@ __all__ = [
     "ClassFile",
     "ClassWorkbench",
     "ClosedUploads",
-    "DeferredSave",
+    "DeferredSaver",
     "ExportActivity",
     "ExportCoordinator",
     "ExportPlan",
     "ExportPreviewSource",
     "ExportRequest",
     "FailedPicture",
+    "InferenceCoordinator",
     "InferenceEngine",
     "InferenceJob",
     "InferenceListener",
     "InferenceOutcomeHandler",
-    "InferenceRunner",
     "JobControl",
     "JobPurpose",
     "JobSummary",

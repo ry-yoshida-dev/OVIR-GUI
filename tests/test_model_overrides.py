@@ -104,8 +104,8 @@ class TestModelOverrides:
             _ = model.customized(replace(setup, overrides=ClassificationOverrides()), selector.box_detector_model)
 
     def test_another_classifier_keeps_the_aggregation(self) -> None:
-        aggregation: PromptAggregation = PromptAggregation.of(
-            [AggregationStep(AggregationUnit.TEMPLATE_AND_PROMPT, AggregationTiming.SIMILARITY, AggregationMethod.MAX)]
+        aggregation: PromptAggregation = PromptAggregation(
+            (AggregationStep(AggregationUnit.TEMPLATE_AND_PROMPT, AggregationTiming.SIMILARITY, AggregationMethod.MAX),)
         )
         previous: ClassificationOverrides = ClassificationOverrides(aggregation=aggregation, batch_size=4)
         chosen: ClassificationOverrides = ClassificationOverrides(batch_size=8)

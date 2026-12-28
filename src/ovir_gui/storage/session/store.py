@@ -1,7 +1,9 @@
+from dataclasses import asdict
 from pathlib import Path
 from typing import ClassVar
 
-from file_handler import JsonFields
+from dataclass_initializer import DataclassInitializer
+from file_handler import JsonFieldReader
 from open_vocabulary_classification import AggregationStep, PromptAggregation
 
 from ...data_types import JsonValue
@@ -52,7 +54,7 @@ class SessionStore:
         try:
             task_value: JsonValue = content.get("task")
             task: RecognitionTask | None = (
-                None if task_value is None else RecognitionTask(JsonFields.string_of(task_value, "task"))
+                None if task_value is None else RecognitionTask(JsonFieldReader.string_of(task_value, "task"))
             )
             return Session(
                 media=self._media_of(content, task),
@@ -102,10 +104,10 @@ class SessionStore:
             shared: SessionTaskSettings = cls._task_settings_of(content)
             return {} if shared == SessionTaskSettings() else dict.fromkeys(RecognitionTask, shared)
         settings_by_task: dict[RecognitionTask, SessionTaskSettings] = {}
-        for task_name, entry in JsonFields.object_of(value, "task_settings").items():
+        for task_name, entry in JsonFieldReader.object_of(value, "task_settings").items():
             try:
                 settings_by_task[RecognitionTask(task_name)] = cls._task_settings_of(
-                    JsonFields.object_of(entry, "task settings")
+                    JsonFieldReader.object_of(entry, "task settings")
                 )
             except (TypeError, ValueError):
                 continue
@@ -117,11 +119,15 @@ class SessionStore:
         mode_value: JsonValue = content.get("inference_mode")
         auto_value: JsonValue = content.get("is_auto_inference")
         return SessionTaskSettings(
-            frame_step=None if step_value is None else JsonFields.integer_of(step_value, "frame_step"),
+            frame_step=None if step_value is None else JsonFieldReader.integer_of(step_value, "frame_step"),
             inference_mode=(
-                None if mode_value is None else InferenceMode.parsed(JsonFields.string_of(mode_value, "inference_mode"))
+                None
+                if mode_value is None
+                else InferenceMode.parsed(JsonFieldReader.string_of(mode_value, "inference_mode"))
             ),
-            is_auto_inference=None if auto_value is None else JsonFields.boolean_of(auto_value, "is_auto_inference"),
+            is_auto_inference=None
+            if auto_value is None
+            else JsonFieldReader.boolean_of(auto_value, "is_auto_inference"),
         )
 
     @staticmethod
@@ -146,9 +152,9 @@ class SessionStore:
                 )
             }
         media: dict[RecognitionTask, SessionMedia] = {}
-        for task_name, entry in JsonFields.object_of(value, "media").items():
+        for task_name, entry in JsonFieldReader.object_of(value, "media").items():
             try:
-                media[RecognitionTask(task_name)] = cls._task_media_of(JsonFields.object_of(entry, "task media"))
+                media[RecognitionTask(task_name)] = cls._task_media_of(JsonFieldReader.object_of(entry, "task media"))
             except (TypeError, ValueError):
                 continue
         return media
@@ -156,18 +162,18 @@ class SessionStore:
     @staticmethod
     def _task_media_of(content: dict[str, JsonValue]) -> SessionMedia:
         paths: tuple[Path, ...] = tuple(
-            Path(JsonFields.string_of(media_path, "media path"))
-            for media_path in JsonFields.list_of(content.get("paths", []), "media paths")
+            Path(JsonFieldReader.string_of(media_path, "media path"))
+            for media_path in JsonFieldReader.list_of(content.get("paths", []), "media paths")
         )
         current_value: JsonValue = content.get("current")
         current_path: Path | None = (
-            None if current_value is None else Path(JsonFields.string_of(current_value, "current"))
+            None if current_value is None else Path(JsonFieldReader.string_of(current_value, "current"))
         )
         frame_value: JsonValue = content.get("frame")
         return SessionMedia(
             paths=paths,
             current_path=current_path if current_path in paths else None,
-            current_frame_index=None if frame_value is None else JsonFields.integer_of(frame_value, "frame"),
+            current_frame_index=None if frame_value is None else JsonFieldReader.integer_of(frame_value, "frame"),
         )
 
     @staticmethod
@@ -186,7 +192,7 @@ class SessionStore:
             "templates": None if selection.text_templates is None else list[JsonValue](selection.text_templates),
             "aggregation": None
             if selection.aggregation is None
-            else [dict[str, JsonValue](step.to_mapping()) for step in selection.aggregation.steps],
+            else [dict[str, JsonValue](asdict(step)) for step in selection.aggregation.steps],
             "batch_size": selection.batch_size,
             "picture_long_side": selection.picture_long_side_limit,
         }
@@ -194,9 +200,9 @@ class SessionStore:
     @classmethod
     def _selections_of(cls, value: JsonValue) -> dict[RecognitionTask, ModelSelection]:
         selections: dict[RecognitionTask, ModelSelection] = {}
-        for entry in JsonFields.list_of(value, "selections"):
+        for entry in JsonFieldReader.list_of(value, "selections"):
             try:
-                selection: ModelSelection = cls._selection_of(JsonFields.object_of(entry, "selection"))
+                selection: ModelSelection = cls._selection_of(JsonFieldReader.object_of(entry, "selection"))
             except (KeyError, TypeError, ValueError):
                 continue
             selections[selection.task] = selection
@@ -208,25 +214,25 @@ class SessionStore:
         if value is None:
             return ()
         if isinstance(value, int):
-            return (JsonFields.integer_of(value, "tiling"),)
-        return tuple(JsonFields.integer_of(size, "tiling") for size in JsonFields.list_of(value, "tiling"))
+            return (JsonFieldReader.integer_of(value, "tiling"),)
+        return tuple(JsonFieldReader.integer_of(size, "tiling") for size in JsonFieldReader.list_of(value, "tiling"))
 
     @classmethod
     def _selection_of(cls, content: dict[str, JsonValue]) -> ModelSelection:
         def optional_number(key: str) -> float | None:
             raw: JsonValue = content.get(key)
-            return None if raw is None else JsonFields.number_of(raw, key)
+            return None if raw is None else JsonFieldReader.number_of(raw, key)
 
         def optional_string(key: str) -> str | None:
             raw: JsonValue = content.get(key)
-            return None if raw is None else JsonFields.string_of(raw, key)
+            return None if raw is None else JsonFieldReader.string_of(raw, key)
 
         return ModelSelection(
-            task=RecognitionTask(JsonFields.string_of(content.get("task"), "task")),
-            backend=JsonFields.string_of(content.get("backend"), "backend"),
-            preset_name=JsonFields.string_of(content.get("preset"), "preset"),
-            device=ComputeDevice(JsonFields.string_of(content.get("device"), "device")),
-            precision=ComputePrecision(JsonFields.string_of(content.get("precision"), "precision")),
+            task=RecognitionTask(JsonFieldReader.string_of(content.get("task"), "task")),
+            backend=JsonFieldReader.string_of(content.get("backend"), "backend"),
+            preset_name=JsonFieldReader.string_of(content.get("preset"), "preset"),
+            device=ComputeDevice(JsonFieldReader.string_of(content.get("device"), "device")),
+            precision=ComputePrecision(JsonFieldReader.string_of(content.get("precision"), "precision")),
             confidence_threshold=optional_number("confidence"),
             nms_iou_threshold=optional_number("nms"),
             image_pooling=optional_string("pooling"),
@@ -235,21 +241,21 @@ class SessionStore:
             text_templates=None
             if content.get("templates") is None
             else tuple(
-                JsonFields.string_of(template, "template")
-                for template in JsonFields.list_of(content.get("templates"), "templates")
+                JsonFieldReader.string_of(template, "template")
+                for template in JsonFieldReader.list_of(content.get("templates"), "templates")
             ),
             aggregation=None
             if content.get("aggregation") is None
-            else PromptAggregation.of(
-                [
-                    AggregationStep.from_mapping(JsonFields.object_of(step, "aggregation step"))
-                    for step in JsonFields.list_of(content.get("aggregation"), "aggregation")
-                ]
+            else PromptAggregation(
+                tuple(
+                    DataclassInitializer.build(AggregationStep, JsonFieldReader.object_of(step, "aggregation step"))
+                    for step in JsonFieldReader.list_of(content.get("aggregation"), "aggregation")
+                )
             ),
             batch_size=None
             if content.get("batch_size") is None
-            else JsonFields.integer_of(content.get("batch_size"), "batch_size"),
+            else JsonFieldReader.integer_of(content.get("batch_size"), "batch_size"),
             picture_long_side_limit=None
             if content.get("picture_long_side") is None
-            else JsonFields.integer_of(content.get("picture_long_side"), "picture_long_side"),
+            else JsonFieldReader.integer_of(content.get("picture_long_side"), "picture_long_side"),
         )

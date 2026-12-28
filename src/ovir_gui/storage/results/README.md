@@ -9,7 +9,7 @@ Saves the results that the [`result_library`](../../result_library/README.md) pa
 | Component | Description |
 | --- | --- |
 | [archive.py](./archive.py) | `ResultsArchive` is a ZIP file of results with `manifest.json` and the packed mask bits: each part of the folder, and the single archive of earlier versions. |
-| [capture.py](./capture.py) | `ResultsCapture` captures the results for writing, taking again only the catalogs and media files whose revision changed. |
+| [capturer.py](./capturer.py) | `ResultsCapturer` captures the results for writing, taking again only the catalogs and media files whose revision changed. |
 | [captured_catalog.py](./captured_catalog.py) | `CapturedCatalog` holds the results of one profile captured for writing, by media file. |
 | [folder.py](./folder.py) | `ResultsFolder` loads the index and, for the media files being opened, the parts of the results folder, moves damaged parts out, keeps those that cannot be opened for now, lists the media files with results, and writes only the parts whose pictures changed, deleting those whose pictures are gone. |
 | [manifest_reader.py](./manifest_reader.py) | `ResultsManifestReader` rebuilds results from the index, the parts and the archive of earlier versions. |

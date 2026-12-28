@@ -7,7 +7,7 @@ from .scheduled_call import ScheduledCall
 from .task_scheduler import TaskScheduler
 
 
-class DeferredSave[SnapshotT]:
+class DeferredSaver[SnapshotT]:
     """
     Writes one piece of workspace state shortly after it changes, off the owning thread.
 

@@ -29,7 +29,7 @@ SIDE: int = 16
 
 
 def is_reading_thread_alive() -> bool:
-    return any(thread.name == "picture-read-ahead" for thread in threading.enumerate())
+    return any(thread.name == "picture-prefetcher" for thread in threading.enumerate())
 
 
 class TestInferenceEngine:
@@ -149,7 +149,7 @@ class TestInferenceEngine:
         self.engine.stop()
         assert self.engine.join(10.0)
         assert not is_reading_thread_alive()
-        assert len(read_keys) <= BATCH_SIZE * (1 + InferenceEngine.READ_AHEAD_BATCH_COUNT) + 1
+        assert len(read_keys) <= BATCH_SIZE * (1 + InferenceEngine.PREFETCHED_BATCH_COUNT) + 1
 
     def test_pictures_out_of_gpu_memory_are_recognized_in_halved_mini_batches(self) -> None:
         self.model = self._model_of(8)

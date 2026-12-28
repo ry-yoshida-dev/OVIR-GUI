@@ -1,14 +1,20 @@
 from collections.abc import Sequence
 
-from open_vocabulary_segmentation import ConceptFrame, ConceptTracker, ConceptTrackingSession, Prompt
+from open_vocabulary_segmentation import (
+    ConceptFrame,
+    ConceptTracker,
+    ConceptTrackerLoader,
+    ConceptTrackingSession,
+    Prompt,
+)
 
 from ....data_types import ImageSize
 from ....media import KeyedPicture
 from ....prompting import LabeledPrompt
 from ....results import FrameResult
 from ...recognition_parts.detector_prompt_builder import DetectorPromptBuilder
-from ...recognition_parts.marked_objects import MarkedObjects
-from ...recognition_parts.mask_instances import MaskInstances
+from ...recognition_parts.marked_object_recognizer import MarkedObjectRecognizer
+from ...recognition_parts.mask_instance_collector import MaskInstanceCollector
 from ...recognition_parts.stream_position import StreamPosition
 from ..object_tracking.recognition_model import ObjectTrackingModel
 from ..object_tracking.recognizer import ObjectTrackingRecognizer
@@ -38,11 +44,11 @@ class ConceptTrackingRecognizer(Recognizer[ConceptTrackingModel]):
             Settings to load.
         """
         super().__init__(model, ConceptTrackingModel)
-        self._tracker: ConceptTracker = model.settings.build()
+        self._tracker: ConceptTracker = ConceptTrackerLoader.load(model.settings)
         self._prompts: DetectorPromptBuilder = DetectorPromptBuilder()
         self._stream: ConceptTrackingSession | None = None
         self._position: StreamPosition = StreamPosition()
-        self._marked_objects: MarkedObjects[ObjectTrackingModel] = MarkedObjects(
+        self._marked_object_recognizer: MarkedObjectRecognizer[ObjectTrackingModel] = MarkedObjectRecognizer(
             model.mark_model, ObjectTrackingRecognizer
         )
 
@@ -52,7 +58,7 @@ class ConceptTrackingRecognizer(Recognizer[ConceptTrackingModel]):
             self._tracker.settings = self._model.settings
             self._stream = None
             self._position.reset()
-        self._marked_objects.adopt(self._model.mark_model)
+        self._marked_object_recognizer.adopt(self._model.mark_model)
 
     def recognize(self, pictures: Sequence[KeyedPicture], prompt: LabeledPrompt) -> list[FrameResult]:
         """Follow the instances of the prompt and the marked objects through some frames in order."""
@@ -60,21 +66,21 @@ class ConceptTrackingRecognizer(Recognizer[ConceptTrackingModel]):
         for picture in pictures:
             result: FrameResult = self._track(picture, prompt)
             if prompt.picture_prompts.of_media(picture.frame_key.path).marks:
-                result = self._marked_objects.added_to(result, picture, prompt)
+                result = self._marked_object_recognizer.added_to(result, picture, prompt)
             results.append(result)
         return results
 
     def _track(self, picture: KeyedPicture, prompt: LabeledPrompt) -> FrameResult:
         image_size: ImageSize = ImageSize.from_image(picture.image)
         if not prompt.classes:
-            return MaskInstances(image_size).result()
+            return MaskInstanceCollector(image_size).result()
         if self._stream is None or not self._position.is_continued_by(picture.frame_key, prompt):
             library_prompt: Prompt = self._prompts.build(prompt)
             self._stream = self._tracker.start_stream(library_prompt)
         self._position.advance(picture.frame_key, prompt)
         frame: ConceptFrame = self._stream.track_next(picture.image)
         prompt_labels: tuple[str, ...] = prompt.prompt_labels
-        instances: MaskInstances = MaskInstances(image_size)
+        collector: MaskInstanceCollector = MaskInstanceCollector(image_size)
         class_ids: list[int] = [int(class_id) for class_id in frame.instances.class_ids]
         query_ids: list[int] = [int(query_id) for query_id in frame.instances.query_ids]
         for mask, class_id, query_id, confidence, track_id in zip(
@@ -85,10 +91,10 @@ class ConceptTrackingRecognizer(Recognizer[ConceptTrackingModel]):
             frame.track_ids.tolist(),
             strict=True,
         ):
-            instances.add(
+            collector.add(
                 mask,
                 frame.instances.class_names[class_id],
                 f"{prompt_labels[query_id]} · track {track_id}",
                 confidence,
             )
-        return instances.result()
+        return collector.result()

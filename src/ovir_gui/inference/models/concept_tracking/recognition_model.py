@@ -4,12 +4,12 @@ from typing import TYPE_CHECKING, ClassVar, Self
 
 from dataclass_initializer import DataclassInitializer
 from omegaconf import DictConfig
-from open_vocabulary_segmentation import ConceptTrackerSettings, Device, Precision
+from open_vocabulary_segmentation import ConceptTrackerSettings
 
 from ....prompting import QueryKind
 from ....results import RecognitionTask
 from ...model_settings.engine import EngineSettings
-from ...model_settings.mark_reading import MarkReading
+from ...model_settings.mark_model_resolver import MarkModelResolver
 from ...model_settings.setup import ModelSetup
 from ...model_settings.threshold_controls import ThresholdControls
 from ...presets.model import ModelPreset
@@ -118,7 +118,7 @@ class ConceptTrackingModel(RecognitionModel):
     @property
     def supported_query_kinds(self) -> frozenset[QueryKind]:
         """Phrases and reference images, and object marks with an object tracker."""
-        return frozenset({QueryKind.TEXT, QueryKind.VISUAL}) | MarkReading.query_kinds(self._mark_model)
+        return frozenset({QueryKind.TEXT, QueryKind.VISUAL}) | MarkModelResolver.query_kinds(self._mark_model)
 
     @property
     def is_sequential(self) -> bool:
@@ -178,22 +178,21 @@ class ConceptTrackingModel(RecognitionModel):
         overrides: ConceptTrackingOverrides = self.own_overrides(setup.overrides, ConceptTrackingOverrides)
         settings: ConceptTrackerSettings = replace(
             self._settings,
-            device=Device(setup.device.value),
-            precision=Precision(setup.precision.value),
+            execution=self.execution_of(self._settings.execution, setup.device, setup.precision),
             confidence_threshold=(
                 self._settings.confidence_threshold
                 if overrides.confidence_threshold is None
                 else overrides.confidence_threshold
             ),
         )
-        mark_model: ObjectTrackingModel | None = MarkReading.customized(
+        mark_model: ObjectTrackingModel | None = MarkModelResolver.customized(
             self._mark_model, setup, ObjectTrackingOverrides(), box_detector_of
         )
         return ConceptTrackingModel(self.preset, settings, mark_model)
 
     def with_marks_read_by(self, model_of: Callable[[str], RecognitionModel | None]) -> "ConceptTrackingModel":
         """Also follow the objects marked on the frames with the object tracker of the family, if shipped."""
-        mark_model: ObjectTrackingModel | None = MarkReading.found(self.backend, model_of, ObjectTrackingModel)
+        mark_model: ObjectTrackingModel | None = MarkModelResolver.found(self.backend, model_of, ObjectTrackingModel)
         return self if mark_model is None else self.with_mark_model(mark_model)
 
     def build_recognizer(self) -> "Recognizer[ConceptTrackingModel]":

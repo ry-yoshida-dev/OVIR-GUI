@@ -80,14 +80,14 @@ class PresetCatalog:
         PresetCatalog
             Presets of classification, detection and segmentation.
         """
-        from open_vocabulary_classification import ClassifierBackend
+        from image_encoding import EncoderBackend
         from open_vocabulary_detector import DetectorBackend
         from open_vocabulary_segmentation import SegmenterBackend
 
         return cls(
             {task: files(package).joinpath(cls.CONFIG_DIRECTORY_NAME) for task, package in cls.PACKAGE_NAMES.items()},
             {
-                RecognitionTask.CLASSIFICATION: [backend.value for backend in ClassifierBackend],
+                RecognitionTask.CLASSIFICATION: [backend.value for backend in EncoderBackend],
                 RecognitionTask.DETECTION: [backend.value for backend in DetectorBackend],
                 RecognitionTask.SEGMENTATION: [backend.value for backend in SegmenterBackend],
             },

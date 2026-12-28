@@ -12,7 +12,7 @@ from .classes.workbench import ClassWorkbench
 from .counting.change_basis import ChangeBasis
 from .counting.coverage import FileCoverage
 from .counting.file_cache import FileCache
-from .counting.finding_tally import FindingTally
+from .counting.finding_counter import FindingCounter
 from .jobs.background_planner import BackgroundPlanner
 from .recognition.media_state import MediaState
 from .recognition.media_status import MediaStatus
@@ -77,11 +77,11 @@ class ResultReadModel:
         self._coverages: defaultdict[ModelProfile, FileCache[CoverageContext, CoverageVersion, FileCoverage]] = (
             defaultdict(FileCache)
         )
-        self._kept_tallies: defaultdict[ModelProfile, FindingTally] = defaultdict(
-            lambda: FindingTally(lambda review_filter, stored: len(stored.kept_indices(review_filter)))
+        self._kept_counters: defaultdict[ModelProfile, FindingCounter] = defaultdict(
+            lambda: FindingCounter(lambda review_filter, stored: len(stored.kept_indices(review_filter)))
         )
-        self._listed_tallies: defaultdict[ModelProfile, FindingTally] = defaultdict(
-            lambda: FindingTally(lambda review_filter, stored: review_filter.finding_count_of(stored.result))
+        self._listed_counters: defaultdict[ModelProfile, FindingCounter] = defaultdict(
+            lambda: FindingCounter(lambda review_filter, stored: review_filter.finding_count_of(stored.result))
         )
 
     def shown_catalog(self) -> ResultCatalog | None:
@@ -260,7 +260,7 @@ class ResultReadModel:
         profile: ModelProfile | None = self._working.shown_profile
         if catalog is None or profile is None:
             return None
-        return self._kept_tallies[profile].preparation(catalog, self._review.review_filter, self._working.media)
+        return self._kept_counters[profile].preparation(catalog, self._review.review_filter, self._working.media)
 
     def media_statuses(self) -> dict[Path, MediaStatus]:
         """
@@ -279,7 +279,7 @@ class ResultReadModel:
                 for path, item in self._working.media.items()
             }
         coverage_of: Callable[[MediaItem], FileCoverage] = self._coverage_counter(profile, catalog)
-        kept_count_of: Callable[[Path], int] = self._kept_tallies[profile].counter(catalog, self._review.review_filter)
+        kept_count_of: Callable[[Path], int] = self._kept_counters[profile].counter(catalog, self._review.review_filter)
         return {
             path: self._status_of(coverage_of(item), kept_count_of(path)) for path, item in self._working.media.items()
         }
@@ -498,7 +498,7 @@ class ResultReadModel:
         listing: ReviewFilter = ReviewFilter(
             ClassThresholds(), DuplicateSuppression(), self._review.filter_of(profile.task).label_mode
         )
-        finding_count_of: Callable[[Path], int] = self._listed_tallies[profile].counter(catalog, listing)
+        finding_count_of: Callable[[Path], int] = self._listed_counters[profile].counter(catalog, listing)
         return ProfileSummary(
             profile=profile,
             file_count=len(coverages),
@@ -550,7 +550,7 @@ class ResultReadModel:
         return coverage_of
 
     def _forget_removed_profiles(self) -> None:
-        for caches in (self._coverages, self._kept_tallies, self._listed_tallies):
+        for caches in (self._coverages, self._kept_counters, self._listed_counters):
             for profile in [profile for profile in caches if profile not in self._library]:
                 del caches[profile]
 

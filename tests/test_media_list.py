@@ -11,7 +11,7 @@ from ovir_gui.result_library import ResultLibrary
 from ovir_gui.results import RecognitionTask
 from ovir_gui.storage import ResultsSnapshot, SessionMedia
 from ovir_gui.workspace import (
-    DeferredSave,
+    DeferredSaver,
     MediaList,
     RecognitionSettings,
     SavedResults,
@@ -45,7 +45,7 @@ class TestMediaList:
         self.changed_count: int = 0
         self.released: list[dict[RecognitionTask, frozenset[Path]]] = []
         stores: WorkspaceStores = WorkspaceStores.in_directory(tmp_path / "data")
-        results_save: DeferredSave[ResultsSnapshot] = DeferredSave(
+        results_saver: DeferredSaver[ResultsSnapshot] = DeferredSaver(
             self.scheduler,
             0.0,
             lambda: stores.results_store.snapshot(ResultLibrary()),
@@ -66,7 +66,7 @@ class TestMediaList:
             self.settings,
             self.session,
             self.notifier,
-            SavedResults(stores.results_store, ResultLibrary(), results_save, self.notifier),
+            SavedResults(stores.results_store, ResultLibrary(), results_saver, self.notifier),
             lambda path, frame_index: self.shown.append((path, frame_index)),
             self._resume,
             self._changed,

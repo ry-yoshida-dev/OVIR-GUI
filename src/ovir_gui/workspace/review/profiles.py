@@ -11,7 +11,7 @@ from ..messages.topic import WorkspaceTopic
 from ..recognition.settings import RecognitionSettings
 from ..result_read_model import ResultReadModel
 from ..saved_results import SavedResults
-from ..scheduling.deferred_save import DeferredSave
+from ..scheduling.deferred_saver import DeferredSaver
 from ..step_history import StepHistory
 from ..working_state import WorkingState
 from .acceptance_change import AcceptanceChange
@@ -35,7 +35,7 @@ class ResultProfiles:
         read_model: ResultReadModel,
         planner: BackgroundPlanner,
         notifier: StatusNotifier,
-        results_save: DeferredSave[ResultsSnapshot],
+        results_saver: DeferredSaver[ResultsSnapshot],
         saved_results: SavedResults,
         current_model: Callable[[], RecognitionModel],
         interrupt_background: Callable[[], None],
@@ -59,8 +59,8 @@ class ResultProfiles:
             Background kept away from a shown profile other than the chosen model's.
         notifier : StatusNotifier
             Views told about changes.
-        results_save : DeferredSave[ResultsSnapshot]
-            Save of the results after every change.
+        results_saver : DeferredSaver[ResultsSnapshot]
+            Saver of the results after every change.
         saved_results : SavedResults
             Forgets the results of removed profiles, saved ones included.
         current_model : Callable[[], RecognitionModel]
@@ -78,7 +78,7 @@ class ResultProfiles:
         self._read_model: ResultReadModel = read_model
         self._planner: BackgroundPlanner = planner
         self._notifier: StatusNotifier = notifier
-        self._results_save: DeferredSave[ResultsSnapshot] = results_save
+        self._results_saver: DeferredSaver[ResultsSnapshot] = results_saver
         self._saved_results: SavedResults = saved_results
         self._current_model: Callable[[], RecognitionModel] = current_model
         self._interrupt_background: Callable[[], None] = interrupt_background
@@ -206,7 +206,7 @@ class ResultProfiles:
             verb: str = "keeping" if is_accepted else "rejecting"
             description: str = f"{verb} {CountedNoun('finding').of(finding_count)}"
             self._acceptance_history.record(catalog, AcceptanceChange(description, pictures))
-        self._results_save.schedule()
+        self._results_saver.schedule()
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
 
     @property
@@ -258,7 +258,7 @@ class ResultProfiles:
             if stored is not None and stored.media_stamp == rejections.reviewed.media_stamp:
                 catalog.restore(frame_key, rejections.applied_to(stored, catalog.renames))
                 catalog.withhold_rejections_of(frame_key, rejections.reviewed_after)
-        self._results_save.schedule()
+        self._results_saver.schedule()
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
 
     def show_profile_of_task(self) -> None:

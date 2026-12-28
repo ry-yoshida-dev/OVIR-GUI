@@ -9,7 +9,7 @@ from ...wording import CountedNoun
 from ..messages.status_notifier import StatusNotifier
 from ..messages.topic import WorkspaceTopic
 from ..result_read_model import ResultReadModel
-from ..scheduling.deferred_save import DeferredSave
+from ..scheduling.deferred_saver import DeferredSaver
 from ..working_state import WorkingState
 from .access_wait import WeightsAccessWait
 from .background_planner import BackgroundPlanner
@@ -36,7 +36,7 @@ class InferenceOutcomeHandler:
         planner: BackgroundPlanner,
         access_wait: WeightsAccessWait,
         notifier: StatusNotifier,
-        results_save: DeferredSave[ResultsSnapshot],
+        results_saver: DeferredSaver[ResultsSnapshot],
         is_worker_idle: Callable[[], bool],
         continue_background: Callable[[], None],
     ) -> None:
@@ -57,8 +57,8 @@ class InferenceOutcomeHandler:
             Recognition waiting for the user to log in to Hugging Face.
         notifier : StatusNotifier
             Views told about the jobs.
-        results_save : DeferredSave[ResultsSnapshot]
-            Save of the results after every change.
+        results_saver : DeferredSaver[ResultsSnapshot]
+            Saver of the results after every change.
         is_worker_idle : Callable[[], bool]
             Whether the inference worker has nothing to do, so the activity message can be cleared.
         continue_background : Callable[[], None]
@@ -70,7 +70,7 @@ class InferenceOutcomeHandler:
         self._planner: BackgroundPlanner = planner
         self._access_wait: WeightsAccessWait = access_wait
         self._notifier: StatusNotifier = notifier
-        self._results_save: DeferredSave[ResultsSnapshot] = results_save
+        self._results_saver: DeferredSaver[ResultsSnapshot] = results_saver
         self._is_worker_idle: Callable[[], bool] = is_worker_idle
         self._continue_background: Callable[[], None] = continue_background
 
@@ -133,7 +133,7 @@ class InferenceOutcomeHandler:
             self._library.record(
                 profile, frame_key, result, job.prompt.signature_of(frame_key), media_stamp, seconds_per_picture
             )
-        self._results_save.schedule()
+        self._results_saver.schedule()
         if profile == self._working.shown_profile and any(key.path in self._working.media for key in frame_keys):
             self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
         else:

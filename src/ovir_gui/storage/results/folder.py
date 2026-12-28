@@ -10,12 +10,12 @@ from pathlib import Path
 from threading import Lock
 from typing import ClassVar
 
-from file_handler import AtomicFile, JsonFields
+from file_handler import AtomicFile, JsonFieldReader
 
 from ...inference import ModelProfile
 from ...media import FrameKey
 from ...result_library import ResultCatalog, ResultLibrary, StoredResult
-from ..files.unreadable_name import UnreadableName
+from ..files.unreadable_file_namer import UnreadableFileNamer
 from .archive import ResultsArchive
 from .captured_catalog import CapturedCatalog
 from .manifest_reader import ResultsManifestReader
@@ -354,7 +354,7 @@ class ResultsFolder:
             If the folder cannot be renamed.
         """
         with self._lock:
-            kept_path: Path = self._directory.rename(UnreadableName.of(self._directory))
+            kept_path: Path = self._directory.rename(UnreadableFileNamer.of(self._directory))
             self._written_profiles = None
             self._written_media = {}
             self._stray_paths = set()
@@ -366,7 +366,7 @@ class ResultsFolder:
 
     def _move_out(self, part_paths: list[Path]) -> SetAsideParts | None:
         """Move parts out of the folder; ``None`` when none of them exists any more."""
-        directory: Path = UnreadableName.of(self._directory)
+        directory: Path = UnreadableFileNamer.of(self._directory)
         moved_paths: list[Path] = []
         for part_path in part_paths:
             if not (self._directory / part_path).exists():
@@ -383,7 +383,7 @@ class ResultsFolder:
         index_path: Path = self._directory / self.INDEX_NAME
         text: bytes = self._read_retrying(index_path)
         try:
-            return reader.read(JsonFields.object_of(JsonFields.parse(text.decode("utf-8")), "index"), [])
+            return reader.read(JsonFieldReader.object_of(JsonFieldReader.parse(text.decode("utf-8")), "index"), [])
         except (ValueError, TypeError) as error:
             raise ValueError(f"{index_path.name} is not a valid results index: {error}") from error
 

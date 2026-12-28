@@ -3,7 +3,7 @@ from .delayed_call import DelayedCall
 from .error import BatchError
 from .progress_reporter import ProgressReporter
 from .runner import BatchRunner
-from .settings_transfer import SettingsTransfer
+from .settings_copier import SettingsCopier
 
 __all__ = [
     "BatchError",
@@ -11,5 +11,5 @@ __all__ = [
     "CallingThreadScheduler",
     "DelayedCall",
     "ProgressReporter",
-    "SettingsTransfer",
+    "SettingsCopier",
 ]

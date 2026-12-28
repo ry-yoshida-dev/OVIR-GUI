@@ -26,12 +26,12 @@ from .classes.saved_sets import SavedClassSets
 from .classes.workbench import ClassWorkbench
 from .exporting.coordinator import ExportCoordinator
 from .jobs.background_planner import BackgroundPlanner
+from .jobs.coordinator import InferenceCoordinator
 from .jobs.progress import RunProgress
-from .jobs.runner import InferenceRunner
 from .messages.status_notifier import StatusNotifier
 from .messages.topic import WorkspaceTopic
 from .open_media.closed_uploads import ClosedUploads
-from .open_media.file_watch import OpenFileWatch
+from .open_media.file_watcher import OpenFileWatcher
 from .open_media.media_list import MediaList
 from .open_media.missing_file_results import MissingFileResults
 from .playback.preparer import PlaybackPreparer
@@ -41,7 +41,7 @@ from .recognition.text_templates import TextTemplateLibrary
 from .result_read_model import ResultReadModel
 from .review.profiles import ResultProfiles
 from .review.settings import ReviewSettings
-from .scheduling.deferred_save import DeferredSave
+from .scheduling.deferred_saver import DeferredSaver
 from .scheduling.task_scheduler import TaskScheduler
 from .session_mapper import SessionMapper
 from .stores import WorkspaceStores
@@ -115,8 +115,8 @@ class Workspace:
         self._working: WorkingState = parts.working
         self._settings: RecognitionSettings = parts.settings
         self._library: ResultLibrary = parts.library
-        self._results_save: DeferredSave[ResultsSnapshot] = parts.results_save
-        self._class_saves: dict[RecognitionTask, DeferredSave[ClassSet]] = parts.class_saves
+        self._results_saver: DeferredSaver[ResultsSnapshot] = parts.results_saver
+        self._class_savers: dict[RecognitionTask, DeferredSaver[ClassSet]] = parts.class_savers
         self._review: ReviewSettings = parts.review
         self._text_templates: TextTemplateLibrary = parts.text_templates
         self._workbench: ClassWorkbench = parts.workbench
@@ -127,9 +127,9 @@ class Workspace:
         self._session: SessionMapper = parts.session
         self._exports: ExportCoordinator = parts.exports
         self._profiles: ResultProfiles = parts.profiles
-        self._jobs: InferenceRunner = parts.jobs
+        self._jobs: InferenceCoordinator = parts.jobs
         self._media_list: MediaList = parts.media_list
-        self._file_watch: OpenFileWatch = parts.file_watch
+        self._file_watcher: OpenFileWatcher = parts.file_watcher
         self._picture_prompts: PicturePromptEditor = parts.picture_prompts
         self._closed_uploads: ClosedUploads = ClosedUploads(
             stores.upload_store,
@@ -239,14 +239,14 @@ class Workspace:
         return self._exports
 
     @property
-    def jobs(self) -> InferenceRunner:
+    def jobs(self) -> InferenceCoordinator:
         """
         Recognition jobs, foreground and background.
 
         Returns
         -------
-        InferenceRunner
-            Runner starting, cancelling and reporting the jobs.
+        InferenceCoordinator
+            Coordinator starting, cancelling and reporting the jobs.
         """
         return self._jobs
 
@@ -673,7 +673,7 @@ class Workspace:
             Edit applied to the workbench; an error it raises is passed on and nothing else happens.
         """
         edit(self._workbench)
-        self._class_saves[self._settings.task].save_soon()
+        self._class_savers[self._settings.task].save_soon()
         self._picture_prompts.save()
         self._planner.forget_failures()
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS, WorkspaceTopic.CLASS_SETS)
@@ -707,7 +707,7 @@ class Workspace:
 
     def watch_files(self) -> None:
         """Notice from now on when an open file is replaced on disk, so its results are outdated."""
-        self._file_watch.start()
+        self._file_watcher.start()
 
     def stop(self) -> None:
         """
@@ -715,7 +715,7 @@ class Workspace:
 
         Returns without waiting; the export removes the files it created.
         """
-        self._file_watch.stop()
+        self._file_watcher.stop()
         self._playback.stop()
         self._exports.cancel()
         self._jobs.stop()
@@ -738,9 +738,9 @@ class Workspace:
 
     def save_now(self) -> None:
         """Write unsaved results and classes and the session on the calling thread, e.g. when the application quits."""
-        self._notifier.save_reporting_failure(self._results_save.save_now, "Could not save the results")
-        for class_save in self._class_saves.values():
-            self._notifier.save_reporting_failure(class_save.save_now, "Could not remember the classes")
+        self._notifier.save_reporting_failure(self._results_saver.save_now, "Could not save the results")
+        for class_saver in self._class_savers.values():
+            self._notifier.save_reporting_failure(class_saver.save_now, "Could not remember the classes")
         self._session.save()
 
     def _aggregation(self) -> PromptAggregation:
@@ -759,7 +759,7 @@ class Workspace:
             self._settings_changed(WorkspaceTopic.STATE)
             return
         self._library.apply_aggregation(aggregation)
-        self._results_save.schedule()
+        self._results_saver.schedule()
         self._settings_changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)
 
     def _settings_changed(self, *topics: WorkspaceTopic) -> None:

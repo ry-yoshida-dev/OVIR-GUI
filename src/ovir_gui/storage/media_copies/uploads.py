@@ -7,7 +7,7 @@ from typing import BinaryIO, ClassVar
 
 from file_handler import AtomicFile
 
-from ..files.abandoned_partials import AbandonedPartials
+from ..files.abandoned_partial_remover import AbandonedPartialRemover
 
 
 class UploadStore:
@@ -118,7 +118,7 @@ class UploadStore:
         OSError
             If a file cannot be read or deleted.
         """
-        return AbandonedPartials.remove(self._directory, self.PARTIAL_PATTERN)
+        return AbandonedPartialRemover.remove(self._directory, self.PARTIAL_PATTERN)
 
     def delete(self, paths: Iterable[Path]) -> None:
         """

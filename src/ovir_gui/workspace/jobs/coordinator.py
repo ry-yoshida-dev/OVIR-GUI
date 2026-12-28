@@ -28,7 +28,7 @@ from .progress import RunProgress
 from .purpose import JobPurpose
 
 
-class InferenceRunner:
+class InferenceCoordinator:
     """
     Starts recognition jobs on the ``InferenceEngine``.
 
@@ -64,7 +64,7 @@ class InferenceRunner:
         unloading_store: ModelUnloadingStore,
     ) -> None:
         """
-        Connect the runner to the worker and to what the jobs are built from.
+        Connect the coordinator to the worker and to what the jobs are built from.
 
         Parameters
         ----------

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from file_handler import JsonFields
+from file_handler import JsonFieldReader
 
 from ...data_types import JsonValue
 from ...media import FrameKey
@@ -65,16 +65,16 @@ class PicturePromptCodec:
         ValueError
             If the corners are not four numbers or describe no box.
         """
-        entry: dict[str, JsonValue] = JsonFields.object_of(value, "exemplar")
-        corners: tuple[float, ...] = JsonFields.numbers_of(entry.get("xyxy"), "xyxy", 4)
+        entry: dict[str, JsonValue] = JsonFieldReader.object_of(value, "exemplar")
+        corners: tuple[float, ...] = JsonFieldReader.numbers_of(entry.get("xyxy"), "xyxy", 4)
         return ExemplarBox(
             frame_key=cls._frame_key_of(entry),
-            class_name=JsonFields.string_of(entry.get("class"), "class"),
+            class_name=JsonFieldReader.string_of(entry.get("class"), "class"),
             left=corners[0],
             top=corners[1],
             right=corners[2],
             bottom=corners[3],
-            is_positive=JsonFields.boolean_of(entry.get("positive", True), "positive"),
+            is_positive=JsonFieldReader.boolean_of(entry.get("positive", True), "positive"),
         )
 
     @staticmethod
@@ -124,13 +124,13 @@ class PicturePromptCodec:
         ValueError
             If a point or the box has the wrong length, or nothing marks the object.
         """
-        entry: dict[str, JsonValue] = JsonFields.object_of(value, "mark")
+        entry: dict[str, JsonValue] = JsonFieldReader.object_of(value, "mark")
         box_value: JsonValue = entry.get("box")
-        box: tuple[float, ...] | None = None if box_value is None else JsonFields.numbers_of(box_value, "box", 4)
+        box: tuple[float, ...] | None = None if box_value is None else JsonFieldReader.numbers_of(box_value, "box", 4)
         return ObjectMark(
             frame_key=cls._frame_key_of(entry),
-            object_id=JsonFields.integer_of(entry.get("object"), "object"),
-            class_name=JsonFields.string_of(entry.get("class"), "class"),
+            object_id=JsonFieldReader.integer_of(entry.get("object"), "object"),
+            class_name=JsonFieldReader.string_of(entry.get("class"), "class"),
             positive_points=cls._points_of(entry.get("positive", []), "positive"),
             negative_points=cls._points_of(entry.get("negative", []), "negative"),
             box=None if box is None else (box[0], box[1], box[2], box[3]),
@@ -140,14 +140,14 @@ class PicturePromptCodec:
     def _frame_key_of(entry: dict[str, JsonValue]) -> FrameKey:
         frame: JsonValue = entry.get("frame")
         return FrameKey(
-            Path(JsonFields.string_of(entry.get("path"), "path")),
-            None if frame is None else JsonFields.integer_of(frame, "frame"),
+            Path(JsonFieldReader.string_of(entry.get("path"), "path")),
+            None if frame is None else JsonFieldReader.integer_of(frame, "frame"),
         )
 
     @classmethod
     def _points_of(cls, value: JsonValue, description: str) -> tuple[tuple[float, float], ...]:
         points: list[tuple[float, float]] = []
-        for point_value in JsonFields.list_of(value, description):
-            coordinates: tuple[float, ...] = JsonFields.numbers_of(point_value, description, 2)
+        for point_value in JsonFieldReader.list_of(value, description):
+            coordinates: tuple[float, ...] = JsonFieldReader.numbers_of(point_value, description, 2)
             points.append((coordinates[0], coordinates[1]))
         return tuple(points)
