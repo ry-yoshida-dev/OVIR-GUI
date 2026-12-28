@@ -32,9 +32,9 @@ dependencies = [
     "httpx2",
     "dataclass-initializer>=0.2.0",
     "geometry>=0.4.0",
-    "image-encoding>=0.2.0",
+    "image-encoding>=0.3.0",
     "image-tools>=0.1.1",
-    "inference-engine>=0.5.0",
+    "inference-engine>=0.6.0",
     "model-downloader>=0.5.0",
     "classification-format>=0.0.1",
     "object-detection-format>=0.0.1",
@@ -42,9 +42,9 @@ dependencies = [
     "video-handler>=0.2.0",
     "time-series-iterator>=0.0.1",
     "open-vocabulary-classification>=0.2.0",
-    "open-vocabulary-detector>=0.2.0",
+    "open-vocabulary-detector>=0.4.0",
     # EdgeTAM presets are listed with the others, so the timm their backbone needs is installed with them.
-    "open-vocabulary-segmentation[edgetam]>=0.2.0",
+    "open-vocabulary-segmentation[edgetam]>=0.3.0",
     "edit-history>=0.0.1",
     "file-handler>=0.4.0",
     "ffmpeg-installer>=0.1.0",
@@ -62,7 +62,7 @@ Homepage = "https://github.com/ry-yoshida-dev/OVIR-GUI"
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "httpx", "mypy", "basedpyright", "ruff"]
 ultralytics = [
-    "open-vocabulary-detector[ultralytics]>=0.2.0",
+    "open-vocabulary-detector[ultralytics]>=0.4.0",
     # The CLIP that open-vocabulary-detector[ultralytics] installs from GitHub; uv takes such URLs from direct
     # requirements only.
     "clip @ git+https://github.com/ultralytics/CLIP.git",

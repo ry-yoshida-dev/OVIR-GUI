@@ -14,7 +14,6 @@ from open_vocabulary_segmentation import (
     PromptKind,
     SegmentationResult,
     SegmenterBackend,
-    SegmenterLoader,
     SegmenterSettings,
 )
 from PIL import Image
@@ -90,7 +89,7 @@ class TestSegmenterExemplars:
         def load(settings: SegmenterSettings) -> OpenVocabularySegmenter:
             return segmenter
 
-        monkeypatch.setattr(SegmenterLoader, "load", load)
+        monkeypatch.setattr("ovir_gui.inference.models.segmentation.recognizer.load_segmenter", load)
         return segmenter
 
     def test_pictures_are_grouped_by_their_exemplar_classes(

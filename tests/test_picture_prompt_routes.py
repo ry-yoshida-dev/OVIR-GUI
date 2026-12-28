@@ -188,7 +188,7 @@ class TestPicturePromptRoutes:
         [
             ("sam3", "original", "all_matches", False, "sam3", {"exemplar": True, "mark": True}),
             ("sam3", "original", "all_matches", True, "concept_tracker/sam3", {"exemplar": False, "mark": True}),
-            ("sam3", "original", "everything", False, "generation/sam3", {"exemplar": False, "mark": False}),
+            ("sam3", "original", "everything", False, "mask_generation/sam3", {"exemplar": False, "mark": False}),
             ("sam3", "litetext_s0", "all_matches", False, "sam3", {"exemplar": True, "mark": False}),
             ("sam2", "hiera_tiny", "all_matches", True, "tracker/sam2", {"exemplar": False, "mark": True}),
             ("florence2", "base", "single_match", False, "florence2_referring", {"exemplar": False, "mark": True}),
@@ -326,7 +326,7 @@ class TestPicturePromptRoutes:
     def test_backends_are_not_model_families(self, client: TestClient) -> None:
         assert client.put("/api/task", json={"task": "segmentation"}).status_code == 200
         response: Response = client.put(
-            "/api/model/preset", json={"family": "generation/sam3", "preset_name": "original"}
+            "/api/model/preset", json={"family": "mask_generation/sam3", "preset_name": "original"}
         )
         assert response.status_code == 400
 

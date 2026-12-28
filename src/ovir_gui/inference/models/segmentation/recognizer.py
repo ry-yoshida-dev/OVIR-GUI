@@ -10,7 +10,7 @@ from open_vocabulary_segmentation import (
     Prompt,
     PromptableSegmenter,
     SegmentationResult,
-    SegmenterLoader,
+    load_segmenter,
 )
 from open_vocabulary_segmentation.backends.box_prompted import BoxPromptedSegmenter
 
@@ -50,7 +50,7 @@ class SegmentationRecognizer(Recognizer[SegmentationModel]):
             Settings to load.
         """
         super().__init__(model, SegmentationModel)
-        self._segmenter: OpenVocabularySegmenter = SegmenterLoader.load(model.settings)
+        self._segmenter: OpenVocabularySegmenter = load_segmenter(model.settings)
         self._prompts: DetectorPromptBuilder = DetectorPromptBuilder()
         self._marked_object_recognizer: MarkedObjectRecognizer[PromptableSegmentationModel] = MarkedObjectRecognizer(
             model.mark_model, self._load_mark_recognizer

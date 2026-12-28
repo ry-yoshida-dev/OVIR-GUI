@@ -16,7 +16,7 @@ class SegmentationMode(Enum):
         Every instance of phrases, reference images or exemplar boxes (``OpenVocabularySegmenter``).
     PROMPTABLE : str
         The single object of each mark of points and a box (``PromptableSegmenter``).
-    GENERATION : str
+    MASK_GENERATION : str
         Every region of the picture without any prompt (``AutomaticMaskGenerator``).
     OBJECT_TRACKING : str
         Objects marked on some frames, followed through the video (``ObjectTracker``).
@@ -26,7 +26,7 @@ class SegmentationMode(Enum):
 
     CONCEPT = "concept"
     PROMPTABLE = "promptable"
-    GENERATION = "generation"
+    MASK_GENERATION = "mask_generation"
     OBJECT_TRACKING = "tracker"
     CONCEPT_TRACKING = "concept_tracker"
 
@@ -97,7 +97,7 @@ class SegmentationMode(Enum):
                 return "segmenter"
             case SegmentationMode.PROMPTABLE:
                 return "promptable_segmenter"
-            case SegmentationMode.GENERATION:
+            case SegmentationMode.MASK_GENERATION:
                 return "mask_generator"
             case SegmentationMode.OBJECT_TRACKING:
                 return "object_tracker"
@@ -119,7 +119,7 @@ class SegmentationMode(Enum):
                 return PromptMode.CLASSES
             case SegmentationMode.PROMPTABLE | SegmentationMode.OBJECT_TRACKING:
                 return PromptMode.MARKS
-            case SegmentationMode.GENERATION:
+            case SegmentationMode.MASK_GENERATION:
                 return PromptMode.AUTOMATIC
 
     @property
@@ -135,5 +135,5 @@ class SegmentationMode(Enum):
         match self:
             case SegmentationMode.OBJECT_TRACKING | SegmentationMode.CONCEPT_TRACKING:
                 return True
-            case SegmentationMode.CONCEPT | SegmentationMode.PROMPTABLE | SegmentationMode.GENERATION:
+            case SegmentationMode.CONCEPT | SegmentationMode.PROMPTABLE | SegmentationMode.MASK_GENERATION:
                 return False

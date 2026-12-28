@@ -38,8 +38,8 @@ class MaskGenerationModel(RecognitionModel):
 
     TASK: ClassVar[RecognitionTask] = RecognitionTask.SEGMENTATION
     OVERRIDES: ClassVar[type[ModelOverrides]] = MaskGenerationOverrides
-    MODE: ClassVar[SegmentationMode] = SegmentationMode.GENERATION
-    SECTION_KEY: ClassVar[str] = SegmentationMode.GENERATION.section_key
+    MODE: ClassVar[SegmentationMode] = SegmentationMode.MASK_GENERATION
+    SECTION_KEY: ClassVar[str] = SegmentationMode.MASK_GENERATION.section_key
     REGION_CLASS_NAME: ClassVar[str] = "region"
     PROMPT_LABEL: ClassVar[str] = "automatic"
     DISABLED_NMS_THRESHOLD: ClassVar[float] = 1.0

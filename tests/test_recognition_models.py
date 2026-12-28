@@ -2,7 +2,6 @@ from dataclasses import replace
 from unittest.mock import MagicMock
 
 import pytest
-from open_vocabulary_segmentation import SegmenterLoader
 from open_vocabulary_segmentation.backends.box_prompted import BoxPromptedSegmenter
 
 from ovir_gui.inference import (
@@ -34,7 +33,9 @@ class TestRecognitionModels:
         segmenter: MagicMock = MagicMock(spec=BoxPromptedSegmenter)
         segmenter.box_detector = MagicMock()
         segmenter.mask_segmenter = MagicMock()
-        monkeypatch.setattr(SegmenterLoader, "load", lambda settings: segmenter)
+        monkeypatch.setattr(
+            "ovir_gui.inference.models.segmentation.recognizer.load_segmenter", lambda settings: segmenter
+        )
         setup: ModelSetup = selector.preset_setup(RecognitionTask.SEGMENTATION, "sam2", "hiera_tiny")
         model: RecognitionModel = selector.model_of(replace(setup, overrides=setup.overrides.with_batch_size(2)))
         assert isinstance(model, SegmentationModel)

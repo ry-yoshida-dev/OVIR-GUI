@@ -28,7 +28,7 @@ class ModelRegistry:
         (RecognitionTask.DETECTION, None): DetectionModel,
         (RecognitionTask.SEGMENTATION, SegmentationMode.CONCEPT): SegmentationModel,
         (RecognitionTask.SEGMENTATION, SegmentationMode.PROMPTABLE): PromptableSegmentationModel,
-        (RecognitionTask.SEGMENTATION, SegmentationMode.GENERATION): MaskGenerationModel,
+        (RecognitionTask.SEGMENTATION, SegmentationMode.MASK_GENERATION): MaskGenerationModel,
         (RecognitionTask.SEGMENTATION, SegmentationMode.OBJECT_TRACKING): ObjectTrackingModel,
         (RecognitionTask.SEGMENTATION, SegmentationMode.CONCEPT_TRACKING): ConceptTrackingModel,
     }

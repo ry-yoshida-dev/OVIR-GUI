@@ -11,7 +11,7 @@ class SegmentationUsage:
     How a segmentation model is used: what it segments, and whether it follows the objects through a video.
 
     The model library ships one preset per interface, so the same weights appear under several backends, e.g.
-    ``"sam3"``, ``"generation/sam3"`` and ``"concept_tracker/sam3"``. A usage of a model family names the backends
+    ``"sam3"``, ``"mask_generation/sam3"`` and ``"concept_tracker/sam3"``. A usage of a model family names the backends
     running it, so the family is offered as one model with settings.
 
     Attributes
@@ -48,7 +48,7 @@ class SegmentationUsage:
             If the prefix of the backend names no segmentation mode.
         """
         match SegmentationMode.of_backend(backend):
-            case SegmentationMode.GENERATION:
+            case SegmentationMode.MASK_GENERATION:
                 return cls(SegmentationTarget.EVERYTHING, is_tracking=False)
             case SegmentationMode.OBJECT_TRACKING | SegmentationMode.CONCEPT_TRACKING:
                 return cls(SegmentationTarget.ALL_MATCHES, is_tracking=True)
@@ -71,7 +71,7 @@ class SegmentationUsage:
         Returns
         -------
         str
-            E.g. ``"sam3"`` for ``"generation/sam3"`` and ``"florence2"`` for ``"florence2_referring"``.
+            E.g. ``"sam3"`` for ``"mask_generation/sam3"`` and ``"florence2"`` for ``"florence2_referring"``.
 
         Raises
         ------
@@ -98,7 +98,7 @@ class SegmentationUsage:
         """
         match self.target:
             case SegmentationTarget.EVERYTHING:
-                return () if self.is_tracking else (f"{SegmentationMode.GENERATION.backend_prefix}{family}",)
+                return () if self.is_tracking else (f"{SegmentationMode.MASK_GENERATION.backend_prefix}{family}",)
             case SegmentationTarget.SINGLE_MATCH:
                 return () if self.is_tracking else (f"{family}{self.SINGLE_MATCH_SUFFIX}",)
             case SegmentationTarget.ALL_MATCHES:

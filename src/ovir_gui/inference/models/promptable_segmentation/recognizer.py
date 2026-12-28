@@ -7,7 +7,7 @@ from open_vocabulary_segmentation import (
     ObjectPrompt,
     ObjectSegmentationResult,
     PromptableSegmenter,
-    PromptableSegmenterLoader,
+    load_promptable_segmenter,
 )
 
 from ....data_types import ImageSize
@@ -44,7 +44,7 @@ class PromptableSegmentationRecognizer(Recognizer[PromptableSegmentationModel]):
         """
         super().__init__(model, PromptableSegmentationModel)
         self._segmenter: PromptableSegmenter = (
-            PromptableSegmenterLoader.load(model.settings) if segmenter is None else segmenter
+            load_promptable_segmenter(model.settings) if segmenter is None else segmenter
         )
         self._prompts: ObjectPromptBuilder = ObjectPromptBuilder(model.supported_elements)
         self._encodings: OrderedDict[FrameKey, tuple[str, EncodedImage]] = OrderedDict()

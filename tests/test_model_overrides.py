@@ -67,7 +67,7 @@ class TestModelOverrides:
     def test_values_are_written_into_their_flat_fields(self) -> None:
         empty: ModelSelection = ModelSelection(
             task=RecognitionTask.SEGMENTATION,
-            backend="generation/sam2",
+            backend="mask_generation/sam2",
             preset_name="hiera_tiny",
             device=ComputeDevice.CPU,
             precision=ComputePrecision.FLOAT32,
