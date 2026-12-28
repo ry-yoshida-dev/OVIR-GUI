@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 
 import numpy as np
-from open_vocabulary_classification import ClassificationResult, ClassifierLoader, ImageTiler, OpenVocabularyClassifier
+from open_vocabulary_classification import ClassificationResult, ImageTiler, OpenVocabularyClassifier, load_classifier
 from PIL import Image
 
 from ....data_types import Float64Array, ImageSize
@@ -28,7 +28,7 @@ class ClassificationRecognizer(Recognizer[ClassificationModel]):
             Settings to load.
         """
         super().__init__(model, ClassificationModel)
-        self._classifier: OpenVocabularyClassifier = ClassifierLoader.load(model.settings)
+        self._classifier: OpenVocabularyClassifier = load_classifier(model.settings)
         self._prompts: ClassifierPromptBuilder = ClassifierPromptBuilder()
         self._native_label_mode: LabelMode = ClassificationModel.native_label_mode_of(model.backend)
         self._logit_layout: LogitLayout | None = None

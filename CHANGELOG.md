@@ -9,8 +9,8 @@ the API.
 
 ### Changed
 
-- Detection and segmentation run on `open-vocabulary-detector` 0.4.0 and `open-vocabulary-segmentation` 0.3.0, with
-  `inference-engine` 0.6.0 and `image-encoding` 0.3.0.
+- Classification, detection and segmentation run on `open-vocabulary-classification` 0.3.0, `open-vocabulary-detector`
+  0.4.0 and `open-vocabulary-segmentation` 0.3.0, with `inference-engine` 0.6.0 and `image-encoding` 0.3.0 or later.
 - **Breaking:** the models segmenting every region are named `mask_generation/<family>` instead of `generation/<family>`,
   as their presets are. Sessions and results saved with the former name are not converted.
 

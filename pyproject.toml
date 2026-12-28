@@ -41,7 +41,7 @@ dependencies = [
     "segmentation-format>=0.0.1",
     "video-handler>=0.2.0",
     "time-series-iterator>=0.0.1",
-    "open-vocabulary-classification>=0.2.0",
+    "open-vocabulary-classification>=0.3.0",
     "open-vocabulary-detector>=0.4.0",
     # EdgeTAM presets are listed with the others, so the timm their backbone needs is installed with them.
     "open-vocabulary-segmentation[edgetam]>=0.3.0",
