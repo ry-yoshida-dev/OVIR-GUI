@@ -7,6 +7,8 @@ the API.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 ### Changed
 
 - The access token of the printed address is checked by `AccessGuard` of the `web-auth-server` package.
