@@ -30,7 +30,7 @@ Python itself when none is installed. Run the commands in a copy of this reposit
 uv sync                # the dependency versions tested in CI, from uv.lock
 ```
 
-`pip install -e . --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/` also works, but takes the
+`uv pip install -e . --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/` also works, but takes the
 newest release of every dependency instead; the own packages come from that
 [package index](https://github.com/ry-yoshida-dev/python-index).
 
