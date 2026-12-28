@@ -893,7 +893,7 @@
     "is_sequential": false,
     "licenses": [
       {
-        "install_command": "pip install 'ovir-gui[ultralytics]'",
+        "install_command": "uv pip install 'ovir-gui[ultralytics]' 'clip @ git+https://github.com/ultralytics/CLIP.git' --extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/",
         "is_accepted": false,
         "is_installed": "<volatile>",
         "license_name": "AGPL-3.0",

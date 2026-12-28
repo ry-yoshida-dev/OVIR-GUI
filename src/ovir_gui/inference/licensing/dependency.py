@@ -139,7 +139,10 @@ class LicensedDependency(Enum):
         """
         match self:
             case LicensedDependency.ULTRALYTICS:
-                return "pip install 'ovir-gui[ultralytics]'"
+                return (
+                    "uv pip install 'ovir-gui[ultralytics]' 'clip @ git+https://github.com/ultralytics/CLIP.git' "
+                    + "--extra-index-url https://ry-yoshida-dev.github.io/python-index/simple/"
+                )
 
     @property
     def is_installed(self) -> bool:

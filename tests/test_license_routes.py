@@ -85,4 +85,4 @@ class TestLicenseRoutes:
     def test_missing_module_cannot_be_accepted(self, client: TestClient, missing: None) -> None:
         response: Response = client.post("/api/licenses/accept", json={"dependency": "ultralytics"})
         assert response.status_code == 400
-        assert "pip install" in response.json()["detail"]
+        assert "uv pip install" in response.json()["detail"]
