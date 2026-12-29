@@ -17,7 +17,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-21T08:08:20.231734Z"
+exclude-newer = "2026-12-22T10:54:37.966385Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
@@ -158,15 +158,15 @@ wheels = [
 
 [[package]]
 name = "array-utility"
-version = "0.1.0"
+version = "0.2.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
     { name = "numpy" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.1.0/array_utility-0.1.0.tar.gz", hash = "sha256:066d709e1837f55e524cfa9e0f4a4c9ece51cdf1964b60a945079e94acc36c40" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.2.0/array_utility-0.2.0.tar.gz", hash = "sha256:d2b6f7485d7815b77dcc2817d7d136a08ba2ad5fdf60aa8b5bf81f45bf8182dd" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.1.0/array_utility-0.1.0-py3-none-any.whl", hash = "sha256:2f452af0fddda01488d20e9282297c88bcb43ad059919bd121271df77ee8e4b7" },
+    { url = "https://github.com/ry-yoshida-dev/ArrayUtility/releases/download/v0.2.0/array_utility-0.2.0-py3-none-any.whl", hash = "sha256:abe3e8f127a8e5885fa128e10a3fb22a7a900fbbebafbc2af12ce1506e0a1eca" },
 ]
 
 [[package]]
@@ -673,15 +673,16 @@ wheels = [
 
 [[package]]
 name = "dictconfig-handler"
-version = "0.3.0"
+version = "0.3.1"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "dataclass-initializer" },
     { name = "omegaconf" },
+    { name = "pyyaml" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/DictConfigHandler/releases/download/v0.3.0/dictconfig_handler-0.3.0.tar.gz", hash = "sha256:018ffc64389a24227628cfa4d2f024547a29c8c2883cf9ee1a9555c9cf748455" }
+sdist = { url = "https://github.com/ry-yoshida-dev/DictConfigHandler/releases/download/v0.3.1/dictconfig_handler-0.3.1.tar.gz", hash = "sha256:ec5b3921c42368fcc2ee2f8202f9132c7b4dd5c3bc95f88cf07619647a358405" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/DictConfigHandler/releases/download/v0.3.0/dictconfig_handler-0.3.0-py3-none-any.whl", hash = "sha256:4cc0211afc3d991b37820dc59b4f5b8b8fa91cedebe3dd36312e158c0d2c478d" },
+    { url = "https://github.com/ry-yoshida-dev/DictConfigHandler/releases/download/v0.3.1/dictconfig_handler-0.3.1-py3-none-any.whl", hash = "sha256:e32600cc79dd832737a85e786ba1a008c8fe549527e2a1fd6b780c8ecb0e0fa5" },
 ]
 
 [[package]]
@@ -1088,7 +1089,7 @@ wheels = [
 
 [[package]]
 name = "image-container"
-version = "0.5.0"
+version = "0.5.2"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "numpy" },
@@ -1098,9 +1099,9 @@ dependencies = [
     { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
     { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "sys_platform == 'linux'" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.5.0/image_container-0.5.0.tar.gz", hash = "sha256:58520759c98c8cad6459b347709e04777b3e265972ad9985879d2e680c898f59" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.5.2/image_container-0.5.2.tar.gz", hash = "sha256:5fcf668af5393afaddd0816bd7e5ca989dbe248d4a68052f0826bdd69ad20212" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.5.0/image_container-0.5.0-py3-none-any.whl", hash = "sha256:2feb327c9af86520fde844044fe6c8043506e98d086d949f4aeaa5fd7c2bd09b" },
+    { url = "https://github.com/ry-yoshida-dev/ImageContainer/releases/download/v0.5.2/image_container-0.5.2-py3-none-any.whl", hash = "sha256:928cfcd001973bc321c02839e3e86550dc1b8eeb247e78861b276034ec0d3d3c" },
 ]
 
 [[package]]
@@ -1121,7 +1122,7 @@ wheels = [
 
 [[package]]
 name = "image-encoding"
-version = "0.5.0"
+version = "0.6.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -1146,14 +1147,14 @@ dependencies = [
     { name = "torchvision" },
     { name = "transformers" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ImageEncoding/releases/download/v0.5.0/image_encoding-0.5.0.tar.gz", hash = "sha256:2d63ebc884fd83291b4a4b5fa2a0cc259e1e57857d66a5dd0d64647678586c7e" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ImageEncoding/releases/download/v0.6.0/image_encoding-0.6.0.tar.gz", hash = "sha256:43022aebcf7a1fa44a621a7999a843ed1d413bfafb19ef613454eb0475b83354" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ImageEncoding/releases/download/v0.5.0/image_encoding-0.5.0-py3-none-any.whl", hash = "sha256:6d0dc26b5f9b129311da54b83a2c6da600813f2c8b66663fd4b4b4100dd46321" },
+    { url = "https://github.com/ry-yoshida-dev/ImageEncoding/releases/download/v0.6.0/image_encoding-0.6.0-py3-none-any.whl", hash = "sha256:431a110556328d9e71b9f20679146db2fcaa9435acdd53f322d847123e125f9a" },
 ]
 
 [[package]]
 name = "image-tools"
-version = "0.2.1"
+version = "0.3.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -1165,14 +1166,14 @@ dependencies = [
     { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
     { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "sys_platform == 'linux'" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.2.1/image_tools-0.2.1.tar.gz", hash = "sha256:26311ad34d9ed36b6d8fc98eff52581430f1365e9f5dfee3d9af0ddba5379d86" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.3.0/image_tools-0.3.0.tar.gz", hash = "sha256:feb2846013aa306163f77e6009d6116a1d04205f32b934c3c038e8dd0c98c7e5" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.2.1/image_tools-0.2.1-py3-none-any.whl", hash = "sha256:66c5f229b4c4e362c2324e453301168e6dc93c560f7762b7577fddf04c291230" },
+    { url = "https://github.com/ry-yoshida-dev/ImageTools/releases/download/v0.3.0/image_tools-0.3.0-py3-none-any.whl", hash = "sha256:1f88090dd2912155534d7f655a68691a7945ca65d4185f30f4bfbdf8938a7dab" },
 ]
 
 [[package]]
 name = "inference-engine"
-version = "0.6.0"
+version = "0.8.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-utility" },
@@ -1181,9 +1182,9 @@ dependencies = [
     { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
     { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "sys_platform == 'linux'" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.6.0/inference_engine-0.6.0.tar.gz", hash = "sha256:f99ccf452d81ba7e91cf590664d60e2c1862a3476a98e85b5881e179f63d3729" }
+sdist = { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.8.0/inference_engine-0.8.0.tar.gz", hash = "sha256:7af27a7e58a623ecb11411475e34928593dc6999e77a56f32476f765b97c5e22" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.6.0/inference_engine-0.6.0-py3-none-any.whl", hash = "sha256:4d5caa2599b1541406628ee305fb8d438e2879492fb3bac59f87bd06fd8daad4" },
+    { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.8.0/inference_engine-0.8.0-py3-none-any.whl", hash = "sha256:4e81d1835c11e43dd53469aec9c0ed709f0b710370053a182678f248c3adccf7" },
 ]
 
 [[package]]
@@ -1632,7 +1633,7 @@ wheels = [
 
 [[package]]
 name = "model-downloader"
-version = "0.5.0"
+version = "0.6.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "file-downloader" },
@@ -1640,22 +1641,22 @@ dependencies = [
     { name = "huggingface-hub" },
     { name = "license-kit" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.5.0/model_downloader-0.5.0.tar.gz", hash = "sha256:bd43f08b5ecd716580beb66660df9e4667bd25475894613bdaa531e65d1854f8" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.6.0/model_downloader-0.6.0.tar.gz", hash = "sha256:9c520abaf628375d1efda5eec33b15a06a6f1bf2b10c479a4da9c65e93f85f5c" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.5.0/model_downloader-0.5.0-py3-none-any.whl", hash = "sha256:920b038d2725a223a4b5379419efb6c953fab7bcbad2ed29dcd570fb32b08bdc" },
+    { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.6.0/model_downloader-0.6.0-py3-none-any.whl", hash = "sha256:577775e21d4017270a5fbb3d0829f37e4a5b715898682f2e37b133ce4dcbd3d7" },
 ]
 
 [[package]]
 name = "model-loader"
-version = "0.1.1"
+version = "0.2.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
     { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "sys_platform == 'linux'" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.1.1/model_loader-0.1.1.tar.gz", hash = "sha256:e4bed2206d64864cb2722f6a4c24830f694910299107d662c77e2f54dab65706" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.2.0/model_loader-0.2.0.tar.gz", hash = "sha256:a3a5a4993f12cebe9a61b3e66d86034a1e8cd7c96e8e904fcb646e588e3dbb33" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.1.1/model_loader-0.1.1-py3-none-any.whl", hash = "sha256:3b34613e04a3322c3b8ace78695321273c0dd560a1103a64325739c9275f619b" },
+    { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.2.0/model_loader-0.2.0-py3-none-any.whl", hash = "sha256:6305165c7a5dea28071482a65612feced1dc7766b553f628d828b7f7edc4bd78" },
 ]
 
 [package.optional-dependencies]
@@ -2011,7 +2012,7 @@ wheels = [
 
 [[package]]
 name = "open-vocabulary-classification"
-version = "0.3.0"
+version = "0.4.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -2025,14 +2026,14 @@ dependencies = [
     { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
     { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "sys_platform == 'linux'" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyClassification/releases/download/v0.3.0/open_vocabulary_classification-0.3.0.tar.gz", hash = "sha256:26063e8da507370280ecf5b4ba7091dd1a49430cacc7e0c18df9d7489f647452" }
+sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyClassification/releases/download/v0.4.0/open_vocabulary_classification-0.4.0.tar.gz", hash = "sha256:ad2c493ca7fd26edb79704a5731370266b6d107dec87d741c5e31dd30f2f09ac" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyClassification/releases/download/v0.3.0/open_vocabulary_classification-0.3.0-py3-none-any.whl", hash = "sha256:fad355c4ee9d7eff7fb821f8e2aeee980c0c5761388e41f44c8ed34d94b182f0" },
+    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyClassification/releases/download/v0.4.0/open_vocabulary_classification-0.4.0-py3-none-any.whl", hash = "sha256:737d4efa11e60b92c82d0bc40c1099f57beaa5f474bdd09b5f7b87637ede05f7" },
 ]
 
 [[package]]
 name = "open-vocabulary-detector"
-version = "0.4.0"
+version = "0.5.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -2051,9 +2052,9 @@ dependencies = [
     { name = "torchvision" },
     { name = "transformers" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.4.0/open_vocabulary_detector-0.4.0.tar.gz", hash = "sha256:d542c40718c82c3b750eb4f002d1ce905c6adc8a72a7ac9786f8aea139e5cad4" }
+sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.5.0/open_vocabulary_detector-0.5.0.tar.gz", hash = "sha256:8dddc1a10d9b1fb121cd1b1aa1aeef99221d8330dca2594dbf3c4769b0958ced" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.4.0/open_vocabulary_detector-0.4.0-py3-none-any.whl", hash = "sha256:57d8dd76eaf9340bbb5f578145488d06eac03ae954b11b3729dcf86af3921354" },
+    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.5.0/open_vocabulary_detector-0.5.0-py3-none-any.whl", hash = "sha256:f7d94899192ed1f43224ccbe6b28977e565bc38d5273b3cad6d6cb0b885d9cb4" },
 ]
 
 [package.optional-dependencies]
@@ -2064,7 +2065,7 @@ ultralytics = [
 
 [[package]]
 name = "open-vocabulary-segmentation"
-version = "0.3.0"
+version = "0.4.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -2088,9 +2089,9 @@ dependencies = [
     { name = "torchvision" },
     { name = "transformers" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation/releases/download/v0.3.0/open_vocabulary_segmentation-0.3.0.tar.gz", hash = "sha256:233007a5be89772395c687ec6c6257cd261ca2961729534552ced16d1af806e8" }
+sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation/releases/download/v0.4.0/open_vocabulary_segmentation-0.4.0.tar.gz", hash = "sha256:2c7ece4972e71c3f5cfc5926efc177fb1aefe4406ad76e077064b1e5871680cb" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation/releases/download/v0.3.0/open_vocabulary_segmentation-0.3.0-py3-none-any.whl", hash = "sha256:2d8c2e57d1e464b69b88e48a30ff9c19cb4c2115e6c9abb4c5213c4d5417eefe" },
+    { url = "https://github.com/ry-yoshida-dev/OpenVocabularySegmentation/releases/download/v0.4.0/open_vocabulary_segmentation-0.4.0-py3-none-any.whl", hash = "sha256:a7187e0f8d039a49ff0cbca317276dd89f5328371ff4a8f56c881903a0b0ee39" },
 ]
 
 [package.optional-dependencies]
@@ -2958,17 +2959,18 @@ wheels = [
 
 [[package]]
 name = "segmentation-format"
-version = "0.0.1"
+version = "0.1.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "file-handler" },
     { name = "geometry" },
     { name = "numpy" },
+    { name = "object-detection-format" },
     { name = "opencv-contrib-python" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/SegmentationFormat/releases/download/v0.0.1/segmentation_format-0.0.1.tar.gz", hash = "sha256:e7629e94889b3f5341fe6f93884c923ad98093530481caeb3528f8b8334bf691" }
+sdist = { url = "https://github.com/ry-yoshida-dev/SegmentationFormat/releases/download/v0.1.0/segmentation_format-0.1.0.tar.gz", hash = "sha256:573aa439d80b3ce5f0ca508a0605fb98bbf9c121f401fa0b0d71e64c963a88c4" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/SegmentationFormat/releases/download/v0.0.1/segmentation_format-0.0.1-py3-none-any.whl", hash = "sha256:86cc37ec03bc35d8187456102d769e17d0e25366e753b2154a37accc36c30433" },
+    { url = "https://github.com/ry-yoshida-dev/SegmentationFormat/releases/download/v0.1.0/segmentation_format-0.1.0-py3-none-any.whl", hash = "sha256:b716baf5bd413baeffec55a56679b46d4cd93db90fc906d2bbe7d4dafde3666f" },
 ]
 
 [[package]]
