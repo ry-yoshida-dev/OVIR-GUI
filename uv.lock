@@ -17,7 +17,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-22T10:54:37.966385Z"
+exclude-newer = "2026-12-22T14:16:33.620696Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
@@ -1122,7 +1122,7 @@ wheels = [
 
 [[package]]
 name = "image-encoding"
-version = "0.6.0"
+version = "0.6.1"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -1147,9 +1147,9 @@ dependencies = [
     { name = "torchvision" },
     { name = "transformers" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ImageEncoding/releases/download/v0.6.0/image_encoding-0.6.0.tar.gz", hash = "sha256:43022aebcf7a1fa44a621a7999a843ed1d413bfafb19ef613454eb0475b83354" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ImageEncoding/releases/download/v0.6.1/image_encoding-0.6.1.tar.gz", hash = "sha256:44fa3d157cfd72736d1aeb6c18fca66125577cf945695d67f9277db5eb4af581" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ImageEncoding/releases/download/v0.6.0/image_encoding-0.6.0-py3-none-any.whl", hash = "sha256:431a110556328d9e71b9f20679146db2fcaa9435acdd53f322d847123e125f9a" },
+    { url = "https://github.com/ry-yoshida-dev/ImageEncoding/releases/download/v0.6.1/image_encoding-0.6.1-py3-none-any.whl", hash = "sha256:3d74fde26113f062d45a5129686b4592db143900e8ad329a50974db380fa9c94" },
 ]
 
 [[package]]
@@ -2012,7 +2012,7 @@ wheels = [
 
 [[package]]
 name = "open-vocabulary-classification"
-version = "0.4.0"
+version = "0.4.1"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -2026,14 +2026,14 @@ dependencies = [
     { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
     { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "sys_platform == 'linux'" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyClassification/releases/download/v0.4.0/open_vocabulary_classification-0.4.0.tar.gz", hash = "sha256:ad2c493ca7fd26edb79704a5731370266b6d107dec87d741c5e31dd30f2f09ac" }
+sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyClassification/releases/download/v0.4.1/open_vocabulary_classification-0.4.1.tar.gz", hash = "sha256:957ab74208aeb9a97b30ddca8894b54129e15cfa73c989b040ea55943752a2d7" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyClassification/releases/download/v0.4.0/open_vocabulary_classification-0.4.0-py3-none-any.whl", hash = "sha256:737d4efa11e60b92c82d0bc40c1099f57beaa5f474bdd09b5f7b87637ede05f7" },
+    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyClassification/releases/download/v0.4.1/open_vocabulary_classification-0.4.1-py3-none-any.whl", hash = "sha256:f389cdd56403e387806a117a44bdbb495a51fdba4e4b1eaabba2d6aefbe525ec" },
 ]
 
 [[package]]
 name = "open-vocabulary-detector"
-version = "0.5.0"
+version = "0.5.1"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -2052,9 +2052,9 @@ dependencies = [
     { name = "torchvision" },
     { name = "transformers" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.5.0/open_vocabulary_detector-0.5.0.tar.gz", hash = "sha256:8dddc1a10d9b1fb121cd1b1aa1aeef99221d8330dca2594dbf3c4769b0958ced" }
+sdist = { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.5.1/open_vocabulary_detector-0.5.1.tar.gz", hash = "sha256:3599a11d09ffe7f5dbbc2588f83be90db89a122ba97f0f88125ee174c2108d53" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.5.0/open_vocabulary_detector-0.5.0-py3-none-any.whl", hash = "sha256:f7d94899192ed1f43224ccbe6b28977e565bc38d5273b3cad6d6cb0b885d9cb4" },
+    { url = "https://github.com/ry-yoshida-dev/OpenVocabularyDetector/releases/download/v0.5.1/open_vocabulary_detector-0.5.1-py3-none-any.whl", hash = "sha256:20198e88019013be4ca395886ee0d5b637e0168d3cb80608695b4175953b3dee" },
 ]
 
 [package.optional-dependencies]
