@@ -7,6 +7,10 @@ the API.
 
 ## [Unreleased]
 
+### Changed
+
+- ModelDownloader 0.8.0 and ImageEncoding 0.7.0 are needed.
+
 ### Fixed
 
 - The hint shown without Ultralytics installs with `uv` from the index of these packages, since `pip` can take packages of

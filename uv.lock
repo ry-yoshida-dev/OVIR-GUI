@@ -17,7 +17,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-22T23:15:31.318608Z"
+exclude-newer = "2026-12-24T12:14:38.432076Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
@@ -1122,7 +1122,7 @@ wheels = [
 
 [[package]]
 name = "image-encoding"
-version = "0.6.1"
+version = "0.7.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-type" },
@@ -1147,9 +1147,9 @@ dependencies = [
     { name = "torchvision" },
     { name = "transformers" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ImageEncoding/releases/download/v0.6.1/image_encoding-0.6.1.tar.gz", hash = "sha256:44fa3d157cfd72736d1aeb6c18fca66125577cf945695d67f9277db5eb4af581" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ImageEncoding/releases/download/v0.7.0/image_encoding-0.7.0.tar.gz", hash = "sha256:306b8cfe858ccd8f9fd0c9964ffff6c1a9065aeef5051065b3dc0b13a9e1758c" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ImageEncoding/releases/download/v0.6.1/image_encoding-0.6.1-py3-none-any.whl", hash = "sha256:3d74fde26113f062d45a5129686b4592db143900e8ad329a50974db380fa9c94" },
+    { url = "https://github.com/ry-yoshida-dev/ImageEncoding/releases/download/v0.7.0/image_encoding-0.7.0-py3-none-any.whl", hash = "sha256:86052aae96d564e80e122b9d3494628e4aa2b96c5e66fe1774b94a49344398a1" },
 ]
 
 [[package]]
@@ -1633,7 +1633,7 @@ wheels = [
 
 [[package]]
 name = "model-downloader"
-version = "0.6.0"
+version = "0.8.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "file-downloader" },
@@ -1641,9 +1641,9 @@ dependencies = [
     { name = "huggingface-hub" },
     { name = "license-kit" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.6.0/model_downloader-0.6.0.tar.gz", hash = "sha256:9c520abaf628375d1efda5eec33b15a06a6f1bf2b10c479a4da9c65e93f85f5c" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.8.0/model_downloader-0.8.0.tar.gz", hash = "sha256:7c895ae901b1202319229cbc65cafbe32acda19e20618d38f864bd6fe17795c5" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.6.0/model_downloader-0.6.0-py3-none-any.whl", hash = "sha256:577775e21d4017270a5fbb3d0829f37e4a5b715898682f2e37b133ce4dcbd3d7" },
+    { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.8.0/model_downloader-0.8.0-py3-none-any.whl", hash = "sha256:a584bd38d8cc6caf96156a1ca6918e91ebc73f11dc763ce574195ce5cd7098f3" },
 ]
 
 [[package]]
@@ -2219,10 +2219,10 @@ requires-dist = [
     { name = "httpx", marker = "extra == 'dev'" },
     { name = "httpx2" },
     { name = "huggingface-hub", specifier = ">=2.4,<2.5" },
-    { name = "image-encoding", specifier = ">=0.3.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "image-encoding", specifier = ">=0.7.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "image-tools", specifier = ">=0.1.1", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "inference-engine", specifier = ">=0.6.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "model-downloader", specifier = ">=0.5.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "model-downloader", specifier = ">=0.8.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "mypy", marker = "extra == 'dev'" },
     { name = "numpy" },
     { name = "object-detection-format", specifier = ">=0.0.1", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },

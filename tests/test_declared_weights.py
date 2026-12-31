@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from image_encoding import EncoderBackend
-from model_downloader import HubSnapshot, WeightsSettings
+from model_downloader import HubSnapshot, ModelWeights, WeightsSettings
 
 from ovir_gui.inference import WeightsStorage
 from ovir_gui.inference.weights.declared import DeclaredWeights
@@ -13,9 +13,9 @@ OTHER_COMMIT_HASH: str = "0123456789abcdef0123456789abcdef01234567"
 
 
 def declared_snapshot() -> HubSnapshot:
-    snapshot: HubSnapshot | None = EncoderBackend.CLIP.checkpoint_loader.WEIGHTS.get(NAME).snapshot
-    assert snapshot is not None
-    return snapshot
+    weights: ModelWeights = EncoderBackend.CLIP.checkpoint_loader.WEIGHTS.get(NAME)
+    assert isinstance(weights.files, HubSnapshot)
+    return weights.files
 
 
 def cache_files(hub_cache: Path, revision: str, names: list[str]) -> None:

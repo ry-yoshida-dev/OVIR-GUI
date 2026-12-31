@@ -95,9 +95,9 @@ class DeclaredWeights:
         snapshots: dict[str, HubSnapshot] = {}
         for catalog in cls._catalogs():
             for weights in catalog:
-                if weights.snapshot is not None:
-                    snapshots[weights.name] = weights.snapshot
-                    snapshots[weights.snapshot.repository_id] = weights.snapshot
+                if isinstance(weights.files, HubSnapshot):
+                    snapshots[weights.name] = weights.files
+                    snapshots[weights.files.repository_id] = weights.files
         return snapshots
 
     @staticmethod
