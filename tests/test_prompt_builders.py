@@ -19,7 +19,7 @@ def prompt_of(*classes: PromptClass) -> LabeledPrompt:
 
 def example_of(image: Image.Image) -> VisualExample:
     return VisualExample(
-        reference_image=ReferenceImage.of("mugs.png", image), boxes=((0.0, 0.0, 20.0, 10.0),), pixels=image
+        reference_image=ReferenceImage.from_image("mugs.png", image), boxes=((0.0, 0.0, 20.0, 10.0),), pixels=image
     )
 
 

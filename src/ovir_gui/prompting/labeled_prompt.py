@@ -97,7 +97,7 @@ class LabeledPrompt:
         FramePrompt
             Its exemplar boxes and object marks, each kept only when the model takes it.
         """
-        drawn: FramePrompt = self.picture_prompts.of(frame_key)
+        drawn: FramePrompt = self.picture_prompts.get_frame_prompt(frame_key)
         return FramePrompt(
             exemplars=drawn.exemplars if QueryKind.EXEMPLAR in self.query_kinds else (),
             marks=drawn.marks if QueryKind.MARK in self.query_kinds else (),

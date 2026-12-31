@@ -22,13 +22,13 @@ class TestPixelBoxes:
         rng: random.Random = random.Random(11)
         first: list[PixelBox] = [random_box_of(rng) for _ in range(60)]
         second: list[PixelBox] = [random_box_of(rng) for _ in range(45)]
-        overlaps: Float64Array = PixelBoxes.of(first).intersection_over_union(PixelBoxes.of(second))
+        overlaps: Float64Array = PixelBoxes.from_boxes(first).intersection_over_union(PixelBoxes.from_boxes(second))
         assert overlaps.tolist() == [[one.intersection_over_union(other) for other in second] for one in first]
 
     def test_no_boxes(self) -> None:
-        boxes: PixelBoxes = PixelBoxes.of([PixelBox(0.0, 0.0, 1.0, 1.0)])
-        assert len(PixelBoxes.of([])) == 0
-        assert boxes.intersection_over_union(PixelBoxes.of([])).shape == (1, 0)
+        boxes: PixelBoxes = PixelBoxes.from_boxes([PixelBox(0.0, 0.0, 1.0, 1.0)])
+        assert len(PixelBoxes.from_boxes([])) == 0
+        assert boxes.intersection_over_union(PixelBoxes.from_boxes([])).shape == (1, 0)
 
     def test_shape_is_checked(self) -> None:
         with pytest.raises(ValueError, match="shape"):

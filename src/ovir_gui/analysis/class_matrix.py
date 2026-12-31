@@ -42,7 +42,7 @@ class ClassMatrix:
             raise ValueError("counts must not be negative")
 
     @classmethod
-    def of(cls, class_names: Sequence[str], rows: Int64Array, columns: Int64Array) -> "ClassMatrix":
+    def from_pairs(cls, class_names: Sequence[str], rows: Int64Array, columns: Int64Array) -> "ClassMatrix":
         """
         Count pairs of classes.
 
@@ -66,7 +66,7 @@ class ClassMatrix:
         )
 
     @classmethod
-    def of_shared_pictures(cls, rows: FindingTable, columns: FindingTable) -> "ClassMatrix":
+    def from_shared_pictures(cls, rows: FindingTable, columns: FindingTable) -> "ClassMatrix":
         """
         Count the pictures holding a finding of the row class and one of the column class.
 

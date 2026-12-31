@@ -41,7 +41,7 @@ class FrameViewContext:
     change_of: Callable[[FrameKey, StoredResult], ResultChange] | None
 
     @classmethod
-    def of(cls, workspace: Workspace) -> "FrameViewContext":
+    def from_workspace(cls, workspace: Workspace) -> "FrameViewContext":
         """
         Context of the current state of a workspace.
 

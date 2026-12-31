@@ -20,7 +20,7 @@ class MediaStamp:
     size: int
 
     @classmethod
-    def of(cls, path: Path) -> "MediaStamp":
+    def from_path(cls, path: Path) -> "MediaStamp":
         """
         Stamp of a file as it is now.
 

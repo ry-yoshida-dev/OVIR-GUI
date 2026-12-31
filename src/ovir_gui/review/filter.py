@@ -156,7 +156,7 @@ class ReviewFilter:
 
     def _kept_indices(self, boxes: Sequence[PixelBox], indices: Sequence[int], class_name: str) -> list[int]:
         # Greedy suppression from the best box: a box goes when it overlaps a box kept before it.
-        boxes_array: PixelBoxes = PixelBoxes.of(boxes)
+        boxes_array: PixelBoxes = PixelBoxes.from_boxes(boxes)
         is_overlapping: BoolArray = boxes_array.intersection_over_union(
             boxes_array
         ) > self.suppression.overlap_threshold_of(class_name)

@@ -297,8 +297,8 @@ class PageStateBuilder:
         if frame_key is None:
             return None
         prompts: PicturePrompts = workspace.picture_prompts.prompts
-        drawn: FramePrompt = prompts.of(frame_key)
-        media_marks: tuple[ObjectMark, ...] = prompts.of_media(frame_key.path).marks
+        drawn: FramePrompt = prompts.get_frame_prompt(frame_key)
+        media_marks: tuple[ObjectMark, ...] = prompts.get_media_prompt(frame_key.path).marks
         objects: dict[int, MarkedObject] = {}
         for mark in media_marks:
             marked: MarkedObject = objects.setdefault(mark.object_id, MarkedObject(mark.class_name))

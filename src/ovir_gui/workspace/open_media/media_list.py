@@ -175,9 +175,9 @@ class MediaList:
             self._working.show_key(None if following is None else self._working.media[following].key_at(0))
         for path in closed:
             del self._working.media[path]
-        description: str = f"closing {CountedNoun('file').of(len(closed))}"
+        description: str = f"closing {CountedNoun('file').format_count(len(closed))}"
         self._record(MediaChange(description, (), removed, current, self._working.current_key))
-        self._notifier.inform(f"Closed {CountedNoun('file').of(len(closed))}.")
+        self._notifier.inform(f"Closed {CountedNoun('file').format_count(len(closed))}.")
         self._media_changed()
 
     @property
@@ -275,8 +275,9 @@ class MediaList:
     def _add_remembered(self, task: RecognitionTask, remembered: SessionMedia, opened: OpenedMedia) -> None:
         self._session.keep_unopened_media(task, opened.unreachable_paths)
         if len(opened.unreachable_paths) == len(remembered.paths):
+            files: str = CountedNoun("file").format_count(len(remembered.paths))
             self._notifier.inform(
-                f"The {CountedNoun('file').of(len(remembered.paths))} of the last session cannot be reached now; "
+                f"The {files} of the last session cannot be reached now; "
                 + "connect the drive and start again to open them.",
                 is_warning=True,
             )
@@ -294,7 +295,7 @@ class MediaList:
             self._show(remembered.current_path, remembered.current_frame_index)
         missing_note: str = f" ({opened.missing_count} missing skipped)" if opened.missing_count else ""
         self._notifier.inform(
-            f"Restored {CountedNoun('file').of(len(added))} of the last session{missing_note}"
+            f"Restored {CountedNoun('file').format_count(len(added))} of the last session{missing_note}"
             + f"{self._unreadable_note(opened)}.",
             is_warning=self._is_any_left_out(opened),
         )
@@ -370,7 +371,7 @@ class MediaList:
         if is_first_shown or self._working.current_key is None:
             self._working.show_key(added[0].key_at(0))
         if is_recorded:
-            description: str = f"opening {CountedNoun('file').of(len(added))}"
+            description: str = f"opening {CountedNoun('file').format_count(len(added))}"
             positioned: tuple[tuple[int, MediaItem], ...] = tuple(enumerate(added, first_position))
             self._record(MediaChange(description, positioned, (), shown_before, self._working.current_key))
         self._session.save()
@@ -392,7 +393,7 @@ class MediaList:
         image_count: int = len(added) - video_count
         parts: list[str] = []
         if image_count:
-            parts.append(CountedNoun("image").of(image_count))
+            parts.append(CountedNoun("image").format_count(image_count))
         if video_count:
-            parts.append(CountedNoun("video").of(video_count))
+            parts.append(CountedNoun("video").format_count(video_count))
         return f"Added {' and '.join(parts)}" if parts else "Added nothing"

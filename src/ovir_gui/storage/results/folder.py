@@ -354,7 +354,7 @@ class ResultsFolder:
             If the folder cannot be renamed.
         """
         with self._lock:
-            kept_path: Path = self._directory.rename(UnreadableFileNamer.of(self._directory))
+            kept_path: Path = self._directory.rename(UnreadableFileNamer.get_kept_path(self._directory))
             self._written_profiles = None
             self._written_media = {}
             self._stray_paths = set()
@@ -366,7 +366,7 @@ class ResultsFolder:
 
     def _move_out(self, part_paths: list[Path]) -> SetAsideParts | None:
         """Move parts out of the folder; ``None`` when none of them exists any more."""
-        directory: Path = UnreadableFileNamer.of(self._directory)
+        directory: Path = UnreadableFileNamer.get_kept_path(self._directory)
         moved_paths: list[Path] = []
         for part_path in part_paths:
             if not (self._directory / part_path).exists():

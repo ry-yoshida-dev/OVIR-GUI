@@ -190,10 +190,10 @@ class ResultsStore:
         """
         archive_path: Path = self._earlier_archive.path
         if not self._folder.is_saved and archive_path.is_file():
-            return archive_path.rename(UnreadableFileNamer.of(archive_path))
+            return archive_path.rename(UnreadableFileNamer.get_kept_path(archive_path))
         kept_path: Path = self._folder.set_aside()
         if archive_path.is_file():
-            _ = archive_path.rename(UnreadableFileNamer.of(archive_path))
+            _ = archive_path.rename(UnreadableFileNamer.get_kept_path(archive_path))
         return kept_path
 
     def snapshot(self, library: ResultLibrary) -> ResultsSnapshot:

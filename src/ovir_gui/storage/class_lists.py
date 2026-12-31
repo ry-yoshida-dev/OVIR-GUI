@@ -80,7 +80,7 @@ class ClassListStore:
         """
         archive_path: Path = self._path_of(task, ClassSetArchive.SUFFIX)
         path: Path = archive_path if archive_path.is_file() else self._path_of(task, self.LIST_SUFFIX)
-        return path.rename(UnreadableFileNamer.of(path))
+        return path.rename(UnreadableFileNamer.get_kept_path(path))
 
     def save(self, task: RecognitionTask, class_set: ClassSet) -> None:
         """

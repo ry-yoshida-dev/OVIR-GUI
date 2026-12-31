@@ -37,7 +37,7 @@ class ThresholdCurve:
             raise ValueError(f"a threshold curve needs {expected} counts per series")
 
     @classmethod
-    def of(cls, confidences: Float64Array, picture_indices: Int64Array) -> "ThresholdCurve":
+    def from_confidences(cls, confidences: Float64Array, picture_indices: Int64Array) -> "ThresholdCurve":
         """
         Count what every minimum keeps.
 

@@ -26,7 +26,7 @@ class ClassRanking:
     runner_ups: ClassMatrix
 
     @classmethod
-    def of(cls, class_names: Sequence[str], results: Sequence[StoredResult]) -> "ClassRanking":
+    def from_results(cls, class_names: Sequence[str], results: Sequence[StoredResult]) -> "ClassRanking":
         """
         Rank the class scores of some pictures.
 
@@ -61,7 +61,7 @@ class ClassRanking:
                 second_classes.append(positions[second.class_name])
         return cls(
             margins=tuple(margins),
-            runner_ups=ClassMatrix.of(
+            runner_ups=ClassMatrix.from_pairs(
                 class_names, np.array(top_classes, dtype=np.int64), np.array(second_classes, dtype=np.int64)
             ),
         )

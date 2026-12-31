@@ -61,14 +61,14 @@ class TestClassSetRoutes:
     def test_reference_sent_twice_is_added_once(self, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
         is_reading: threading.Event = threading.Event()
         may_finish: threading.Event = threading.Event()
-        read: Callable[[str, Image.Image], ReferenceImage] = ReferenceImage.of
+        read: Callable[[str, Image.Image], ReferenceImage] = ReferenceImage.from_image
 
         def slow_read(name: str, image: Image.Image) -> ReferenceImage:
             is_reading.set()
             assert may_finish.wait(WAIT_SECONDS)
             return read(name, image)
 
-        monkeypatch.setattr(ReferenceImage, "of", slow_read)
+        monkeypatch.setattr(ReferenceImage, "from_image", slow_read)
         body: dict[str, object] = self._draft_body(client, "red")
         with ThreadPoolExecutor(1) as executor:
             adding: Future[Response] = executor.submit(client.post, "/api/references", json=body)

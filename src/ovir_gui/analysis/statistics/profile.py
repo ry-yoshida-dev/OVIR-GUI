@@ -54,7 +54,7 @@ class ResultStatistics:
     margins: ConfidenceHistogram | None
 
     @classmethod
-    def of(
+    def from_results(
         cls,
         task: RecognitionTask,
         results: Mapping[FrameKey, StoredResult],
@@ -81,21 +81,21 @@ class ResultStatistics:
         ResultStatistics
             Statistics of the pictures.
         """
-        findings: FindingTable = FindingTable.of(results, class_names, review_filter)
+        findings: FindingTable = FindingTable.from_results(results, class_names, review_filter)
         kept: FindingTable = findings.selected(findings.is_kept)
         is_classification: bool = task is RecognitionTask.CLASSIFICATION
-        ranking: ClassRanking = ClassRanking.of(findings.class_names, tuple(results.values()))
+        ranking: ClassRanking = ClassRanking.from_results(findings.class_names, tuple(results.values()))
         return cls(
             picture_count=len(results),
             classes=tuple(
-                ClassStatistics.of(name, class_findings)
+                ClassStatistics.from_findings(name, class_findings)
                 for name, class_findings in zip(findings.class_names, findings.by_class(), strict=True)
             ),
             pictures=PictureStatistics.of_pictures(findings, ranking.margins),
-            co_occurrence=ClassMatrix.of_shared_pictures(kept, kept),
+            co_occurrence=ClassMatrix.from_shared_pictures(kept, kept),
             overlaps=None if is_classification else cls._overlaps_of(kept, tuple(results.values())),
             runner_ups=ranking.runner_ups if is_classification else None,
-            margins=ConfidenceHistogram.of(margin for margin in ranking.margins if margin is not None)
+            margins=ConfidenceHistogram.from_confidences(margin for margin in ranking.margins if margin is not None)
             if is_classification
             else None,
         )
@@ -261,4 +261,6 @@ class ResultStatistics:
             second_classes.append(classes[pairs.second_indices])
         first: Int64Array = np.concatenate(first_classes)
         second: Int64Array = np.concatenate(second_classes)
-        return ClassMatrix.of(kept.class_names, np.concatenate((first, second)), np.concatenate((second, first)))
+        return ClassMatrix.from_pairs(
+            kept.class_names, np.concatenate((first, second)), np.concatenate((second, first))
+        )

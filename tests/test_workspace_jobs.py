@@ -229,7 +229,7 @@ class TestWorkspaceJobs:
 
     def test_reference_images_survive_a_restart(self) -> None:
         picture: Image.Image = Image.new("RGB", (20, 10), (200, 30, 40))
-        reference: ReferenceImage = ReferenceImage.of("car.png", picture)
+        reference: ReferenceImage = ReferenceImage.from_image("car.png", picture)
         box: ReferenceBox = ReferenceBox(reference, "car", 1.0, 1.0, 8.0, 8.0)
         self.workspace.edit_classes(lambda bench: bench.add_reference_boxes([box], picture))
         self.workspace.save_now()

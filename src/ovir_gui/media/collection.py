@@ -154,11 +154,11 @@ class MediaCollection:
         if self.unsupported_count:
             notes.append(f"{self.unsupported_count} unsupported skipped")
         if self.unreadable_folder_count:
-            notes.append(f"{CountedNoun('folder').of(self.unreadable_folder_count)} could not be read")
+            notes.append(f"{CountedNoun('folder').format_count(self.unreadable_folder_count)} could not be read")
         if self.refused_count:
-            links: str = CountedNoun("link").of(self.refused_count)
+            links: str = CountedNoun("link").format_count(self.refused_count)
             notes.append(f"{links} leading outside the folders this server lets you use skipped")
         if self.unnameable_count:
-            files: str = CountedNoun("file").of(self.unnameable_count)
+            files: str = CountedNoun("file").format_count(self.unnameable_count)
             notes.append(f"{files} skipped, as the name is not valid UTF-8")
         return f"{headline} ({', '.join(notes)})." if notes else f"{headline}."

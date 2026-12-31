@@ -243,7 +243,7 @@ class ResultReadModel:
             item=item,
             profile=self._working.shown_profile,
             class_signature=self._workbench.class_signature,
-            drawings=self._workbench.picture_board.prompts.of_media(item.path),
+            drawings=self._workbench.picture_board.prompts.get_media_prompt(item.path),
             stamp=self._working.file_stamps.get(item.path),
         )
 
@@ -542,7 +542,7 @@ class ResultReadModel:
             version: CoverageVersion = (
                 item,
                 catalog.revision_of(item.path),
-                prompts.of_media(item.path),
+                prompts.get_media_prompt(item.path),
                 self._working.file_stamps.get(item.path),
             )
             return coverages.value_of(item.path, version, lambda: count(item))

@@ -12,7 +12,7 @@ class TestEmbeddingPolicy:
     """
 
     def test_origins_are_normalized_once(self) -> None:
-        policy: EmbeddingPolicy = EmbeddingPolicy.of(["HTTP://LocalHost:3000/", "http://localhost:3000"])
+        policy: EmbeddingPolicy = EmbeddingPolicy.from_origins(["HTTP://LocalHost:3000/", "http://localhost:3000"])
         assert policy.parent_origins == ("http://localhost:3000",)
         assert policy.is_embedding_allowed
         assert policy.content_security_policy == "frame-ancestors 'self' http://localhost:3000"
@@ -28,7 +28,7 @@ class TestEmbeddingPolicy:
         ],
     )
     def test_implied_port_is_left_out_as_browsers_do(self, origin: str, sent_by_browsers: str) -> None:
-        assert EmbeddingPolicy.of([origin]).parent_origins == (sent_by_browsers,)
+        assert EmbeddingPolicy.from_origins([origin]).parent_origins == (sent_by_browsers,)
 
     def test_without_origins_only_the_server_frames_itself(self) -> None:
         policy: EmbeddingPolicy = EmbeddingPolicy()
@@ -41,7 +41,7 @@ class TestEmbeddingPolicy:
     )
     def test_invalid_origins_are_refused(self, origin: str) -> None:
         with pytest.raises(ValueError):
-            EmbeddingPolicy.of([origin])
+            EmbeddingPolicy.from_origins([origin])
 
 
 class TestCommandLineEmbedding:

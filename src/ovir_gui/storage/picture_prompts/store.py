@@ -79,7 +79,7 @@ class PicturePromptStore:
         OSError
             If the file cannot be copied.
         """
-        kept_path: Path = UnreadableFileNamer.of(self._path)
+        kept_path: Path = UnreadableFileNamer.get_kept_path(self._path)
         _ = shutil.copy2(self._path, kept_path)
         return kept_path
 

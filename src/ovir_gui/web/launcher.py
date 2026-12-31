@@ -82,7 +82,7 @@ class WebLauncher:
         self._data_directory: Path = data_directory
         self._is_data_directory_new: bool = not data_directory.is_dir()
         try:
-            self._embedding_policy: EmbeddingPolicy = EmbeddingPolicy.of(embed_origins)
+            self._embedding_policy: EmbeddingPolicy = EmbeddingPolicy.from_origins(embed_origins)
         except ValueError as error:
             raise LaunchError(str(error)) from error
         self._access_token: str = AccessGuard.new_token() if access_token is None else access_token

@@ -118,11 +118,11 @@ class TestResultReadModelCache:
             self._edit_drawings(random)
             prompts: PicturePrompts = self.workbench.picture_board.prompts
             key: FrameKey = self._any_key(random)
-            assert prompts.of(key) == FramePrompt(
+            assert prompts.get_frame_prompt(key) == FramePrompt(
                 tuple(box for box in prompts.exemplars if box.frame_key == key),
                 self._in_frame_order(mark for mark in prompts.marks if mark.frame_key == key),
             )
-            assert prompts.of_media(key.path) == FramePrompt(
+            assert prompts.get_media_prompt(key.path) == FramePrompt(
                 tuple(box for box in prompts.exemplars if box.frame_key.path == key.path),
                 self._in_frame_order(mark for mark in prompts.marks if mark.frame_key.path == key.path),
             )

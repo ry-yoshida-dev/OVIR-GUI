@@ -21,7 +21,7 @@ class FileReadings:
     reopened: tuple[MediaItem, ...]
 
     @classmethod
-    def of(cls, items: tuple[MediaItem, ...], known: dict[Path, MediaStamp]) -> "FileReadings":
+    def from_media_items(cls, items: tuple[MediaItem, ...], known: dict[Path, MediaStamp]) -> "FileReadings":
         """
         Read the stamps of files, and the changed videos again.
 
@@ -43,7 +43,7 @@ class FileReadings:
         for item in items:
             previous: MediaStamp | None = known.get(item.path)
             try:
-                stamp: MediaStamp = MediaStamp.of(item.path)
+                stamp: MediaStamp = MediaStamp.from_path(item.path)
                 if item.is_video and previous is not None and stamp != previous:
                     reopened.append(MediaItem.open(item.path))
             except (OSError, ValueError):

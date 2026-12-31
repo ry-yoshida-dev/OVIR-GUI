@@ -9,7 +9,7 @@ class UnreadableFileNamer:
     TIME_FORMAT: ClassVar[str] = "%Y%m%d-%H%M%S"
 
     @classmethod
-    def of(cls, path: Path) -> Path:
+    def get_kept_path(cls, path: Path) -> Path:
         """
         Name to keep an unreadable file or folder under.
 

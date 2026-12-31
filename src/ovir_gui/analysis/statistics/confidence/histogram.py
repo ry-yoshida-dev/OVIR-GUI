@@ -31,7 +31,9 @@ class ConfidenceHistogram:
             raise ValueError(f"bin counts must not be negative. got {self.bin_counts}")
 
     @classmethod
-    def of(cls, confidences: Iterable[float], bin_count: int = DEFAULT_BIN_COUNT) -> "ConfidenceHistogram":
+    def from_confidences(
+        cls, confidences: Iterable[float], bin_count: int = DEFAULT_BIN_COUNT
+    ) -> "ConfidenceHistogram":
         """
         Count confidences per bin.
 

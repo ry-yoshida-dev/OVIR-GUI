@@ -111,7 +111,7 @@ class TestLabelModes:
                 FrameKey(image_path),
                 classification_of((0.2, 0.9, 0.6), native_label_mode),
                 PromptSignature((QueriedClass(name="cat", phrases=frozenset({"cat"}), reference_boxes=frozenset()),)),
-                MediaStamp.of(image_path),
+                MediaStamp.from_path(image_path),
             )
         store: ResultsStore = ResultsStore(tmp_path / "data")
         store.write(store.snapshot(library))
@@ -133,7 +133,7 @@ class TestLabelModes:
             FrameKey(image_path),
             classification_of((0.2, 0.9, 0.6), LabelMode.MULTI_LABEL),
             PromptSignature(()),
-            MediaStamp.of(image_path),
+            MediaStamp.from_path(image_path),
         )
         part, mask_bits = ResultsManifestWriter().convert(
             [(FrameKey(image_path), library.catalog_of(profile).stored_in(image_path)[0])]

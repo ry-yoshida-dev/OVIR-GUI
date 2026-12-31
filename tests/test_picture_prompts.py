@@ -48,7 +48,7 @@ class TestPicturePromptBoard:
         video: Path = Path("/media/clip.mp4")
         board.set_mark(ObjectMark(FrameKey(video, 0), 1, "car", positive_points=((1.0, 2.0),)))
         board.set_mark(ObjectMark(FrameKey(video, 9), 1, "truck", box=(0.0, 0.0, 4.0, 4.0)))
-        assert {mark.class_name for mark in board.prompts.of_media(video).marks} == {"truck"}
+        assert {mark.class_name for mark in board.prompts.get_media_prompt(video).marks} == {"truck"}
 
     def test_drawings_follow_renamed_and_removed_classes(self) -> None:
         board: PicturePromptBoard = PicturePromptBoard()
@@ -69,24 +69,24 @@ class TestPicturePromptBoard:
         board.add_exemplar(ExemplarBox(second, "car", 0.0, 0.0, 6.0, 6.0))
         board.add_exemplar(ExemplarBox(first, "car", 1.0, 1.0, 7.0, 7.0, is_positive=False))
         board.add_exemplar(ExemplarBox(first, "car", 2.0, 2.0, 8.0, 8.0))
-        oldest, middle, _ = board.prompts.of(first).exemplars
+        oldest, middle, _ = board.prompts.get_frame_prompt(first).exemplars
         # Both were chosen while all three were listed, so the second removal must not go by what is left.
         board.remove_exemplar(first, oldest.exemplar_id)
         board.remove_exemplar(first, middle.exemplar_id)
-        assert [box.xyxy for box in board.prompts.of(first).exemplars] == [(2.0, 2.0, 8.0, 8.0)]
+        assert [box.xyxy for box in board.prompts.get_frame_prompt(first).exemplars] == [(2.0, 2.0, 8.0, 8.0)]
         board.remove_exemplar(first, middle.exemplar_id)
-        assert len(board.prompts.of(first).exemplars) == 1
-        assert len(board.prompts.of(second).exemplars) == 1
+        assert len(board.prompts.get_frame_prompt(first).exemplars) == 1
+        assert len(board.prompts.get_frame_prompt(second).exemplars) == 1
 
     def test_exemplar_keeps_its_id_through_renaming_and_undoing(self) -> None:
         board: PicturePromptBoard = PicturePromptBoard()
         image: FrameKey = FrameKey(Path("/media/a.jpg"))
         board.edit(image.path, lambda drawn: drawn.add_exemplar(ExemplarBox(image, "car", 0.0, 0.0, 5.0, 5.0)))
-        [box] = board.prompts.of(image).exemplars
+        [box] = board.prompts.get_frame_prompt(image).exemplars
         board.edit(image.path, lambda drawn: drawn.clear_picture(image))
         board.rename_class("car", "vehicle")
         board.undo(image.path)
-        assert [kept.exemplar_id for kept in board.prompts.of(image).exemplars] == [box.exemplar_id]
+        assert [kept.exemplar_id for kept in board.prompts.get_frame_prompt(image).exemplars] == [box.exemplar_id]
 
     def test_edits_are_undone_and_redone_per_file(self) -> None:
         board: PicturePromptBoard = PicturePromptBoard()
@@ -96,14 +96,14 @@ class TestPicturePromptBoard:
         board.edit(second.path, lambda drawn: drawn.add_exemplar(ExemplarBox(second, "car", 0.0, 0.0, 6.0, 6.0)))
         board.edit(first.path, lambda drawn: drawn.set_mark(ObjectMark(first, 1, "car", positive_points=((1.0, 1.0),))))
         board.undo(first.path)
-        assert board.prompts.of(first).marks == ()
-        assert len(board.prompts.of(second).exemplars) == 1
+        assert board.prompts.get_frame_prompt(first).marks == ()
+        assert len(board.prompts.get_frame_prompt(second).exemplars) == 1
         board.undo(first.path)
-        assert board.prompts.of(first).exemplars == ()
+        assert board.prompts.get_frame_prompt(first).exemplars == ()
         assert not board.can_undo(first.path)
         board.redo(first.path)
         board.redo(first.path)
-        assert [mark.object_id for mark in board.prompts.of(first).marks] == [1]
+        assert [mark.object_id for mark in board.prompts.get_frame_prompt(first).marks] == [1]
         assert not board.can_redo(first.path)
         with pytest.raises(IndexError):
             board.redo(first.path)
@@ -116,7 +116,7 @@ class TestPicturePromptBoard:
         board.edit(second.path, lambda drawn: drawn.add_exemplar(ExemplarBox(second, "car", 0.0, 0.0, 6.0, 6.0)))
         board.forget_steps_except(frozenset({second.path}))
         assert not board.can_undo(first.path)
-        assert len(board.prompts.of(first).exemplars) == 1
+        assert len(board.prompts.get_frame_prompt(first).exemplars) == 1
         assert board.can_undo(second.path)
 
     def test_a_new_edit_drops_the_undone_ones(self) -> None:
@@ -152,13 +152,13 @@ class TestPicturePromptBoard:
         for left in (0.0, 1.0, 2.0):
             board.add_exemplar(ExemplarBox(image, "car", left, 0.0, 9.0, 9.0))
         board.set_mark(ObjectMark(image, 1, "car", positive_points=((1.0, 1.0),)))
-        first, _, last = [box.exemplar_id for box in board.prompts.of(image).exemplars]
+        first, _, last = [box.exemplar_id for box in board.prompts.get_frame_prompt(image).exemplars]
         board.edit(image.path, lambda drawn: drawn.remove_drawings(image, [first, last], [1]))
-        assert [box.xyxy[0] for box in board.prompts.of(image).exemplars] == [1.0]
-        assert board.prompts.of(image).marks == ()
+        assert [box.xyxy[0] for box in board.prompts.get_frame_prompt(image).exemplars] == [1.0]
+        assert board.prompts.get_frame_prompt(image).marks == ()
         board.undo(image.path)
-        assert len(board.prompts.of(image).exemplars) == 3
-        assert len(board.prompts.of(image).marks) == 1
+        assert len(board.prompts.get_frame_prompt(image).exemplars) == 3
+        assert len(board.prompts.get_frame_prompt(image).marks) == 1
 
     def test_mark_needs_a_positive_point_or_a_box(self) -> None:
         with pytest.raises(ValueError):
@@ -343,7 +343,7 @@ class TestDrawingPersistence:
             picture_prompts=PicturePrompts(marks=(mark,)),
         )
         library: ResultLibrary = ResultLibrary()
-        library.record(profile, frame_key, result, prompt.signature_of(frame_key), MediaStamp.of(frame_key.path))
+        library.record(profile, frame_key, result, prompt.signature_of(frame_key), MediaStamp.from_path(frame_key.path))
         store: ResultsStore = ResultsStore(tmp_path / "data")
         store.write(store.snapshot(library))
         restored: ResultLibrary = store.load()

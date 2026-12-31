@@ -21,8 +21,8 @@ class TestClassSetStore:
     def class_set(self) -> ClassSet:
         red: Image.Image = Image.new("RGB", (12, 8), (255, 0, 0))
         blue: Image.Image = Image.new("RGB", (6, 6), (0, 0, 255))
-        red_image: ReferenceImage = ReferenceImage.of("red.png", red)
-        blue_image: ReferenceImage = ReferenceImage.of("blue.png", blue)
+        red_image: ReferenceImage = ReferenceImage.from_image("red.png", red)
+        blue_image: ReferenceImage = ReferenceImage.from_image("blue.png", blue)
         return ClassSet(
             classes=(ClassDefinition("車", ("car", "suv")), ClassDefinition("dog", ("dog",))),
             reference_boxes=(

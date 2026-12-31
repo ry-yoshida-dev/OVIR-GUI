@@ -193,10 +193,10 @@ class ClassRoutes:
                     raise IndexError(f"No class {body.class_index}.")
                 width, height = draft.image.size
                 corners: tuple[BoxCorners, ...] = tuple(
-                    BoxCorners.of(value).clamped(float(width), float(height))
+                    BoxCorners.from_values(value).clamped(float(width), float(height))
                     for value in body.boxes or [[0.0, 0.0, float(width), float(height)]]
                 )
-                reference: ReferenceImage = await asyncio.to_thread(ReferenceImage.of, draft.name, draft.image)
+                reference: ReferenceImage = await asyncio.to_thread(ReferenceImage.from_image, draft.name, draft.image)
                 boxes: tuple[ReferenceBox, ...] = tuple(
                     ReferenceBox(
                         reference_image=reference,

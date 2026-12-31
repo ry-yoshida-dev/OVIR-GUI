@@ -12,7 +12,7 @@ NO_EXEMPLARS: frozenset[str] = frozenset()
 
 def board_with_boxes_of(*class_names: str) -> tuple[ReferenceBoard, ReferenceImage]:
     image: Image.Image = Image.new("RGB", (64, 48), (10, 20, 30))
-    reference_image: ReferenceImage = ReferenceImage.of("street.png", image)
+    reference_image: ReferenceImage = ReferenceImage.from_image("street.png", image)
     board: ReferenceBoard = ReferenceBoard()
     for class_name in class_names:
         board.add(ReferenceBox(reference_image, class_name, 2.0, 2.0, 20.0, 20.0), image)

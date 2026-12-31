@@ -209,7 +209,7 @@ class TestStoreRoundTrips:
             (QueriedClass(name="car", phrases=frozenset({"car", "suv"}), reference_boxes=frozenset()),)
         )
         library: ResultLibrary = ResultLibrary()
-        library.record(profile, FrameKey(image_path), result, signature, MediaStamp.of(image_path), 0.25)
+        library.record(profile, FrameKey(image_path), result, signature, MediaStamp.from_path(image_path), 0.25)
         library.catalog_of(profile).set_accepted(FrameKey(image_path), [1], False)
         store: ResultsStore = ResultsStore(tmp_path / "data")
         store.write(store.snapshot(library))
@@ -362,7 +362,11 @@ class TestStoreRoundTrips:
     @classmethod
     def _record_detection(cls, library: ResultLibrary, profile: ModelProfile, image_path: Path) -> None:
         library.record(
-            profile, FrameKey(image_path), cls._detection_result(), PromptSignature(()), MediaStamp.of(image_path)
+            profile,
+            FrameKey(image_path),
+            cls._detection_result(),
+            PromptSignature(()),
+            MediaStamp.from_path(image_path),
         )
 
     @staticmethod
@@ -414,7 +418,7 @@ class TestStoreRoundTrips:
         )
         library: ResultLibrary = ResultLibrary()
         library.apply_aggregation(self._similarity_aggregation(AggregationMethod.MAX))
-        library.record(profile, FrameKey(image_path), result, signature, MediaStamp.of(image_path))
+        library.record(profile, FrameKey(image_path), result, signature, MediaStamp.from_path(image_path))
         library.catalog_of(profile).set_accepted(FrameKey(image_path), [1], False)
         store: ResultsStore = ResultsStore(tmp_path / "data")
         store.write(store.snapshot(library))

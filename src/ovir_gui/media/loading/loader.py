@@ -74,7 +74,7 @@ class PictureLoader:
     @staticmethod
     def _stamp_of(path: Path) -> MediaStamp | None:
         try:
-            return MediaStamp.of(path)
+            return MediaStamp.from_path(path)
         except OSError:
             return None
 

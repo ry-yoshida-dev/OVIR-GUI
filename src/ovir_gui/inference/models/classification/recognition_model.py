@@ -254,7 +254,7 @@ class ClassificationModel(RecognitionModel):
 
     @property
     def _image_pooling(self) -> ImagePooling:
-        return ImagePooling.of(self._settings.encoder)
+        return ImagePooling.from_encoder_settings(self._settings.encoder)
 
     def _text_vector_options(self) -> tuple[ProfileOption, ...]:
         steps: tuple[AggregationStep, ...] = self._settings.aggregation.steps_at(AggregationTiming.EMBEDDING)

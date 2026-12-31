@@ -85,7 +85,7 @@ class SavedResults:
         self._restored_paths |= new_paths - restored.unread_paths
         self._add(restored, new_paths)
         if restored.unread_paths:
-            files: str = CountedNoun("file").of(len(restored.unread_paths))
+            files: str = CountedNoun("file").format_count(len(restored.unread_paths))
             self._notifier.inform(
                 f"The saved results of {files} could not be read, as another program may be using them. They were "
                 + "kept; close and open the files again to show them.",
@@ -112,7 +112,7 @@ class SavedResults:
             if restored.replaced_parts is not None:
                 replaced_parts.append(restored.replaced_parts)
         if replaced_parts:
-            files: str = CountedNoun("file").of(sum(len(parts.part_paths) for parts in replaced_parts))
+            files: str = CountedNoun("file").format_count(sum(len(parts.part_paths) for parts in replaced_parts))
             self._notifier.inform(
                 f"{files} of saved results could still not be read when newer results were saved, so what was rejected "
                 + "in them is not marked in the new ones. The earlier results were moved to "

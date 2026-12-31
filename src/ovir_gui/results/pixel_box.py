@@ -38,7 +38,7 @@ class PixelBox:
             raise ValueError(f"box must not be inverted. got {self.xyxy}")
 
     @classmethod
-    def of(cls, corners: list[float] | tuple[float, ...]) -> "PixelBox":
+    def from_corners(cls, corners: list[float] | tuple[float, ...]) -> "PixelBox":
         """
         Build a box from four corners.
 

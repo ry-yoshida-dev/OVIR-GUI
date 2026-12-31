@@ -149,4 +149,4 @@ class MissingFileResults:
         forgotten: tuple[Path, ...] = tuple(path for path in paths if path not in kept_paths)
         if self._saved_results.forget_media(forgotten):
             self._notifier.changed(WorkspaceTopic.RESULTS)
-        self._notifier.inform(f"Deleted the findings on {CountedNoun('missing file').of(len(forgotten))}.")
+        self._notifier.inform(f"Deleted the findings on {CountedNoun('missing file').format_count(len(forgotten))}.")

@@ -35,7 +35,7 @@ class CountedNoun:
             return self.singular
         return self.plural or f"{self.singular}s"
 
-    def of(self, count: int) -> str:
+    def format_count(self, count: int) -> str:
         """
         Count followed by the noun.
 

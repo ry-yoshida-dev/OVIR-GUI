@@ -73,7 +73,9 @@ class OpenFileWatcher:
         self._next_reading = None
         items: tuple[MediaItem, ...] = self._working.items_of_all_tasks()
         known: dict[Path, MediaStamp] = dict(self._read_stamps)
-        self._scheduler.run_blocking(lambda: FileReadings.of(items, known), self._on_read, self._on_failed)
+        self._scheduler.run_blocking(
+            lambda: FileReadings.from_media_items(items, known), self._on_read, self._on_failed
+        )
 
     def _on_read(self, readings: FileReadings) -> None:
         if not self._is_running:

@@ -45,7 +45,7 @@ class ConfidenceSummary:
     mean: float
 
     @classmethod
-    def of(cls, confidences: Float64Array) -> "ConfidenceSummary | None":
+    def from_confidences(cls, confidences: Float64Array) -> "ConfidenceSummary | None":
         """
         Summarize confidences, interpolating quantiles between the closest values.
 

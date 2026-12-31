@@ -76,7 +76,7 @@ class TestThresholdCurve:
     """
 
     def test_counts_reach_each_step(self) -> None:
-        curve: ThresholdCurve = ThresholdCurve.of(np.array([0.3, 0.8, 0.5]), np.array([0, 0, 3]))
+        curve: ThresholdCurve = ThresholdCurve.from_confidences(np.array([0.3, 0.8, 0.5]), np.array([0, 0, 3]))
         assert curve.finding_counts[0] == 3
         assert curve.finding_counts[30] == 3
         assert curve.finding_counts[31] == 2
@@ -88,7 +88,7 @@ class TestThresholdCurve:
         assert curve.picture_counts[81] == 0
 
     def test_full_confidence_reaches_the_last_step(self) -> None:
-        assert ThresholdCurve.of(np.array([1.0]), np.array([0])).finding_counts[100] == 1
+        assert ThresholdCurve.from_confidences(np.array([1.0]), np.array([0])).finding_counts[100] == 1
 
 
 class TestConfidenceSummary:
@@ -97,7 +97,7 @@ class TestConfidenceSummary:
     """
 
     def test_quantiles(self) -> None:
-        summary: ConfidenceSummary | None = ConfidenceSummary.of(np.array([0.4, 0.0, 0.2, 0.1, 0.3]))
+        summary: ConfidenceSummary | None = ConfidenceSummary.from_confidences(np.array([0.4, 0.0, 0.2, 0.1, 0.3]))
         assert summary is not None
         assert summary.median == pytest.approx(0.2)
         assert summary.lower_quartile == pytest.approx(0.1)
@@ -105,7 +105,7 @@ class TestConfidenceSummary:
         assert summary.mean == pytest.approx(0.2)
 
     def test_no_confidences(self) -> None:
-        assert ConfidenceSummary.of(np.empty(0)) is None
+        assert ConfidenceSummary.from_confidences(np.empty(0)) is None
 
 
 class TestResultStatistics:
@@ -127,7 +127,7 @@ class TestResultStatistics:
             }
         )
         results[SECOND] = results[SECOND].with_accepted(frozenset({0}), False)
-        statistics: ResultStatistics = ResultStatistics.of(
+        statistics: ResultStatistics = ResultStatistics.from_results(
             RecognitionTask.DETECTION,
             results,
             ("car", "dog", "bus"),
@@ -155,7 +155,7 @@ class TestResultStatistics:
                 SECOND: classification_of(("indoor", 0.1), ("outdoor", 0.9)),
             }
         )
-        statistics: ResultStatistics = ResultStatistics.of(
+        statistics: ResultStatistics = ResultStatistics.from_results(
             RecognitionTask.CLASSIFICATION,
             results,
             ("indoor", "outdoor"),
@@ -314,8 +314,8 @@ class TestClassMatrix:
             )
 
         review_filter: ReviewFilter = ReviewFilter(ClassThresholds(), DuplicateSuppression())
-        rows: FindingTable = FindingTable.of(results_of(), class_names, review_filter)
-        columns: FindingTable = FindingTable.of(results_of(), class_names, review_filter)
+        rows: FindingTable = FindingTable.from_results(results_of(), class_names, review_filter)
+        columns: FindingTable = FindingTable.from_results(results_of(), class_names, review_filter)
         expected: list[list[int]] = [[0] * 3 for _ in class_names]
         for picture in range(len(frame_keys)):
             row_classes: set[int] = set(rows.class_indices[rows.picture_indices == picture].tolist())
@@ -323,8 +323,8 @@ class TestClassMatrix:
             for row in row_classes:
                 for column in column_classes:
                     expected[row][column] += 1
-        assert ClassMatrix.of_shared_pictures(rows, columns).counts == tuple(map(tuple, expected))
-        assert ClassMatrix.of_shared_pictures(rows, rows).counts[0][0] == len(
+        assert ClassMatrix.from_shared_pictures(rows, columns).counts == tuple(map(tuple, expected))
+        assert ClassMatrix.from_shared_pictures(rows, rows).counts[0][0] == len(
             set(rows.picture_indices[rows.class_indices == 0].tolist())
         )
 
@@ -346,7 +346,7 @@ class TestClassRanking:
         )
         results.append(stored_of({FIRST: detection_of(instance_of("car", 0.9, 0.0))})[FIRST])
         results.append(stored_of({FIRST: classification_of(("night", 0.8), ("indoor", 0.3))})[FIRST])
-        ranking: ClassRanking = ClassRanking.of(("indoor", "outdoor"), results)
+        ranking: ClassRanking = ClassRanking.from_results(("indoor", "outdoor"), results)
         assert ranking.margins[1:4] == (0.0, None, None)
         assert [ranking.margins[0], ranking.margins[4]] == pytest.approx([0.5, 0.5])
         assert ranking.runner_ups.class_names == ("indoor", "outdoor")

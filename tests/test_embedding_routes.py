@@ -39,7 +39,7 @@ class TestEmbeddingRoutes:
             tmp_path,
             ACCESS_TOKEN,
             "ovir_gui_test",
-            EmbeddingPolicy.of([PARENT_ORIGIN]),
+            EmbeddingPolicy.from_origins([PARENT_ORIGIN]),
         )
         with TestClient(application.build()) as client:
             _ = client.get(f"/?token={ACCESS_TOKEN}")

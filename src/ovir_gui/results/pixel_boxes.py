@@ -30,7 +30,7 @@ class PixelBoxes:
             raise ValueError(f"boxes must be of shape (N, 4). got {self.xyxy.shape}")
 
     @classmethod
-    def of(cls, boxes: Iterable[PixelBox]) -> "PixelBoxes":
+    def from_boxes(cls, boxes: Iterable[PixelBox]) -> "PixelBoxes":
         """
         Gather boxes into one array.
 

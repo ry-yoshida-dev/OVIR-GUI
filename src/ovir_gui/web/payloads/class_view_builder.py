@@ -238,12 +238,14 @@ class ClassViewBuilder:
             }
             boxes: list[JsonValue] = [
                 {"exemplar_id": box.exemplar_id, "box": list[JsonValue](box.xyxy), "is_positive": box.is_positive}
-                for box in prompts.of(frame_key).exemplars
+                for box in prompts.get_frame_prompt(frame_key).exemplars
                 if box.class_name == name
             ]
             if boxes:
                 drawings.append({**picture, "kind": "exemplar", "boxes": boxes})
-            marks: list[ObjectMark] = [mark for mark in prompts.of(frame_key).marks if mark.class_name == name]
+            marks: list[ObjectMark] = [
+                mark for mark in prompts.get_frame_prompt(frame_key).marks if mark.class_name == name
+            ]
             drawings.extend(
                 {
                     **picture,

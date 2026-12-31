@@ -77,7 +77,7 @@ class ResultViewBuilder:
             If the file is not open.
         """
         item: MediaItem = workspace.media_item(path)
-        view: FrameView = FrameViewContext.of(workspace).view_of(item.key_at(frame_index))
+        view: FrameView = FrameViewContext.from_workspace(workspace).view_of(item.key_at(frame_index))
         return await asyncio.to_thread(self._frame_of, view)
 
     async def video_frames(
@@ -120,7 +120,7 @@ class ResultViewBuilder:
         """
         item: MediaItem = workspace.media_item(path)
         item.require_video()
-        context: FrameViewContext = FrameViewContext.of(workspace)
+        context: FrameViewContext = FrameViewContext.from_workspace(workspace)
         catalog: ResultCatalog | None = context.shown_catalog
         revision: str = self._video_revisions.text_of(workspace, item)
         changed: list[int] | None = self._video_revisions.frames_changed_since(workspace, item, since)

@@ -144,8 +144,8 @@ class BatchRunner:
         finding_count: int = sum(report.finding_count for report in reports)
         picture_count: int = sum(report.picture_count for report in reports)
         self._print(
-            f"Done in {seconds:.1f} s: {CountedNoun('picture').of(picture_count)}, "
-            + f"{CountedNoun('finding').of(finding_count)} exported to "
+            f"Done in {seconds:.1f} s: {CountedNoun('picture').format_count(picture_count)}, "
+            + f"{CountedNoun('finding').format_count(finding_count)} exported to "
             + ", ".join(str(report.output_directory) for report in reports)
         )
 
@@ -277,12 +277,12 @@ class BatchRunner:
     def _unopened_of(opened: OpenedMedia) -> tuple[str, ...]:
         unopened: list[str] = list(opened.unreadable)
         if opened.missing_count:
-            unopened.append(f"{CountedNoun('path').of(opened.missing_count)} not found")
+            unopened.append(f"{CountedNoun('path').format_count(opened.missing_count)} not found")
         if opened.collection.unreadable_folder_count:
-            folders: str = CountedNoun("folder").of(opened.collection.unreadable_folder_count)
+            folders: str = CountedNoun("folder").format_count(opened.collection.unreadable_folder_count)
             unopened.append(f"{folders} that could not be listed")
         if opened.collection.unnameable_count:
-            files: str = CountedNoun("file").of(opened.collection.unnameable_count)
+            files: str = CountedNoun("file").format_count(opened.collection.unnameable_count)
             unopened.append(f"{files} whose name is not valid UTF-8")
         return tuple(unopened)
 
@@ -324,9 +324,11 @@ class BatchRunner:
         if workspace.jobs.run_failure is not None:
             failures.append(f"Infer All failed: {workspace.jobs.run_failure}{self._listed(failed)}")
         elif failed:
-            failures.append(f"The model failed on {CountedNoun('picture').of(len(failed))}:{self._listed(failed)}")
+            failures.append(
+                f"The model failed on {CountedNoun('picture').format_count(len(failed))}:{self._listed(failed)}"
+            )
         if unreadable:
-            count: str = CountedNoun("picture").of(len(unreadable))
+            count: str = CountedNoun("picture").format_count(len(unreadable))
             failures.append(f"{count} could not be read:{self._listed(unreadable)}")
         if self._unopened:
             failures.append(f"Not everything could be opened:{self._listed(self._unopened)}")

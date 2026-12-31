@@ -15,5 +15,5 @@ Small helpers for the English text shown to the user, shared by every package so
 ```python
 from ovir_gui.wording import CountedNoun
 
-CountedNoun("class", "classes").of(2)
+CountedNoun("class", "classes").format_count(2)
 ```

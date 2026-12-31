@@ -41,7 +41,7 @@ class PicturePrompts:
         if len(set(identities)) != len(identities):
             raise ValueError("an object can be marked only once per picture.")
 
-    def of(self, frame_key: FrameKey) -> FramePrompt:
+    def get_frame_prompt(self, frame_key: FrameKey) -> FramePrompt:
         """
         Return what is drawn on one picture.
 
@@ -57,7 +57,7 @@ class PicturePrompts:
         """
         return self._by_picture.get(frame_key, self.NOTHING_DRAWN)
 
-    def of_media(self, path: Path) -> FramePrompt:
+    def get_media_prompt(self, path: Path) -> FramePrompt:
         """
         Return what is drawn on every frame of one media file.
 
@@ -89,7 +89,7 @@ class PicturePrompts:
         FramePrompt
             Drawings of the picture, or of its whole file for a sequential model.
         """
-        return self.of_media(frame_key.path) if is_sequential else self.of(frame_key)
+        return self.get_media_prompt(frame_key.path) if is_sequential else self.get_frame_prompt(frame_key)
 
     def marked_keys(self, path: Path) -> tuple[FrameKey, ...]:
         """
@@ -105,7 +105,7 @@ class PicturePrompts:
         tuple[FrameKey, ...]
             Marked pictures in frame order.
         """
-        return tuple(dict.fromkeys(mark.frame_key for mark in self.of_media(path).marks))
+        return tuple(dict.fromkeys(mark.frame_key for mark in self.get_media_prompt(path).marks))
 
     def restricted_to(self, paths: Iterable[Path]) -> "PicturePrompts":
         """

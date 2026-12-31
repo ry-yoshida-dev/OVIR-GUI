@@ -48,7 +48,7 @@ class DetectionRecognizer(Recognizer[DetectionModel]):
         confidences: list[float] = [float(confidence) for confidence in result.confidences.tolist()]
         image_size: ImageSize = result.image_size
         # Models place boxes of objects cut off by the picture partly outside, which training tools refuse.
-        boxes: list[PixelBox] = [PixelBox.of(corners).clipped_to(image_size) for corners in xyxy]
+        boxes: list[PixelBox] = [PixelBox.from_corners(corners).clipped_to(image_size) for corners in xyxy]
         return FrameResult(
             task=RecognitionTask.DETECTION,
             image_size=image_size,

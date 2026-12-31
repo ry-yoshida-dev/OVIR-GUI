@@ -65,7 +65,7 @@ class ConceptTrackingRecognizer(Recognizer[ConceptTrackingModel]):
         results: list[FrameResult] = []
         for picture in pictures:
             result: FrameResult = self._track(picture, prompt)
-            if prompt.picture_prompts.of_media(picture.frame_key.path).marks:
+            if prompt.picture_prompts.get_media_prompt(picture.frame_key.path).marks:
                 result = self._marked_object_recognizer.added_to(result, picture, prompt)
             results.append(result)
         return results

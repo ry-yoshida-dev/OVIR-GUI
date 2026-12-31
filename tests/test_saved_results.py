@@ -65,7 +65,7 @@ class TestSavedResults:
                 instances=(RecognizedInstance(class_name, class_name, 0.8, PixelBox(3.0, 2.0, 9.0, 8.0), None),),
             ),
             PromptSignature(()),
-            MediaStamp.of(self.folder / name),
+            MediaStamp.from_path(self.folder / name),
         )
 
     def _saved_names(self) -> set[str]:

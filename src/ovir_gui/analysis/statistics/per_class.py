@@ -49,7 +49,7 @@ class ClassStatistics:
     threshold_curve: ThresholdCurve
 
     @classmethod
-    def of(cls, class_name: str, findings: FindingTable) -> "ClassStatistics":
+    def from_findings(cls, class_name: str, findings: FindingTable) -> "ClassStatistics":
         """
         Gather the statistics of one class.
 
@@ -76,7 +76,7 @@ class ClassStatistics:
             below_minimum_count=accepted.confidences.size - kept.confidences.size,
             kept_count=kept.confidences.size,
             peak_count=int(counts_by_picture.max(initial=0)),
-            confidences=ConfidenceSummary.of(findings.confidences),
-            kept_confidences=ConfidenceSummary.of(kept.confidences),
-            threshold_curve=ThresholdCurve.of(accepted.confidences, accepted.picture_indices),
+            confidences=ConfidenceSummary.from_confidences(findings.confidences),
+            kept_confidences=ConfidenceSummary.from_confidences(kept.confidences),
+            threshold_curve=ThresholdCurve.from_confidences(accepted.confidences, accepted.picture_indices),
         )

@@ -77,4 +77,4 @@ class ObjectTrackingRecognizer(Recognizer[ObjectTrackingModel]):
 
     @staticmethod
     def _media_marks(picture: KeyedPicture, prompt: LabeledPrompt) -> tuple[ObjectMark, ...]:
-        return prompt.picture_prompts.of_media(picture.frame_key.path).marks
+        return prompt.picture_prompts.get_media_prompt(picture.frame_key.path).marks

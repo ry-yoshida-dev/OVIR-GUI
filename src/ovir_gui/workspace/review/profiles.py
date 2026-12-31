@@ -204,7 +204,7 @@ class ResultProfiles:
                 pictures[frame_key] = PictureRejections(after, before.rejected_indices, after.rejected_indices)
         if pictures:
             verb: str = "keeping" if is_accepted else "rejecting"
-            description: str = f"{verb} {CountedNoun('finding').of(finding_count)}"
+            description: str = f"{verb} {CountedNoun('finding').format_count(finding_count)}"
             self._acceptance_history.record(catalog, AcceptanceChange(description, pictures))
         self._results_saver.schedule()
         self._notifier.changed(WorkspaceTopic.STATE, WorkspaceTopic.RESULTS)

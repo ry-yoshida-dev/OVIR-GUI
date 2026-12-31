@@ -51,7 +51,7 @@ class PicturePromptRoutes:
         async def add_exemplar(body: ExemplarBody) -> JsonObject:
             workspace: Workspace = context.workspace
             frame_key: FrameKey = self._frame_key_of(workspace, body.path, body.frame)
-            corners: BoxCorners = BoxCorners.of(body.box)
+            corners: BoxCorners = BoxCorners.from_values(body.box)
             box: ExemplarBox = ExemplarBox(
                 frame_key=frame_key,
                 class_name=body.class_name,
@@ -84,7 +84,7 @@ class PicturePromptRoutes:
                 class_name=body.class_name,
                 positive_points=self._points_of(body.positive_points),
                 negative_points=self._points_of(body.negative_points),
-                box=None if body.box is None else BoxCorners.of(body.box).xyxy,
+                box=None if body.box is None else BoxCorners.from_values(body.box).xyxy,
             )
             workspace.picture_prompts.set_mark(mark)
             return {"object_id": object_id}

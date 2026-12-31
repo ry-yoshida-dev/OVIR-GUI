@@ -73,7 +73,7 @@ class ImagePooling(StrEnum):
         return frozenset({cls.trained_of(backend), cls.PATCH_MEAN})
 
     @classmethod
-    def of(cls, encoder: EncoderSettings) -> "ImagePooling":
+    def from_encoder_settings(cls, encoder: EncoderSettings) -> "ImagePooling":
         """
         Pooling the settings of an encoder ask for.
 

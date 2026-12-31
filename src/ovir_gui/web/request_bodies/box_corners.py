@@ -24,7 +24,7 @@ class BoxCorners:
     bottom: float
 
     @classmethod
-    def of(cls, value: list[float]) -> "BoxCorners":
+    def from_values(cls, value: list[float]) -> "BoxCorners":
         """
         Box of a request value.
 

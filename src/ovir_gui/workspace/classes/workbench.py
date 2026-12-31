@@ -266,7 +266,7 @@ class ClassWorkbench:
             Classes, phrases and reference images.
         """
         classes: TaskClasses = self._task_classes[task]
-        return ClassSet.of(classes.vocabulary.classes, classes.reference_board)
+        return ClassSet.from_classes(classes.vocabulary.classes, classes.reference_board)
 
     def restore(self, task: RecognitionTask, class_set: ClassSet, picture_prompts: PicturePrompts) -> None:
         """
@@ -687,7 +687,7 @@ class ClassWorkbench:
     @staticmethod
     def _state_of(classes: TaskClasses) -> ClassState:
         return ClassState(
-            class_set=ClassSet.of(classes.vocabulary.classes, classes.reference_board),
+            class_set=ClassSet.from_classes(classes.vocabulary.classes, classes.reference_board),
             class_set_name=classes.class_set_name,
             is_edited=classes.is_edited,
         )

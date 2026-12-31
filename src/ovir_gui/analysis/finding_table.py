@@ -49,7 +49,7 @@ class FindingTable:
     is_kept: BoolArray
 
     @classmethod
-    def of(
+    def from_results(
         cls, results: Mapping[FrameKey, StoredResult], class_names: Sequence[str], review_filter: ReviewFilter
     ) -> "FindingTable":
         """

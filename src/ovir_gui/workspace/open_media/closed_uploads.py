@@ -145,4 +145,4 @@ class ClosedUploads:
         selection : UploadSelection
             Deleted files.
         """
-        self._notifier.inform(f"Deleted {CountedNoun('closed upload').of(len(selection.paths))}.")
+        self._notifier.inform(f"Deleted {CountedNoun('closed upload').format_count(len(selection.paths))}.")

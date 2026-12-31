@@ -43,7 +43,7 @@ class TestClassUndo:
 
     def _reference(self, class_name: str, color: str) -> ReferenceImage:
         image: Image.Image = Image.new("RGB", (40, 30), color)
-        reference: ReferenceImage = ReferenceImage.of(f"{color}.png", image)
+        reference: ReferenceImage = ReferenceImage.from_image(f"{color}.png", image)
         self.bench.add_reference_boxes([ReferenceBox(reference, class_name, 1.0, 2.0, 30.0, 20.0)], image)
         return reference
 

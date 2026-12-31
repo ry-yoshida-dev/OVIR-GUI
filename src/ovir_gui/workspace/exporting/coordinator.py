@@ -364,17 +364,19 @@ class ExportCoordinator:
         if changed_count:
             skipped.append(f"{changed_count} left out as their files changed after they were inferred")
         if report.outdated_kept_count:
-            copies: str = CountedNoun("outdated copy", "outdated copies").of(report.outdated_kept_count)
+            copies: str = CountedNoun("outdated copy", "outdated copies").format_count(report.outdated_kept_count)
             skipped.append(f"kept {copies} in the folders of other classes, changed since they were exported")
         removed_note: str = (
-            f", removed {CountedNoun('outdated copy', 'outdated copies').of(report.outdated_removed_count)}"
+            f", removed {CountedNoun('outdated copy', 'outdated copies').format_count(report.outdated_removed_count)}"
             if report.outdated_removed_count
             else ""
         )
         skipped_note: str = f" ({'; '.join(skipped)})" if skipped else ""
+        pictures: str = CountedNoun("picture").format_count(report.picture_count)
+        findings: str = CountedNoun("finding").format_count(report.finding_count)
+        files: str = CountedNoun("file").format_count(report.file_count)
         self._notifier.inform(
-            f"Exported {report.format_name}: {CountedNoun('picture').of(report.picture_count)}{skipped_note}, "
-            + f"{CountedNoun('finding').of(report.finding_count)}, {CountedNoun('file').of(report.file_count)}"
+            f"Exported {report.format_name}: {pictures}{skipped_note}, {findings}, {files}"
             + f"{annotated_note}{removed_note} "
             + f"to {report.output_directory}.",
             is_warning=bool(skipped),
@@ -396,7 +398,7 @@ class ExportCoordinator:
     def _failed_message(error: Exception) -> str:
         if not isinstance(error, ExportFailed) or error.replaced_count == 0:
             return str(error)
-        files: str = CountedNoun("file").of(error.replaced_count)
+        files: str = CountedNoun("file").format_count(error.replaced_count)
         return f"{error}\n{files} of an earlier export had already been replaced and cannot be restored."
 
     @staticmethod
@@ -405,11 +407,11 @@ class ExportCoordinator:
         removed: str = (
             "nothing had been written"
             if cancelled.removed_count == 0
-            else f"removed the {files.of(cancelled.removed_count)} it had written"
+            else f"removed the {files.format_count(cancelled.removed_count)} it had written"
         )
         replaced: str = (
             ""
             if cancelled.replaced_count == 0
-            else f"; {files.of(cancelled.replaced_count)} it had already replaced cannot be restored"
+            else f"; {files.format_count(cancelled.replaced_count)} it had already replaced cannot be restored"
         )
         return f"Export cancelled; {removed}{replaced}."

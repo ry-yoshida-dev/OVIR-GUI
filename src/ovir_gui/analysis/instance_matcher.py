@@ -111,7 +111,7 @@ class InstanceMatcher:
 
     @staticmethod
     def _boxes_of(instances: Sequence[RecognizedInstance]) -> PixelBoxes:
-        return PixelBoxes.of(instance.box for instance in instances)
+        return PixelBoxes.from_boxes(instance.box for instance in instances)
 
     @staticmethod
     def _mask_areas_of(instances: Sequence[RecognizedInstance]) -> Float64Array:

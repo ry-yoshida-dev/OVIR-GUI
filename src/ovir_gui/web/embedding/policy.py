@@ -34,7 +34,7 @@ class EmbeddingPolicy:
         )
 
     @classmethod
-    def of(cls, origins: Iterable[str]) -> "EmbeddingPolicy":
+    def from_origins(cls, origins: Iterable[str]) -> "EmbeddingPolicy":
         """
         Policy allowing the given parent origins.
 

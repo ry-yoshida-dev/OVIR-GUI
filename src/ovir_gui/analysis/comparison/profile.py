@@ -98,7 +98,7 @@ class ProfileComparison:
             iou_threshold=matcher.iou_threshold,
             classes=cls._classes_of(shown_kept, compared_kept, matches),
             pictures=cls._pictures_of(shown_kept, compared_kept, matches),
-            confusion=ClassMatrix.of_shared_pictures(shown_kept, compared_kept) if is_classification else None,
+            confusion=ClassMatrix.from_shared_pictures(shown_kept, compared_kept) if is_classification else None,
         )
 
     def most_disagreeing_pictures(self, limit: int) -> tuple[PictureDisagreement, ...]:
@@ -137,7 +137,7 @@ class ProfileComparison:
     def _kept_findings_of(
         results: Mapping[FrameKey, StoredResult], class_names: Sequence[str], review_filter: ReviewFilter
     ) -> FindingTable:
-        findings: FindingTable = FindingTable.of(results, class_names, review_filter)
+        findings: FindingTable = FindingTable.from_results(results, class_names, review_filter)
         return findings.selected(findings.is_kept)
 
     @staticmethod

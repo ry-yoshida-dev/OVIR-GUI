@@ -41,7 +41,7 @@ class ReferenceImage:
             raise ValueError(f"digest must be a lowercase SHA-256 hex digest. got {self.digest!r}")
 
     @classmethod
-    def of(cls, name: str, image: Image.Image) -> "ReferenceImage":
+    def from_image(cls, name: str, image: Image.Image) -> "ReferenceImage":
         """
         Identify an image by its pixels.
 

@@ -45,7 +45,7 @@ class ClassSet:
                 raise ValueError(f"Pixels of the reference image '{box.reference_image.name}' are missing.")
 
     @classmethod
-    def of(cls, classes: Sequence[ClassDefinition], reference_board: ReferenceBoard) -> "ClassSet":
+    def from_classes(cls, classes: Sequence[ClassDefinition], reference_board: ReferenceBoard) -> "ClassSet":
         """
         Capture classes together with their reference boxes on a board.
 

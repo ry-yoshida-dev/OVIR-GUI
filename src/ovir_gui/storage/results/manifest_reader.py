@@ -253,7 +253,7 @@ class ResultsManifestReader:
             size=JsonFieldReader.integer_of(entry.get("size"), "size"),
         )
         try:
-            is_changed: bool = MediaStamp.of(path) != stamp
+            is_changed: bool = MediaStamp.from_path(path) != stamp
         except OSError:
             is_changed = False
         return RecordedMedia(path=path, stamp=stamp, is_changed=is_changed)
@@ -499,6 +499,6 @@ class ResultsManifestReader:
             class_name=JsonFieldReader.string_of(fields[0], "class"),
             matched_prompt=JsonFieldReader.string_of(fields[1], "matched prompt"),
             confidence=JsonFieldReader.number_of(fields[2], "confidence"),
-            box=PixelBox.of(JsonFieldReader.numbers_of(fields[3], "box", 4)),
+            box=PixelBox.from_corners(JsonFieldReader.numbers_of(fields[3], "box", 4)),
             mask=mask,
         )

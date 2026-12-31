@@ -46,7 +46,7 @@ class AnalysisSnapshot:
         ResultStatistics
             Per class, per picture and how classes relate.
         """
-        return ResultStatistics.of(self.task, self.shown, self.class_names, self.review_filter)
+        return ResultStatistics.from_results(self.task, self.shown, self.class_names, self.review_filter)
 
     def comparison(self) -> ProfileComparison | None:
         """

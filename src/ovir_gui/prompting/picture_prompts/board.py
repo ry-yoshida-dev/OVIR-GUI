@@ -161,7 +161,7 @@ class PicturePromptBoard:
         int
             One more than the largest identifier marked on the file, or 1.
         """
-        return max((mark.object_id for mark in self._prompts.of_media(path).marks), default=0) + 1
+        return max((mark.object_id for mark in self._prompts.get_media_prompt(path).marks), default=0) + 1
 
     def add_exemplar(self, box: ExemplarBox) -> None:
         """
@@ -335,8 +335,8 @@ class PicturePromptBoard:
         """
         numbers: dict[tuple[Path, int], int] = {}
         for path in dict.fromkeys(mark.frame_key.path for mark in drawings.marks):
-            taken: set[int] = {mark.object_id for mark in self._prompts.of_media(path).marks}
-            returning: list[int] = list(dict.fromkeys(mark.object_id for mark in drawings.of_media(path).marks))
+            taken: set[int] = {mark.object_id for mark in self._prompts.get_media_prompt(path).marks}
+            returning: list[int] = list(dict.fromkeys(mark.object_id for mark in drawings.get_media_prompt(path).marks))
             next_number: int = max((*taken, *returning)) + 1
             for object_id in returning:
                 if object_id in taken:

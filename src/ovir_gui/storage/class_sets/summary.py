@@ -32,9 +32,9 @@ class ClassSetSummary:
         str
             E.g. ``"3 classes · 5 text prompts · 2 images"``; zero counts of prompts and images are left out.
         """
-        parts: list[str] = [CountedNoun("class", "classes").of(len(self.class_names))]
+        parts: list[str] = [CountedNoun("class", "classes").format_count(len(self.class_names))]
         if self.phrase_count:
-            parts.append(CountedNoun("text prompt").of(self.phrase_count))
+            parts.append(CountedNoun("text prompt").format_count(self.phrase_count))
         if self.reference_image_count:
-            parts.append(CountedNoun("image").of(self.reference_image_count))
+            parts.append(CountedNoun("image").format_count(self.reference_image_count))
         return " · ".join(parts)

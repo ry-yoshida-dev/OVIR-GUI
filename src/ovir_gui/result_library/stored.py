@@ -168,8 +168,8 @@ class StoredResult:
     def _carried_instances(self, earlier: "StoredResult", renames: ClassRenames) -> frozenset[int]:
         before: tuple[RecognizedInstance, ...] = earlier.result.instances
         now: tuple[RecognizedInstance, ...] = self.result.instances
-        overlaps: Float64Array = PixelBoxes.of(instance.box for instance in before).intersection_over_union(
-            PixelBoxes.of(instance.box for instance in now)
+        overlaps: Float64Array = PixelBoxes.from_boxes(instance.box for instance in before).intersection_over_union(
+            PixelBoxes.from_boxes(instance.box for instance in now)
         )
         before_indices, now_indices = np.nonzero(overlaps >= self.CARRIED_OVERLAP)
         order: np.ndarray = np.argsort(-overlaps[before_indices, now_indices], kind="stable")

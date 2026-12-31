@@ -42,7 +42,7 @@ class TestDamagedResultsStartup:
                     instances=(RecognizedInstance("car", "car", 0.8, PixelBox(3.0, 2.0, 9.0, 8.0), None),),
                 ),
                 PromptSignature(()),
-                MediaStamp.of(tmp_path / name),
+                MediaStamp.from_path(tmp_path / name),
             )
         store: ResultsStore = ResultsStore(tmp_path / "data")
         store.write(store.snapshot(library))
